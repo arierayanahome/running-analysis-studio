@@ -70,3 +70,23 @@
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
 }
+
+/* Transisi singkat saat pindah tab dengan geser (dimatikan oleh prefers-reduced-motion di atas). */
+@keyframes enter-right {
+  from {
+    opacity: 0.4;
+    transform: translateX(24px);
+  }
+}
+@keyframes enter-left {
+  from {
+    opacity: 0.4;
+    transform: translateX(-24px);
+  }
+}
+.enter-from-right {
+  animation: enter-right 180ms ease-out;
+}
+.enter-from-left {
+  animation: enter-left 180ms ease-out;
+}

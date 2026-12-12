@@ -17,6 +17,7 @@
 - Paginasi riwayat, upsert setelan.
 - Offline Readiness: tidak pernah "siap" bila satu aset gagal; Phase 1 = AI belum terpasang.
 - Router & format.
+- Navigasi geser: arah, dominansi horizontal, jarak/durasi minimum, zona tepi layar (gesture kembali Android), tidak berputar di ujung.
 
 ## Manual di perangkat Android (wajib, tidak bisa disimulasikan)
 
@@ -26,6 +27,7 @@
 4. Aktifkan **mode pesawat** → tutup & buka ulang aplikasi → semua halaman tetap terbuka.
 5. Setelan → "Minta penyimpanan persisten" → catat apakah browser menyetujui.
 6. Navigasi bawah nyaman dijangkau satu tangan; tidak ada teks terpotong.
+7. Geser kiri/kanan di area konten berpindah tab; scroll vertikal dan gesture kembali Android tidak terganggu.
 
 ## Skenario Phase 2–6 (spesifikasi §16)
 
