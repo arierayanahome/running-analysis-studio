@@ -34,3 +34,21 @@ export async function requestPersistentStorage(): Promise<boolean> {
     return false
   }
 }
+
+/** true bila aplikasi dibuka sebagai PWA ter-install (bukan tab browser biasa). */
+export function isInstalledApp(): boolean {
+  return globalThis.matchMedia?.('(display-mode: standalone)').matches === true
+}
+
+/**
+ * Dipanggil sekali saat aplikasi dimulai. Chrome tidak menampilkan dialog untuk persist();
+ * keputusan diambil diam-diam, dan paling mungkin disetujui saat berjalan sebagai aplikasi ter-install.
+ */
+export async function requestPersistenceIfInstalled(): Promise<void> {
+  if (!isInstalledApp() || !navigator.storage?.persisted) return
+  try {
+    if (!(await navigator.storage.persisted())) await requestPersistentStorage()
+  } catch {
+    // diabaikan: status tetap terlihat di Setelan
+  }
+}

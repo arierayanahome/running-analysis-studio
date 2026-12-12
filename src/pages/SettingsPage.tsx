@@ -6,13 +6,19 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { PhaseNotice } from '../components/ui/PhaseNotice'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { formatBytes } from '../lib/format'
-import { getStorageStatus, requestPersistentStorage, type StorageStatus } from '../modules/pwa/storage'
+import {
+  getStorageStatus,
+  isInstalledApp,
+  requestPersistentStorage,
+  type StorageStatus,
+} from '../modules/pwa/storage'
 import { useReadiness } from '../modules/pwa/useReadiness'
 
 export default function SettingsPage() {
   const { report, refresh } = useReadiness()
   const [storage, setStorage] = useState<StorageStatus | null>(null)
   const [requesting, setRequesting] = useState(false)
+  const [persistResult, setPersistResult] = useState<'granted' | 'denied' | null>(null)
 
   const loadStorage = useCallback(async () => setStorage(await getStorageStatus()), [])
 
@@ -28,8 +34,9 @@ export default function SettingsPage() {
 
   const onPersist = async () => {
     setRequesting(true)
-    await requestPersistentStorage()
+    const granted = await requestPersistentStorage()
     await loadStorage()
+    setPersistResult(granted ? 'granted' : 'denied')
     setRequesting(false)
   }
 
@@ -66,19 +73,33 @@ export default function SettingsPage() {
             )}
           </Row>
         </dl>
+        {persistResult === 'granted' && (
+          <p role="status" className="mt-3 rounded-lg bg-ok/10 p-3 text-xs text-ok">
+            Disetujui. Data analisis tidak akan dihapus otomatis oleh browser.
+          </p>
+        )}
         {storage?.persisted === false && (
           <>
             <p className="mt-3 text-xs text-ink-2">
-              Tanpa penyimpanan persisten, browser dapat menghapus data analisis saat memori perangkat penuh.
-              Browser yang memutuskan apakah permintaan disetujui (lebih mungkin setelah aplikasi di-install).
+              Tanpa penyimpanan persisten, browser dapat menghapus data analisis saat memori perangkat penuh. Chrome
+              tidak menampilkan dialog izin — ia memutuskan sendiri secara diam-diam.
             </p>
+            {persistResult === 'denied' && (
+              <p role="status" className="mt-3 rounded-lg bg-warn/10 p-3 text-xs text-warn">
+                Browser belum menyetujui.{' '}
+                {isInstalledApp()
+                  ? 'Biasanya disetujui setelah aplikasi dipakai beberapa kali. Coba lagi nanti.'
+                  : 'Install aplikasi dulu (Chrome ⋮ → Install app), lalu buka dari ikon di layar utama — permintaan dikirim otomatis.'}{' '}
+                Sambil menunggu, Export JSON (Phase 5) menjadi cadangan data.
+              </p>
+            )}
             <button
               type="button"
               disabled={requesting}
               onClick={() => void onPersist()}
               className="mt-3 w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2.5 text-sm font-medium text-ink disabled:opacity-50"
             >
-              {requesting ? 'Meminta…' : 'Minta penyimpanan persisten'}
+              {requesting ? 'Meminta…' : persistResult === 'denied' ? 'Coba lagi' : 'Minta penyimpanan persisten'}
             </button>
           </>
         )}
@@ -99,6 +120,7 @@ export default function SettingsPage() {
         <dl className="space-y-2 text-sm">
           <Row label="Versi">{__APP_VERSION__}</Row>
           <Row label="Edisi">Road To 40</Row>
+          <Row label="Mode">{isInstalledApp() ? 'Aplikasi ter-install' : 'Tab browser'}</Row>
           <Row label="Server / akun">Tidak ada — 100% lokal</Row>
         </dl>
       </Card>
