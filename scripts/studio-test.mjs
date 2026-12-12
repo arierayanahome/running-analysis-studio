@@ -1,0 +1,147 @@
+/**
+ * Uji end-to-end Video Studio (Phase 2) di Chromium emulasi Pixel 7.
+ * Prasyarat: `npm run build` lalu `npm run preview -- --port 4173`.
+ * Jalankan:  NODE_PATH=$(npm root -g) node scripts/studio-test.mjs [outDir] [videoTambahan.mp4]
+ *
+ * Video tambahan (opsional, mis. klip nyata) hanya dibaca lokal dan tidak pernah di-commit.
+ */
+import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
+const outDir = process.argv[2] ?? 'test-results/studio'
+const extraVideo = process.argv[3]
+const fx = (n) => fileURLToPath(new URL(`../tests/fixtures/video/${n}`, import.meta.url))
+mkdirSync(outDir, { recursive: true })
+
+const results = []
+const check = (name, ok, detail = '') => {
+  results.push(ok)
+  console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`)
+}
+
+const browser = await chromium.launch()
+const context = await browser.newContext({ ...devices['Pixel 7'] })
+const page = await context.newPage()
+const errors = []
+page.on('pageerror', (e) => errors.push(String(e)))
+page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND/i.test(m.text()) && errors.push(m.text()))
+
+const open = async (file) => {
+  await page.goto(`${BASE}/#analysis`)
+  await page.getByTestId('video-input').setInputFiles(file)
+}
+const frameText = () => page.getByText(/^Frame \d+/).innerText()
+const waitQuality = () => page.locator('section', { hasText: 'Video Quality Check' }).getByText(/^(Ready|Warning|Insufficient Quality)$/).waitFor({ timeout: 30000 })
+
+// 1. H.264 25 FPS
+await open(fx('h264-25fps.mp4'))
+await page.getByRole('slider', { name: 'Timeline video' }).waitFor()
+await waitQuality()
+const meta = await page.locator('section', { hasText: 'Metadata video' }).innerText()
+check('metadata: 320×180, 25 FPS konstan, 75 frame, H.264', /320×180/.test(meta) && /25 FPS · konstan/.test(meta) && /75/.test(meta) && /avc1/.test(meta))
+check('tanggal rekam dari metadata', /1 Des 2026/.test(meta) && (await page.getByText('(dari metadata kamera)').count()) === 1)
+
+const f0 = await frameText()
+await page.getByRole('button', { name: 'Frame berikutnya' }).click()
+await page.getByRole('button', { name: 'Frame berikutnya' }).click()
+await page.waitForTimeout(300)
+const f2 = await frameText()
+await page.getByRole('button', { name: 'Frame sebelumnya' }).click()
+await page.waitForTimeout(300)
+const f1 = await frameText()
+check('frame-by-frame maju/mundur', f0.startsWith('Frame 1 ') && f2.startsWith('Frame 3 ') && f1.startsWith('Frame 2 '), `${f0} → ${f2} → ${f1}`)
+
+await page.getByRole('button', { name: '0.5×' }).click()
+const rate = await page.evaluate(() => document.querySelector('video')?.playbackRate)
+check('slow motion 0.5×', rate === 0.5, String(rate))
+
+await page.getByRole('button', { name: 'Putar', exact: true }).last().click()
+await page.waitForTimeout(1200)
+const t1 = await page.evaluate(() => document.querySelector('video')?.currentTime ?? 0)
+check('playback berjalan', t1 > 0.2, `t=${t1.toFixed(2)}s`)
+await page.getByRole('button', { name: 'Jeda' }).click()
+
+// segmen: set mulai ke ~0.5 s, selesai ke ~2.0 s
+await page.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 0.5 })
+await page.waitForTimeout(300)
+await page.getByRole('button', { name: /Mulai · set/ }).click()
+await page.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 2.0 })
+await page.waitForTimeout(300)
+await page.getByRole('button', { name: /Selesai · set/ }).click()
+const segText = await page.getByText(/^Durasi \d/).innerText()
+check('pemilihan segmen', /Durasi 1\.5\d s/.test(segText), segText)
+check('laporan ditandai usang saat segmen berubah', (await page.getByRole('button', { name: 'Periksa ulang untuk segmen ini' }).count()) === 1)
+
+await page.getByRole('radio', { name: /Samping kiri/ }).click()
+await page.getByRole('button', { name: 'Periksa ulang untuk segmen ini' }).click()
+await waitQuality()
+const q = await page.locator('section', { hasText: 'Video Quality Check' }).innerText()
+check('quality check selesai untuk segmen', /Durasi segmen/.test(q) && /1,5 detik/.test(q))
+await page.screenshot({ path: `${outDir}/studio-h264.png`, fullPage: true })
+
+// geser di atas video/timeline tidak memindah tab
+const box = await page.getByRole('slider', { name: 'Timeline video' }).boundingBox()
+const cdp = await context.newCDPSession(page)
+const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+await touch('touchStart', box.x + box.width * 0.8, box.y + box.height / 2)
+for (let i = 1; i <= 6; i++) { await page.waitForTimeout(25); await touch('touchMove', box.x + box.width * (0.8 - i * 0.1), box.y + box.height / 2) }
+await touch('touchEnd')
+await page.waitForTimeout(400)
+check('geser di timeline tidak pindah tab', page.url().endsWith('#analysis'))
+
+// sesi tetap ada saat pindah tab
+await page.goto(`${BASE}/#dashboard`)
+await page.goto(`${BASE}/#analysis`)
+check('sesi bertahan saat pindah tab', (await page.getByRole('slider', { name: 'Timeline video' }).count()) === 1)
+
+// tutup sesi: object URL dicabut (fetch ke URL yang sudah dicabut sengaja gagal -> ERR_FILE_NOT_FOUND diabaikan)
+const blobUrl = await page.evaluate(() => document.querySelector('video')?.src)
+await page.getByRole('button', { name: 'Tutup sesi ini' }).click()
+await page.getByText('Pilih video lari').waitFor()
+const revoked = await page.evaluate(async (u) => { try { await fetch(u); return false } catch { return true } }, blobUrl)
+check('Tutup sesi: video dilepas & object URL dicabut', revoked && (await page.locator('video').count()) === 0)
+
+// 2. 30 FPS dengan frame duplikat (konversi 25 -> 30)
+await open(fx('h264-30fps-dup-moov-end.mp4'))
+await waitQuality()
+const q2 = await page.locator('section', { hasText: 'Video Quality Check' }).innerText()
+check('deteksi frame duplikat: efektif ±25 FPS', /efektif ±25 FPS/.test(q2), q2.match(/File[^\n]*/)?.[0])
+await page.getByRole('button', { name: 'Tutup sesi ini' }).click()
+
+// 3. HEVC 10-bit: pesan jelas bila tidak dapat diputar
+await open(fx('hevc-10bit-25fps.mp4'))
+const playable = await page.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="hvc1.2.4.L60.90"') !== '')
+if (!playable) {
+  await page.getByText('Video tidak dapat diputar').waitFor({ timeout: 15000 })
+  const msg = await page.getByRole('alert').innerText()
+  check('HEVC tak didukung → pesan jelas + saran H.264', /HEVC/.test(msg) && /H\.264/.test(msg))
+  await page.screenshot({ path: `${outDir}/studio-hevc-error.png` })
+} else check('HEVC didukung browser ini (jalur error tidak diuji)', true)
+await page.getByRole('button', { name: 'Tutup sesi ini' }).click()
+
+// 4. Bukan video
+await open(fx('not-a-video.mp4'))
+await page.getByText('Video tidak dapat diputar').waitFor({ timeout: 15000 })
+check('file rusak → pesan error, tidak crash', true)
+await page.getByRole('button', { name: 'Tutup sesi ini' }).click()
+
+// 5. Klip nyata opsional
+if (extraVideo) {
+  await open(extraVideo)
+  await waitQuality()
+  await page.getByRole('radio', { name: /Samping kanan/ }).click()
+  await page.waitForTimeout(300)
+  const qx = await page.locator('section', { hasText: 'Video Quality Check' }).innerText()
+  console.log('\n--- Quality Check klip nyata ---\n' + qx + '\n---')
+  await page.screenshot({ path: `${outDir}/studio-real.png`, fullPage: true })
+  await page.screenshot({ path: `${outDir}/studio-real-top.png` })
+}
+
+check('tanpa error halaman', errors.length === 0, errors.join(' | '))
+await browser.close()
+const failed = results.filter((r) => !r).length
+console.log(`\n${results.length - failed}/${results.length} lulus`)
+process.exit(failed ? 1 : 0)

@@ -1,0 +1,92 @@
+@import 'tailwindcss';
+
+/*
+ * Road To 40 — design tokens.
+ * Gelap, data-oriented. Aksen "volt" dipakai hemat (CTA & identitas),
+ * warna status dipakai konsisten di seluruh aplikasi.
+ */
+@theme {
+  --font-sans: Roboto, 'Google Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Roboto Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* Permukaan */
+  --color-bg: #0a0d12;
+  --color-surface: #11161d;
+  --color-surface-2: #171e27;
+  --color-line: #232c38;
+  --color-line-strong: #2f3a48;
+
+  /* Teks */
+  --color-ink: #e8edf3;
+  --color-ink-2: #a9b4c2;
+  --color-ink-3: #6f7c8c;
+
+  /* Identitas Road To 40 */
+  --color-volt: #d7ff3a;
+  --color-volt-ink: #0a0d12;
+
+  /* Status (dipakai konsisten: kualitas video & confidence metrik) */
+  --color-ok: #3ddc97;
+  --color-warn: #f5c044;
+  --color-low: #ff9a4d;
+  --color-bad: #ff6b6b;
+  --color-none: #7d8898;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    font-feature-settings: 'tnum' 1;
+    overscroll-behavior-y: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-volt);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Transisi singkat saat pindah tab dengan geser (dimatikan oleh prefers-reduced-motion di atas). */
+@keyframes enter-right {
+  from {
+    opacity: 0.4;
+    transform: translateX(24px);
+  }
+}
+@keyframes enter-left {
+  from {
+    opacity: 0.4;
+    transform: translateX(-24px);
+  }
+}
+.enter-from-right {
+  animation: enter-right 180ms ease-out;
+}
+.enter-from-left {
+  animation: enter-left 180ms ease-out;
+}
