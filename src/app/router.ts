@@ -1,0 +1,46 @@
+import { useSyncExternalStore } from 'react'
+
+/**
+ * Router hash minimal (tanpa dependency).
+ * Hash routing dipilih karena aman untuk hosting statis & mode offline:
+ * setiap rute tetap memuat index.html yang sama dari cache.
+ */
+
+export const ROUTES = ['dashboard', 'analysis', 'history', 'journal', 'settings'] as const
+export type RouteName = (typeof ROUTES)[number]
+
+export interface Route {
+  name: RouteName
+  /** Segmen tambahan, mis. #/history/<id> -> ['<id>'] (dipakai Phase 5). */
+  params: string[]
+}
+
+export function parseHash(hash: string): Route {
+  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
+  const [head, ...params] = parts
+  if (head && (ROUTES as readonly string[]).includes(head)) {
+    return { name: head as RouteName, params }
+  }
+  return { name: 'dashboard', params: [] }
+}
+
+export function hrefFor(name: RouteName, ...params: string[]): string {
+  if (name === 'dashboard' && params.length === 0) return '#/'
+  return `#/${[name, ...params].map(encodeURIComponent).join('/')}`
+}
+
+export function navigate(name: RouteName, ...params: string[]): void {
+  window.location.hash = hrefFor(name, ...params)
+}
+
+function subscribe(cb: () => void) {
+  window.addEventListener('hashchange', cb)
+  return () => window.removeEventListener('hashchange', cb)
+}
+
+const getHash = () => window.location.hash
+
+export function useRoute(): Route {
+  const hash = useSyncExternalStore(subscribe, getHash, () => '')
+  return parseHash(hash)
+}
