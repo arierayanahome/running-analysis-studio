@@ -1,0 +1,95 @@
+import { AlertTriangle, Loader2, ScanLine, X } from 'lucide-react'
+import { useMemo } from 'react'
+import { evaluateQuality } from '../../modules/video/quality/evaluate'
+import { MetadataCard } from './MetadataCard'
+import { PlayerPanel } from './PlayerPanel'
+import { QualityCard } from './QualityCard'
+import { SessionDetails } from './SessionDetails'
+import { studio, useStudio } from './studioStore'
+import { VideoPicker } from './VideoPicker'
+
+export function VideoStudio() {
+  const s = useStudio()
+  const v = s.video?.info?.video ?? null
+  const fps = v?.timing?.nominalFps ?? null
+
+  const report = useMemo(() => {
+    if (!s.element || !s.segment) return null
+    if (s.quality.status !== 'done') return null
+    return evaluateQuality({
+      info: s.video?.info ?? null,
+      displayWidth: s.element.width,
+      displayHeight: s.element.height,
+      segmentDuration: s.segment.end - s.segment.start,
+      cameraAngleChosen: s.cameraAngle !== null,
+      samples: s.quality.samples,
+    })
+  }, [s.element, s.segment, s.quality, s.video, s.cameraAngle])
+
+  if (s.phase === 'empty') return <VideoPicker />
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-sm text-ink-2">{s.video?.file.name ?? 'Memuat…'}</p>
+        <button
+          type="button"
+          onClick={() => studio.clear()}
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line px-3 text-sm text-ink-2"
+        >
+          <X size={16} aria-hidden /> Tutup sesi ini
+        </button>
+      </div>
+
+      {s.phase === 'error' && (
+        <div role="alert" className="flex gap-3 rounded-2xl border border-bad/40 bg-bad/10 p-4">
+          <AlertTriangle size={20} className="mt-0.5 shrink-0 text-bad" aria-hidden />
+          <div className="text-sm">
+            <p className="font-medium text-ink">Video tidak dapat diputar</p>
+            <p className="mt-1 text-ink-2">{s.error}</p>
+            <button type="button" onClick={() => studio.clear()} className="mt-3 font-medium text-volt">
+              Pilih video lain
+            </button>
+          </div>
+        </div>
+      )}
+
+      {s.phase === 'loading' && !s.video && (
+        <p className="flex items-center gap-2 py-8 text-sm text-ink-2">
+          <Loader2 size={16} className="animate-spin" aria-hidden /> Membaca metadata video…
+        </p>
+      )}
+
+      {s.video && s.phase !== 'error' && (
+        <PlayerPanel
+          url={s.video.url}
+          fps={fps}
+          frameCount={v?.timing?.sampleCount ?? null}
+          segment={s.segment}
+          duration={s.element?.duration ?? null}
+        />
+      )}
+
+      {s.video && s.phase === 'ready' && (
+        <>
+          <QualityCard s={s} report={report} />
+          <SessionDetails s={s} />
+        </>
+      )}
+      {s.video && <MetadataCard s={s} />}
+
+      {s.phase === 'ready' && (
+        <div className="rounded-2xl border border-dashed border-line-strong p-4">
+          <button
+            type="button"
+            disabled
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-volt/25 font-semibold text-volt-ink/60"
+          >
+            <ScanLine size={18} aria-hidden /> Mulai analisis AI
+          </button>
+          <p className="mt-2 text-center text-xs text-ink-3">Deteksi pose & skeleton tersedia di Phase 3.</p>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -17,11 +17,13 @@ src/
   modules/
     storage/      Local Storage Engine — Dexie (IndexedDB), schema, repositori, useLiveQuery
     pwa/          PWA & Offline Manager — readiness, storage persist, update prompt
-    video/        (Phase 2) Video Engine
+    video/        Video Engine — loader (object URL), parser MP4, frameClock, cek codec, Quality Check
     pose/         (Phase 3) Pose Detection Engine (Web Worker)
     biomechanics/ (Phase 4) Biomechanics Engine — TypeScript murni, tanpa React
     report/       (Phase 5) Analysis Report Engine + Drill Library
     progress/     (Phase 5) Progress Tracker
+  features/
+    studio/       UI Video Studio: studioStore (sesi sementara), player, timeline, segmen, kartu kualitas
   lib/            Utilitas kecil (format, cn, label)
   styles/         Tailwind v4 + design tokens
 ```
@@ -67,3 +69,35 @@ Pada Phase 1, model & WASM berstatus "Belum terpasang (Phase 3)".
 | V6 | Memori ImageBitmap 4K | Resize saat `createImageBitmap`, antrean ≤ 2, `close()` wajib |
 | M1–M3 | MediaPipe di worker, GPU delegate, timestamp monoton | Phase 3: spike teknis dulu, fallback CPU otomatis |
 | P2 | IndexedDB dapat dihapus browser | `navigator.storage.persist()` + Export JSON (Phase 5) |
+
+## Video Engine (Phase 2)
+
+Aliran: pilih file → `loadVideoFile` (parse metadata MP4 + object URL) → `<video>` memutar langsung dari
+object URL → `sampleFrames` (elemen video terpisah, kanvas 320 px) → `evaluateQuality`.
+
+- **Video tidak pernah disimpan.** Sesi hidup di `studioStore` (memori) agar bertahan saat pindah tab;
+  "Tutup sesi ini" mencabut object URL dan membatalkan sampling. Belum ada penulisan ke IndexedDB di Phase 2.
+- **Parser MP4** (`modules/video/mp4/parseMp4.ts`) hanya membaca header kotak tingkat atas dan isi `moov`
+  lewat `File.slice()` — aman untuk file 4K berukuran GB. Membaca: codec (string RFC 6381), profil, bit depth
+  (avcC/hvcC), resolusi + rotasi (matriks tkhd), FPS dari `stts` (nominal, rata-rata, CFR/VFR), keyframe (`stss`),
+  tanggal rekam (`mvhd`). Nilai yang tak terbaca = `null` → "Tidak diketahui".
+- **frameClock:** seek ke titik tengah frame `(i + 0.5) / fps` agar tidak jatuh di batas dua frame.
+  Waktu tampil saat playback diambil dari `requestVideoFrameCallback` (`mediaTime`), fallback rAF.
+- **Slow motion** hanya mengubah `playbackRate`; jumlah frame data tidak bertambah.
+
+### Video Quality Check — metode & ambang (indikatif)
+
+| Pemeriksaan | Metode | Ambang |
+|---|---|---|
+| Resolusi | sisi pendek tampilan | ≥ 720 baik · ≥ 480 peringatan · < 480 tidak memadai |
+| FPS | `stts` + deteksi frame duplikat (selisih frame berurutan ≤ 15% median; pola periodik dicocokkan per fase) | FPS efektif < 15 tidak memadai · < 24 atau ada duplikat → peringatan |
+| Durasi segmen | in/out pengguna | < 1 s tidak memadai · < 3 s / > 60 s peringatan |
+| Codec | avcC/hvcC | 10-bit atau keyframe > 4 s → peringatan; tidak dapat didekode → pesan jelas |
+| Pencahayaan | median luma 8 frame | < 40 tidak memadai · < 70 / > 210 peringatan |
+| Ketajaman | median varians Laplacian (lebar 320 px) | < 150 peringatan |
+| Kamera | pergeseran latar (block matching 160 px) antar frame berjarak 0,5 s | > 2% lebar/detik → "bergerak" |
+| Tubuh lengkap, landmark, kesesuaian sudut | butuh AI pose | ditandai "Phase 3", tidak diisi |
+
+Kalibrasi memakai klip nyata hasil kiriman aplikasi chat (1024×576, 30 FPS dengan 1 dari 6 frame duplikat,
+kamera mengikuti pelari) beserta versi yang sengaja diburamkan/digelapkan. Ambang akan ditinjau ulang dengan
+file asli DJI.

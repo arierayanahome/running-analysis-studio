@@ -15,8 +15,8 @@ tanpa server, tanpa akun. Video diproses lokal dan **tidak pernah disimpan**.
 | Phase | Isi | Status |
 |---|---|---|
 | 1 — Foundation | React + TS + Vite, Tailwind, PWA, Dexie schema v1, Dashboard, navigasi, tema | ✅ Selesai |
-| 2 — Video Engine | Upload, playback, slow motion, timeline, frame-by-frame, segmen, Quality Check | ⏳ Berikutnya |
-| 3 — AI Pose Detection | MediaPipe Pose Landmarker Lite di Web Worker, GPU/CPU, skeleton | — |
+| 2 — Video Engine | Upload, playback, slow motion, timeline, frame-by-frame, segmen, Quality Check | ✅ Selesai |
+| 3 — AI Pose Detection | MediaPipe Pose Landmarker Lite di Web Worker, GPU/CPU, skeleton | ⏳ Berikutnya |
 | 4 — Biomechanics Engine | Sudut sendi, postur, gait, simetri, confidence | — |
 | 5 — Report & Progress | Laporan, drill, jurnal, riwayat, perbandingan, export/import | — |
 | 6 — Optimization & QA | Uji performa & memori di Android nyata | — |
@@ -32,10 +32,11 @@ npm run check        # typecheck + lint + unit test + build
 npm run build && npm run preview -- --port 4173   # uji PWA (service worker hanya aktif di build)
 ```
 
-Smoke test PWA (emulasi Pixel 7, termasuk uji offline), dengan `preview` berjalan:
+Uji di browser (emulasi Pixel 7), dengan `preview` berjalan:
 
 ```bash
-NODE_PATH=$(npm root -g) node scripts/smoke-test.mjs
+NODE_PATH=$(npm root -g) node scripts/smoke-test.mjs    # PWA: halaman, manifest, SW, offline
+NODE_PATH=$(npm root -g) node scripts/studio-test.mjs   # Video Studio (Phase 2)
 ```
 
 ## Deploy (Netlify)

@@ -1,0 +1,209 @@
+import { ChevronLeft, ChevronRight, Pause, Play, Repeat, Scissors } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { cn } from '../../lib/cn'
+import { formatClock, timeToFrame } from '../../modules/video/frameClock'
+import { studio, type Segment } from './studioStore'
+import { PLAYBACK_RATES, usePlayer } from './usePlayer'
+
+interface PlayerPanelProps {
+  url: string
+  fps: number | null
+  frameCount: number | null
+  segment: Segment | null
+  duration: number | null
+}
+
+const MIN_SEGMENT = 0.2
+
+export function PlayerPanel({ url, fps, frameCount, segment, duration }: PlayerPanelProps) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const overlayRef = useRef<HTMLCanvasElement>(null)
+  const p = usePlayer(videoRef, fps, segment)
+  const { toggle, step } = p
+  const dur = duration ?? 0
+
+  // Kanvas overlay mengikuti ukuran tampilan video (skeleton digambar di Phase 3).
+  useEffect(() => {
+    const v = videoRef.current
+    const c = overlayRef.current
+    if (!v || !c) return
+    const ro = new ResizeObserver(() => {
+      const r = v.getBoundingClientRect()
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      c.width = Math.round(r.width * dpr)
+      c.height = Math.round(r.height * dpr)
+    })
+    ro.observe(v)
+    return () => ro.disconnect()
+  }, [])
+
+  // Pintasan keyboard (desktop): spasi = play/pause, panah = frame.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+      if (e.key === ' ') {
+        e.preventDefault()
+        toggle()
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        step(e.key === 'ArrowLeft' ? -1 : 1)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [toggle, step])
+
+  const frame = fps ? timeToFrame(p.time, fps) : null
+  const setStart = () => segment && studio.setSegment({ start: Math.min(p.time, segment.end - MIN_SEGMENT), end: segment.end })
+  const setEnd = () => segment && studio.setSegment({ start: segment.start, end: Math.max(p.time, segment.start + MIN_SEGMENT) })
+  const pct = (t: number) => (dur > 0 ? (t / dur) * 100 : 0)
+
+  return (
+    <div className="space-y-3">
+      <div data-no-swipe className="relative -mx-4 overflow-hidden bg-black sm:mx-0 sm:rounded-2xl">
+        <video
+          ref={videoRef}
+          src={url}
+          playsInline
+          muted
+          preload="auto"
+          onClick={p.toggle}
+          onLoadedMetadata={(e) => {
+            const v = e.currentTarget
+            studio.setElementMeta({ width: v.videoWidth, height: v.videoHeight, duration: v.duration })
+          }}
+          onError={(e) => studio.setPlaybackError(e.currentTarget.error?.code)}
+          className="mx-auto block max-h-[60dvh] w-full object-contain"
+        />
+        <canvas ref={overlayRef} aria-hidden className="pointer-events-none absolute inset-0 m-auto h-full w-full" />
+        {!p.playing && (
+          <button
+            type="button"
+            onClick={p.toggle}
+            aria-label="Putar"
+            className="absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white backdrop-blur"
+          >
+            <Play size={26} className="translate-x-0.5" fill="currentColor" />
+          </button>
+        )}
+      </div>
+
+      <div className="flex items-baseline justify-between text-xs tabular-nums text-ink-2">
+        <span className="text-sm font-medium text-ink">{formatClock(p.time)}</span>
+        <span>
+          {frame !== null ? `Frame ${frame + 1}${frameCount ? ` / ${frameCount}` : ''}` : 'Frame: FPS tidak diketahui'}
+        </span>
+        <span>{formatClock(dur)}</span>
+      </div>
+
+      <div data-no-swipe>
+        <input
+          type="range"
+          aria-label="Timeline video"
+          min={0}
+          max={dur || 0}
+          step={fps ? 1 / fps : 0.01}
+          value={Math.min(p.time, dur)}
+          onChange={(e) => p.seek(Number(e.currentTarget.value))}
+          className="block h-10 w-full cursor-pointer accent-volt"
+        />
+        {segment && (
+          <div aria-label="Rentang segmen" className="relative mx-2 h-1.5 rounded-full bg-surface-2">
+            <div
+              className="absolute inset-y-0 rounded-full bg-volt/70"
+              style={{ left: `${pct(segment.start)}%`, width: `${pct(segment.end - segment.start)}%` }}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={() => p.step(-1)} disabled={!fps} aria-label="Frame sebelumnya" className={ctl}>
+          <ChevronLeft size={22} />
+        </button>
+        <button
+          type="button"
+          onClick={p.toggle}
+          aria-label={p.playing ? 'Jeda' : 'Putar'}
+          className="grid size-14 place-items-center rounded-full bg-volt text-volt-ink"
+        >
+          {p.playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} className="translate-x-0.5" fill="currentColor" />}
+        </button>
+        <button type="button" onClick={() => p.step(1)} disabled={!fps} aria-label="Frame berikutnya" className={ctl}>
+          <ChevronRight size={22} />
+        </button>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <div role="group" aria-label="Kecepatan putar" className="flex rounded-xl border border-line bg-surface p-1">
+          {PLAYBACK_RATES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={p.rate === r}
+              onClick={() => p.setRate(r)}
+              className={cn(
+                'h-9 min-w-12 rounded-lg px-2 text-sm font-medium tabular-nums',
+                p.rate === r ? 'bg-surface-2 text-ink ring-1 ring-line-strong' : 'text-ink-3',
+              )}
+            >
+              {r}×
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          aria-pressed={p.loopSegment}
+          onClick={() => p.setLoopSegment(!p.loopSegment)}
+          className={cn(
+            'inline-flex h-11 items-center gap-1.5 rounded-xl border px-3 text-sm',
+            p.loopSegment ? 'border-volt/40 bg-volt/10 text-volt' : 'border-line text-ink-3',
+          )}
+        >
+          <Repeat size={16} /> Ulang
+        </button>
+      </div>
+      {p.rate < 1 && (
+        <p className="text-xs text-ink-3">Slow motion hanya memperlambat tampilan — jumlah frame data tetap sama.</p>
+      )}
+
+      {segment && (
+        <div className="rounded-2xl border border-line bg-surface p-3">
+          <div className="mb-2 flex items-center gap-2 text-[13px] font-medium uppercase tracking-wide text-ink-2">
+            <Scissors size={14} aria-hidden /> Segmen analisis
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <SegmentButton label="Mulai" value={segment.start} onSet={setStart} />
+            <SegmentButton label="Selesai" value={segment.end} onSet={setEnd} />
+          </div>
+          <div className="mt-2 flex items-center justify-between text-xs text-ink-2">
+            <span className="tabular-nums">Durasi {(segment.end - segment.start).toFixed(2)} s</span>
+            <button
+              type="button"
+              onClick={() => studio.setSegment({ start: 0, end: dur })}
+              className="rounded-lg px-2 py-1.5 font-medium text-volt"
+            >
+              Seluruh video
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const ctl =
+  'grid size-12 place-items-center rounded-full border border-line bg-surface text-ink disabled:opacity-30'
+
+function SegmentButton({ label, value, onSet }: { label: string; value: number; onSet: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onSet}
+      className="flex flex-col items-start rounded-xl border border-line-strong bg-surface-2 px-3 py-2 text-left"
+    >
+      <span className="text-[11px] text-ink-3">{label} · set ke posisi kini</span>
+      <span className="text-sm font-medium tabular-nums text-ink">{formatClock(value)}</span>
+    </button>
+  )
+}
