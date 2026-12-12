@@ -3,6 +3,8 @@
 Laboratorium analisis biomekanika lari pribadi berbasis video. Android PWA, offline-first,
 tanpa server, tanpa akun. Video diproses lokal dan **tidak pernah disimpan**.
 
+**Aplikasi:** https://running-analysis-studio.netlify.app — buka di Chrome Android → ⋮ → *Install app*.
+
 <p>
   <img src="docs/screenshots/dashboard.png" width="260" alt="Dashboard" />
   <img src="docs/screenshots/settings.png" width="260" alt="Setelan & Offline Readiness" />
@@ -39,8 +41,9 @@ NODE_PATH=$(npm root -g) node scripts/smoke-test.mjs
 ## Deploy (Netlify)
 
 Hosting statis HTTPS diperlukan agar PWA dapat di-install. `netlify.toml` sudah disiapkan.
-Netlify → **Add new site → Import an existing project → GitHub** → pilih repo ini.
-Build command dan publish directory terbaca otomatis dari `netlify.toml`.
+Terhubung ke repo ini: setiap push ke branch produksi di-deploy otomatis.
+Pengaturan: *Configure manually*, build `npm ci && npm run build`, publish `dist`, Node 22,
+Visitor access **Public** (diperlukan agar install & cache offline berjalan).
 
 ## Dokumentasi
 
