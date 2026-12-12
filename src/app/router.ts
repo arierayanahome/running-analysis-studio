@@ -25,8 +25,8 @@ export function parseHash(hash: string): Route {
 }
 
 export function hrefFor(name: RouteName, ...params: string[]): string {
-  if (name === 'dashboard' && params.length === 0) return '#/'
-  return `#/${[name, ...params].map(encodeURIComponent).join('/')}`
+  // Format '#nama' (tanpa '/'): kompatibel dengan viewer pratinjau. parseHash tetap menerima '#/nama'.
+  return `#${[name, ...params].map(encodeURIComponent).join('/')}`
 }
 
 export function navigate(name: RouteName, ...params: string[]): void {

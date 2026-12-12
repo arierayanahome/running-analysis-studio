@@ -51,7 +51,7 @@ for (const [name, hash, heading] of routes) {
 await page.goto(`${BASE}/#/`)
 await page.getByRole('navigation', { name: 'Navigasi utama' }).getByRole('link', { name: 'Riwayat' }).click()
 await page.getByRole('heading', { level: 1, name: 'Riwayat' }).waitFor()
-check('navigasi bawah berfungsi', page.url().endsWith('#/history'))
+check('navigasi bawah berfungsi', page.url().endsWith('#history'))
 
 // 3. Manifest
 const manifest = await page.evaluate(async () => {

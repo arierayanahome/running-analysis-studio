@@ -19,7 +19,9 @@ describe('router', () => {
   })
 
   it('hrefFor bolak-balik dengan parseHash', () => {
-    expect(hrefFor('dashboard')).toBe('#/')
+    expect(hrefFor('dashboard')).toBe('#dashboard')
+    expect(hrefFor('analysis')).toBe('#analysis')
+    expect(parseHash('#analysis').name).toBe('analysis')
     expect(parseHash(hrefFor('history', 'a b'))).toEqual({ name: 'history', params: ['a b'] })
   })
 })
