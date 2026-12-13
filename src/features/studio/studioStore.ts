@@ -37,6 +37,10 @@ export interface StudioState {
   phase: 'empty' | 'loading' | 'ready' | 'error'
   video: LoadedVideo | null
   error: string | null
+  /** Detail teknis error pemutar (kode + pesan asli browser) untuk diagnosis. */
+  errorDetail: string | null
+  /** Naik setiap kali elemen <video> dimuat ulang (dipakai sebagai key React). */
+  attempt: number
   element: ElementMeta | null
   decode: DecodeSupport | null
   segment: Segment | null
@@ -57,6 +61,8 @@ const initial = (): StudioState => ({
   phase: 'empty',
   video: null,
   error: null,
+  errorDetail: null,
+  attempt: 0,
   element: null,
   decode: null,
   segment: null,
@@ -108,12 +114,34 @@ export const studio = {
   setElementMeta(meta: ElementMeta) {
     const segment = state.segment ?? { start: 0, end: meta.duration }
     set({ element: meta, segment, phase: 'ready' })
-    if (state.quality.status === 'idle') void studio.runQuality()
   },
 
-  setPlaybackError(code: number | undefined) {
+  /**
+   * Dipanggil saat frame pertama sudah terdekode (loadeddata). Quality Check
+   * memakai elemen <video> kedua; baru dimulai setelah pemutar utama memegang
+   * decoder-nya, agar tidak berebut decoder hardware di HP Android.
+   * Setelah pemuatan ulang, pemeriksaan tidak otomatis (pengguna menekan tombol).
+   */
+  setElementReady() {
+    if (state.attempt === 0 && state.quality.status === 'idle') void studio.runQuality()
+  },
+
+  setPlaybackError(code: number | undefined, message?: string) {
     studio.cancelQuality()
-    set({ phase: 'error', error: describeMediaError(code, state.video?.info ?? null) })
+    const errorDetail = `MediaError ${code ?? '?'}${message ? ` · ${message}` : ''}`
+    // Satu kali percobaan ulang otomatis: kegagalan decoder di Android sering sementara.
+    if (state.attempt === 0 && code !== 1) {
+      set({ attempt: 1, phase: 'loading', errorDetail })
+      return
+    }
+    set({ phase: 'error', error: describeMediaError(code, state.video?.info ?? null), errorDetail })
+  },
+
+  /** Muat ulang elemen <video> untuk file yang sama (tombol "Coba putar lagi"). */
+  retryPlayback() {
+    if (!state.video) return
+    studio.cancelQuality()
+    set({ phase: 'loading', error: null, attempt: state.attempt + 1 })
   },
 
   setSegment(segment: Segment) {

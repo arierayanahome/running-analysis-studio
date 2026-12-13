@@ -69,6 +69,10 @@ export function describeMediaError(code: number | undefined, info: Mp4Info | nul
       return `Browser/HP ini tidak dapat memutar video HEVC (H.265)${v.bitDepth && v.bitDepth > 8 ? ` ${v.bitDepth}-bit` : ''}. ` +
         'Ubah pengaturan kamera DJI ke H.264 (dan profil warna standar 8-bit), lalu rekam ulang.'
     }
+    if (code === 3 && v?.codecFamily === 'h264') {
+      return 'HP gagal mendekode video ini. Formatnya (H.264) didukung, jadi kemungkinan decoder HP sedang sibuk ' +
+        'atau kehabisan memori. Tutup aplikasi lain lalu tekan "Coba putar lagi".'
+    }
     return 'Format atau codec video ini tidak didukung browser. Gunakan MP4 H.264.'
   }
   if (code === 2) return 'Video gagal dibaca dari penyimpanan. Coba pilih ulang file dari galeri.'

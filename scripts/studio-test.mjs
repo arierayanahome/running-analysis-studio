@@ -122,6 +122,23 @@ if (!playable) {
 } else check('HEVC didukung browser ini (jalur error tidak diuji)', true)
 await page.getByRole('button', { name: 'Tutup sesi ini' }).click()
 
+// 3b. Error decoder sementara (mis. Android): 1× muat ulang otomatis, lalu tombol "Coba putar lagi"
+await open(fx('h264-25fps.mp4'))
+await waitQuality()
+const fakeError = () => page.evaluate(() => document.querySelector('video')?.dispatchEvent(new Event('error')))
+await fakeError()
+await page.waitForTimeout(400)
+const autoRetried = (await page.getByText('Video tidak dapat diputar').count()) === 0 && (await page.locator('video').count()) === 1
+await page.waitForFunction(() => (document.querySelector('video')?.readyState ?? 0) >= 1)
+await fakeError()
+await page.getByText('Video tidak dapat diputar').waitFor({ timeout: 5000 })
+const detail = await page.getByText(/^MediaError/).count()
+await page.getByRole('button', { name: 'Coba putar lagi' }).click()
+await page.waitForFunction(() => (document.querySelector('video')?.readyState ?? 0) >= 2)
+await waitQuality()
+check('error pemutar → muat ulang otomatis, detail teknis, "Coba putar lagi" berfungsi', autoRetried && detail === 1)
+await page.getByRole('button', { name: 'Tutup sesi ini' }).click()
+
 // 4. Bukan video
 await open(fx('not-a-video.mp4'))
 await page.getByText('Video tidak dapat diputar').waitFor({ timeout: 15000 })

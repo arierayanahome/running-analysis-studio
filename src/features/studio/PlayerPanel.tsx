@@ -72,7 +72,8 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration }: PlayerP
             const v = e.currentTarget
             studio.setElementMeta({ width: v.videoWidth, height: v.videoHeight, duration: v.duration })
           }}
-          onError={(e) => studio.setPlaybackError(e.currentTarget.error?.code)}
+          onLoadedData={() => studio.setElementReady()}
+          onError={(e) => studio.setPlaybackError(e.currentTarget.error?.code, e.currentTarget.error?.message)}
           className="mx-auto block max-h-[60dvh] w-full object-contain"
         />
         <canvas ref={overlayRef} aria-hidden className="pointer-events-none absolute inset-0 m-auto h-full w-full" />
