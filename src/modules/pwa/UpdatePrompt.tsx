@@ -11,7 +11,18 @@ export function UpdatePrompt() {
     needRefresh: [needRefresh, setNeedRefresh],
     offlineReady: [offlineReady, setOfflineReady],
     updateServiceWorker,
-  } = useRegisterSW()
+  } = useRegisterSW({
+    // Aplikasi ter-install jarang dibuka ulang dari nol: cek versi baru saat
+    // aplikasi kembali ke layar depan dan setiap 30 menit (hanya bila online).
+    onRegisteredSW(_url, registration) {
+      if (!registration) return
+      const check = () => {
+        if (navigator.onLine && document.visibilityState === 'visible') void registration.update().catch(() => {})
+      }
+      document.addEventListener('visibilitychange', check)
+      window.setInterval(check, 30 * 60 * 1000)
+    },
+  })
 
   // Info "siap offline" cukup sekilas; prompt pembaruan tetap tampil sampai ditanggapi.
   useEffect(() => {

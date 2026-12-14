@@ -118,7 +118,7 @@ export default function SettingsPage() {
 
       <Card title="Tentang" icon={<Info size={14} aria-hidden />}>
         <dl className="space-y-2 text-sm">
-          <Row label="Versi">{__APP_VERSION__}</Row>
+          <Row label="Versi">{`${__APP_VERSION__} · build ${__BUILD_ID__}`}</Row>
           <Row label="Edisi">Road To 40</Row>
           <Row label="Mode">{isInstalledApp() ? 'Aplikasi ter-install' : 'Tab browser'}</Row>
           <Row label="Server / akun">Tidak ada — 100% lokal</Row>
