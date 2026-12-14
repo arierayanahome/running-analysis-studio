@@ -16,6 +16,8 @@ interface PlayerPanelProps {
   inMemory: boolean
   /** Landmark per frame untuk skeleton overlay (null = tidak digambar). */
   overlay: SkeletonOverlay | null
+  /** Analisis AI berjalan: pemutar dijeda agar decoder HP tidak berebut. */
+  busy?: boolean
 }
 
 export interface SkeletonOverlay {
@@ -28,13 +30,17 @@ export interface SkeletonOverlay {
 
 const MIN_SEGMENT = 0.2
 
-export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory, overlay }: PlayerPanelProps) {
+export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory, overlay, busy = false }: PlayerPanelProps) {
   const memoryNote = inMemory ? ' · memori' : ''
   const videoRef = useRef<HTMLVideoElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
   const p = usePlayer(videoRef, fps, segment)
   const { toggle, step } = p
   const dur = duration ?? 0
+
+  useEffect(() => {
+    if (busy) videoRef.current?.pause()
+  }, [busy])
 
   // Skeleton overlay: digambar ulang setiap frame yang ditampilkan berubah.
   const drawRef = useRef<() => void>(() => {})

@@ -61,7 +61,22 @@ export async function loadVideoFile(file: File): Promise<LoadedVideo> {
     metadataNote = 'Metadata detail hanya dibaca untuk MP4/MOV. FPS & codec ditandai tidak diketahui.'
   }
 
-  let url: string | null = URL.createObjectURL(file)
+  // Android: file dari pemilih galeri kadang gagal dibaca ULANG oleh pemutar ("Format error").
+  // Untuk file ≤ batas memori, salin sekali di awal; pemutar, Quality Check dan analisis AI
+  // lalu membaca salinan ini (tetap sementara: hanya di memori, dicabut saat sesi ditutup).
+  let source: Blob = file
+  let startsInMemory = false
+  if (file.size <= MEMORY_COPY_LIMIT_BYTES) {
+    try {
+      source = new Blob([await file.arrayBuffer()], { type: file.type || 'video/mp4' })
+      startsInMemory = true
+    } catch {
+      throw new VideoLoadError(
+        'Video tidak dapat dibaca dari galeri. Bila video tersimpan di cloud (mis. Google Photos), unduh dulu ke HP lalu pilih ulang.',
+      )
+    }
+  }
+  let url: string | null = URL.createObjectURL(source)
   const meta = { name: file.name, sizeBytes: file.size, mimeType: file.type || 'tidak diketahui', lastModified: file.lastModified }
   const canCopyToMemory = file.size <= MEMORY_COPY_LIMIT_BYTES
   const dispose = () => {
@@ -85,7 +100,7 @@ export async function loadVideoFile(file: File): Promise<LoadedVideo> {
     },
     dispose,
   })
-  return make(false)
+  return make(startsInMemory)
 }
 
 /** Terjemahkan MediaError menjadi pesan yang jelas, memakai info codec bila ada. */
@@ -95,6 +110,10 @@ export function describeMediaError(code: number | undefined, info: Mp4Info | nul
     if (v?.codecFamily === 'hevc') {
       return `Browser/HP ini tidak dapat memutar video HEVC (H.265)${v.bitDepth && v.bitDepth > 8 ? ` ${v.bitDepth}-bit` : ''}. ` +
         'Ubah pengaturan kamera DJI ke H.264 (dan profil warna standar 8-bit), lalu rekam ulang.'
+    }
+    if (code === 4 && v?.codecFamily === 'h264') {
+      return 'Chrome di HP gagal membaca video ini, walaupun formatnya (H.264) didukung. Tekan "Coba putar lagi". ' +
+        'Bila tetap gagal, kirim tulisan kecil di bawah ini (detail teknis) untuk diagnosis.'
     }
     if (code === 3 && v?.codecFamily === 'h264') {
       return 'HP gagal mendekode video ini. Formatnya (H.264) didukung, jadi kemungkinan decoder HP sedang sibuk ' +

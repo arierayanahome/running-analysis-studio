@@ -82,7 +82,7 @@ export function VideoStudio() {
 
       {s.phase === 'loading' && !s.video && (
         <p className="flex items-center gap-2 py-8 text-sm text-ink-2">
-          <Loader2 size={16} className="animate-spin" aria-hidden /> Membaca metadata video…
+          <Loader2 size={16} className="animate-spin" aria-hidden /> Menyiapkan video…
         </p>
       )}
 
@@ -102,6 +102,7 @@ export function VideoStudio() {
           duration={s.element?.duration ?? null}
           inMemory={s.video.inMemory}
           overlay={overlay}
+          busy={s.pose.status === 'running'}
         />
       )}
 
