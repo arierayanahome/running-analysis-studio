@@ -49,6 +49,22 @@ Hasil uji lokal (Chromium headless, bukan HP): klip HP 1080p 30 FPS (efektif 25)
 251 dianalisis + 49 duplikat dilewati, pose 100%, GPU, ±125 ms/frame, ±5,5 frame/detik,
 antrean maks. 2, long task maks. ±60 ms. **Angka HP nyata belum diukur.**
 
+### Cakupan unit test Phase 4
+
+- Geometri: sudut diketahui, tanda arah lari, titik hilang/degenerate → null.
+- Pelari sintetis (`synthetic.ts`): cadence pada 25/50/120 fps, arah kiri, GCT/flight time (ditahan < 50 fps,
+  Medium 50 fps, High 120 fps), postur/siku/ayunan lengan, invarian skala & aspek, rotasi kamera, derau, kaki tertukar.
+- Confidence: kaki hilang, visibility rendah, frame andal < 50%, < 2 siklus, kamera bergerak, duplikat, sudut kamera tak cocok/tidak diketahui, view frontal.
+- Kecepatan putar adaptif pengambilan frame; Quality Check "Sudut kamera" dari landmark.
+
+`scripts/bio-test.mjs` (e2e, klip lokal): kartu & grup metrik, badge confidence, "Tidak diketahui" + alasan,
+GCT ditahan pada 25 fps, tanpa skor/diagnosis, analysisResults + status `completed`, penanda event melompat,
+label fase, "Lihat frame", toggle label sudut, ganti sudut → frontal & tersimpan ulang.
+
+Hasil lokal (Chromium headless) klip HP 30 FPS (efektif 25): analisis pose ±46–49 s (Phase 3: ±55 s; di lokal
+AI yang membatasi, ±140 ms/frame), 22–26 langkah, cadence ±179 spm (Medium), GCT ditahan. Klip ini diambil
+diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — bukan acuan akurasi.
+
 ## Manual di perangkat Android (wajib, tidak bisa disimulasikan)
 
 1. Buka URL Netlify di Chrome Android → menu ⋮ → **Install app / Tambahkan ke layar utama**.
@@ -77,6 +93,15 @@ antrean maks. 2, long task maks. ±60 ms. **Angka HP nyata belum diukur.**
 5. **Batalkan analisis** di tengah jalan → kembali normal.
 6. Mode pesawat → tutup & buka aplikasi → analisis AI tetap berjalan.
 7. Klip dengan kaki terpotong / cahaya gelap → Quality Check "Tubuh terlihat lengkap"/"Landmark terbaca" turun.
+
+### Phase 4 — Biomekanika
+1. Analisis klip side view (tripod, setinggi pinggul, tegak lurus arah lari) 25 fps dan 100/120 fps.
+   Catat waktu total & "Pengambilan" di Detail teknis (putar ×…, jeda, isi celah) — bandingkan dengan Phase 3 (88,7 s).
+2. Kartu "Hasil biomekanika": cadence masuk akal (hitung manual langkah dalam 10 s), GCT hanya muncul di 100/120 fps.
+3. Ketuk penanda IC/TO di bawah timeline → frame menunjukkan kaki menapak / lepas landas.
+4. Label sudut di skeleton terbaca; tombol "Sudut" menyembunyikan.
+5. Ganti sudut kamera ke Depan → metrik berubah ke metrik frontal. Klip depan/belakang: simetri & condong samping.
+6. Klip diagonal → peringatan "tidak cocok dengan sudut kamera", sudut sendi Low.
 
 ## Skenario Phase 2–6 (spesifikasi §16)
 
