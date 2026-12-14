@@ -180,6 +180,9 @@ describe('evaluateQuality', () => {
 
   it('sudut kamera belum dipilih -> warning', () => {
     expect(item(evaluateQuality({ ...base, cameraAngleChosen: false }), 'angle')?.status).toBe('warn')
+    expect(item(evaluateQuality({ ...base, viewConsistent: true }), 'angle')?.status).toBe('ok')
+    expect(item(evaluateQuality({ ...base, viewConsistent: false }), 'angle')?.status).toBe('warn')
+    expect(item(evaluateQuality(base), 'angle')?.status).toBe('pending')
   })
 
   it('tanpa sampel frame: metrik gambar tidak ditampilkan (bukan dikarang)', () => {

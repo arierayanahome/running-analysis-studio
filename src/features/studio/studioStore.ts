@@ -8,13 +8,14 @@ import { useSyncExternalStore } from 'react'
 import type { CameraAngle } from '../../modules/storage/types'
 import { checkDecodeSupport, type DecodeSupport } from '../../modules/video/capabilities'
 import { describeMediaError, loadVideoFile, VideoLoadError, type LoadedVideo } from '../../modules/video/loader'
-import type { FrameSamples } from '../../modules/video/quality/evaluate'
+import { isCameraMoving, type FrameSamples } from '../../modules/video/quality/evaluate'
+import { analyzeBiomechanics, type BiomechanicsResult } from '../../modules/biomechanics'
 import { sampleFrames } from '../../modules/video/quality/sampler'
 import { analyzeSegment, MAX_SEGMENT_SEC, type AnalysisStats, type PoseFrame } from '../../modules/pose/analyzer'
 import { PoseClient } from '../../modules/pose/poseClient'
 import { smoothSequence } from '../../modules/pose/smoothing'
 import { summarizePose, type PoseSummary } from '../../modules/pose/summary'
-import { createSession, deleteSession, getDb, getSetting, savePoseFrames, setSetting } from '../../modules/storage'
+import { createSession, deleteSession, getDb, getSetting, saveAnalysisResults, savePoseFrames, setSetting } from '../../modules/storage'
 
 export interface Segment {
   start: number
@@ -51,11 +52,17 @@ export interface PoseRun {
   error: string | null
   /** 1 = setiap frame, 2 = hemat (FPS tinggi) */
   stride: number
+  /** Hasil biomekanika (dihitung ulang bila sudut kamera / info kamera berubah). */
+  bio: BiomechanicsResult | null
+  /** Kamera bergerak (dari Quality Check segmen yang sama); null = belum diukur. */
+  cameraMoving: boolean | null
 }
 
 export interface PoseView {
   show: boolean
   smooth: boolean
+  /** label sudut sendi di skeleton */
+  angles: boolean
 }
 
 export interface StudioState {
@@ -77,6 +84,8 @@ export interface StudioState {
   quality: QualityRun
   pose: PoseRun
   poseView: PoseView
+  /** Permintaan lompat ke waktu tertentu (mis. dari kartu hasil); n naik tiap permintaan. */
+  seekRequest: { t: number; n: number } | null
 }
 
 const idleQuality: QualityRun = { status: 'idle', progress: 0, samples: null, sampledSegment: null, error: null }
@@ -90,9 +99,11 @@ const idlePose: PoseRun = {
   sessionId: null,
   error: null,
   stride: 1,
+  bio: null,
+  cameraMoving: null,
 }
 const POSE_VIEW_KEY = 'pose.view'
-let poseView: PoseView = { show: true, smooth: true }
+let poseView: PoseView = { show: true, smooth: true, angles: true }
 void getSetting<PoseView>(getDb(), POSE_VIEW_KEY, poseView)
   .then((v) => {
     poseView = { ...poseView, ...v }
@@ -121,6 +132,7 @@ const initial = (): StudioState => ({
   quality: idleQuality,
   pose: idlePose,
   poseView,
+  seekRequest: null,
 })
 
 let state: StudioState = initial()
@@ -130,6 +142,68 @@ let poseAbort: AbortController | null = null
 let poseClient: PoseClient | null = null
 let poseBeforeRun: PoseRun | null = null
 let loadToken = 0
+
+/** Quality Check berlaku untuk segmen pose bila keduanya beririsan. */
+function cameraMovingFor(seg: Segment | null): boolean | null {
+  const q = state.quality
+  if (q.status !== 'done' || !q.sampledSegment || !seg) return null
+  const overlap = Math.min(seg.end, q.sampledSegment.end) - Math.max(seg.start, q.sampledSegment.start)
+  return overlap > 0 ? isCameraMoving(q.samples) : null
+}
+
+let bioToken = 0
+
+/**
+ * Hitung biomekanika dari landmark (fungsi murni, cepat) lalu simpan ke analysisResults.
+ * Dipanggil setelah pose selesai, dan ulang bila sudut kamera atau info kamera berubah.
+ */
+async function computeBio() {
+  const p = state.pose
+  if (p.status !== 'done' || !p.frames || !state.element || !state.cameraAngle) return
+  const cameraMoving = cameraMovingFor(p.segment)
+  let bio: BiomechanicsResult
+  try {
+    bio = analyzeBiomechanics({
+      frames: p.frames,
+      cameraAngle: state.cameraAngle,
+      frameWidth: state.element.width,
+      frameHeight: state.element.height,
+      cameraMoving: cameraMoving === true,
+    })
+  } catch (e) {
+    console.error('Biomekanika gagal', e)
+    return
+  }
+  set({ pose: { ...state.pose, bio, cameraMoving } })
+  const sessionId = p.sessionId
+  if (!sessionId) return
+  const token = ++bioToken
+  try {
+    const db = getDb()
+    await db.sessions.update(sessionId, { cameraAngle: state.cameraAngle })
+    if (token !== bioToken) return
+    await saveAnalysisResults(
+      db,
+      sessionId,
+      bio.metrics.map((m) => ({
+        category: m.category,
+        metricName: m.label,
+        value: m.value,
+        unit: m.unit,
+        confidence: m.confidence,
+        timestamp: m.timestamp,
+        notes: m.explanation,
+        key: m.key,
+        variation: m.variation,
+        side: m.side,
+        samples: m.samples,
+        reason: m.reason,
+      })),
+    )
+  } catch {
+    // Hasil tetap tampil; penyimpanan dicoba lagi saat perhitungan berikutnya.
+  }
+}
 
 function set(patch: Partial<StudioState>) {
   state = { ...state, ...patch }
@@ -218,11 +292,17 @@ export const studio = {
     void studio.reloadPlayer()
   },
 
+  /** Lompat ke waktu video (dipakai kartu hasil & penanda event). */
+  requestSeek(t: number) {
+    set({ seekRequest: { t, n: (state.seekRequest?.n ?? 0) + 1 } })
+  },
+
   setSegment(segment: Segment) {
     set({ segment })
   },
   setCameraAngle(cameraAngle: CameraAngle) {
     set({ cameraAngle })
+    void computeBio()
   },
   setSessionDate(sessionDate: string) {
     set({ sessionDate })
@@ -245,7 +325,10 @@ export const studio = {
           if (qualityAbort === ctrl) set({ quality: { ...state.quality, progress } })
         },
       })
-      if (qualityAbort === ctrl) set({ quality: { status: 'done', progress: 1, samples, sampledSegment: segment, error: null } })
+      if (qualityAbort === ctrl) {
+        set({ quality: { status: 'done', progress: 1, samples, sampledSegment: segment, error: null } })
+        if (state.pose.status === 'done' && state.pose.cameraMoving !== cameraMovingFor(state.pose.segment)) void computeBio()
+      }
     } catch (e) {
       if (ctrl.signal.aborted) return
       set({ quality: { ...idleQuality, status: 'error', error: e instanceof Error ? e.message : 'Pemeriksaan gagal.' } })
@@ -352,6 +435,7 @@ export const studio = {
           sessionId,
         },
       })
+      await computeBio().catch(() => {})
     } catch (e) {
       if (sessionId) await deleteSession(db, sessionId).catch(() => {})
       if (ctrl.signal.aborted) return

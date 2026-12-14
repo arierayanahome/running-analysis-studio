@@ -46,13 +46,15 @@ export function toPFrame(f: BioFrame, w: number, h: number): PFrame | null {
 /** Frame unik (bukan duplikat) yang diproses; dipakai untuk FPS efektif & cakupan. */
 export const uniqueFrames = (frames: readonly BioFrame[]) => frames.filter((f) => f.kind !== 'duplicate')
 
-/** FPS efektif = 1 / median selang antar-frame unik. */
+/**
+ * FPS efektif = (jumlah frame unik − 1) ÷ rentang waktunya. Frame duplikat (konversi FPS)
+ * tidak menambah informasi waktu, jadi klip 25 fps yang dikemas 30 fps terbaca ±25.
+ */
 export function effectiveFps(frames: readonly BioFrame[]): number | null {
   const u = uniqueFrames(frames)
-  const dts: number[] = []
-  for (let i = 1; i < u.length; i++) dts.push(u[i]!.timestamp - u[i - 1]!.timestamp)
-  const m = median(dts.filter((d) => d > 0))
-  return m ? 1 / m : null
+  if (u.length < 2) return null
+  const span = u[u.length - 1]!.timestamp - u[0]!.timestamp
+  return span > 0 ? (u.length - 1) / span : null
 }
 
 /** Panjang tungkai (pinggul→lutut→pergelangan kaki), median kedua sisi, piksel. */

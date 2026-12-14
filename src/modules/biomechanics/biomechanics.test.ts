@@ -225,9 +225,22 @@ describe('validitas & confidence', () => {
       i % 6 === 5 ? { ...f, kind: 'duplicate' as const } : f,
     )
     const r = analyzeBiomechanics(input(frames))
-    expect(Math.round(r.effectiveFps!)).toBe(30) // median selang tetap 1/30
+    expect(Math.round(r.effectiveFps!)).toBe(25)
     expect(r.uniqueFrames).toBe(frames.length - frames.filter((f) => f.kind === 'duplicate').length)
     expect(Math.abs(m(r, 'cadence').value! - 180)).toBeLessThan(4)
+  })
+
+  it('cek sudut kamera: bahu lebar pada "samping" → sudut sagital maks. Low; cadence tetap', () => {
+    const ok = run({ fps: 60, duration: 4 })
+    expect(ok.viewConsistent).toBe(true)
+    const diag = run({ fps: 60, duration: 4, halfWidth: 90 })
+    expect(diag.viewConsistent).toBe(false)
+    expect(m(diag, 'knee-flexion-stance-left').confidence).toBe('low')
+    expect(m(diag, 'knee-flexion-stance-left').reason).toMatch(/diagonal/)
+    expect(m(diag, 'cadence').confidence).toBe('high')
+    const wrongFront = run({ fps: 60, duration: 4 }, { cameraAngle: 'front' })
+    expect(wrongFront.viewConsistent).toBe(false)
+    expect(wrongFront.notes.join(' ')).toMatch(/periksa pilihan sudut kamera/)
   })
 
   it('sudut kamera tidak diketahui → tidak ada metrik', () => {

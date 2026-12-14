@@ -58,6 +58,8 @@ export interface QualityInput {
   /** Durasi segmen yang dipilih (detik). */
   segmentDuration: number
   cameraAngleChosen: boolean
+  /** hasil cek landmark (biomekanika): true cocok, false tidak cocok, null belum diperiksa */
+  viewConsistent?: boolean | null
   samples: FrameSamples | null
   /** Ringkasan deteksi pose untuk segmen yang SAMA (null = belum dianalisis). */
   pose?: PoseQualityInput | null
@@ -86,6 +88,12 @@ export const THRESHOLDS = {
 } as const
 
 const fmt = (v: number, d = 0) => v.toLocaleString('id-ID', { maximumFractionDigits: d })
+
+/** Kamera dianggap bergerak bila median pergeseran latar melebihi ambang. null = belum diukur. */
+export function isCameraMoving(s: FrameSamples | null | undefined): boolean | null {
+  if (!s || !s.cameraShiftPctPerSec.length) return null
+  return median(s.cameraShiftPctPerSec) > THRESHOLDS.cameraShiftWarn
+}
 
 export function evaluateQuality(input: QualityInput): QualityReport {
   const T = THRESHOLDS
@@ -256,7 +264,11 @@ export function evaluateQuality(input: QualityInput): QualityReport {
   }
   items.push(
     input.cameraAngleChosen
-      ? { key: 'angle', label: 'Sudut kamera', status: 'pending', value: 'Dipilih', detail: 'Kesesuaian dengan jenis metrik diverifikasi di Phase 4.' }
+      ? input.viewConsistent === true
+        ? { key: 'angle', label: 'Sudut kamera', status: 'ok', value: 'Sesuai', detail: 'Posisi bahu pada landmark cocok dengan sudut kamera yang dipilih.' }
+        : input.viewConsistent === false
+          ? { key: 'angle', label: 'Sudut kamera', status: 'warn', value: 'Tidak cocok', detail: 'Posisi bahu pada landmark tidak cocok dengan sudut yang dipilih (mis. kamera diagonal). Sudut sendi kurang andal.' }
+          : { key: 'angle', label: 'Sudut kamera', status: 'pending', value: 'Dipilih', detail: 'Kesesuaian diperiksa dari landmark setelah analisis AI.' }
       : { key: 'angle', label: 'Sudut kamera', status: 'warn', value: 'Belum dipilih', detail: 'Pilih sudut kamera agar metrik yang sesuai dapat dihitung.' },
   )
 

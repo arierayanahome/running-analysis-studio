@@ -20,6 +20,9 @@ export const CONTACT_HIGH_FPS = 100
 export const MIN_RELIABLE_FRACTION = 0.5
 export const MIN_SERIES_FRAMES = 10
 export const MIN_STEPS_CADENCE = 4
+/** Rasio lebar bahu horizontal ÷ panjang batang tubuh: batas side view & frontal. */
+export const SIDE_MAX_RATIO = 0.45
+export const FRONTAL_MIN_RATIO = 0.3
 
 interface S {
   v: number
@@ -128,6 +131,8 @@ export function analyzeBiomechanics(input: BioInput): BiomechanicsResult {
     uniqueFrames: unique.length,
     reliableFrames: pframes.length,
     legSwapsFixed: 0,
+    shoulderRatio: null,
+    viewConsistent: null,
     events: [],
     strides: 0,
     steps: 0,
@@ -137,6 +142,33 @@ export function analyzeBiomechanics(input: BioInput): BiomechanicsResult {
   if (view === 'unknown') {
     notes.push('Sudut kamera belum dipilih — metrik tidak dihitung karena definisi sudut bergantung pada sudut pandang.')
     return result
+  }
+
+  // Kesesuaian sudut kamera: lebar bahu (horizontal) ÷ panjang batang tubuh.
+  // Side view murni → bahu bertumpuk (rasio kecil); frontal → bahu melebar.
+  const ratios: number[] = []
+  for (const f of pframes) {
+    const ls = f.pts[L.leftShoulder]
+    const rs = f.pts[L.rightShoulder]
+    const sh = midpoint(ls!, rs!)
+    const hp = pelvis(f)
+    if (!ls || !rs || !sh || !hp) continue
+    const torso = Math.hypot(sh.x - hp.x, sh.y - hp.y)
+    if (torso > 1) ratios.push(Math.abs(rs.x - ls.x) / torso)
+  }
+  const shoulderRatio = median(ratios)
+  result.shoulderRatio = shoulderRatio
+  let viewCap: Cap | false = false
+  if (shoulderRatio !== null && view === 'side' && shoulderRatio > SIDE_MAX_RATIO) {
+    result.viewConsistent = false
+    viewCap = { level: 'low', reason: 'Bahu tampak lebar — kamera tampaknya diagonal, bukan tegak lurus arah lari; sudut sagital terdistorsi.' }
+    notes.push(`Rasio lebar bahu/batang tubuh ${shoulderRatio.toFixed(2)} (side view murni < ${SIDE_MAX_RATIO}): kamera kemungkinan diagonal. Untuk sudut sendi yang andal, rekam tegak lurus arah lari.`)
+  } else if (shoulderRatio !== null && view === 'frontal' && shoulderRatio < FRONTAL_MIN_RATIO) {
+    result.viewConsistent = false
+    viewCap = { level: 'low', reason: 'Bahu tampak bertumpuk — kamera tampaknya dari samping, bukan depan/belakang.' }
+    notes.push(`Rasio lebar bahu/batang tubuh ${shoulderRatio.toFixed(2)} (frontal > ${FRONTAL_MIN_RATIO}): periksa pilihan sudut kamera.`)
+  } else if (shoulderRatio !== null) {
+    result.viewConsistent = true
   }
 
   const swaps = fixLegSwaps(pframes, Math.max(0.15, 2.5 * frameDt))
@@ -185,7 +217,21 @@ export function analyzeBiomechanics(input: BioInput): BiomechanicsResult {
     metrics.push(
       tm.steps.length < MIN_STEPS_CADENCE || cvv === null
         ? withheld(consDef, `Butuh ≥ ${MIN_STEPS_CADENCE} langkah.`)
-        : { ...build(consDef, stepSamples, { minSamples: MIN_STEPS_CADENCE, caps: [stepCap, proxyCap] }), value: cvv, variation: null },
+        : {
+            ...build(consDef, stepSamples, {
+              minSamples: MIN_STEPS_CADENCE,
+              caps: [
+                stepCap,
+                proxyCap,
+                (!fps || fps < CONTACT_MIN_FPS - 0.5) && {
+                  level: 'medium',
+                  reason: `Pada ${fps ? Math.round(fps) : '?'} fps, kuantisasi ±1 frame ikut menaikkan variasi waktu langkah.`,
+                },
+              ],
+            }),
+            value: cvv,
+            variation: null,
+          },
     )
     // simetri waktu langkah
     const stepBy = (side: Side) => median(tm.steps.filter((s) => s.side === side).map((s) => s.dur))
@@ -517,6 +563,15 @@ export function analyzeBiomechanics(input: BioInput): BiomechanicsResult {
   }
 
   // ----- Aturan global -----
+  if (viewCap) {
+    for (const m of metrics) {
+      if (m.value === null || m.category === 'running-metrics') continue
+      if (['high', 'medium'].includes(m.confidence)) {
+        m.confidence = 'low'
+        m.reason = m.reason ? `${viewCap.reason} ${m.reason}` : viewCap.reason
+      }
+    }
+  }
   if (reliableFrac < MIN_RELIABLE_FRACTION) {
     const why = `Hanya ${Math.round(reliableFrac * 100)}% frame memiliki landmark andal (butuh ≥ ${MIN_RELIABLE_FRACTION * 100}%).`
     notes.push(why)

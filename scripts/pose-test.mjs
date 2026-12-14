@@ -124,7 +124,7 @@ const increasing = ts.every((t, i) => i === 0 || t > ts[i - 1])
 const posed = lms.filter((l) => l.kind === 'pose')
 check(
   'sesi & landmark tersimpan (timestamp naik, 33×5 float)',
-  sessions.length === 1 && sessions[0].analysisStatus === 'pose-ready' && ts.length > 0 && increasing && posed[0]?.landmarkData.length === 165,
+  sessions.length === 1 && ['pose-ready', 'completed'].includes(sessions[0].analysisStatus) && ts.length > 0 && increasing && posed[0]?.landmarkData.length === 165,
   `${sessions.length} sesi · ${ts.length} frame · ${posed.length} pose`,
 )
 
@@ -170,7 +170,7 @@ await page.waitForTimeout(500)
 const afterCancel = await all('sessions')
 check(
   'analisis dapat dibatalkan → hasil sebelumnya kembali, tanpa data setengah jadi',
-  afterCancel.length === 1 && afterCancel[0].analysisStatus === 'pose-ready',
+  afterCancel.length === 1 && ['pose-ready', 'completed'].includes(afterCancel[0].analysisStatus),
   `${afterCancel.length} sesi · ${afterCancel.map((s) => s.analysisStatus).join(',')}`,
 )
 

@@ -59,6 +59,10 @@ export interface BiomechanicsResult {
   uniqueFrames: number
   reliableFrames: number
   legSwapsFixed: number
+  /** median lebar bahu horizontal ÷ panjang batang tubuh (cek sudut kamera) */
+  shoulderRatio: number | null
+  /** false = landmark tidak cocok dengan sudut kamera yang dipilih */
+  viewConsistent: boolean | null
   events: GaitEvent[]
   strides: number
   steps: number

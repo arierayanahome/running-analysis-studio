@@ -91,3 +91,50 @@ export function drawSkeleton(ctx: CanvasRenderingContext2D, data: Float32Array, 
   }
   ctx.restore()
 }
+
+/**
+ * Label sudut sendi pada skeleton (tampilan): fleksi lutut (0° = lurus) dan sudut siku.
+ * Dihitung dari titik yang digambar, hanya bila ketiga titik cukup terlihat.
+ */
+export function drawAngleLabels(ctx: CanvasRenderingContext2D, data: Float32Array, rect: ContentRect, scale = 1): void {
+  if (data.length < LANDMARK_COUNT * LANDMARK_STRIDE) return
+  const pt = (i: number) => {
+    const o = i * LANDMARK_STRIDE
+    if (!(data[o + 3]! >= LABEL_MIN_VISIBILITY)) return null
+    return { x: rect.x + data[o]! * rect.width, y: rect.y + data[o + 1]! * rect.height }
+  }
+  const joints: { a: number; b: number; c: number; flex: boolean; tag: string }[] = [
+    { a: 23, b: 25, c: 27, flex: true, tag: 'L' },
+    { a: 24, b: 26, c: 28, flex: true, tag: 'R' },
+    { a: 11, b: 13, c: 15, flex: false, tag: 'L' },
+    { a: 12, b: 14, c: 16, flex: false, tag: 'R' },
+  ]
+  ctx.save()
+  ctx.font = `600 ${11 * scale}px system-ui, sans-serif`
+  ctx.textBaseline = 'middle'
+  for (const j of joints) {
+    const a = pt(j.a)
+    const b = pt(j.b)
+    const c = pt(j.c)
+    if (!a || !b || !c) continue
+    const ux = a.x - b.x
+    const uy = a.y - b.y
+    const vx = c.x - b.x
+    const vy = c.y - b.y
+    const n = Math.hypot(ux, uy) * Math.hypot(vx, vy)
+    if (n < 1e-6) continue
+    const inner = (Math.acos(Math.min(1, Math.max(-1, (ux * vx + uy * vy) / n))) * 180) / Math.PI
+    const text = `${j.tag} ${Math.round(j.flex ? 180 - inner : inner)}°`
+    const w = ctx.measureText(text).width + 8 * scale
+    const h = 16 * scale
+    const x = b.x + 8 * scale
+    const y = b.y - h / 2
+    ctx.fillStyle = 'rgba(0,0,0,0.65)'
+    ctx.fillRect(x, y, w, h)
+    ctx.fillStyle = j.flex ? '#d4ff3a' : '#7dd3fc'
+    ctx.fillText(text, x + 4 * scale, b.y)
+  }
+  ctx.restore()
+}
+
+const LABEL_MIN_VISIBILITY = 0.5

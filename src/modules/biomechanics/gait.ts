@@ -216,3 +216,30 @@ export function timing(events: readonly GaitEvent[]): Timing {
 }
 
 export const medianOf = (xs: number[]) => median(xs)
+
+export type GaitPhase = 'loading' | 'midstance' | 'swing'
+
+export const PHASE_LABEL: Record<GaitPhase, string> = {
+  loading: 'Initial contact → loading',
+  midstance: 'Midstance → toe-off',
+  swing: 'Swing',
+}
+
+/**
+ * Fase gait perkiraan pada waktu t untuk satu kaki, dari event terdekat sebelum dan
+ * sesudahnya (harus ada keduanya, berjarak ≤ 0,9 s). null = di luar rentang event.
+ */
+export function phaseAt(events: readonly GaitEvent[], side: Side, t: number, tol = 1e-3): GaitPhase | null {
+  let prev: GaitEvent | null = null
+  let next: GaitEvent | null = null
+  for (const e of events) {
+    if (e.side !== side) continue
+    if (e.timestamp <= t + tol) prev = e
+    else {
+      next = e
+      break
+    }
+  }
+  if (!prev || !next || next.timestamp - prev.timestamp > 0.9) return null
+  return prev.type === 'IC' ? 'loading' : prev.type === 'MS' ? 'midstance' : 'swing'
+}

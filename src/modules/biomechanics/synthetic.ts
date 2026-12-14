@@ -23,6 +23,8 @@ export interface RunnerSpec {
   roll?: number
   /** skala (jarak kamera) */
   scale?: number
+  /** setengah lebar bahu/pinggul horizontal (piksel); besar = kamera diagonal */
+  halfWidth?: number
   /** derau posisi landmark (piksel, deterministik) */
   noise?: number
 }
@@ -35,7 +37,7 @@ type P = [number, number]
 
 export function syntheticRunner(spec: RunnerSpec): BioFrame[] {
   const { fps, duration = 4, cadence = 180, gct = 0.25, dir = 1, width = 1920, height = 1080 } = spec
-  const { trunkLean = 8, headRel = 10, armSwing = 35, visibility = 0.95, roll = 0, scale = 1, noise = 0 } = spec
+  const { trunkLean = 8, headRel = 10, armSwing = 35, visibility = 0.95, roll = 0, scale = 1, noise = 0, halfWidth = 4 } = spec
   let seed = 12345
   const rnd = () => {
     seed = (seed * 1103515245 + 12345) % 2147483648
@@ -75,8 +77,8 @@ export function syntheticRunner(spec: RunnerSpec): BioFrame[] {
     const shoulder: P = [hip[0] + 300 * Math.sin(trunkLean * RAD) * dir, hip[1] - 300 * Math.cos(trunkLean * RAD)]
     const headAng = (trunkLean + headRel) * RAD
     const ear: P = [shoulder[0] + 80 * Math.sin(headAng) * dir, shoulder[1] - 80 * Math.cos(headAng)]
-    pts.set(L.leftHip, [hip[0] - 4, hip[1]]).set(L.rightHip, [hip[0] + 4, hip[1]])
-    pts.set(L.leftShoulder, [shoulder[0] - 4, shoulder[1]]).set(L.rightShoulder, [shoulder[0] + 4, shoulder[1]])
+    pts.set(L.leftHip, [hip[0] - halfWidth * 0.7, hip[1]]).set(L.rightHip, [hip[0] + halfWidth * 0.7, hip[1]])
+    pts.set(L.leftShoulder, [shoulder[0] - halfWidth, shoulder[1]]).set(L.rightShoulder, [shoulder[0] + halfWidth, shoulder[1]])
     pts.set(L.leftEar, ear).set(L.rightEar, ear).set(L.nose, [ear[0] + 25 * dir, ear[1] + 5])
     for (const side of ['left', 'right'] as const) {
       const off = footOffset(t + (side === 'right' ? T / 2 : 0))
