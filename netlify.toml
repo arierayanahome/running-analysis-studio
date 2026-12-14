@@ -25,6 +25,17 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# Aset AI (model & WASM). Disalin ke Cache Storage oleh aplikasi; path WASM memuat versi.
+[[headers]]
+  for = "/ai/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/ai/models/*"
+  [headers.values]
+    Content-Type = "application/octet-stream"
+
 [[headers]]
   for = "/*"
   [headers.values]

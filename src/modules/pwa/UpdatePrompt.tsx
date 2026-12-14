@@ -48,7 +48,7 @@ export function UpdatePrompt() {
           ) : (
             <>
               <p className="font-medium text-ink">App shell siap offline</p>
-              <p className="mt-0.5 text-ink-2">Model AI belum terpasang (Phase 3).</p>
+              <p className="mt-0.5 text-ink-2">Untuk analisis AI offline, pasang model AI di Setelan.</p>
             </>
           )}
         </div>

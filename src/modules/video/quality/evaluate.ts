@@ -3,7 +3,8 @@
  *
  * Status akhir: Ready / Warning / Insufficient Quality.
  * Video kualitas sedang TIDAK ditolak — setiap keterbatasan dijelaskan.
- * Pemeriksaan yang memerlukan AI pose ditandai 'pending' (Phase 3), tidak diisi palsu.
+ * Pemeriksaan yang memerlukan AI pose ditandai 'pending' sampai analisis pose segmen ini
+ * selesai; setelah itu diisi dari hasil deteksi nyata (tidak pernah diisi palsu).
  *
  * Ambang batas di bawah dikalibrasi pada sampel nyata (1024×576 hasil kompresi chat)
  * dan versi yang sengaja digelapkan/diburamkan; sifatnya INDIKATIF.
@@ -43,6 +44,12 @@ export interface FrameSamples {
   cameraShiftPctPerSec: number[]
 }
 
+export interface PoseQualityInput {
+  analyzed: number
+  bodyCompletePct: number | null
+  readablePct: number | null
+}
+
 export interface QualityInput {
   info: Mp4Info | null
   /** Dimensi tampilan dari elemen video (setelah rotasi). */
@@ -52,6 +59,8 @@ export interface QualityInput {
   segmentDuration: number
   cameraAngleChosen: boolean
   samples: FrameSamples | null
+  /** Ringkasan deteksi pose untuk segmen yang SAMA (null = belum dianalisis). */
+  pose?: PoseQualityInput | null
 }
 
 export const THRESHOLDS = {
@@ -69,6 +78,11 @@ export const THRESHOLDS = {
   sharpnessWarn: 150,
   cameraShiftWarn: 2,
   sparseKeyframeSeconds: 4,
+  /** % frame tubuh lengkap / landmark High+Medium (ambang awal, perlu validasi). */
+  bodyOk: 80,
+  bodyWarn: 50,
+  landmarksOk: 70,
+  landmarksWarn: 40,
 } as const
 
 const fmt = (v: number, d = 0) => v.toLocaleString('id-ID', { maximumFractionDigits: d })
@@ -207,14 +221,42 @@ export function evaluateQuality(input: QualityInput): QualityReport {
     if (moving) advice.add('Letakkan kamera diam (tripod) setinggi pinggul, biarkan pelari melintas.')
   }
 
-  // 8–10. Membutuhkan AI pose (Phase 3)
-  items.push(
-    { key: 'body', label: 'Tubuh terlihat lengkap', status: 'pending', value: 'Phase 3', detail: 'Diperiksa setelah deteksi pose AI tersedia.' },
-    { key: 'landmarks', label: 'Landmark terbaca', status: 'pending', value: 'Phase 3', detail: 'Diperiksa setelah deteksi pose AI tersedia.' },
-  )
+  // 8–9. Dari hasil AI pose (setelah "Mulai analisis AI" pada segmen ini)
+  const pose = input.pose && input.pose.analyzed > 0 ? input.pose : null
+  if (!pose) {
+    items.push(
+      { key: 'body', label: 'Tubuh terlihat lengkap', status: 'pending', value: 'Belum dianalisis', detail: 'Diisi setelah analisis AI pada segmen ini.' },
+      { key: 'landmarks', label: 'Landmark terbaca', status: 'pending', value: 'Belum dianalisis', detail: 'Diisi setelah analisis AI pada segmen ini.' },
+    )
+  } else {
+    const body = pose.bodyCompletePct ?? 0
+    const read = pose.readablePct ?? 0
+    items.push({
+      key: 'body',
+      label: 'Tubuh terlihat lengkap',
+      value: `${fmt(body)}% frame`,
+      ...(body >= T.bodyOk
+        ? { status: 'ok' as const, detail: 'Kepala sampai kaki (sisi terdekat kamera) masuk frame.' }
+        : body >= T.bodyWarn
+          ? { status: 'warn' as const, detail: 'Sebagian frame memotong kepala/kaki. Metrik di frame tersebut ditandai Low.' }
+          : { status: 'bad' as const, detail: 'Tubuh sering keluar frame. Mundurkan kamera agar seluruh tubuh terlihat.' }),
+    })
+    items.push({
+      key: 'landmarks',
+      label: 'Landmark terbaca',
+      value: `${fmt(read)}% High/Medium`,
+      ...(read >= T.landmarksOk
+        ? { status: 'ok' as const, detail: 'Titik kunci (bahu–pinggul–lutut–kaki) terbaca jelas.' }
+        : read >= T.landmarksWarn
+          ? { status: 'warn' as const, detail: 'Sebagian frame keyakinannya rendah (blur, tertutup, atau cahaya kurang).' }
+          : { status: 'bad' as const, detail: 'Mayoritas frame tidak cukup andal untuk pengukuran.' }),
+    })
+    if (body < T.bodyOk) advice.add('Pastikan seluruh tubuh (kepala sampai ujung kaki) masuk frame sepanjang segmen.')
+    if (read < T.landmarksOk) advice.add('Rekam dengan cahaya cukup, shutter cepat, dan pakaian kontras dengan latar.')
+  }
   items.push(
     input.cameraAngleChosen
-      ? { key: 'angle', label: 'Sudut kamera', status: 'pending', value: 'Dipilih', detail: 'Kesesuaian dengan jenis analisis diverifikasi di Phase 3–4.' }
+      ? { key: 'angle', label: 'Sudut kamera', status: 'pending', value: 'Dipilih', detail: 'Kesesuaian dengan jenis metrik diverifikasi di Phase 4.' }
       : { key: 'angle', label: 'Sudut kamera', status: 'warn', value: 'Belum dipilih', detail: 'Pilih sudut kamera agar metrik yang sesuai dapat dihitung.' },
   )
 

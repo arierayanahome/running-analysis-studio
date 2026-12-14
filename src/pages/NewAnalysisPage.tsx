@@ -24,9 +24,9 @@ export default function NewAnalysisPage() {
 
       {phase === 'empty' && (
         <>
-          <PhaseNotice phase={3}>
-            Deteksi pose AI (33 landmark) dan skeleton overlay menyusul di Phase 3. Saat ini tersedia: memutar video,
-            slow motion, frame-by-frame, pemilihan segmen, dan Video Quality Check.
+          <PhaseNotice phase={4}>
+            Saat ini tersedia: pemutar frame-by-frame, segmen, Video Quality Check, dan deteksi pose AI (33 landmark +
+            skeleton). Metrik biomekanika (sudut, cadence, gait) menyusul di Phase 4.
           </PhaseNotice>
 
           <Card title="Persiapan perekaman" icon={<Camera size={14} aria-hidden />}>

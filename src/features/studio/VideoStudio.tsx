@@ -1,8 +1,10 @@
-import { AlertTriangle, Loader2, ScanLine, X } from 'lucide-react'
+import { AlertTriangle, Loader2, X } from 'lucide-react'
 import { useMemo } from 'react'
+import { MAX_SEGMENT_SEC } from '../../modules/pose/analyzer'
 import { evaluateQuality } from '../../modules/video/quality/evaluate'
 import { MetadataCard } from './MetadataCard'
-import { PlayerPanel } from './PlayerPanel'
+import { PlayerPanel, type SkeletonOverlay } from './PlayerPanel'
+import { PoseCard } from './PoseCard'
 import { QualityCard } from './QualityCard'
 import { SessionDetails } from './SessionDetails'
 import { studio, useStudio } from './studioStore'
@@ -12,6 +14,14 @@ export function VideoStudio() {
   const s = useStudio()
   const v = s.video?.info?.video ?? null
   const fps = v?.timing?.nominalFps ?? null
+
+  // Hasil pose hanya dipakai Quality Check bila segmennya sama dengan segmen sekarang.
+  const poseForQuality = useMemo(() => {
+    const p = s.pose
+    if (p.status !== 'done' || !p.summary || !p.segment || !s.segment) return null
+    const sameSeg = Math.abs(p.segment.start - s.segment.start) < 0.01 && Math.abs(p.segment.end - Math.min(s.segment.end, s.segment.start + MAX_SEGMENT_SEC)) < 0.01
+    return sameSeg ? p.summary : null
+  }, [s.pose, s.segment])
 
   const report = useMemo(() => {
     if (!s.element || !s.segment) return null
@@ -23,8 +33,16 @@ export function VideoStudio() {
       segmentDuration: s.segment.end - s.segment.start,
       cameraAngleChosen: s.cameraAngle !== null,
       samples: s.quality.samples,
+      pose: poseForQuality,
     })
-  }, [s.element, s.segment, s.quality, s.video, s.cameraAngle])
+  }, [s.element, s.segment, s.quality, s.video, s.cameraAngle, poseForQuality])
+
+  const overlay = useMemo<SkeletonOverlay | null>(() => {
+    const p = s.pose
+    if (p.status !== 'done' || !p.frames || !s.poseView.show) return null
+    const data = s.poseView.smooth && p.smoothed ? p.smoothed : p.frames.map((f) => f.landmarks)
+    return { timestamps: p.frames.map((f) => f.timestamp), data, frameStep: (p.stats?.stride ?? 1) / (fps ?? 30) }
+  }, [s.pose, s.poseView, fps])
 
   if (s.phase === 'empty') return <VideoPicker />
 
@@ -83,6 +101,7 @@ export function VideoStudio() {
           segment={s.segment}
           duration={s.element?.duration ?? null}
           inMemory={s.video.inMemory}
+          overlay={overlay}
         />
       )}
 
@@ -90,22 +109,10 @@ export function VideoStudio() {
         <>
           <QualityCard s={s} report={report} />
           <SessionDetails s={s} />
+          <PoseCard s={s} />
         </>
       )}
       {s.video && <MetadataCard s={s} />}
-
-      {s.phase === 'ready' && (
-        <div className="rounded-2xl border border-dashed border-line-strong p-4">
-          <button
-            type="button"
-            disabled
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-volt/25 font-semibold text-volt-ink/60"
-          >
-            <ScanLine size={18} aria-hidden /> Mulai analisis AI
-          </button>
-          <p className="mt-2 text-center text-xs text-ink-3">Deteksi pose & skeleton tersedia di Phase 3.</p>
-        </div>
-      )}
     </div>
   )
 }

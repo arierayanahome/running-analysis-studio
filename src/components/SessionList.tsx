@@ -7,6 +7,7 @@ import { StatusBadge, type Tone } from './ui/StatusBadge'
 const STATUS_TONE: Record<SessionSummary['analysisStatus'], Tone> = {
   draft: 'none',
   processing: 'warn',
+  'pose-ready': 'volt',
   completed: 'ok',
   cancelled: 'none',
   failed: 'bad',

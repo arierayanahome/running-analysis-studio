@@ -10,6 +10,11 @@ import { checkDecodeSupport, type DecodeSupport } from '../../modules/video/capa
 import { describeMediaError, loadVideoFile, VideoLoadError, type LoadedVideo } from '../../modules/video/loader'
 import type { FrameSamples } from '../../modules/video/quality/evaluate'
 import { sampleFrames } from '../../modules/video/quality/sampler'
+import { analyzeSegment, MAX_SEGMENT_SEC, type AnalysisStats, type PoseFrame } from '../../modules/pose/analyzer'
+import { PoseClient } from '../../modules/pose/poseClient'
+import { smoothSequence } from '../../modules/pose/smoothing'
+import { summarizePose, type PoseSummary } from '../../modules/pose/summary'
+import { createSession, deleteSession, getDb, getSetting, savePoseFrames, setSetting } from '../../modules/storage'
 
 export interface Segment {
   start: number
@@ -33,6 +38,26 @@ export interface QualityRun {
 
 export type DateSource = 'metadata' | 'file' | 'today'
 
+export interface PoseRun {
+  status: 'idle' | 'running' | 'saving' | 'done' | 'error'
+  stats: AnalysisStats | null
+  frames: PoseFrame[] | null
+  /** Landmark yang dihaluskan untuk TAMPILAN (data mentah tetap di `frames`). */
+  smoothed: (Float32Array | null)[] | null
+  summary: PoseSummary | null
+  /** Segmen yang dianalisis; hasil usang bila segmen berubah. */
+  segment: Segment | null
+  sessionId: string | null
+  error: string | null
+  /** 1 = setiap frame, 2 = hemat (FPS tinggi) */
+  stride: number
+}
+
+export interface PoseView {
+  show: boolean
+  smooth: boolean
+}
+
 export interface StudioState {
   phase: 'empty' | 'loading' | 'ready' | 'error'
   video: LoadedVideo | null
@@ -50,9 +75,30 @@ export interface StudioState {
   sessionDate: string
   dateSource: DateSource
   quality: QualityRun
+  pose: PoseRun
+  poseView: PoseView
 }
 
 const idleQuality: QualityRun = { status: 'idle', progress: 0, samples: null, sampledSegment: null, error: null }
+const idlePose: PoseRun = {
+  status: 'idle',
+  stats: null,
+  frames: null,
+  smoothed: null,
+  summary: null,
+  segment: null,
+  sessionId: null,
+  error: null,
+  stride: 1,
+}
+const POSE_VIEW_KEY = 'pose.view'
+let poseView: PoseView = { show: true, smooth: true }
+void getSetting<PoseView>(getDb(), POSE_VIEW_KEY, poseView)
+  .then((v) => {
+    poseView = { ...poseView, ...v }
+    set({ poseView })
+  })
+  .catch(() => {})
 
 export function localIsoDate(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0')
@@ -73,11 +119,16 @@ const initial = (): StudioState => ({
   sessionDate: localIsoDate(new Date()),
   dateSource: 'today',
   quality: idleQuality,
+  pose: idlePose,
+  poseView,
 })
 
 let state: StudioState = initial()
 const listeners = new Set<() => void>()
 let qualityAbort: AbortController | null = null
+let poseAbort: AbortController | null = null
+let poseClient: PoseClient | null = null
+let poseBeforeRun: PoseRun | null = null
 let loadToken = 0
 
 function set(patch: Partial<StudioState>) {
@@ -208,12 +259,132 @@ export const studio = {
     if (state.quality.status === 'running') set({ quality: idleQuality })
   },
 
+  setPoseStride(stride: number) {
+    set({ pose: { ...state.pose, stride } })
+  },
+
+  setPoseView(patch: Partial<PoseView>) {
+    poseView = { ...state.poseView, ...patch }
+    set({ poseView })
+    void setSetting(getDb(), POSE_VIEW_KEY, poseView).catch(() => {})
+  },
+
+  /**
+   * Jalankan deteksi pose pada segmen terpilih. Hasil disimpan ke IndexedDB (sesi +
+   * landmark). Analisis ulang menggantikan hasil sebelumnya dari sesi studio ini.
+   */
+  async startPose() {
+    const { video, segment, element, cameraAngle } = state
+    const fps = video?.info?.video?.timing?.nominalFps ?? null
+    if (!video || !segment || !element || !cameraAngle || !fps || state.pose.status === 'running') return
+    studio.cancelQuality()
+    const stride = state.pose.stride
+    // Hasil sebelumnya tetap ada sampai hasil baru tersimpan (batal = kembali ke hasil lama).
+    const previous = state.pose.status === 'done' ? state.pose : null
+    poseBeforeRun = previous
+    const ctrl = new AbortController()
+    poseAbort = ctrl
+    const seg = { start: segment.start, end: Math.min(segment.end, segment.start + MAX_SEGMENT_SEC) }
+    set({ pose: { ...idlePose, stride, status: 'running', segment: seg } })
+
+    const db = getDb()
+    let sessionId: string | null = null
+    try {
+      const session = await createSession(db, {
+        date: state.sessionDate,
+        videoName: video.file.name,
+        videoDuration: element.duration,
+        videoWidth: element.width,
+        videoHeight: element.height,
+        sourceFps: fps,
+        cameraAngle,
+        analysisStatus: 'processing',
+        segmentStart: seg.start,
+        segmentEnd: seg.end,
+      })
+      sessionId = session.id
+      poseClient ??= new PoseClient(document.baseURI, true)
+
+      let lastEmit = 0
+      const out = await analyzeSegment({
+        url: video.url,
+        start: seg.start,
+        end: seg.end,
+        fps,
+        stride,
+        frameCount: video.info?.video?.timing?.sampleCount ?? null,
+        client: poseClient,
+        signal: ctrl.signal,
+        onProgress: (stats) => {
+          const now = performance.now()
+          if (poseAbort !== ctrl || now - lastEmit < 150) return
+          lastEmit = now
+          set({ pose: { ...state.pose, stats } })
+        },
+      })
+      if (poseAbort !== ctrl) return
+      set({ pose: { ...state.pose, status: 'saving', stats: out.stats } })
+      await savePoseFrames(
+        db,
+        sessionId,
+        out.frames.map((f) => ({
+          timestamp: f.timestamp,
+          frameIndex: f.frameIndex,
+          landmarkData: f.kind === 'pose' && f.landmarks ? f.landmarks : new Float32Array(0),
+          detectionConfidence: f.score,
+          kind: f.kind,
+          confidence: f.level,
+          bodyComplete: f.bodyComplete,
+          duplicateOf: f.duplicateOf,
+        })),
+      )
+      if (previous?.sessionId) await deleteSession(db, previous.sessionId).catch(() => {})
+      const smoothed = smoothSequence(out.frames.map((f) => ({ timestamp: f.timestamp, data: f.landmarks })))
+      set({
+        pose: {
+          ...state.pose,
+          status: 'done',
+          stats: out.stats,
+          frames: out.frames,
+          smoothed,
+          summary: summarizePose(out.frames),
+          sessionId,
+        },
+      })
+    } catch (e) {
+      if (sessionId) await deleteSession(db, sessionId).catch(() => {})
+      if (ctrl.signal.aborted) return
+      // Worker bermasalah: buang agar percobaan berikutnya membuat yang baru.
+      poseClient?.dispose()
+      poseClient = null
+      set({ pose: { ...(previous ?? idlePose), stride, status: 'error', error: e instanceof Error ? e.message : 'Analisis gagal.' } })
+    } finally {
+      // Lepaskan worker & memori model setelah selesai; dibuat lagi saat dibutuhkan.
+      if (poseAbort === ctrl) {
+        poseAbort = null
+        poseClient?.dispose()
+        poseClient = null
+      }
+    }
+  },
+
+  cancelPose() {
+    if (!poseAbort) return
+    poseAbort.abort()
+    poseAbort = null
+    poseClient?.dispose()
+    poseClient = null
+    set({ pose: poseBeforeRun ? { ...poseBeforeRun } : { ...idlePose, stride: state.pose.stride } })
+    poseBeforeRun = null
+  },
+
   /** Clear Current Session: lepaskan video & semua data sementara. */
   clear() {
     loadToken++
+    studio.cancelPose()
     studio.cancelQuality()
     state.video?.dispose()
-    set(initial())
+    set({ ...initial(), poseView: state.poseView })
   },
 }
 

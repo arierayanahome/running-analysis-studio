@@ -130,6 +130,20 @@ describe('evaluateQuality', () => {
     expect(item(r, 'body')?.status).toBe('pending')
   })
 
+  it('hasil AI pose mengisi item tubuh & landmark dengan data nyata', () => {
+    const good = evaluateQuality({ ...base, pose: { analyzed: 200, bodyCompletePct: 95, readablePct: 90 } })
+    expect(item(good, 'body')).toMatchObject({ status: 'ok', value: '95% frame' })
+    expect(item(good, 'landmarks')?.status).toBe('ok')
+    expect(good.overall).toBe('ready')
+    const cut = evaluateQuality({ ...base, pose: { analyzed: 200, bodyCompletePct: 30, readablePct: 60 } })
+    expect(item(cut, 'body')?.status).toBe('bad')
+    expect(item(cut, 'landmarks')?.status).toBe('warn')
+    expect(cut.overall).toBe('insufficient')
+    expect(cut.advice.join(' ')).toMatch(/seluruh tubuh/)
+    // Tidak ada frame dianalisis -> tetap pending, bukan 0% karangan.
+    expect(item(evaluateQuality({ ...base, pose: { analyzed: 0, bodyCompletePct: null, readablePct: null } }), 'body')?.status).toBe('pending')
+  })
+
   it('kasus WhatsApp: 1024×576, 30 FPS dengan duplikat, kamera bergerak -> Warning, FPS efektif 25', () => {
     const r = evaluateQuality({
       ...base,

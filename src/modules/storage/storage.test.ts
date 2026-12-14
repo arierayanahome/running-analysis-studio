@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { StudioDB, newId } from './db'
+import { createSession, deleteSession, loadPoseFrames, savePoseFrames } from './poseRepo'
 import { getDashboardSummary, listSessions } from './sessionsRepo'
 import { getSetting, setSetting } from './settingsRepo'
 import type { Session } from './types'
@@ -47,7 +48,7 @@ describe('schema v1', () => {
   })
 
   it('menyimpan landmark sebagai Float32Array', async () => {
-    const data = new Float32Array(33 * 4).fill(0.5)
+    const data = new Float32Array(33 * 5).fill(0.5)
     await db.landmarks.add({
       id: newId(),
       sessionId: 's1',
@@ -55,10 +56,33 @@ describe('schema v1', () => {
       frameIndex: 26,
       landmarkData: data,
       detectionConfidence: 0.9,
+      kind: 'pose',
+      confidence: 'high',
+      bodyComplete: true,
+      duplicateOf: null,
     })
     const row = await db.landmarks.where('sessionId').equals('s1').first()
     expect(row?.landmarkData).toBeInstanceOf(Float32Array)
-    expect(row?.landmarkData.length).toBe(132)
+    expect(row?.landmarkData.length).toBe(165)
+  })
+
+  it('savePoseFrames menyimpan frame berurutan & menandai sesi pose-ready; deleteSession membersihkan', async () => {
+    const s = await createSession(db, {
+      date: '2026-12-05', videoName: 'a.mp4', videoDuration: 10, videoWidth: 1920, videoHeight: 1080,
+      sourceFps: 30, cameraAngle: 'side-right', analysisStatus: 'processing', segmentStart: 0, segmentEnd: 1,
+    })
+    const frames = Array.from({ length: 450 }, (_, i) => ({
+      timestamp: (449 - i) / 30, frameIndex: 449 - i, landmarkData: new Float32Array(0), detectionConfidence: 0,
+      kind: 'no-pose' as const, confidence: 'insufficient' as const, bodyComplete: false, duplicateOf: null,
+    }))
+    await savePoseFrames(db, s.id, frames)
+    expect((await db.sessions.get(s.id))?.analysisStatus).toBe('pose-ready')
+    const loaded = await loadPoseFrames(db, s.id)
+    expect(loaded).toHaveLength(450)
+    expect(loaded[0]!.frameIndex).toBe(0)
+    await deleteSession(db, s.id)
+    expect(await db.landmarks.count()).toBe(0)
+    expect(await db.sessions.get(s.id)).toBeUndefined()
   })
 })
 

@@ -11,6 +11,7 @@ export const CAMERA_ANGLE_LABEL: Record<CameraAngle, string> = {
 export const ANALYSIS_STATUS_LABEL: Record<AnalysisStatus, string> = {
   draft: 'Draf',
   processing: 'Diproses',
+  'pose-ready': 'Pose terdeteksi',
   completed: 'Selesai',
   cancelled: 'Dibatalkan',
   failed: 'Gagal',

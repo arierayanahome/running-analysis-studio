@@ -5,6 +5,8 @@
  * benar-benar ada di cache. Setiap item diperiksa terhadap Cache Storage.
  */
 
+import { getAiAssetStatus } from '../pose/assets'
+
 export type ReadinessState = 'ready' | 'missing' | 'not-installed' | 'unsupported' | 'checking'
 
 export interface ReadinessItem {
@@ -28,7 +30,7 @@ export interface ReadinessProbe {
   serviceWorkerControlling: boolean
   cacheSupported: boolean
   appShellCached: boolean
-  /** Phase 3: diisi pemeriksaan cache model & WASM MediaPipe. Sementara null = belum terpasang. */
+  /** Model & WASM MediaPipe di Cache Storage. null = tidak dapat diperiksa (Cache Storage tidak ada). */
   aiModelCached: boolean | null
   wasmCached: boolean | null
 }
@@ -49,10 +51,10 @@ export function buildReadinessReport(p: ReadinessProbe, now = Date.now()): Readi
 
   const assetItem = (key: 'ai-model' | 'wasm', label: string, cached: boolean | null): ReadinessItem =>
     cached === null
-      ? { key, label, state: 'not-installed', detail: 'Belum tersedia — dipasang pada Phase 3 (AI Pose Detection).' }
+      ? { key, label, state: 'unsupported', detail: 'Cache Storage tidak tersedia; model tidak dapat disimpan.' }
       : cached
-        ? { key, label, state: 'ready', detail: 'Tersimpan lokal.' }
-        : { key, label, state: 'missing', detail: 'Belum berhasil diunduh/di-cache.' }
+        ? { key, label, state: 'ready', detail: 'Tersimpan di HP. Analisis AI dapat berjalan offline.' }
+        : { key, label, state: 'not-installed', detail: 'Belum dipasang. Tekan "Pasang model AI" (±21 MB, sekali saja).' }
 
   const items = [
     shellItem,
@@ -92,8 +94,18 @@ export async function probeReadiness(): Promise<ReadinessProbe> {
     serviceWorkerControlling,
     cacheSupported,
     appShellCached,
-    aiModelCached: null,
-    wasmCached: null,
+    aiModelCached: null as boolean | null,
+    wasmCached: null as boolean | null,
+    ...(cacheSupported ? await aiProbe() : {}),
+  }
+}
+
+async function aiProbe(): Promise<{ aiModelCached: boolean; wasmCached: boolean }> {
+  try {
+    const s = await getAiAssetStatus(document.baseURI)
+    return { aiModelCached: s.model, wasmCached: s.wasm && s.loader }
+  } catch {
+    return { aiModelCached: false, wasmCached: false }
   }
 }
 

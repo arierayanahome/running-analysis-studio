@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, Repeat, Scissors } from 'lucide
 import { useEffect, useRef } from 'react'
 import { cn } from '../../lib/cn'
 import { formatClock, timeToFrame } from '../../modules/video/frameClock'
+import { containRect, drawSkeleton, findFrameAt } from '../../modules/pose/skeleton'
 import { studio, type Segment } from './studioStore'
 import { PLAYBACK_RATES, usePlayer } from './usePlayer'
 
@@ -13,11 +14,21 @@ interface PlayerPanelProps {
   duration: number | null
   /** Video diputar dari salinan di memori (fallback Android). */
   inMemory: boolean
+  /** Landmark per frame untuk skeleton overlay (null = tidak digambar). */
+  overlay: SkeletonOverlay | null
+}
+
+export interface SkeletonOverlay {
+  /** urut naik */
+  timestamps: readonly number[]
+  data: readonly (Float32Array | null)[]
+  /** jarak antar frame hasil (detik), untuk toleransi pencarian */
+  frameStep: number
 }
 
 const MIN_SEGMENT = 0.2
 
-export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory }: PlayerPanelProps) {
+export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory, overlay }: PlayerPanelProps) {
   const memoryNote = inMemory ? ' · memori' : ''
   const videoRef = useRef<HTMLVideoElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
@@ -25,7 +36,26 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory 
   const { toggle, step } = p
   const dur = duration ?? 0
 
-  // Kanvas overlay mengikuti ukuran tampilan video (skeleton digambar di Phase 3).
+  // Skeleton overlay: digambar ulang setiap frame yang ditampilkan berubah.
+  const drawRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    drawRef.current = () => {
+      const v = videoRef.current
+      const c = overlayRef.current
+      const ctx = c?.getContext('2d')
+      if (!v || !c || !ctx) return
+      ctx.clearRect(0, 0, c.width, c.height)
+      if (!overlay) return
+      const i = findFrameAt(overlay.timestamps, p.time, overlay.frameStep)
+      const data = i === null ? null : overlay.data[i]
+      if (!data) return
+      const dpr = c.width / Math.max(1, c.clientWidth)
+      drawSkeleton(ctx, data, containRect(c.width, c.height, v.videoWidth, v.videoHeight), dpr)
+    }
+    drawRef.current()
+  }, [overlay, p.time])
+
+  // Kanvas overlay mengikuti ukuran tampilan video.
   useEffect(() => {
     const v = videoRef.current
     const c = overlayRef.current
@@ -35,6 +65,7 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory 
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       c.width = Math.round(r.width * dpr)
       c.height = Math.round(r.height * dpr)
+      drawRef.current()
     })
     ro.observe(v)
     return () => ro.disconnect()
@@ -83,7 +114,7 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory 
           }}
           className="mx-auto block max-h-[60dvh] w-full object-contain"
         />
-        <canvas ref={overlayRef} aria-hidden className="pointer-events-none absolute inset-0 m-auto h-full w-full" />
+        <canvas ref={overlayRef} data-testid="skeleton-overlay" aria-hidden className="pointer-events-none absolute inset-0 m-auto h-full w-full" />
         {!p.playing && (
           <button
             type="button"
