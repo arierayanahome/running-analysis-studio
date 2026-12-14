@@ -37,6 +37,12 @@ export interface StudioState {
   phase: 'empty' | 'loading' | 'ready' | 'error'
   video: LoadedVideo | null
   error: string | null
+  /** Detail teknis error pemutar (kode + pesan asli browser) untuk diagnosis. */
+  errorDetail: string | null
+  /** Naik setiap kali elemen <video> dimuat ulang (dipakai sebagai key React). */
+  attempt: number
+  /** Sedang memuat ulang pemutar (mis. menyalin video ke memori). */
+  reloading: boolean
   element: ElementMeta | null
   decode: DecodeSupport | null
   segment: Segment | null
@@ -57,6 +63,9 @@ const initial = (): StudioState => ({
   phase: 'empty',
   video: null,
   error: null,
+  errorDetail: null,
+  attempt: 0,
+  reloading: false,
   element: null,
   decode: null,
   segment: null,
@@ -108,12 +117,53 @@ export const studio = {
   setElementMeta(meta: ElementMeta) {
     const segment = state.segment ?? { start: 0, end: meta.duration }
     set({ element: meta, segment, phase: 'ready' })
-    if (state.quality.status === 'idle') void studio.runQuality()
   },
 
-  setPlaybackError(code: number | undefined) {
+  /**
+   * Dipanggil saat frame pertama sudah terdekode (loadeddata). Quality Check
+   * memakai elemen <video> kedua; baru dimulai setelah pemutar utama memegang
+   * decoder-nya, agar tidak berebut decoder hardware di HP Android.
+   * Setelah pemuatan ulang, pemeriksaan tidak otomatis (pengguna menekan tombol).
+   */
+  setElementReady() {
+    if (state.attempt === 0 && state.quality.status === 'idle') void studio.runQuality()
+  },
+
+  setPlaybackError(code: number | undefined, detail: string) {
+    if (state.reloading) return
     studio.cancelQuality()
-    set({ phase: 'error', error: describeMediaError(code, state.video?.info ?? null) })
+    const errorDetail = `MediaError ${code ?? '?'} · ${detail}`
+    // Satu kali pemulihan otomatis (kegagalan di Android sering terkait cara file dibaca).
+    if (state.attempt === 0 && code !== 1) {
+      set({ phase: 'loading', errorDetail })
+      void studio.reloadPlayer()
+      return
+    }
+    set({ phase: 'error', error: describeMediaError(code, state.video?.info ?? null), errorDetail })
+  },
+
+  /** Muat ulang elemen <video>; bila memungkinkan putar dari salinan di memori. */
+  async reloadPlayer() {
+    const video = state.video
+    if (!video || state.reloading) return
+    studio.cancelQuality()
+    const token = loadToken
+    set({ phase: 'loading', error: null, reloading: true })
+    let next = video
+    if (!video.inMemory && video.canCopyToMemory) {
+      try {
+        next = await video.copyToMemory()
+      } catch {
+        next = video
+      }
+    }
+    if (token !== loadToken) return
+    set({ video: next, attempt: state.attempt + 1, quality: idleQuality, reloading: false })
+  },
+
+  /** Tombol "Coba putar lagi". */
+  retryPlayback() {
+    void studio.reloadPlayer()
   },
 
   setSegment(segment: Segment) {

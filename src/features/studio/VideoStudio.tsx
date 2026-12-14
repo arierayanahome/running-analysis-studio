@@ -47,9 +47,17 @@ export function VideoStudio() {
           <div className="text-sm">
             <p className="font-medium text-ink">Video tidak dapat diputar</p>
             <p className="mt-1 text-ink-2">{s.error}</p>
-            <button type="button" onClick={() => studio.clear()} className="mt-3 font-medium text-volt">
-              Pilih video lain
-            </button>
+            {s.errorDetail && <p className="mt-2 break-all font-mono text-xs text-ink-3">{s.errorDetail}</p>}
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+              {s.video && (
+                <button type="button" onClick={() => studio.retryPlayback()} className="font-medium text-volt">
+                  Coba putar lagi
+                </button>
+              )}
+              <button type="button" onClick={() => studio.clear()} className="font-medium text-ink-2">
+                Pilih video lain
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -60,13 +68,21 @@ export function VideoStudio() {
         </p>
       )}
 
-      {s.video && s.phase !== 'error' && (
+      {s.reloading && (
+        <p className="flex items-center gap-2 py-8 text-sm text-ink-2">
+          <Loader2 size={16} className="animate-spin" aria-hidden /> Menyiapkan ulang video…
+        </p>
+      )}
+
+      {s.video && s.phase !== 'error' && !s.reloading && (
         <PlayerPanel
+          key={s.attempt}
           url={s.video.url}
           fps={fps}
           frameCount={v?.timing?.sampleCount ?? null}
           segment={s.segment}
           duration={s.element?.duration ?? null}
+          inMemory={s.video.inMemory}
         />
       )}
 
