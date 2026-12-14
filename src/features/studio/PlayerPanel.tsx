@@ -2,8 +2,9 @@ import { ChevronLeft, ChevronRight, Pause, Play, Repeat, Scissors } from 'lucide
 import { useEffect, useRef } from 'react'
 import { cn } from '../../lib/cn'
 import { formatClock, timeToFrame } from '../../modules/video/frameClock'
-import { containRect, drawSkeleton, findFrameAt } from '../../modules/pose/skeleton'
-import { studio, type Segment } from './studioStore'
+import { containRect, drawAngleLabels, drawSkeleton, findFrameAt } from '../../modules/pose/skeleton'
+import { PHASE_LABEL, phaseAt, type GaitEvent } from '../../modules/biomechanics'
+import { studio, useStudio, type Segment } from './studioStore'
 import { PLAYBACK_RATES, usePlayer } from './usePlayer'
 
 interface PlayerPanelProps {
@@ -18,6 +19,8 @@ interface PlayerPanelProps {
   overlay: SkeletonOverlay | null
   /** Analisis AI berjalan: pemutar dijeda agar decoder HP tidak berebut. */
   busy?: boolean
+  /** Event gait (IC/MS/TO) untuk penanda timeline & label fase. */
+  events?: readonly GaitEvent[] | null
 }
 
 export interface SkeletonOverlay {
@@ -26,17 +29,30 @@ export interface SkeletonOverlay {
   data: readonly (Float32Array | null)[]
   /** jarak antar frame hasil (detik), untuk toleransi pencarian */
   frameStep: number
+  /** tampilkan label sudut sendi */
+  angles: boolean
 }
 
 const MIN_SEGMENT = 0.2
 
-export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory, overlay, busy = false }: PlayerPanelProps) {
+export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory, overlay, busy = false, events = null }: PlayerPanelProps) {
   const memoryNote = inMemory ? ' · memori' : ''
   const videoRef = useRef<HTMLVideoElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
   const p = usePlayer(videoRef, fps, segment)
-  const { toggle, step } = p
+  const { toggle, step, seek } = p
   const dur = duration ?? 0
+  const seekRequest = useStudio().seekRequest
+  const lastSeek = useRef(seekRequest?.n ?? 0)
+
+  // Lompat ke waktu yang diminta (kartu hasil biomekanika).
+  useEffect(() => {
+    if (!seekRequest || seekRequest.n === lastSeek.current) return
+    lastSeek.current = seekRequest.n
+    videoRef.current?.pause()
+    seek(seekRequest.t)
+    videoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [seekRequest, seek])
 
   useEffect(() => {
     if (busy) videoRef.current?.pause()
@@ -56,7 +72,9 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
       const data = i === null ? null : overlay.data[i]
       if (!data) return
       const dpr = c.width / Math.max(1, c.clientWidth)
-      drawSkeleton(ctx, data, containRect(c.width, c.height, v.videoWidth, v.videoHeight), dpr)
+      const rect = containRect(c.width, c.height, v.videoWidth, v.videoHeight)
+      drawSkeleton(ctx, data, rect, dpr)
+      if (overlay.angles) drawAngleLabels(ctx, data, rect, dpr)
     }
     drawRef.current()
   }, [overlay, p.time])
@@ -126,9 +144,13 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
             type="button"
             onClick={p.toggle}
             aria-label="Putar"
-            className="absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white backdrop-blur"
+            className={cn(
+              'absolute grid place-items-center rounded-full bg-black/55 text-white backdrop-blur',
+              // dengan skeleton, tombol ke pojok agar tidak menutupi pelari
+              overlay ? 'bottom-3 left-3 size-11' : 'left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2',
+            )}
           >
-            <Play size={26} className="translate-x-0.5" fill="currentColor" />
+            <Play size={overlay ? 20 : 26} className="translate-x-0.5" fill="currentColor" />
           </button>
         )}
       </div>
@@ -152,6 +174,34 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
           onChange={(e) => p.seek(Number(e.currentTarget.value))}
           className="block h-10 w-full cursor-pointer accent-volt"
         />
+        {events && events.length > 0 && dur > 0 && (
+          <div aria-label="Penanda event gait" className="relative mx-2 mt-1 h-6">
+            {events
+              .filter((e) => e.type !== 'MS')
+              .map((e) => (
+                <button
+                  key={`${e.type}-${e.side}-${e.frameIndex}`}
+                  type="button"
+                  data-event={e.type}
+                  aria-label={`${e.type === 'IC' ? 'Initial contact' : 'Toe-off'} kaki ${e.side === 'left' ? 'kiri' : 'kanan'} ${e.timestamp.toFixed(2)} s`}
+                  onClick={() => {
+                    videoRef.current?.pause()
+                    seek(e.timestamp)
+                  }}
+                  className="absolute top-0 h-6 w-3 -translate-x-1/2"
+                  style={{ left: `${pct(e.timestamp)}%` }}
+                >
+                  <span
+                    className={cn(
+                      'mx-auto block w-0.5 rounded-full',
+                      e.type === 'IC' ? 'h-4 bg-volt' : 'mt-2 h-2.5 bg-ink-2',
+                      e.side === 'right' && 'opacity-60',
+                    )}
+                  />
+                </button>
+              ))}
+          </div>
+        )}
         {segment && (
           <div aria-label="Rentang segmen" className="relative mx-2 h-1.5 rounded-full bg-surface-2">
             <div
@@ -161,6 +211,23 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
           </div>
         )}
       </div>
+
+      {events && events.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-2" aria-live="polite">
+          {(['left', 'right'] as const).map((side) => {
+            const ph = phaseAt(events, side, p.time)
+            return (
+              <span key={side} data-testid={`phase-${side}`}>
+                Kaki {side === 'left' ? 'kiri' : 'kanan'}: <span className="text-ink">{ph ? PHASE_LABEL[ph] : '—'}</span>
+              </span>
+            )
+          })}
+          <span className="text-ink-3">
+            <span className="mr-1 inline-block h-2.5 w-0.5 bg-volt align-middle" />IC
+            <span className="ml-2 mr-1 inline-block h-2 w-0.5 bg-ink-2 align-middle" />TO · fase perkiraan
+          </span>
+        </div>
+      )}
 
       <div className="flex items-center justify-between gap-2">
         <button type="button" onClick={() => p.step(-1)} disabled={!fps} aria-label="Frame sebelumnya" className={ctl}>

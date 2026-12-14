@@ -4,7 +4,7 @@
  */
 import type { StudioDB } from './db'
 import { newId } from './db'
-import type { LandmarkFrame, Session } from './types'
+import type { AnalysisResult, LandmarkFrame, Session } from './types'
 
 export type PoseFrameInput = Omit<LandmarkFrame, 'id' | 'sessionId'>
 
@@ -42,4 +42,19 @@ export async function deleteSession(db: StudioDB, sessionId: string): Promise<vo
 
 export async function loadPoseFrames(db: StudioDB, sessionId: string): Promise<LandmarkFrame[]> {
   return db.landmarks.where('[sessionId+timestamp]').between([sessionId, -Infinity], [sessionId, Infinity]).toArray()
+}
+
+export type AnalysisResultInput = Omit<AnalysisResult, 'id' | 'sessionId'>
+
+/** Ganti seluruh hasil metrik sesi lalu tandai 'completed' (satu transaksi). */
+export async function saveAnalysisResults(db: StudioDB, sessionId: string, results: readonly AnalysisResultInput[]): Promise<void> {
+  await db.transaction('rw', db.analysisResults, db.sessions, async () => {
+    await db.analysisResults.where('sessionId').equals(sessionId).delete()
+    if (results.length) await db.analysisResults.bulkAdd(results.map((r) => ({ ...r, id: newId(), sessionId })))
+    await db.sessions.update(sessionId, { analysisStatus: 'completed' })
+  })
+}
+
+export async function loadAnalysisResults(db: StudioDB, sessionId: string): Promise<AnalysisResult[]> {
+  return db.analysisResults.where('sessionId').equals(sessionId).toArray()
 }

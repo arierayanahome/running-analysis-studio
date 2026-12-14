@@ -4,6 +4,7 @@ import { MAX_SEGMENT_SEC } from '../../modules/pose/analyzer'
 import { evaluateQuality } from '../../modules/video/quality/evaluate'
 import { MetadataCard } from './MetadataCard'
 import { PlayerPanel, type SkeletonOverlay } from './PlayerPanel'
+import { BiomechanicsCard } from './BiomechanicsCard'
 import { PoseCard } from './PoseCard'
 import { QualityCard } from './QualityCard'
 import { SessionDetails } from './SessionDetails'
@@ -34,14 +35,15 @@ export function VideoStudio() {
       cameraAngleChosen: s.cameraAngle !== null,
       samples: s.quality.samples,
       pose: poseForQuality,
+      viewConsistent: poseForQuality ? (s.pose.bio?.viewConsistent ?? null) : null,
     })
-  }, [s.element, s.segment, s.quality, s.video, s.cameraAngle, poseForQuality])
+  }, [s.element, s.segment, s.quality, s.video, s.cameraAngle, poseForQuality, s.pose.bio])
 
   const overlay = useMemo<SkeletonOverlay | null>(() => {
     const p = s.pose
     if (p.status !== 'done' || !p.frames || !s.poseView.show) return null
     const data = s.poseView.smooth && p.smoothed ? p.smoothed : p.frames.map((f) => f.landmarks)
-    return { timestamps: p.frames.map((f) => f.timestamp), data, frameStep: (p.stats?.stride ?? 1) / (fps ?? 30) }
+    return { timestamps: p.frames.map((f) => f.timestamp), data, frameStep: (p.stats?.stride ?? 1) / (fps ?? 30), angles: s.poseView.angles }
   }, [s.pose, s.poseView, fps])
 
   if (s.phase === 'empty') return <VideoPicker />
@@ -103,6 +105,7 @@ export function VideoStudio() {
           inMemory={s.video.inMemory}
           overlay={overlay}
           busy={s.pose.status === 'running'}
+          events={s.pose.status === 'done' ? (s.pose.bio?.events ?? null) : null}
         />
       )}
 
@@ -111,6 +114,7 @@ export function VideoStudio() {
           <QualityCard s={s} report={report} />
           <SessionDetails s={s} />
           <PoseCard s={s} />
+          {s.pose.status === 'done' && <BiomechanicsCard s={s} />}
         </>
       )}
       {s.video && <MetadataCard s={s} />}

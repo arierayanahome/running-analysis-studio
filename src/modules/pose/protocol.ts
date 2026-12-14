@@ -4,7 +4,11 @@ export type Delegate = 'GPU' | 'CPU'
 
 export type ToWorker =
   | { type: 'init'; base: string; preferGpu: boolean }
-  | { type: 'frame'; id: number; bitmap: ImageBitmap; timestampMs: number }
+  /**
+   * independent = frame tidak berurutan dengan frame sebelumnya (mis. pengisi celah):
+   * diproses mode IMAGE agar pelacakan antar-frame tidak memakai posisi yang salah.
+   */
+  | { type: 'frame'; id: number; bitmap: ImageBitmap; timestampMs: number; independent?: boolean }
   /** Mulai urutan baru (timestamp boleh mulai dari kecil lagi). */
   | { type: 'reset' }
 

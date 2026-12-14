@@ -1,4 +1,4 @@
-import { Activity, Eye, EyeOff, Loader2, Play, RotateCcw, ScanLine, Square, Waves } from 'lucide-react'
+import { Activity, Eye, EyeOff, Loader2, Play, RotateCcw, ScanLine, Square, Triangle, Waves } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Card } from '../../components/ui/Card'
 import { CONFIDENCE } from '../../components/ui/ConfidenceBadge'
@@ -195,6 +195,9 @@ export function PoseCard({ s }: { s: StudioState }) {
             <Toggle on={s.poseView.smooth} onClick={() => studio.setPoseView({ smooth: !s.poseView.smooth })} icon={<Waves size={15} aria-hidden />}>
               Penghalus
             </Toggle>
+            <Toggle on={s.poseView.angles} onClick={() => studio.setPoseView({ angles: !s.poseView.angles })} icon={<Triangle size={15} aria-hidden />}>
+              Sudut
+            </Toggle>
           </div>
           <p className="text-xs text-ink-3">
             Penghalus hanya untuk tampilan (mengurangi getaran titik). Data mentah tetap tersimpan apa adanya. Warna: hijau = yakin,
@@ -214,6 +217,12 @@ export function PoseCard({ s }: { s: StudioState }) {
               <dd>{p.stats.avgInferenceMs === null ? '—' : `${fmt(p.stats.avgInferenceMs)} ms/frame rata-rata`}</dd>
               <dt>Kecepatan</dt>
               <dd>{fmt(p.stats.processingFps, 1)} frame/detik · total {fmt(p.stats.elapsedMs / 1000, 1)} s</dd>
+              <dt>Pengambilan</dt>
+              <dd>
+                {p.stats.captureMode === 'playback'
+                  ? `putar ×${fmt(p.stats.playbackRate ?? 0, 2)} · jeda ${p.stats.pauses}× · isi celah ${p.stats.gapFilled}`
+                  : 'seek per frame'}
+              </dd>
               <dt>Antrean maks.</dt>
               <dd>{p.stats.maxInFlight} frame</dd>
               <dt>Ukuran input</dt>
@@ -227,8 +236,8 @@ export function PoseCard({ s }: { s: StudioState }) {
           </details>
 
           <p className="text-xs text-ink-3">
-            Phase 3 hanya mendeteksi titik tubuh. Sudut sendi, cadence, dan metrik lain dihitung di Phase 4. Landmark 2D dari satu kamera
-            dipengaruhi sudut pandang dan jarak.
+            Label sudut: lutut = fleksi (0° = lurus, hijau-kuning), siku = sudut dalam (biru). Landmark 2D dari satu kamera dipengaruhi
+            sudut pandang dan jarak. Hasil biomekanika ada di kartu di bawah.
           </p>
           {startButton('Analisis ulang', <RotateCcw size={17} aria-hidden />)}
         </div>

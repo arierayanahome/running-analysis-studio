@@ -17,8 +17,8 @@ tanpa server, tanpa akun. Video diproses lokal dan **tidak pernah disimpan**.
 | 1 — Foundation | React + TS + Vite, Tailwind, PWA, Dexie schema v1, Dashboard, navigasi, tema | ✅ Selesai |
 | 2 — Video Engine | Upload, playback, slow motion, timeline, frame-by-frame, segmen, Quality Check | ✅ Selesai |
 | 3 — AI Pose Detection | MediaPipe Pose Landmarker Lite di Web Worker, GPU/CPU, skeleton, confidence, landmark tersimpan | ✅ Selesai |
-| 4 — Biomechanics Engine | Sudut sendi, postur, gait, simetri, confidence | ⏳ Berikutnya |
-| 5 — Report & Progress | Laporan, drill, jurnal, riwayat, perbandingan, export/import | — |
+| 4 — Biomechanics Engine | Sudut sendi, postur, event gait, cadence, GCT (≥ 50 fps), simetri, confidence | ✅ Selesai |
+| 5 — Report & Progress | Laporan, drill, jurnal, riwayat, perbandingan, export/import | ⏳ Berikutnya |
 | 6 — Optimization & QA | Uji performa & memori di Android nyata | — |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").
@@ -38,6 +38,7 @@ Uji di browser (emulasi Pixel 7), dengan `preview` berjalan:
 NODE_PATH=$(npm root -g) node scripts/smoke-test.mjs    # PWA: halaman, manifest, SW, offline
 NODE_PATH=$(npm root -g) node scripts/studio-test.mjs   # Video Studio (Phase 2)
 NODE_PATH=$(npm root -g) node scripts/pose-test.mjs out/ klip-pelari.mp4   # AI Pose (Phase 3, klip lokal)
+NODE_PATH=$(npm root -g) node scripts/bio-test.mjs out/ klip-pelari.mp4    # Biomekanika (Phase 4, klip lokal)
 ```
 
 `npm run dev`/`build` otomatis menyalin runtime WASM MediaPipe dari `node_modules` ke
@@ -55,3 +56,4 @@ Visitor access **Public** (diperlukan agar install & cache offline berjalan).
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — modul, aliran data, keputusan teknis
 - [docs/TESTING.md](docs/TESTING.md) — strategi & skenario pengujian
+- [docs/BIOMECHANICS.md](docs/BIOMECHANICS.md) — rumus, definisi sudut, event gait, aturan confidence, keterbatasan 2D

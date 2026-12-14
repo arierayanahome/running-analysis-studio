@@ -53,6 +53,14 @@ export interface AnalysisResult {
   /** detik pada video sumber, null untuk metrik agregat */
   timestamp: number | null
   notes: string
+  /** Kunci metrik stabil (Phase 4), mis. 'cadence', 'knee-flexion-ic-left'. */
+  key?: string
+  /** Variasi antar-sampel (SD) dalam satuan yang sama. */
+  variation?: number | null
+  side?: 'left' | 'right' | null
+  samples?: number
+  /** Alasan nilai ditahan / confidence diturunkan. */
+  reason?: string | null
 }
 
 /**

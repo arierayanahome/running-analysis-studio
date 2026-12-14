@@ -128,7 +128,7 @@ Studio "Mulai analisis AI"
 | Worker membaca aset dari Cache Storage, bukan URL | Tidak bergantung pada service worker/HTTP cache; jalan di mode pesawat |
 | Varian WASM `module` + module worker | Varian klasik butuh `importScripts`, tidak tersedia di module worker Vite |
 | MediaPipe `@mediapipe/tasks-vision` dikunci `1.3.0` | 1.4.0 baru rilis beberapa hari; dinaikkan setelah teruji |
-| Analisis segmen berbasis seek, bukan saat playback | Setiap frame unik diproses tepat sekali dengan timestamp asli; tidak ada frame terlewat; HP tidak dipaksa real-time. Live preview ditunda ke Phase 6 |
+| Pengambilan frame: putar pelan + pengisi celah (Phase 4) | Phase 3 memakai seek per frame (±200 ms/frame untuk seek di HP — lebih lambat dari AI). Phase 4: video diputar pelan tak terlihat, frame disalin saat dipresentasikan (`requestVideoFrameCallback`, mediaTime asli); kecepatan putar mengikuti kecepatan AI (≈ 0,85 × kemampuan AI); bila AI tertinggal video dijeda (tanpa backlog). Frame terlewat diambil lewat seek dan diproses mode IMAGE (tidak berurutan). Mode seek tetap jadi cadangan (macet > 4 s, atau rVFC tidak ada). Setiap frame unik tetap diproses tepat sekali dengan timestamp asli |
 | Duplikat dilewati | File 30 FPS hasil konversi dari 25 FPS: 1 dari 6 frame identik; memprosesnya membuang waktu dan memalsukan resolusi temporal |
 | Analisis ulang menggantikan hasil lama hanya setelah berhasil | Batal/gagal = hasil sebelumnya kembali utuh |
 | Worker dihentikan setelah analisis | Membebaskan memori model (puluhan MB) di HP |
@@ -148,3 +148,20 @@ Titik kunci per sisi: bahu, pinggul, lutut, pergelangan kaki, tumit, ujung kaki.
 "Tubuh lengkap" = hidung + 6 titik kunci sisi terbaik berada di dalam frame (margin 2%) dengan presence ≥ 0,5.
 Quality Check: tubuh lengkap ≥ 80% ok, ≥ 50% peringatan; High+Medium ≥ 70% ok, ≥ 40% peringatan.
 Pada klip tanpa manusia, model kadang "menemukan" pose palsu; confidence menandainya Insufficient.
+
+## Biomechanics Engine (Phase 4)
+
+```
+PoseFrame[] (Phase 3) + sudut kamera + ukuran frame + kamera bergerak (Quality Check)
+  └▶ analyzeBiomechanics()  — fungsi murni, ±beberapa ms untuk 300 frame
+       ├ prepare: frame unik & andal → koordinat piksel, titik visibility < 0,5 = null
+       ├ koreksi label kaki tertukar, arah lari, panjang tungkai, cek sudut kamera
+       ├ event gait (side: Zeni 2D; frontal: proksi titik terendah) → timing
+       └ metrik + confidence + alasan
+  → kartu "Hasil biomekanika" (kiri/kanan berdampingan), penanda IC/TO di timeline,
+    label fase & label sudut di skeleton
+  → IndexedDB analysisResults (diganti tiap perhitungan), sesi 'completed'
+```
+
+Dihitung ulang otomatis bila sudut kamera diganti atau Quality Check segmen yang sama selesai.
+Rumus, ambang, dan keterbatasan: [BIOMECHANICS.md](BIOMECHANICS.md).
