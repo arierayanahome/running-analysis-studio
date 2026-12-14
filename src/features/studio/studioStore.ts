@@ -183,7 +183,8 @@ export const studio = {
   setPlaybackError(code: number | undefined, detail: string) {
     if (state.reloading) return
     studio.cancelQuality()
-    const errorDetail = `MediaError ${code ?? '?'} · ${detail}`
+    const copyErr = state.video?.memoryCopyError
+    const errorDetail = `MediaError ${code ?? '?'} · ${detail}${copyErr ? ` · salin: ${copyErr}` : ''}`
     // Satu kali pemulihan otomatis (kegagalan di Android sering terkait cara file dibaca).
     if (state.attempt === 0 && code !== 1) {
       set({ phase: 'loading', errorDetail })

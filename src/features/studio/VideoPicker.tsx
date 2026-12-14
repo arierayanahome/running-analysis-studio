@@ -1,10 +1,11 @@
-import { FileVideo, Upload } from 'lucide-react'
+import { FileVideo, FolderOpen, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { studio } from './studioStore'
 
 export function VideoPicker() {
   const input = useRef<HTMLInputElement>(null)
+  const docInput = useRef<HTMLInputElement>(null)
   const [drag, setDrag] = useState(false)
 
   const pick = (files: FileList | null) => {
@@ -41,6 +42,25 @@ export function VideoPicker() {
       >
         <Upload size={18} aria-hidden /> Pilih dari galeri
       </button>
+      <div className="mt-3">
+        <button type="button" onClick={() => docInput.current?.click()} className="inline-flex items-center gap-1.5 text-sm font-medium text-volt">
+          <FolderOpen size={16} aria-hidden /> Pilih dari File / folder
+        </button>
+        <p className="mx-auto mt-1 max-w-xs text-xs text-ink-3">
+          Gunakan bila video dari galeri gagal dibuka. Biasanya di folder DCIM/Camera atau Download.
+        </p>
+      </div>
+      <input
+        ref={docInput}
+        type="file"
+        // Tanpa `accept`: Android membuka pengelola File (bukan pemilih galeri/foto).
+        className="sr-only"
+        aria-label="File video dari folder"
+        onChange={(e) => {
+          pick(e.currentTarget.files)
+          e.currentTarget.value = ''
+        }}
+      />
       <input
         ref={input}
         type="file"
