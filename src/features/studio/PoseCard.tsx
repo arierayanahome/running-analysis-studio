@@ -214,6 +214,12 @@ export function PoseCard({ s }: { s: StudioState }) {
               <dd>{p.stats.avgInferenceMs === null ? '—' : `${fmt(p.stats.avgInferenceMs)} ms/frame rata-rata`}</dd>
               <dt>Kecepatan</dt>
               <dd>{fmt(p.stats.processingFps, 1)} frame/detik · total {fmt(p.stats.elapsedMs / 1000, 1)} s</dd>
+              <dt>Pengambilan</dt>
+              <dd>
+                {p.stats.captureMode === 'playback'
+                  ? `putar ×${fmt(p.stats.playbackRate ?? 0, 2)} · jeda ${p.stats.pauses}× · isi celah ${p.stats.gapFilled}`
+                  : 'seek per frame'}
+              </dd>
               <dt>Antrean maks.</dt>
               <dd>{p.stats.maxInFlight} frame</dd>
               <dt>Ukuran input</dt>

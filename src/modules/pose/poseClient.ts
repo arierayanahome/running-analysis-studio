@@ -48,7 +48,7 @@ export class PoseClient {
   }
 
   /** Kirim frame ke worker. Kepemilikan bitmap berpindah ke worker (ditutup di sana). */
-  detect(bitmap: ImageBitmap, timestampMs: number): Promise<PoseResult> {
+  detect(bitmap: ImageBitmap, timestampMs: number, independent = false): Promise<PoseResult> {
     if (this.disposed) {
       bitmap.close()
       return Promise.reject(new Error('Pose engine sudah dihentikan.'))
@@ -56,7 +56,7 @@ export class PoseClient {
     const id = this.nextId++
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
-      this.send({ type: 'frame', id, bitmap, timestampMs }, [bitmap])
+      this.send({ type: 'frame', id, bitmap, timestampMs, independent }, [bitmap])
     })
   }
 

@@ -16,6 +16,8 @@ import type { Delegate, FromWorker, ToWorker } from './protocol'
 declare const self: DedicatedWorkerGlobalScope
 
 let landmarker: PoseLandmarker | null = null
+/** Mode IMAGE untuk frame tidak berurutan; dibuat hanya bila dibutuhkan. */
+let imageLandmarker: PoseLandmarker | null = null
 let delegate: Delegate = 'CPU'
 let fileset: { wasmLoaderPath: string; wasmBinaryPath: string } | null = null
 let modelBuffer: Uint8Array | null = null
@@ -24,11 +26,11 @@ let tsOffset = 0
 
 const post = (m: FromWorker, transfer: Transferable[] = []) => self.postMessage(m, transfer)
 
-async function create(d: Delegate): Promise<PoseLandmarker> {
+async function create(d: Delegate, mode: 'VIDEO' | 'IMAGE' = 'VIDEO'): Promise<PoseLandmarker> {
   if (!fileset || !modelBuffer) throw new Error('Aset AI belum dimuat.')
   return PoseLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetBuffer: modelBuffer, delegate: d },
-    runningMode: 'VIDEO',
+    runningMode: mode,
     numPoses: 1,
     minPoseDetectionConfidence: 0.5,
     minPosePresenceConfidence: 0.5,
@@ -70,20 +72,27 @@ function nextTimestamp(ms: number): number {
   return ts
 }
 
-async function detect(id: number, bitmap: ImageBitmap, timestampMs: number) {
+async function detect(id: number, bitmap: ImageBitmap, timestampMs: number, independent: boolean) {
   try {
     if (!landmarker) throw new Error('Pose worker belum siap.')
     const t0 = performance.now()
+    const run = async () => {
+      if (!independent) return landmarker!.detectForVideo(bitmap, nextTimestamp(timestampMs))
+      imageLandmarker ??= await create(delegate, 'IMAGE')
+      return imageLandmarker.detect(bitmap)
+    }
     let result
     try {
-      result = landmarker.detectForVideo(bitmap, nextTimestamp(timestampMs))
+      result = await run()
     } catch (e) {
       if (delegate !== 'GPU') throw e
       // GPU gagal saat inferensi: pindah permanen ke CPU lalu ulangi frame ini.
       landmarker.close()
+      imageLandmarker?.close()
+      imageLandmarker = null
       landmarker = await create('CPU')
       delegate = 'CPU'
-      result = landmarker.detectForVideo(bitmap, nextTimestamp(timestampMs))
+      result = await run()
     }
     const pose = result.landmarks[0]
     const landmarks = pose && pose.length > 0 ? encodeLandmarks(pose) : null
@@ -105,7 +114,7 @@ self.onmessage = (ev: MessageEvent<ToWorker>) => {
       post({ type: 'init-error', message: e instanceof Error ? e.message : String(e) }),
     )
   } else if (m.type === 'frame') {
-    void detect(m.id, m.bitmap, m.timestampMs)
+    void detect(m.id, m.bitmap, m.timestampMs, m.independent === true)
   } else if (m.type === 'reset') {
     // Urutan baru: lompat cukup jauh agar pelacakan antar-urutan tidak tersambung.
     tsOffset = lastInternalTs + 10_000

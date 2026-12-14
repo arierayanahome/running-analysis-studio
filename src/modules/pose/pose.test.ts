@@ -119,3 +119,16 @@ describe('ringkasan pose', () => {
     expect(summarizePose([]).readablePct).toBeNull()
   })
 })
+
+describe('adaptiveRate', () => {
+  it('menyesuaikan kecepatan putar dengan kemampuan AI', async () => {
+    const { adaptiveRate } = await import('./analyzer')
+    // 100 ms/frame → AI 10 fps; video 30 fps → 0.85·10/30
+    expect(adaptiveRate(100, 30, 1)).toBeCloseTo(0.2833, 3)
+    // duplikat 1/6 → frame unik lebih sedikit → boleh lebih cepat
+    expect(adaptiveRate(100, 30, 1, 5 / 6)).toBeCloseTo(0.34, 2)
+    // dibatasi 1× dan minimal 1/16
+    expect(adaptiveRate(5, 30, 1)).toBe(1)
+    expect(adaptiveRate(2000, 120, 1)).toBe(0.0625)
+  })
+})
