@@ -122,21 +122,30 @@ if (!playable) {
 } else check('HEVC didukung browser ini (jalur error tidak diuji)', true)
 await page.getByRole('button', { name: 'Tutup sesi ini' }).click()
 
-// 3b. Error decoder sementara (mis. Android): 1× muat ulang otomatis, lalu tombol "Coba putar lagi"
+// 3b. Error pemutar (mis. Android "Format error" saat play): 1× pemulihan otomatis dengan
+//     salinan video di memori, lalu tombol "Coba putar lagi" bila gagal lagi.
 await open(fx('h264-25fps.mp4'))
 await waitQuality()
+const videoSrc = () => page.evaluate(() => document.querySelector('video')?.src ?? '')
 const fakeError = () => page.evaluate(() => document.querySelector('video')?.dispatchEvent(new Event('error')))
+const srcBefore = await videoSrc()
 await fakeError()
-await page.waitForTimeout(400)
-const autoRetried = (await page.getByText('Video tidak dapat diputar').count()) === 0 && (await page.locator('video').count()) === 1
-await page.waitForFunction(() => (document.querySelector('video')?.readyState ?? 0) >= 1)
+await page.waitForFunction((old) => { const v = document.querySelector('video'); return !!v && v.src !== old && v.readyState >= 2 }, srcBefore)
+const autoRetried = (await page.getByText('Video tidak dapat diputar').count()) === 0
+const oldUrlRevoked = await page.evaluate((u) => fetch(u).then(() => false, () => true), srcBefore)
+await page.getByRole('button', { name: 'Putar' }).first().click()
+await page.waitForTimeout(700)
+const playedFromMemory = await page.evaluate(() => (document.querySelector('video')?.currentTime ?? 0) > 0.2)
 await fakeError()
 await page.getByText('Video tidak dapat diputar').waitFor({ timeout: 5000 })
-const detail = await page.getByText(/^MediaError/).count()
+const detail = await page.getByText(/^MediaError .* memori$/).count()
 await page.getByRole('button', { name: 'Coba putar lagi' }).click()
 await page.waitForFunction(() => (document.querySelector('video')?.readyState ?? 0) >= 2)
+await page.getByRole('button', { name: 'Periksa kualitas' }).click()
 await waitQuality()
-check('error pemutar → muat ulang otomatis, detail teknis, "Coba putar lagi" berfungsi', autoRetried && detail === 1)
+check('error pemutar → pulih otomatis dari salinan memori, URL lama dicabut, bisa diputar',
+  autoRetried && oldUrlRevoked && playedFromMemory, `revoked=${oldUrlRevoked} played=${playedFromMemory}`)
+check('error kedua → detail teknis + "Coba putar lagi" berfungsi', detail === 1)
 await page.getByRole('button', { name: 'Tutup sesi ini' }).click()
 
 // 4. Bukan video

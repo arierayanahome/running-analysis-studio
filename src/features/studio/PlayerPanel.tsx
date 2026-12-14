@@ -11,11 +11,14 @@ interface PlayerPanelProps {
   frameCount: number | null
   segment: Segment | null
   duration: number | null
+  /** Video diputar dari salinan di memori (fallback Android). */
+  inMemory: boolean
 }
 
 const MIN_SEGMENT = 0.2
 
-export function PlayerPanel({ url, fps, frameCount, segment, duration }: PlayerPanelProps) {
+export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory }: PlayerPanelProps) {
+  const memoryNote = inMemory ? ' · memori' : ''
   const videoRef = useRef<HTMLVideoElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
   const p = usePlayer(videoRef, fps, segment)
@@ -73,7 +76,11 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration }: PlayerP
             studio.setElementMeta({ width: v.videoWidth, height: v.videoHeight, duration: v.duration })
           }}
           onLoadedData={() => studio.setElementReady()}
-          onError={(e) => studio.setPlaybackError(e.currentTarget.error?.code, e.currentTarget.error?.message)}
+          onError={(e) => {
+            const v = e.currentTarget
+            const msg = v.error?.message || 'tanpa pesan'
+            studio.setPlaybackError(v.error?.code, `${msg} · ready ${v.readyState} · net ${v.networkState} · t ${v.currentTime.toFixed(2)}${memoryNote}`)
+          }}
           className="mx-auto block max-h-[60dvh] w-full object-contain"
         />
         <canvas ref={overlayRef} aria-hidden className="pointer-events-none absolute inset-0 m-auto h-full w-full" />

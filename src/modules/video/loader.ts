@@ -19,8 +19,21 @@ export interface LoadedVideo {
   info: Mp4Info | null
   /** Alasan metadata tidak terbaca (video mungkin tetap dapat diputar). */
   metadataNote: string | null
+  /** true bila video diputar dari salinan di memori (bukan langsung dari file galeri). */
+  inMemory: boolean
+  /** Salinan di memori bisa dibuat (ukuran file di bawah batas aman). */
+  canCopyToMemory: boolean
+  /**
+   * Fallback Android: salin isi file ke Blob di memori (tetap sementara, tidak
+   * disimpan ke IndexedDB) lalu ganti object URL. Beberapa file dari pemilih
+   * foto Android gagal dibaca ulang oleh pemutar saat diputar langsung.
+   */
+  copyToMemory(): Promise<LoadedVideo>
   dispose(): void
 }
+
+/** Batas salinan memori: di atas ini risiko kehabisan memori tab di HP. */
+export const MEMORY_COPY_LIMIT_BYTES = 300 * 1024 * 1024
 
 const VIDEO_EXT = /\.(mp4|m4v|mov|webm|mkv|3gp)$/i
 const ISO_BMFF = /\.(mp4|m4v|mov|3gp)$/i
@@ -49,16 +62,30 @@ export async function loadVideoFile(file: File): Promise<LoadedVideo> {
   }
 
   let url: string | null = URL.createObjectURL(file)
-  return {
-    file: { name: file.name, sizeBytes: file.size, mimeType: file.type || 'tidak diketahui', lastModified: file.lastModified },
-    url,
+  const meta = { name: file.name, sizeBytes: file.size, mimeType: file.type || 'tidak diketahui', lastModified: file.lastModified }
+  const canCopyToMemory = file.size <= MEMORY_COPY_LIMIT_BYTES
+  const dispose = () => {
+    if (url) URL.revokeObjectURL(url)
+    url = null
+  }
+  const make = (inMemory: boolean): LoadedVideo => ({
+    file: meta,
+    url: url ?? '',
     info,
     metadataNote,
-    dispose() {
-      if (url) URL.revokeObjectURL(url)
-      url = null
+    inMemory,
+    canCopyToMemory,
+    async copyToMemory() {
+      if (inMemory || !canCopyToMemory) return make(inMemory)
+      const copy = new Blob([await file.arrayBuffer()], { type: file.type || 'video/mp4' })
+      if (url === null) throw new VideoLoadError('Sesi video sudah ditutup.')
+      URL.revokeObjectURL(url)
+      url = URL.createObjectURL(copy)
+      return make(true)
     },
-  }
+    dispose,
+  })
+  return make(false)
 }
 
 /** Terjemahkan MediaError menjadi pesan yang jelas, memakai info codec bila ada. */

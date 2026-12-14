@@ -68,7 +68,13 @@ export function VideoStudio() {
         </p>
       )}
 
-      {s.video && s.phase !== 'error' && (
+      {s.reloading && (
+        <p className="flex items-center gap-2 py-8 text-sm text-ink-2">
+          <Loader2 size={16} className="animate-spin" aria-hidden /> Menyiapkan ulang video…
+        </p>
+      )}
+
+      {s.video && s.phase !== 'error' && !s.reloading && (
         <PlayerPanel
           key={s.attempt}
           url={s.video.url}
@@ -76,6 +82,7 @@ export function VideoStudio() {
           frameCount={v?.timing?.sampleCount ?? null}
           segment={s.segment}
           duration={s.element?.duration ?? null}
+          inMemory={s.video.inMemory}
         />
       )}
 

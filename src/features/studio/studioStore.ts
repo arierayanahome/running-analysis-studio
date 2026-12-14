@@ -41,6 +41,8 @@ export interface StudioState {
   errorDetail: string | null
   /** Naik setiap kali elemen <video> dimuat ulang (dipakai sebagai key React). */
   attempt: number
+  /** Sedang memuat ulang pemutar (mis. menyalin video ke memori). */
+  reloading: boolean
   element: ElementMeta | null
   decode: DecodeSupport | null
   segment: Segment | null
@@ -63,6 +65,7 @@ const initial = (): StudioState => ({
   error: null,
   errorDetail: null,
   attempt: 0,
+  reloading: false,
   element: null,
   decode: null,
   segment: null,
@@ -126,22 +129,41 @@ export const studio = {
     if (state.attempt === 0 && state.quality.status === 'idle') void studio.runQuality()
   },
 
-  setPlaybackError(code: number | undefined, message?: string) {
+  setPlaybackError(code: number | undefined, detail: string) {
+    if (state.reloading) return
     studio.cancelQuality()
-    const errorDetail = `MediaError ${code ?? '?'}${message ? ` · ${message}` : ''}`
-    // Satu kali percobaan ulang otomatis: kegagalan decoder di Android sering sementara.
+    const errorDetail = `MediaError ${code ?? '?'} · ${detail}`
+    // Satu kali pemulihan otomatis (kegagalan di Android sering terkait cara file dibaca).
     if (state.attempt === 0 && code !== 1) {
-      set({ attempt: 1, phase: 'loading', errorDetail })
+      set({ phase: 'loading', errorDetail })
+      void studio.reloadPlayer()
       return
     }
     set({ phase: 'error', error: describeMediaError(code, state.video?.info ?? null), errorDetail })
   },
 
-  /** Muat ulang elemen <video> untuk file yang sama (tombol "Coba putar lagi"). */
-  retryPlayback() {
-    if (!state.video) return
+  /** Muat ulang elemen <video>; bila memungkinkan putar dari salinan di memori. */
+  async reloadPlayer() {
+    const video = state.video
+    if (!video || state.reloading) return
     studio.cancelQuality()
-    set({ phase: 'loading', error: null, attempt: state.attempt + 1 })
+    const token = loadToken
+    set({ phase: 'loading', error: null, reloading: true })
+    let next = video
+    if (!video.inMemory && video.canCopyToMemory) {
+      try {
+        next = await video.copyToMemory()
+      } catch {
+        next = video
+      }
+    }
+    if (token !== loadToken) return
+    set({ video: next, attempt: state.attempt + 1, quality: idleQuality, reloading: false })
+  },
+
+  /** Tombol "Coba putar lagi". */
+  retryPlayback() {
+    void studio.reloadPlayer()
   },
 
   setSegment(segment: Segment) {
