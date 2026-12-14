@@ -1,6 +1,7 @@
 import { Database, Info, RefreshCw, ShieldAlert } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
+import { AiModelCard } from '../features/ai/AiModelCard'
 import { Card } from '../components/ui/Card'
 import { PageHeader } from '../components/ui/PageHeader'
 import { PhaseNotice } from '../components/ui/PhaseNotice'
@@ -56,6 +57,8 @@ export default function SettingsPage() {
           </button>
         }
       />
+
+      <AiModelCard />
 
       <Card title="Penyimpanan lokal" icon={<Database size={14} aria-hidden />}>
         <dl className="space-y-2 text-sm">

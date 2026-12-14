@@ -9,6 +9,7 @@
 | `npm test` | Vitest — unit test (IndexedDB tiruan via `fake-indexeddb`) |
 | `npm run build` | Build produksi + generate service worker |
 | `scripts/studio-test.mjs` | Video Studio: metadata, frame-by-frame, slow motion, playback, segmen, laporan usang, gesture di timeline, sesi antar-tab, cleanup object URL, deteksi duplikat 25→30, HEVC tak didukung, file rusak |
+| `scripts/pose-test.mjs` | AI Pose (butuh klip pelari lokal): pasang model, Studio menawarkan pemasangan, UI responsif selama analisis (long task), pose terdeteksi, antrean ≤ 2, landmark tersimpan dengan timestamp naik, Quality Check terisi, skeleton bergerak mengikuti frame & dapat disembunyikan, batal mengembalikan hasil lama, **analisis offline**, klip tanpa manusia tidak menghasilkan landmark andal |
 | `scripts/smoke-test.mjs` | Chromium emulasi Pixel 7: semua halaman, navigasi, manifest, SW, **offline reload**, overflow 360px, error konsol |
 
 ### Cakupan unit test Phase 1
@@ -34,11 +35,25 @@
 Fixture dibuat ulang dengan `scripts/make-video-fixtures.sh` (ffmpeg). Video nyata pengguna
 **tidak pernah** di-commit; `studio-test.mjs` menerima path klip nyata sebagai argumen opsional untuk uji lokal.
 
+### Cakupan unit test Phase 3
+
+- Encoding landmark 33×5 (NaN untuk nilai yang tidak ada).
+- Confidence: tanpa pose, High, side view dengan sisi jauh tertutup, Medium/Low/Insufficient, kaki keluar frame.
+- Perencanaan frame (dibatasi jumlah frame file, stride hemat), ukuran inferensi 960 px tanpa memperbesar.
+- Overlay: pemilihan frame menurut waktu tampil, letterbox `object-fit: contain`, warna per visibility.
+- One Euro: meredam getaran, data mentah tidak berubah.
+- Ringkasan pose & Quality Check dari hasil AI (tanpa frame → tetap pending).
+- Penyimpanan: 450 frame berurutan, status `pose-ready`, hapus sesi membersihkan landmark.
+
+Hasil uji lokal (Chromium headless, bukan HP): klip HP 1080p 30 FPS (efektif 25), 300 frame →
+251 dianalisis + 49 duplikat dilewati, pose 100%, GPU, ±125 ms/frame, ±5,5 frame/detik,
+antrean maks. 2, long task maks. ±60 ms. **Angka HP nyata belum diukur.**
+
 ## Manual di perangkat Android (wajib, tidak bisa disimulasikan)
 
 1. Buka URL Netlify di Chrome Android → menu ⋮ → **Install app / Tambahkan ke layar utama**.
 2. Buka dari ikon: tampil standalone (tanpa address bar), ikon & warna tema benar.
-3. Setelan → Kesiapan offline: App shell ✓, Service worker ✓, Model AI & WASM "belum terpasang".
+3. Setelan → Kesiapan offline: App shell ✓, Service worker ✓, Model AI & WASM "belum terpasang" (sampai dipasang di Phase 3).
 4. Aktifkan **mode pesawat** → tutup & buka ulang aplikasi → semua halaman tetap terbuka.
 5. Setelan → "Minta penyimpanan persisten" → catat apakah browser menyetujui.
 6. Navigasi bawah nyaman dijangkau satu tangan; tidak ada teks terpotong.
@@ -52,6 +67,16 @@ Fixture dibuat ulang dengan `scripts/make-video-fixtures.sh` (ffmpeg). Video nya
 5. Set Mulai/Selesai segmen → "Periksa ulang untuk segmen ini".
 6. HEVC yang tidak didukung HP → pesan jelas, aplikasi tidak macet.
 7. Pindah tab lalu kembali → sesi masih ada. "Tutup sesi ini" → kembali ke pemilih video.
+
+### Phase 3 — AI Pose
+1. Setelan → **Pasang model AI** (Wi-Fi). Progres berjalan; setelah selesai "Siap analisis offline".
+2. Analisis → buka klip → pilih sudut kamera → **Mulai analisis AI**. Catat dari "Detail teknis":
+   mesin (GPU/CPU), muat model, ms/frame, frame/detik, total waktu, untuk 1080p dan 4K.
+3. Selama analisis: pindah tab & scroll tetap lancar; HP tidak macet.
+4. Skeleton menempel pada tubuh saat diputar 0.25× dan saat maju/mundur per frame.
+5. **Batalkan analisis** di tengah jalan → kembali normal.
+6. Mode pesawat → tutup & buka aplikasi → analisis AI tetap berjalan.
+7. Klip dengan kaki terpotong / cahaya gelap → Quality Check "Tubuh terlihat lengkap"/"Landmark terbaca" turun.
 
 ## Skenario Phase 2–6 (spesifikasi §16)
 

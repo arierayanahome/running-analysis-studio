@@ -9,6 +9,9 @@ import { VitePWA } from 'vite-plugin-pwa'
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as {
   version: string
 }
+const mediapipe = JSON.parse(
+  readFileSync(new URL('./node_modules/@mediapipe/tasks-vision/package.json', import.meta.url), 'utf-8'),
+) as { version: string }
 
 /** Kode build (commit) agar pengguna bisa memastikan versi yang terpasang di HP. */
 function buildId(): string {
@@ -25,6 +28,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_ID__: JSON.stringify(buildId()),
+    __MEDIAPIPE_VERSION__: JSON.stringify(mediapipe.version),
   },
   plugins: [
     react(),
@@ -55,9 +59,10 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // App shell. Model AI & WASM MediaPipe ditambahkan di Phase 3
-        // (perlu menaikkan batas ukuran; default Workbox melewati file > 2 MB).
+        // App shell saja. Model AI & WASM MediaPipe (±21 MB) TIDAK di-precache:
+        // dipasang atas persetujuan pengguna ke cache tersendiri (src/modules/pose/assets.ts).
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
+        globIgnores: ['ai/**'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         // Instalasi pertama: SW langsung mengontrol halaman agar status offline akurat tanpa reload.

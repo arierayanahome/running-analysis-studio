@@ -16,8 +16,8 @@ tanpa server, tanpa akun. Video diproses lokal dan **tidak pernah disimpan**.
 |---|---|---|
 | 1 — Foundation | React + TS + Vite, Tailwind, PWA, Dexie schema v1, Dashboard, navigasi, tema | ✅ Selesai |
 | 2 — Video Engine | Upload, playback, slow motion, timeline, frame-by-frame, segmen, Quality Check | ✅ Selesai |
-| 3 — AI Pose Detection | MediaPipe Pose Landmarker Lite di Web Worker, GPU/CPU, skeleton | ⏳ Berikutnya |
-| 4 — Biomechanics Engine | Sudut sendi, postur, gait, simetri, confidence | — |
+| 3 — AI Pose Detection | MediaPipe Pose Landmarker Lite di Web Worker, GPU/CPU, skeleton, confidence, landmark tersimpan | ✅ Selesai |
+| 4 — Biomechanics Engine | Sudut sendi, postur, gait, simetri, confidence | ⏳ Berikutnya |
 | 5 — Report & Progress | Laporan, drill, jurnal, riwayat, perbandingan, export/import | — |
 | 6 — Optimization & QA | Uji performa & memori di Android nyata | — |
 
@@ -37,7 +37,12 @@ Uji di browser (emulasi Pixel 7), dengan `preview` berjalan:
 ```bash
 NODE_PATH=$(npm root -g) node scripts/smoke-test.mjs    # PWA: halaman, manifest, SW, offline
 NODE_PATH=$(npm root -g) node scripts/studio-test.mjs   # Video Studio (Phase 2)
+NODE_PATH=$(npm root -g) node scripts/pose-test.mjs out/ klip-pelari.mp4   # AI Pose (Phase 3, klip lokal)
 ```
+
+`npm run dev`/`build` otomatis menyalin runtime WASM MediaPipe dari `node_modules` ke
+`public/ai/mediapipe-<versi>/` (tidak di-commit). Model `public/ai/models/pose_landmarker_lite.task`
+(Apache 2.0, ±5,8 MB) disimpan di repo agar build tidak butuh jaringan.
 
 ## Deploy (Netlify)
 

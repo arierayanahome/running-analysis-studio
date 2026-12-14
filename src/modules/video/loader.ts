@@ -29,11 +29,44 @@ export interface LoadedVideo {
    * foto Android gagal dibaca ulang oleh pemutar saat diputar langsung.
    */
   copyToMemory(): Promise<LoadedVideo>
+  /** Alasan salinan memori awal gagal (diagnosis), null bila berhasil/tidak dicoba. */
+  memoryCopyError: string | null
   dispose(): void
 }
 
 /** Batas salinan memori: di atas ini risiko kehabisan memori tab di HP. */
 export const MEMORY_COPY_LIMIT_BYTES = 300 * 1024 * 1024
+const READ_CHUNK = 4 * 1024 * 1024
+const READ_RETRIES = 4
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/**
+ * Salin isi file ke Blob di memori, per potongan 4 MB. Setiap potongan dicoba ulang
+ * dengan jeda bertambah: di Android, file dari pemilih galeri kadang belum siap dibaca
+ * utuh tepat setelah dipilih.
+ */
+export async function readIntoMemory(file: Pick<Blob, 'size' | 'type' | 'slice'>): Promise<Blob> {
+  const parts: ArrayBuffer[] = []
+  for (let off = 0; off < file.size; off += READ_CHUNK) {
+    const slice = file.slice(off, Math.min(file.size, off + READ_CHUNK))
+    for (let attempt = 0; ; attempt++) {
+      try {
+        parts.push(await slice.arrayBuffer())
+        break
+      } catch (e) {
+        if (attempt >= READ_RETRIES) throw e
+        await sleep(300 * (attempt + 1))
+      }
+    }
+  }
+  return new Blob(parts, { type: file.type || 'video/mp4' })
+}
+
+function describeReadError(e: unknown): string {
+  if (e instanceof DOMException || e instanceof Error) return `${e.name}: ${e.message}`.slice(0, 160)
+  return String(e).slice(0, 160)
+}
 
 const VIDEO_EXT = /\.(mp4|m4v|mov|webm|mkv|3gp)$/i
 const ISO_BMFF = /\.(mp4|m4v|mov|3gp)$/i
@@ -61,7 +94,22 @@ export async function loadVideoFile(file: File): Promise<LoadedVideo> {
     metadataNote = 'Metadata detail hanya dibaca untuk MP4/MOV. FPS & codec ditandai tidak diketahui.'
   }
 
-  let url: string | null = URL.createObjectURL(file)
+  // Android: file dari pemilih galeri kadang gagal dibaca ULANG oleh pemutar ("Format error").
+  // Untuk file ≤ batas memori, coba salin sekali di awal (bertahap + coba ulang); pemutar,
+  // Quality Check dan analisis AI lalu membaca salinan ini (tetap sementara, hanya di memori).
+  // Bila penyalinan gagal, tetap lanjut memakai file aslinya (jangan memblokir pengguna).
+  let source: Blob = file
+  let startsInMemory = false
+  let memoryCopyError: string | null = null
+  if (file.size <= MEMORY_COPY_LIMIT_BYTES) {
+    try {
+      source = await readIntoMemory(file)
+      startsInMemory = true
+    } catch (e) {
+      memoryCopyError = describeReadError(e)
+    }
+  }
+  let url: string | null = URL.createObjectURL(source)
   const meta = { name: file.name, sizeBytes: file.size, mimeType: file.type || 'tidak diketahui', lastModified: file.lastModified }
   const canCopyToMemory = file.size <= MEMORY_COPY_LIMIT_BYTES
   const dispose = () => {
@@ -75,9 +123,10 @@ export async function loadVideoFile(file: File): Promise<LoadedVideo> {
     metadataNote,
     inMemory,
     canCopyToMemory,
+    memoryCopyError,
     async copyToMemory() {
       if (inMemory || !canCopyToMemory) return make(inMemory)
-      const copy = new Blob([await file.arrayBuffer()], { type: file.type || 'video/mp4' })
+      const copy = await readIntoMemory(file)
       if (url === null) throw new VideoLoadError('Sesi video sudah ditutup.')
       URL.revokeObjectURL(url)
       url = URL.createObjectURL(copy)
@@ -85,7 +134,7 @@ export async function loadVideoFile(file: File): Promise<LoadedVideo> {
     },
     dispose,
   })
-  return make(false)
+  return make(startsInMemory)
 }
 
 /** Terjemahkan MediaError menjadi pesan yang jelas, memakai info codec bila ada. */
@@ -95,6 +144,10 @@ export function describeMediaError(code: number | undefined, info: Mp4Info | nul
     if (v?.codecFamily === 'hevc') {
       return `Browser/HP ini tidak dapat memutar video HEVC (H.265)${v.bitDepth && v.bitDepth > 8 ? ` ${v.bitDepth}-bit` : ''}. ` +
         'Ubah pengaturan kamera DJI ke H.264 (dan profil warna standar 8-bit), lalu rekam ulang.'
+    }
+    if (code === 4 && v?.codecFamily === 'h264') {
+      return 'Chrome di HP gagal membaca video ini, walaupun formatnya (H.264) didukung. Tekan "Coba putar lagi". ' +
+        'Bila tetap gagal, kirim tulisan kecil di bawah ini (detail teknis) untuk diagnosis.'
     }
     if (code === 3 && v?.codecFamily === 'h264') {
       return 'HP gagal mendekode video ini. Formatnya (H.264) didukung, jadi kemungkinan decoder HP sedang sibuk ' +

@@ -6,12 +6,12 @@ const base: ReadinessProbe = {
   serviceWorkerControlling: true,
   cacheSupported: true,
   appShellCached: true,
-  aiModelCached: null,
-  wasmCached: null,
+  aiModelCached: false,
+  wasmCached: false,
 }
 
 describe('buildReadinessReport', () => {
-  it('Phase 1: app shell siap, analisis offline BELUM siap karena model/WASM belum terpasang', () => {
+  it('app shell siap, analisis offline BELUM siap karena model/WASM belum terpasang', () => {
     const r = buildReadinessReport(base, 0)
     expect(r.appShellOfflineReady).toBe(true)
     expect(r.offlineAnalysisReady).toBe(false)
@@ -21,7 +21,13 @@ describe('buildReadinessReport', () => {
   it('tidak pernah "siap" bila satu aset penting gagal di-cache', () => {
     const r = buildReadinessReport({ ...base, aiModelCached: true, wasmCached: false }, 0)
     expect(r.offlineAnalysisReady).toBe(false)
-    expect(r.items.find((i) => i.key === 'wasm')?.state).toBe('missing')
+    expect(r.items.find((i) => i.key === 'wasm')?.state).toBe('not-installed')
+  })
+
+  it('Cache Storage tidak tersedia → aset AI "unsupported", tidak pernah siap', () => {
+    const r = buildReadinessReport({ ...base, aiModelCached: null, wasmCached: null }, 0)
+    expect(r.items.find((i) => i.key === 'ai-model')?.state).toBe('unsupported')
+    expect(r.offlineAnalysisReady).toBe(false)
   })
 
   it('siap penuh hanya bila semua aset ada', () => {

@@ -18,12 +18,13 @@ src/
     storage/      Local Storage Engine — Dexie (IndexedDB), schema, repositori, useLiveQuery
     pwa/          PWA & Offline Manager — readiness, storage persist, update prompt
     video/        Video Engine — loader (object URL), parser MP4, frameClock, cek codec, Quality Check
-    pose/         (Phase 3) Pose Detection Engine (Web Worker)
+    pose/         Pose Detection Engine — aset AI, Web Worker MediaPipe, analyzer segmen, confidence, smoothing, skeleton
     biomechanics/ (Phase 4) Biomechanics Engine — TypeScript murni, tanpa React
     report/       (Phase 5) Analysis Report Engine + Drill Library
     progress/     (Phase 5) Progress Tracker
   features/
-    studio/       UI Video Studio: studioStore (sesi sementara), player, timeline, segmen, kartu kualitas
+    studio/       UI Video Studio: studioStore (sesi sementara), player, timeline, segmen, kartu kualitas, kartu pose
+    ai/           Status & pemasangan model AI (Setelan + Studio)
   lib/            Utilitas kecil (format, cn, label)
   styles/         Tailwind v4 + design tokens
 ```
@@ -40,12 +41,15 @@ agar dapat diuji sebagai fungsi murni. UI hanya memanggil API modul.
 | `useLiveQuery` sendiri di atas `liveQuery` Dexie | Menghindari dependency `dexie-react-hooks` |
 | Primary key UUID string | Import JSON (Phase 5) dapat menggabungkan data tanpa bentrok ID |
 | `registerType: 'prompt'` + `clientsClaim` | Instalasi pertama langsung offline-ready; pembaruan berikutnya menunggu persetujuan pengguna agar tidak me-reload di tengah analisis |
-| Workbox `maximumFileSizeToCacheInBytes` | Default 2 MB akan melewatkan WASM/model tanpa error — dinaikkan saat Phase 3 |
+| Workbox `maximumFileSizeToCacheInBytes` | Default 2 MB akan melewatkan file besar tanpa error. Sejak Phase 3 model/WASM sengaja **tidak** di-precache (lihat AI Pose) |
 
 ## Database (Dexie / IndexedDB)
 
 Schema v1 sesuai spesifikasi §14: `sessions`, `analysisResults`, `landmarks`, `performanceJournal`, `settings`.
-Landmark disimpan sebagai `Float32Array` (33 × [x, y, z, visibility]) — jauh lebih hemat dari array objek.
+Landmark disimpan sebagai `Float32Array` (33 × [x, y, z, visibility, presence], NaN = tidak tersedia) — jauh lebih hemat dari array objek.
+Satu baris per frame segmen, termasuk frame tanpa pose (`kind: 'no-pose'`), duplikat (`'duplicate'`, `duplicateOf`)
+dan tak terbaca (`'unread'`), sehingga Phase 4 tahu persis frame mana yang benar-benar ada datanya.
+Field baru tidak diindeks sehingga tidak perlu menaikkan versi schema.
 
 **Versioning:** versi yang sudah dirilis tidak boleh diubah. Perubahan = `version(N+1).stores(...).upgrade(...)`.
 
@@ -55,7 +59,7 @@ Landmark disimpan sebagai `Float32Array` (33 × [x, y, z, visibility]) — jauh 
 
 `modules/pwa/readiness.ts` memeriksa Cache Storage secara nyata. Status "Siap analisis offline"
 hanya muncul bila app shell, service worker, model AI, **dan** WASM semuanya terverifikasi.
-Pada Phase 1, model & WASM berstatus "Belum terpasang (Phase 3)".
+Model & WASM diperiksa langsung di cache AI (`rt40-ai-<versi MediaPipe>-m<revisi model>`).
 
 ## Risiko teknis yang dipantau (dari audit awal)
 
@@ -101,3 +105,46 @@ object URL → `sampleFrames` (elemen video terpisah, kanvas 320 px) → `evalua
 Kalibrasi memakai klip nyata hasil kiriman aplikasi chat (1024×576, 30 FPS dengan 1 dari 6 frame duplikat,
 kamera mengikuti pelari) beserta versi yang sengaja diburamkan/digelapkan. Ambang akan ditinjau ulang dengan
 file asli DJI.
+
+## AI Pose Detection (Phase 3)
+
+```
+Setelan/Studio ──"Pasang model AI"──▶ fetch /ai/* (domain sendiri) ──▶ Cache Storage rt40-ai-*
+Studio "Mulai analisis AI"
+  analyzer (main thread)                         pose.worker (Web Worker)
+  ├ <video> tersendiri: seek frame i             ├ baca model+WASM+loader dari Cache Storage
+  ├ tunggu requestVideoFrameCallback (mediaTime) │   → object URL / buffer (tanpa jaringan)
+  ├ cek duplikat (thumbnail 64 px)               ├ PoseLandmarker VIDEO mode, GPU → fallback CPU
+  ├ createImageBitmap sisi panjang 960 px ──────▶├ detectForVideo(bitmap, timestamp naik)
+  ├ antrean maks. 2 frame (bounded)              ├ bitmap.close() selalu
+  └ confidence per frame ◀───────────────────────┘ Float32Array 33×5 (transfer)
+  → IndexedDB: sessions (pose-ready) + landmarks
+  → overlay Canvas 2D mengikuti waktu tampil (opsional One Euro, tampilan saja)
+```
+
+| Keputusan | Alasan |
+|---|---|
+| Model/WASM tidak di-precache, dipasang lewat tombol | ±21 MB; pengguna mengontrol kuota data. Status offline jujur: "Siap analisis offline" baru setelah terpasang |
+| Worker membaca aset dari Cache Storage, bukan URL | Tidak bergantung pada service worker/HTTP cache; jalan di mode pesawat |
+| Varian WASM `module` + module worker | Varian klasik butuh `importScripts`, tidak tersedia di module worker Vite |
+| MediaPipe `@mediapipe/tasks-vision` dikunci `1.3.0` | 1.4.0 baru rilis beberapa hari; dinaikkan setelah teruji |
+| Analisis segmen berbasis seek, bukan saat playback | Setiap frame unik diproses tepat sekali dengan timestamp asli; tidak ada frame terlewat; HP tidak dipaksa real-time. Live preview ditunda ke Phase 6 |
+| Duplikat dilewati | File 30 FPS hasil konversi dari 25 FPS: 1 dari 6 frame identik; memprosesnya membuang waktu dan memalsukan resolusi temporal |
+| Analisis ulang menggantikan hasil lama hanya setelah berhasil | Batal/gagal = hasil sebelumnya kembali utuh |
+| Worker dihentikan setelah analisis | Membebaskan memori model (puluhan MB) di HP |
+
+### Confidence per frame (ambang awal, perlu validasi dengan rekaman nyata)
+
+Titik kunci per sisi: bahu, pinggul, lutut, pergelangan kaki, tumit, ujung kaki. Dipakai **sisi yang paling terlihat**
+(rekaman samping wajar menutup sisi jauh).
+
+| Level | Syarat (visibility sisi terbaik) |
+|---|---|
+| High | rata-rata ≥ 0,85 dan minimum ≥ 0,65, tubuh lengkap |
+| Medium | rata-rata ≥ 0,70 dan minimum ≥ 0,50, tubuh lengkap |
+| Low | rata-rata ≥ 0,50, atau tubuh tidak lengkap |
+| Insufficient | di bawahnya / tanpa pose |
+
+"Tubuh lengkap" = hidung + 6 titik kunci sisi terbaik berada di dalam frame (margin 2%) dengan presence ≥ 0,5.
+Quality Check: tubuh lengkap ≥ 80% ok, ≥ 50% peringatan; High+Medium ≥ 70% ok, ≥ 40% peringatan.
+Pada klip tanpa manusia, model kadang "menemukan" pose palsu; confidence menandainya Insufficient.
