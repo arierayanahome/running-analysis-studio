@@ -81,14 +81,20 @@ export interface DuplicateAnalysis {
  * Duplikat = selisih jauh di bawah median (≤ 15% median). Relatif terhadap median agar
  * tetap bekerja pada video gelap (selisih antar-frame ikut mengecil).
  */
+/**
+ * Pasangan bernilai NaN = tidak dapat dinilai (seek tidak berpindah frame); diabaikan
+ * dalam median, rasio, dan pencarian pola.
+ */
 export function analyzeDuplicates(diffs: readonly number[]): DuplicateAnalysis {
-  if (diffs.length < 12) return { reliability: 'too-few-frames', duplicatePairs: [], duplicateRatio: 0, period: null }
-  const med = median(diffs)
+  const valid = diffs.filter(Number.isFinite)
+  if (valid.length < 12) return { reliability: 'too-few-frames', duplicatePairs: [], duplicateRatio: 0, period: null }
+  const med = median(valid)
   if (!(med >= 0.25)) return { reliability: 'static-scene', duplicatePairs: [], duplicateRatio: 0, period: null }
   const threshold = med * 0.15
-  const duplicatePairs = diffs.flatMap((d, i) => (d <= threshold ? [i] : []))
-  const period = findPeriod(duplicatePairs, diffs.length)
-  const duplicateRatio = period ? 1 / period : duplicatePairs.length / diffs.length
+  const duplicatePairs = diffs.flatMap((d, i) => (Number.isFinite(d) && d <= threshold ? [i] : []))
+  const unknown = new Set(diffs.flatMap((d, i) => (Number.isFinite(d) ? [] : [i])))
+  const period = findPeriod(duplicatePairs, diffs.length, unknown)
+  const duplicateRatio = period ? 1 / period : duplicatePairs.length / valid.length
   return { reliability: 'reliable', duplicatePairs, duplicateRatio, period }
 }
 
@@ -97,7 +103,7 @@ export function analyzeDuplicates(diffs: readonly number[]): DuplicateAnalysis {
  * ≥ 80% posisi yang diharapkan berisi duplikat, dan duplikat di luar pola ≤ 1/3 jumlah yang cocok.
  * Tahan terhadap satu-dua anomali (mis. seek yang mendarat di frame yang sama).
  */
-function findPeriod(dups: readonly number[], n: number): number | null {
+function findPeriod(dups: readonly number[], n: number, unknown: ReadonlySet<number> = new Set()): number | null {
   if (dups.length < 2) return null
   const set = new Set(dups)
   for (let p = 2; p <= 12; p++) {
@@ -105,6 +111,7 @@ function findPeriod(dups: readonly number[], n: number): number | null {
       let expected = 0
       let hits = 0
       for (let i = off; i < n; i += p) {
+        if (unknown.has(i)) continue
         expected++
         if (set.has(i)) hits++
       }

@@ -60,13 +60,30 @@ export async function sampleFrames(url: string, opts: SampleOptions): Promise<Fr
     canvas.height = h
     const segEnd = Math.min(end, video.duration || end)
 
-    const grab = async (t: number): Promise<GrayFrame> => {
+    // Di Chrome Android, 'seeked' bisa datang sebelum frame baru benar-benar siap,
+    // sehingga drawImage masih menangkap frame lama (terbaca sebagai "duplikat" palsu).
+    // requestVideoFrameCallback memberi tahu kapan frame baru dipresentasikan + waktunya.
+    const hasRvfc = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
+    const grabAt = async (t: number): Promise<{ frame: GrayFrame; mediaTime: number | null }> => {
       signal?.throwIfAborted()
+      let mediaTime: number | null = null
+      const presented = hasRvfc
+        ? new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, 1000)
+            video.requestVideoFrameCallback((_now, meta) => {
+              clearTimeout(timer)
+              mediaTime = meta.mediaTime
+              resolve()
+            })
+          })
+        : Promise.resolve()
       video.currentTime = Math.min(Math.max(0, t), Math.max(0, segEnd - 0.001))
       await once(video, 'seeked', 10_000, signal)
+      await presented
       ctx.drawImage(video, 0, 0, w, h)
-      return toGray(ctx.getImageData(0, 0, w, h).data, w, h)
+      return { frame: toGray(ctx.getImageData(0, 0, w, h).data, w, h), mediaTime }
     }
+    const grab = async (t: number): Promise<GrayFrame> => (await grabAt(t)).frame
 
     const total = SPREAD_POINTS + PAIR_POINTS + (fps ? WINDOW_FRAMES : 0)
     let done = 0
@@ -101,11 +118,18 @@ export async function sampleFrames(url: string, opts: SampleOptions): Promise<Fr
     if (fps) {
       const n = Math.min(WINDOW_FRAMES, Math.floor(span * fps))
       const first = Math.max(0, Math.floor(((start + segEnd) / 2) * fps) - (n >> 1))
-      let prev: GrayFrame | null = null
+      let prev: { frame: GrayFrame; mediaTime: number | null } | null = null
+      const sameFrame = (a: number | null, b: number | null) => a !== null && b !== null && Math.abs(a - b) < 0.25 / fps
       for (let i = 0; i < n; i++) {
-        const f = await grab((first + i + 0.5) / fps)
-        if (prev) consecutiveDiffs.push(meanAbsDiff(prev, f))
-        prev = f
+        const t = (first + i + 0.5) / fps
+        let cur = await grabAt(t)
+        // Seek tidak berpindah frame (bukan duplikat di file): coba sekali lagi sedikit bergeser.
+        if (prev && sameFrame(prev.mediaTime, cur.mediaTime)) cur = await grabAt(t + 0.2 / fps)
+        if (prev) {
+          // Masih frame yang sama → pasangan tidak dapat dinilai (NaN), jangan dihitung duplikat.
+          consecutiveDiffs.push(sameFrame(prev.mediaTime, cur.mediaTime) ? Number.NaN : meanAbsDiff(prev.frame, cur.frame))
+        }
+        prev = cur
         tick()
       }
     }

@@ -54,6 +54,14 @@ describe('metrics', () => {
     expect(effectiveFps(30, d.duplicateRatio)).toBe(25)
   })
 
+  it('pasangan tak terukur (seek gagal pindah frame, NaN) diabaikan', () => {
+    const diffs = Array.from({ length: 30 }, (_, i) => (i % 6 === 1 ? 0.1 : [3, 8, 15, 22].includes(i) ? Number.NaN : 5))
+    const d = analyzeDuplicates(diffs)
+    expect(d.period).toBe(6)
+    expect(effectiveFps(30, d.duplicateRatio)).toBe(25)
+    expect(analyzeDuplicates(Array.from({ length: 30 }, (_, i) => (i < 20 ? Number.NaN : 5))).reliability).toBe('too-few-frames')
+  })
+
   it('tetap terdeteksi pada video gelap (selisih kecil)', () => {
     const diffs = Array.from({ length: 30 }, (_, i) => (i % 6 === 1 ? 0.02 : 0.8))
     expect(analyzeDuplicates(diffs).period).toBe(6)
