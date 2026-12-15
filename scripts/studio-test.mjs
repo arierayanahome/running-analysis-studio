@@ -34,15 +34,27 @@ const open = async (file) => {
   await page.getByTestId('video-input').setInputFiles(file)
 }
 const frameText = () => page.getByText(/^Frame \d+/).innerText()
-const waitQuality = () => page.locator('section', { hasText: 'Video Quality Check' }).getByText(/^(Ready|Warning|Insufficient Quality)$/).waitFor({ timeout: 30000 })
+const QSTATUS = /^(Ready|Warning|Insufficient Quality)$/
+// Status kualitas tampil di langkah persiapan (tab Hasil) dan di kartu Quality Check (tab Kualitas).
+const waitQuality = () => page.getByText(QSTATUS).filter({ visible: true }).first().waitFor({ timeout: 30000 })
+const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click()
+const qualityText = async () => {
+  await tab('Kualitas')
+  const t = await page.locator('section', { hasText: 'Video Quality Check' }).innerText()
+  await tab('Hasil')
+  return t
+}
 
 // 1. H.264 25 FPS
 await open(fx('h264-25fps.mp4'))
 await page.getByRole('slider', { name: 'Timeline video' }).waitFor()
 await waitQuality()
+await tab('Sesi')
 const meta = await page.locator('section', { hasText: 'Metadata video' }).innerText()
 check('metadata: 320×180, 25 FPS konstan, 75 frame, H.264', /320×180/.test(meta) && /25 FPS · konstan/.test(meta) && /75/.test(meta) && /avc1/.test(meta))
 check('tanggal rekam dari metadata', /1 Des 2026/.test(meta) && (await page.getByText('(dari metadata kamera)').count()) === 1)
+await tab('Hasil')
+check('tab Studio: Hasil / Kualitas / Sesi & langkah persiapan', (await page.getByRole('tab').count()) === 3 && (await page.getByRole('list', { name: 'Langkah analisis' }).count()) === 1)
 
 const f0 = await frameText()
 await page.getByRole('button', { name: 'Frame berikutnya' }).click()
@@ -67,6 +79,7 @@ await page.getByRole('button', { name: 'Jeda' }).click()
 // segmen: set mulai ke ~0.5 s, selesai ke ~2.0 s
 await page.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 0.5 })
 await page.waitForTimeout(300)
+await page.getByText('Segmen analisis').click()
 await page.getByRole('button', { name: /Mulai · set/ }).click()
 await page.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 2.0 })
 await page.waitForTimeout(300)
@@ -78,7 +91,7 @@ check('laporan ditandai usang saat segmen berubah', (await page.getByRole('butto
 await page.getByRole('radio', { name: /Samping kiri/ }).click()
 await page.getByRole('button', { name: 'Periksa ulang untuk segmen ini' }).click()
 await waitQuality()
-const q = await page.locator('section', { hasText: 'Video Quality Check' }).innerText()
+const q = await qualityText()
 check('quality check selesai untuk segmen', /Durasi segmen/.test(q) && /1,5 detik/.test(q))
 await page.screenshot({ path: `${outDir}/studio-h264.png`, fullPage: true })
 
@@ -107,7 +120,7 @@ check('Tutup sesi: video dilepas & object URL dicabut', revoked && (await page.l
 // 2. 30 FPS dengan frame duplikat (konversi 25 -> 30)
 await open(fx('h264-30fps-dup-moov-end.mp4'))
 await waitQuality()
-const q2 = await page.locator('section', { hasText: 'Video Quality Check' }).innerText()
+const q2 = await qualityText()
 check('deteksi frame duplikat: efektif ±25 FPS', /efektif ±25 FPS/.test(q2), q2.match(/File[^\n]*/)?.[0])
 await page.getByRole('button', { name: 'Tutup sesi ini' }).click()
 
@@ -158,7 +171,7 @@ if (extraVideo) {
   await waitQuality()
   await page.getByRole('radio', { name: /Samping kanan/ }).click()
   await page.waitForTimeout(300)
-  const qx = await page.locator('section', { hasText: 'Video Quality Check' }).innerText()
+  const qx = await qualityText()
   console.log('\n--- Quality Check klip nyata ---\n' + qx + '\n---')
   await page.screenshot({ path: `${outDir}/studio-real.png`, fullPage: true })
   await page.screenshot({ path: `${outDir}/studio-real-top.png` })

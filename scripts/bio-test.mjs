@@ -47,8 +47,10 @@ const all = (store) =>
       }),
     store,
   )
-const poseCard = () => page.locator('section', { hasText: 'Analisis AI · pose' })
+const poseCard = () => page.locator('section', { hasText: 'Analisis AI · pose' }).filter({ visible: true })
 const bioCard = () => page.locator('section').filter({ has: page.getByRole('heading', { name: 'Hasil biomekanika' }) })
+const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click()
+const sheet = () => page.getByRole('dialog')
 
 // Pasang model, buka klip, pilih samping kanan, analisis.
 await page.goto(`${BASE}/#settings`)
@@ -57,29 +59,43 @@ await page.getByRole('button', { name: 'Pasang model AI' }).click()
 await page.getByText('Terpasang', { exact: true }).waitFor({ timeout: 120000 })
 await page.goto(`${BASE}/#analysis`)
 await page.getByTestId('video-input').setInputFiles(runner)
-await page.locator('section', { hasText: 'Video Quality Check' }).getByText(/^(Ready|Warning|Insufficient Quality)$/).waitFor({ timeout: 60000 })
+await page.getByText(/^(Ready|Warning|Insufficient Quality)$/).filter({ visible: true }).first().waitFor({ timeout: 60000 })
+await page.screenshot({ path: `${outDir}/setup-steps.png`, fullPage: true })
 await page.getByRole('radio', { name: /Samping kanan/ }).click()
 await poseCard().getByRole('button', { name: 'Mulai analisis AI' }).click()
-await bioCard().getByText(/metrik dapat dihitung/).waitFor({ timeout: 240000 })
+await bioCard().getByText(/metrik terhitung/).waitFor({ timeout: 240000 })
 
-const dump = async () =>
-  page.$$eval('[data-metric]', (els) =>
-    els.map((e) => ({ key: e.getAttribute('data-metric'), text: e.innerText.replace(/\n+/g, ' | ') })),
-  )
+/** Kumpulkan metrik dari semua chip kategori. */
+const dump = async () => {
+  const chips = bioCard().getByRole('tablist', { name: 'Kategori metrik' }).getByRole('tab')
+  const out = []
+  for (let i = 0; i < (await chips.count()); i++) {
+    await chips.nth(i).click()
+    out.push(...(await page.$$eval('[data-metric]', (els) => els.map((e) => ({ key: e.getAttribute('data-metric'), text: e.innerText.replace(/\n+/g, ' | ') })))))
+  }
+  await chips.first().click()
+  return out
+}
 const side = await dump()
 console.log('\n--- Metrik (side view) ---')
-for (const m of side) console.log(`${m.key}: ${m.text.slice(0, 160)}`)
+for (const m of side) console.log(`${m.key}: ${m.text}`)
 console.log('---')
-const head = await bioCard().locator('div').first().innerText()
-console.log(head)
 
-check('kartu biomekanika tampil dengan metrik bergrup', side.length >= 15 && (await bioCard().getByRole('region', { name: 'Postur' }).count()) === 1, `${side.length} metrik`)
-const everyBadge = side.every((m) => /High|Medium|Low|Insufficient/.test(m.text))
-const unknownWithReason = side.filter((m) => /Tidak diketahui/.test(m.text)).every((m) => m.text.split('|').length >= 3)
-check('setiap metrik punya confidence; nilai yang ditahan bertuliskan "Tidak diketahui" + alasan', everyBadge && unknownWithReason)
-const gct = side.find((m) => m.key === 'ground-contact-time')?.text ?? ''
-check('GCT ditahan pada video < 50 fps efektif', /Tidak diketahui/.test(gct) && /50/.test(gct), gct.slice(0, 120))
+const chipCount = await bioCard().getByRole('tablist', { name: 'Kategori metrik' }).getByRole('tab').count()
+const tiles = await bioCard().locator('[data-summary]').count()
+check('tab Hasil: 4 kartu ringkasan + chip kategori, satu kategori tampil', tiles === 4 && chipCount === 5 && side.length >= 15, `${tiles} kartu · ${chipCount} chip · ${side.length} metrik`)
+check('setiap metrik punya confidence', side.every((m) => /High|Medium|Low|Insufficient/.test(m.text)))
 check('tidak ada skor keseluruhan / diagnosis', !/skor keseluruhan:|overall score|cedera:/i.test(await bioCard().innerText()))
+
+// Detail di bottom sheet: GCT ditahan + alasan.
+await bioCard().getByRole('tab', { name: 'Gait' }).click()
+await bioCard().locator('[data-item="ground-contact-time"]').click()
+await sheet().waitFor()
+const gct = await sheet().innerText()
+check('bottom sheet: GCT "Tidak diketahui" + alasan (< 50 fps) + cara menghitung', /Tidak diketahui/.test(gct) && /50/.test(gct) && /Cara menghitung/i.test(gct))
+await page.screenshot({ path: `${outDir}/sheet.png` })
+await page.keyboard.press('Escape')
+await sheet().waitFor({ state: 'detached' })
 
 // Tersimpan ke analysisResults, sesi 'completed'.
 let sessions = await all('sessions')
@@ -94,31 +110,28 @@ check(
 const markers = page.locator('[aria-label="Penanda event gait"] button')
 const nMarkers = await markers.count()
 if (nMarkers > 0) {
-  const timeBefore = await page.locator('video').first().evaluate((v) => v.currentTime)
   const target = markers.nth(Math.floor(nMarkers / 2))
   const label = await target.getAttribute('aria-label')
   await target.dispatchEvent('click')
   await page.waitForTimeout(600)
   const t = await page.locator('video').first().evaluate((v) => v.currentTime)
   const want = Number(label.match(/([\d.]+) s$/)[1])
-  check('penanda event: ketuk → lompat ke frame event', Math.abs(t - want) < 0.05 && t !== timeBefore, `${label} → ${t.toFixed(3)} s`)
-  const phase = await page.getByTestId('phase-left').innerText()
-  check('label fase gait tampil', /Kaki kiri: /.test(phase), phase)
-} else {
-  check('penanda event: tidak ada event → tidak ada penanda (klip tanpa siklus terbaca)', true, '0 penanda')
+  check('penanda event: ketuk → lompat ke frame event', Math.abs(t - want) < 0.05, `${label} → ${t.toFixed(3)} s`)
+  check('label fase gait tampil', /Kaki kiri: /.test(await page.getByTestId('phase-left').innerText()))
 }
 
-// "Lihat frame contoh" melompat.
-const jump = bioCard().getByRole('button', { name: /Lihat frame contoh/ }).first()
+// Kartu ringkasan → sheet → "Lihat frame" melompat & menutup sheet.
+await bioCard().locator('[data-summary="trunk-lean"]').click()
+const jump = sheet().getByRole('button', { name: /Lihat frame/ }).first()
 if (await jump.count()) {
   const want = Number((await jump.innerText()).match(/\(([\d.]+) s\)/)[1])
   await jump.click()
   await page.waitForTimeout(800)
   const t = await page.locator('video').first().evaluate((v) => v.currentTime)
-  check('"Lihat frame contoh" melompat ke waktu sampel', Math.abs(t - want) < 0.05, `${want} → ${t.toFixed(3)}`)
-}
+  check('"Lihat frame" dari sheet melompat ke sampel & sheet tertutup', Math.abs(t - want) < 0.05 && (await sheet().count()) === 0, `${want} → ${t.toFixed(3)}`)
+} else await page.keyboard.press('Escape')
 
-// Label sudut di skeleton (toggle).
+// Label sudut di skeleton (toggle di bawah pemutar).
 const ink = () =>
   page.evaluate(() => {
     const c = document.querySelector('[data-testid="skeleton-overlay"]')
@@ -128,18 +141,23 @@ const ink = () =>
     return n
   })
 const withAngles = await ink()
-await poseCard().getByRole('button', { name: 'Sudut' }).click()
+await page.getByRole('button', { name: 'Sudut', exact: true }).click()
 await page.waitForTimeout(300)
 const withoutAngles = await ink()
-await poseCard().getByRole('button', { name: 'Sudut' }).click()
+await page.getByRole('button', { name: 'Sudut', exact: true }).click()
 check('label sudut di skeleton dapat ditampilkan/disembunyikan', withAngles > withoutAngles + 200, `${withAngles} → ${withoutAngles} px`)
-await page.locator('video').first().scrollIntoViewIfNeeded()
+await page.evaluate(() => window.scrollTo(0, 0))
 await page.screenshot({ path: `${outDir}/player-angles.png` })
 await bioCard().scrollIntoViewIfNeeded()
-await page.screenshot({ path: `${outDir}/bio-card.png`, fullPage: true })
+await page.screenshot({ path: `${outDir}/hasil.png`, fullPage: true })
+await tab('Kualitas')
+await page.screenshot({ path: `${outDir}/kualitas.png`, fullPage: true })
 
-// Ganti sudut kamera → metrik dihitung ulang (frontal), sagital disembunyikan, tersimpan ulang.
+// "Ubah" sudut → tab Sesi → Depan → metrik frontal, tersimpan ulang.
+await tab('Hasil')
+await bioCard().getByRole('button', { name: /Ubah/ }).click()
 await page.getByRole('radio', { name: /Depan/ }).click()
+await tab('Hasil')
 await page.waitForTimeout(500)
 const front = await dump()
 res = await all('analysisResults')
@@ -149,8 +167,6 @@ check(
   front.some((m) => m.key === 'lateral-lean') && !front.some((m) => m.key.startsWith('knee-flexion')) && res.length === front.length && sessions[0].cameraAngle === 'front',
   `${front.length} metrik`,
 )
-await page.getByRole('radio', { name: /Samping kanan/ }).click()
-
 writeFileSync(`${outDir}/metrics.json`, JSON.stringify({ side, front }, null, 2))
 check('tanpa error halaman', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()

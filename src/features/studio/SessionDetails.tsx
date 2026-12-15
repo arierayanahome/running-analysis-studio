@@ -13,10 +13,10 @@ const ANGLES: { value: CameraAngle; label: string; hint: string }[] = [
 
 const DATE_SOURCE = { metadata: 'dari metadata kamera', file: 'dari tanggal file', today: 'hari ini' } as const
 
-export function SessionDetails({ s }: { s: StudioState }) {
+/** Pilihan sudut kamera (dipakai di langkah persiapan dan tab Sesi). */
+export function CameraAnglePicker({ s, compact = false }: { s: StudioState; compact?: boolean }) {
   return (
-    <Card title="Detail sesi" icon={<Camera size={14} aria-hidden />}>
-      <p className="mb-2 text-sm text-ink">Sudut kamera</p>
+    <>
       <div role="radiogroup" aria-label="Sudut kamera" className="grid grid-cols-2 gap-2">
         {ANGLES.map((a) => (
           <button
@@ -31,11 +31,20 @@ export function SessionDetails({ s }: { s: StudioState }) {
             )}
           >
             <span className={cn('block text-sm font-medium', s.cameraAngle === a.value ? 'text-volt' : 'text-ink')}>{a.label}</span>
-            <span className="block text-[11px] leading-tight text-ink-3">{a.hint}</span>
+            {!compact && <span className="block text-[11px] leading-tight text-ink-3">{a.hint}</span>}
           </button>
         ))}
       </div>
       <p className="mt-2 text-xs text-ink-3">Samping = terbaik untuk sudut sendi. Depan/belakang = alignment & simetri.</p>
+    </>
+  )
+}
+
+export function SessionDetails({ s }: { s: StudioState }) {
+  return (
+    <Card title="Detail sesi" icon={<Camera size={14} aria-hidden />}>
+      <p className="mb-2 text-sm text-ink">Sudut kamera</p>
+      <CameraAnglePicker s={s} />
 
       <label className="mt-4 block text-sm text-ink" htmlFor="session-date">
         Tanggal sesi <span className="text-xs text-ink-3">({DATE_SOURCE[s.dateSource]})</span>

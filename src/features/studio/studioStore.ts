@@ -65,6 +65,8 @@ export interface PoseView {
   angles: boolean
 }
 
+export type StudioTab = 'hasil' | 'kualitas' | 'sesi'
+
 export interface StudioState {
   phase: 'empty' | 'loading' | 'ready' | 'error'
   video: LoadedVideo | null
@@ -84,6 +86,8 @@ export interface StudioState {
   quality: QualityRun
   pose: PoseRun
   poseView: PoseView
+  /** Tab Studio yang aktif. */
+  tab: StudioTab
   /** Permintaan lompat ke waktu tertentu (mis. dari kartu hasil); n naik tiap permintaan. */
   seekRequest: { t: number; n: number } | null
 }
@@ -132,6 +136,7 @@ const initial = (): StudioState => ({
   quality: idleQuality,
   pose: idlePose,
   poseView,
+  tab: 'hasil',
   seekRequest: null,
 })
 
@@ -292,6 +297,10 @@ export const studio = {
     void studio.reloadPlayer()
   },
 
+  setTab(tab: StudioTab) {
+    set({ tab })
+  },
+
   /** Lompat ke waktu video (dipakai kartu hasil & penanda event). */
   requestSeek(t: number) {
     set({ seekRequest: { t, n: (state.seekRequest?.n ?? 0) + 1 } })
@@ -369,7 +378,7 @@ export const studio = {
     const ctrl = new AbortController()
     poseAbort = ctrl
     const seg = { start: segment.start, end: Math.min(segment.end, segment.start + MAX_SEGMENT_SEC) }
-    set({ pose: { ...idlePose, stride, status: 'running', segment: seg } })
+    set({ pose: { ...idlePose, stride, status: 'running', segment: seg }, tab: 'hasil' })
 
     const db = getDb()
     let sessionId: string | null = null
