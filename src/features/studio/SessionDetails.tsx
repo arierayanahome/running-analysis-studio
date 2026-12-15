@@ -5,13 +5,25 @@ import type { CameraAngle } from '../../modules/storage/types'
 import { studio, type StudioState } from './studioStore'
 
 const ANGLES: { value: CameraAngle; label: string; hint: string }[] = [
-  { value: 'side-left', label: 'Samping kiri', hint: 'sisi kiri tubuh menghadap kamera' },
-  { value: 'side-right', label: 'Samping kanan', hint: 'sisi kanan tubuh menghadap kamera' },
+  {
+    value: 'side-left',
+    label: 'Samping kiri',
+    hint: 'sisi kiri tubuh menghadap kamera',
+  },
+  {
+    value: 'side-right',
+    label: 'Samping kanan',
+    hint: 'sisi kanan tubuh menghadap kamera',
+  },
   { value: 'front', label: 'Depan', hint: 'pelari berlari ke arah kamera' },
   { value: 'rear', label: 'Belakang', hint: 'pelari menjauhi kamera' },
 ]
 
-const DATE_SOURCE = { metadata: 'dari metadata kamera', file: 'dari tanggal file', today: 'hari ini' } as const
+const DATE_SOURCE = {
+  metadata: 'dari metadata kamera',
+  file: 'dari tanggal file',
+  today: 'hari ini',
+} as const
 
 /** Pilihan sudut kamera (dipakai di langkah persiapan dan tab Sesi). */
 export function CameraAnglePicker({ s, compact = false }: { s: StudioState; compact?: boolean }) {
@@ -25,10 +37,7 @@ export function CameraAnglePicker({ s, compact = false }: { s: StudioState; comp
             role="radio"
             aria-checked={s.cameraAngle === a.value}
             onClick={() => studio.setCameraAngle(a.value)}
-            className={cn(
-              'rounded-xl border px-3 py-2.5 text-left',
-              s.cameraAngle === a.value ? 'border-volt/50 bg-volt/10' : 'border-line bg-surface-2',
-            )}
+            className={cn('rounded-xl border px-3 py-2.5 text-left', s.cameraAngle === a.value ? 'border-volt/50 bg-volt/10' : 'border-line bg-surface-2')}
           >
             <span className={cn('block text-sm font-medium', s.cameraAngle === a.value ? 'text-volt' : 'text-ink')}>{a.label}</span>
             {!compact && <span className="block text-[11px] leading-tight text-ink-3">{a.hint}</span>}

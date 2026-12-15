@@ -11,7 +11,11 @@ export type LiveQueryState<T> =
  * Komponen otomatis diperbarui saat data terkait di IndexedDB berubah.
  */
 export function useLiveQuery<T>(query: () => Promise<T>, deps: readonly unknown[]): LiveQueryState<T> {
-  const [state, setState] = useState<LiveQueryState<T>>({ status: 'loading', data: undefined, error: undefined })
+  const [state, setState] = useState<LiveQueryState<T>>({
+    status: 'loading',
+    data: undefined,
+    error: undefined,
+  })
 
   useEffect(() => {
     const subscription = liveQuery(query).subscribe({

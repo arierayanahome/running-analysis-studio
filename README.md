@@ -18,7 +18,7 @@ tanpa server, tanpa akun. Video diproses lokal dan **tidak pernah disimpan**.
 | 2 — Video Engine | Upload, playback, slow motion, timeline, frame-by-frame, segmen, Quality Check | ✅ Selesai |
 | 3 — AI Pose Detection | MediaPipe Pose Landmarker Lite di Web Worker, GPU/CPU, skeleton, confidence, landmark tersimpan | ✅ Selesai |
 | 4 — Biomechanics Engine | Sudut sendi, postur, event gait, cadence, GCT (≥ 50 fps), simetri, confidence | ✅ Selesai |
-| 5 — Report & Progress | Laporan, drill, jurnal, riwayat, perbandingan, export/import | ⏳ Berikutnya |
+| 5 — Report & Progress | Tahap 1 ✅ DB v2, laporan sesi, temuan, drill (docs/REPORT.md). Tahap 2–3: riwayat/perbandingan/grafik, jurnal, export/import | 🚧 Berjalan |
 | 6 — Optimization & QA | Uji performa & memori di Android nyata | — |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").
@@ -39,6 +39,7 @@ NODE_PATH=$(npm root -g) node scripts/smoke-test.mjs    # PWA: halaman, manifest
 NODE_PATH=$(npm root -g) node scripts/studio-test.mjs   # Video Studio (Phase 2)
 NODE_PATH=$(npm root -g) node scripts/pose-test.mjs out/ klip-pelari.mp4   # AI Pose (Phase 3, klip lokal)
 NODE_PATH=$(npm root -g) node scripts/bio-test.mjs out/ klip-pelari.mp4    # Biomekanika (Phase 4, klip lokal)
+NODE_PATH=$(npm root -g) node scripts/report-test.mjs out/ klip-pelari.mp4 # Laporan & drill (Phase 5, klip lokal)
 ```
 
 `npm run dev`/`build` otomatis menyalin runtime WASM MediaPipe dari `node_modules` ke

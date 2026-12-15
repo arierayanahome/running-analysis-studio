@@ -20,7 +20,7 @@ src/
     video/        Video Engine — loader (object URL), parser MP4, frameClock, cek codec, Quality Check
     pose/         Pose Detection Engine — aset AI, Web Worker MediaPipe, analyzer segmen, confidence, smoothing, skeleton
     biomechanics/ (Phase 4) Biomechanics Engine — TypeScript murni, tanpa React
-    report/       (Phase 5) Analysis Report Engine + Drill Library
+    report/       (Phase 5) Analysis Report Engine + Drill Library — aturan temuan murni (docs/REPORT.md)
     progress/     (Phase 5) Progress Tracker
   features/
     studio/       UI Video Studio: studioStore (sesi sementara), player, timeline, segmen, kartu kualitas, kartu pose

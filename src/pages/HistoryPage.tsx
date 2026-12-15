@@ -1,4 +1,6 @@
 import { History } from 'lucide-react'
+import { lazy, Suspense } from 'react'
+import { useRoute } from '../app/router'
 import { SessionList } from '../components/SessionList'
 import { Card } from '../components/ui/Card'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -8,7 +10,25 @@ import { getDb } from '../modules/storage/db'
 import { listSessions } from '../modules/storage/sessionsRepo'
 import { useLiveQuery } from '../modules/storage/useLiveQuery'
 
+const SessionReport = lazy(() =>
+  import('../features/report/SessionReport').then((m) => ({
+    default: m.SessionReport,
+  })),
+)
+
 export default function HistoryPage() {
+  const route = useRoute()
+  const id = route.params[0]
+  if (id)
+    return (
+      <Suspense fallback={<p className="py-10 text-center text-sm text-ink-3">Memuat laporan…</p>}>
+        <SessionReport id={id} />
+      </Suspense>
+    )
+  return <SessionHistory />
+}
+
+function SessionHistory() {
   const sessions = useLiveQuery(() => listSessions(getDb()), [])
 
   return (
@@ -35,7 +55,7 @@ export default function HistoryPage() {
       </Card>
 
       <PhaseNotice phase={5}>
-        Detail laporan, filter tanggal, perbandingan dua sesi, grafik perubahan parameter, dan catatan pribadi.
+        Segera: filter tanggal & sudut kamera, perbandingan dua sesi, dan grafik perubahan parameter. Ketuk sesi untuk membuka laporannya.
       </PhaseNotice>
     </div>
   )

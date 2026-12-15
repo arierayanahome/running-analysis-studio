@@ -1,11 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type {
-  AnalysisResult,
-  LandmarkFrame,
-  PerformanceJournalEntry,
-  Session,
-  SettingEntry,
-} from './types'
+import type { AnalysisResult, LandmarkFrame, PerformanceJournalEntry, Session, SettingEntry } from './types'
 
 export const DB_NAME = 'running-analysis-studio'
 
@@ -35,6 +29,19 @@ export class StudioDB extends Dexie {
       performanceJournal: 'id, sessionId, date',
       settings: 'id, &key',
     })
+
+    // v2 (Phase 5): ringkasan kualitas/pose/biomekanika per sesi. Index tidak berubah;
+    // sesi lama ditandai dataVersion 1 agar laporan tahu ringkasannya tidak tersedia.
+    this.version(2)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table('sessions')
+          .toCollection()
+          .modify((s: Session) => {
+            s.dataVersion ??= 1
+          }),
+      )
   }
 }
 
@@ -45,6 +52,9 @@ export function getDb(): StudioDB {
   instance ??= new StudioDB()
   return instance
 }
+
+/** Versi data untuk sesi baru. */
+export const SESSION_DATA_VERSION = 2
 
 export function newId(): string {
   return crypto.randomUUID()

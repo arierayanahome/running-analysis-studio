@@ -3,15 +3,20 @@
  * hanya metadata sesi + landmark per frame.
  */
 import type { StudioDB } from './db'
-import { newId } from './db'
-import type { AnalysisResult, LandmarkFrame, Session } from './types'
+import { newId, SESSION_DATA_VERSION } from './db'
+import type { AnalysisResult, LandmarkFrame, Session, SessionBioSummary, SessionPoseSummary, SessionQualitySummary } from './types'
 
 export type PoseFrameInput = Omit<LandmarkFrame, 'id' | 'sessionId'>
 
 const CHUNK = 200
 
 export async function createSession(db: StudioDB, s: Omit<Session, 'id' | 'createdAt'>): Promise<Session> {
-  const session: Session = { ...s, id: newId(), createdAt: Date.now() }
+  const session: Session = {
+    dataVersion: SESSION_DATA_VERSION,
+    ...s,
+    id: newId(),
+    createdAt: Date.now(),
+  }
   await db.sessions.add(session)
   return session
 }
@@ -57,4 +62,25 @@ export async function saveAnalysisResults(db: StudioDB, sessionId: string, resul
 
 export async function loadAnalysisResults(db: StudioDB, sessionId: string): Promise<AnalysisResult[]> {
   return db.analysisResults.where('sessionId').equals(sessionId).toArray()
+}
+
+export interface SessionSummaryPatch {
+  qualitySummary?: SessionQualitySummary | null
+  poseSummary?: SessionPoseSummary | null
+  bioSummary?: SessionBioSummary | null
+  cameraAngle?: Session['cameraAngle']
+}
+
+/** Simpan ringkasan analisis pada sesi (dipanggil Studio setelah pose/biomekanika/Quality Check). */
+export async function updateSessionSummary(db: StudioDB, sessionId: string, patch: SessionSummaryPatch): Promise<void> {
+  const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))
+  if (Object.keys(clean).length) await db.sessions.update(sessionId, clean)
+}
+
+export async function setSessionNotes(db: StudioDB, sessionId: string, notes: string): Promise<void> {
+  await db.sessions.update(sessionId, { notes })
+}
+
+export async function getSession(db: StudioDB, sessionId: string): Promise<Session | undefined> {
+  return db.sessions.get(sessionId)
 }

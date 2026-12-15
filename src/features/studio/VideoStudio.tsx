@@ -1,7 +1,7 @@
-import { AlertTriangle, BarChart3, ClipboardCheck, Info, Loader2, RotateCcw, X } from 'lucide-react'
+import { AlertTriangle, BarChart3, ClipboardCheck, FileText, Info, Loader2, RotateCcw, X } from 'lucide-react'
 import { useMemo } from 'react'
+import { hrefFor } from '../../app/router'
 import { MAX_SEGMENT_SEC } from '../../modules/pose/analyzer'
-import { evaluateQuality } from '../../modules/video/quality/evaluate'
 import { MetadataCard } from './MetadataCard'
 import { PlayerPanel, type SkeletonOverlay } from './PlayerPanel'
 import { Tabs, TabPanel } from '../../components/ui/Tabs'
@@ -11,7 +11,7 @@ import { SetupSteps } from './SetupSteps'
 import { PoseCard } from './PoseCard'
 import { QualityCard } from './QualityCard'
 import { SessionDetails } from './SessionDetails'
-import { studio, useStudio, type StudioState } from './studioStore'
+import { qualityReportOf, studio, useStudio, type StudioState } from './studioStore'
 import { VideoPicker } from './VideoPicker'
 
 export function VideoStudio() {
@@ -19,34 +19,18 @@ export function VideoStudio() {
   const v = s.video?.info?.video ?? null
   const fps = v?.timing?.nominalFps ?? null
 
-  // Hasil pose hanya dipakai Quality Check bila segmennya sama dengan segmen sekarang.
-  const poseForQuality = useMemo(() => {
-    const p = s.pose
-    if (p.status !== 'done' || !p.summary || !p.segment || !s.segment) return null
-    const sameSeg = Math.abs(p.segment.start - s.segment.start) < 0.01 && Math.abs(p.segment.end - Math.min(s.segment.end, s.segment.start + MAX_SEGMENT_SEC)) < 0.01
-    return sameSeg ? p.summary : null
-  }, [s.pose, s.segment])
-
-  const report = useMemo(() => {
-    if (!s.element || !s.segment) return null
-    if (s.quality.status !== 'done') return null
-    return evaluateQuality({
-      info: s.video?.info ?? null,
-      displayWidth: s.element.width,
-      displayHeight: s.element.height,
-      segmentDuration: s.segment.end - s.segment.start,
-      cameraAngleChosen: s.cameraAngle !== null,
-      samples: s.quality.samples,
-      pose: poseForQuality,
-      viewConsistent: poseForQuality ? (s.pose.bio?.viewConsistent ?? null) : null,
-    })
-  }, [s.element, s.segment, s.quality, s.video, s.cameraAngle, poseForQuality, s.pose.bio])
+  const report = useMemo(() => qualityReportOf(s), [s])
 
   const overlay = useMemo<SkeletonOverlay | null>(() => {
     const p = s.pose
     if (p.status !== 'done' || !p.frames || !s.poseView.show) return null
     const data = s.poseView.smooth && p.smoothed ? p.smoothed : p.frames.map((f) => f.landmarks)
-    return { timestamps: p.frames.map((f) => f.timestamp), data, frameStep: (p.stats?.stride ?? 1) / (fps ?? 30), angles: s.poseView.angles }
+    return {
+      timestamps: p.frames.map((f) => f.timestamp),
+      data,
+      frameStep: (p.stats?.stride ?? 1) / (fps ?? 30),
+      angles: s.poseView.angles,
+    }
   }, [s.pose, s.poseView, fps])
 
   const poseDone = s.pose.status === 'done'
@@ -122,14 +106,22 @@ export function VideoStudio() {
             value={s.tab}
             onChange={(t) => studio.setTab(t)}
             items={[
-              { key: 'hasil', label: 'Hasil', icon: <BarChart3 size={15} aria-hidden /> },
+              {
+                key: 'hasil',
+                label: 'Hasil',
+                icon: <BarChart3 size={15} aria-hidden />,
+              },
               {
                 key: 'kualitas',
                 label: 'Kualitas',
                 icon: <ClipboardCheck size={15} aria-hidden />,
                 badge: report && report.overall !== 'ready' ? <span className="size-1.5 rounded-full bg-warn" aria-label="ada peringatan" /> : undefined,
               },
-              { key: 'sesi', label: 'Sesi', icon: <Info size={15} aria-hidden /> },
+              {
+                key: 'sesi',
+                label: 'Sesi',
+                icon: <Info size={15} aria-hidden />,
+              },
             ]}
           />
           <TabPanel id="hasil" active={s.tab === 'hasil'}>
@@ -157,7 +149,11 @@ export function VideoStudio() {
   )
 }
 
-const fmt = (v: number, d = 0) => v.toLocaleString('id-ID', { maximumFractionDigits: d, minimumFractionDigits: d })
+const fmt = (v: number, d = 0) =>
+  v.toLocaleString('id-ID', {
+    maximumFractionDigits: d,
+    minimumFractionDigits: d,
+  })
 
 /** Ringkasan satu baris hasil AI di tab Hasil (detail lengkap di tab Kualitas). */
 function PoseDoneBar({ s }: { s: StudioState }) {
@@ -184,6 +180,15 @@ function PoseDoneBar({ s }: { s: StudioState }) {
         </button>
       </div>
       {stale && <p className="mt-2 text-xs text-warn">Segmen sudah diubah — ketuk Ulangi agar hasil sesuai segmen sekarang.</p>}
+      {p.sessionId && p.bio && (
+        <a
+          href={hrefFor('history', p.sessionId)}
+          data-testid="open-report"
+          className="mt-3 flex h-11 items-center justify-center gap-2 rounded-xl bg-volt text-sm font-medium text-volt-ink"
+        >
+          <FileText size={16} aria-hidden /> Lihat laporan & drill
+        </a>
+      )}
     </div>
   )
 }

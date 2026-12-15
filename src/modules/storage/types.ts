@@ -39,6 +39,59 @@ export interface Session {
   /** Segmen yang dianalisis (detik). Opsional: sesi lama/draf belum punya. */
   segmentStart?: number
   segmentEnd?: number
+  /**
+   * Versi data sesi (DB v2 / Phase 5). Sesi lama (dibuat sebelum Phase 5) bernilai 1
+   * dan tidak punya ringkasan kualitas/pose/biomekanika — laporan menampilkan "Tidak tersedia".
+   */
+  dataVersion?: number
+  qualitySummary?: SessionQualitySummary | null
+  poseSummary?: SessionPoseSummary | null
+  bioSummary?: SessionBioSummary | null
+  /** Catatan pribadi pengguna untuk sesi ini. */
+  notes?: string
+}
+
+export type QualityCheckStatus = 'ok' | 'warn' | 'bad' | 'pending'
+
+/** Salinan hasil Quality Check pada saat analisis (tanpa frame/video). */
+export interface SessionQualitySummary {
+  overall: 'ready' | 'warning' | 'insufficient'
+  items: {
+    key: string
+    label: string
+    status: QualityCheckStatus
+    value: string
+    detail: string
+  }[]
+  analysisFps: number | null
+  advice: string[]
+}
+
+export interface SessionPoseSummary {
+  analyzed: number
+  duplicates: number
+  unread: number
+  poseDetectedPct: number | null
+  bodyCompletePct: number | null
+  readablePct: number | null
+  levels: Record<ConfidenceLevel, number>
+  delegate: 'GPU' | 'CPU' | null
+  elapsedMs: number | null
+  stride: number
+}
+
+export interface SessionBioSummary {
+  view: 'side' | 'frontal' | 'unknown'
+  direction: 'left' | 'right' | null
+  effectiveFps: number | null
+  uniqueFrames: number
+  reliableFrames: number
+  steps: number
+  strides: number
+  viewConsistent: boolean | null
+  shoulderRatio: number | null
+  cameraMoving: boolean | null
+  notes: string[]
 }
 
 export interface AnalysisResult {

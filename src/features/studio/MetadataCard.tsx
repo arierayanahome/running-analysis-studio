@@ -28,9 +28,7 @@ export function MetadataCard({ s }: { s: StudioState }) {
           {width && height ? (height > width ? 'Potret' : 'Lanskap') : 'Tidak diketahui'}
           {v && v.rotation !== 0 ? ` (rotasi ${v.rotation}°)` : ''}
         </Row>
-        <Row k="FPS sumber">
-          {v?.timing ? `${fmtFps(v.timing.nominalFps)} · ${v.timing.constant ? 'konstan' : 'variabel'}` : 'Tidak diketahui'}
-        </Row>
+        <Row k="FPS sumber">{v?.timing ? `${fmtFps(v.timing.nominalFps)} · ${v.timing.constant ? 'konstan' : 'variabel'}` : 'Tidak diketahui'}</Row>
         <Row k="Jumlah frame">{orUnknown(v?.timing?.sampleCount, (n) => n.toLocaleString('id-ID'))}</Row>
         <Row k="Durasi">{el ? formatClock(el.duration) : orUnknown(info?.durationSec, formatClock)}</Row>
         <Row k="Codec">
