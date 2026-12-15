@@ -1,4 +1,4 @@
-import { Activity, Eye, EyeOff, Loader2, Play, RotateCcw, ScanLine, Square, Triangle, Waves } from 'lucide-react'
+import { Activity, Loader2, Play, RotateCcw, ScanLine, Square } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Card } from '../../components/ui/Card'
 import { CONFIDENCE } from '../../components/ui/ConfidenceBadge'
@@ -14,24 +14,18 @@ const fmt = (v: number, d = 0) => v.toLocaleString('id-ID', { maximumFractionDig
 const LEVELS: ConfidenceLevel[] = ['high', 'medium', 'low', 'insufficient']
 const LEVEL_BG: Record<ConfidenceLevel, string> = { high: 'bg-ok', medium: 'bg-warn', low: 'bg-low', insufficient: 'bg-none' }
 
-function Toggle({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon: ReactNode; children: ReactNode }) {
+/** Tanpa bingkai kartu (di dalam langkah persiapan); judul tetap ada untuk pembaca layar. */
+function Bare({ children }: { title?: string; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        'inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-sm',
-        on ? 'border-volt/50 bg-volt/10 text-volt' : 'border-line text-ink-2',
-      )}
-    >
-      {icon}
+    <section>
+      <h3 className="sr-only">Analisis AI · pose</h3>
       {children}
-    </button>
+    </section>
   )
 }
 
-export function PoseCard({ s }: { s: StudioState }) {
+export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }) {
+  const Wrap = bare ? Bare : Card
   const aiState = useAi()
   const p = s.pose
   const fps = s.video?.info?.video?.timing?.nominalFps ?? null
@@ -46,7 +40,7 @@ export function PoseCard({ s }: { s: StudioState }) {
   const blocker = !fps
     ? 'FPS video tidak diketahui, sehingga timestamp frame tidak dapat dipastikan.'
     : !s.cameraAngle
-      ? 'Pilih sudut kamera di "Detail sesi" terlebih dahulu.'
+      ? 'Pilih sudut kamera (langkah 2 atau tab Sesi) terlebih dahulu.'
       : null
 
   const startButton = (label: string, icon: ReactNode) => (
@@ -61,7 +55,7 @@ export function PoseCard({ s }: { s: StudioState }) {
   )
 
   return (
-    <Card
+    <Wrap
       title="Analisis AI · pose"
       icon={<ScanLine size={14} aria-hidden />}
       action={
@@ -184,24 +178,9 @@ export function PoseCard({ s }: { s: StudioState }) {
             </ul>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <Toggle
-              on={s.poseView.show}
-              onClick={() => studio.setPoseView({ show: !s.poseView.show })}
-              icon={s.poseView.show ? <Eye size={15} aria-hidden /> : <EyeOff size={15} aria-hidden />}
-            >
-              Skeleton
-            </Toggle>
-            <Toggle on={s.poseView.smooth} onClick={() => studio.setPoseView({ smooth: !s.poseView.smooth })} icon={<Waves size={15} aria-hidden />}>
-              Penghalus
-            </Toggle>
-            <Toggle on={s.poseView.angles} onClick={() => studio.setPoseView({ angles: !s.poseView.angles })} icon={<Triangle size={15} aria-hidden />}>
-              Sudut
-            </Toggle>
-          </div>
           <p className="text-xs text-ink-3">
-            Penghalus hanya untuk tampilan (mengurangi getaran titik). Data mentah tetap tersimpan apa adanya. Warna: hijau = yakin,
-            kuning = sedang, oranye = rendah. Titik yang tidak terbaca disembunyikan.
+            Warna titik: hijau = yakin, kuning = sedang, oranye = rendah. Titik yang tidak terbaca disembunyikan. Tampilan skeleton, penghalus,
+            dan label sudut diatur di bawah pemutar.
           </p>
 
           <details className="rounded-xl bg-surface-2 p-3 text-xs text-ink-2">
@@ -235,13 +214,9 @@ export function PoseCard({ s }: { s: StudioState }) {
             {p.stats.gpuError && <p className="mt-2 break-words text-ink-3">GPU: {p.stats.gpuError}</p>}
           </details>
 
-          <p className="text-xs text-ink-3">
-            Label sudut: lutut = fleksi (0° = lurus, hijau-kuning), siku = sudut dalam (biru). Landmark 2D dari satu kamera dipengaruhi
-            sudut pandang dan jarak. Hasil biomekanika ada di kartu di bawah.
-          </p>
           {startButton('Analisis ulang', <RotateCcw size={17} aria-hidden />)}
         </div>
       )}
-    </Card>
+    </Wrap>
   )
 }

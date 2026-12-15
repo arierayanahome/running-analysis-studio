@@ -33,7 +33,14 @@ const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
 
-const poseCard = () => page.locator('section', { hasText: 'Analisis AI · pose' })
+const poseCard = () => page.locator('section', { hasText: 'Analisis AI · pose' }).filter({ visible: true })
+const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click()
+/** Tunggu analisis selesai (tab Hasil), lalu buka tab Kualitas tempat kartu AI pose lengkap. */
+const waitDone = async (timeout) => {
+  await page.getByText('Analisis AI selesai').waitFor({ timeout })
+  await tab('Kualitas')
+  await poseCard().getByText('Frame dianalisis').waitFor({ timeout: 5000 })
+}
 /** Baca seluruh isi satu object store IndexedDB aplikasi. */
 const all = (store) =>
   page.evaluate(
@@ -59,12 +66,12 @@ const openVideo = async (file, angle = /Samping \(kanan\)|Samping kanan/) => {
   const close = page.getByRole('button', { name: 'Tutup sesi ini' })
   if (await close.count()) await close.click()
   await page.getByTestId('video-input').setInputFiles(file)
-  await page.locator('section', { hasText: 'Video Quality Check' }).getByText(/^(Ready|Warning|Insufficient Quality)$/).waitFor({ timeout: 60000 })
+  await page.getByText(/^(Ready|Warning|Insufficient Quality)$/).filter({ visible: true }).first().waitFor({ timeout: 60000 })
   await page.getByRole('radio', { name: angle }).click()
 }
 const startAndWait = async (timeout = 240000) => {
   await poseCard().getByRole('button', { name: /Mulai analisis AI|Analisis ulang/ }).click()
-  await poseCard().getByText('Frame dianalisis').waitFor({ timeout })
+  await waitDone(timeout)
 }
 
 // 0. Sebelum model terpasang: Studio menawarkan pemasangan, tidak ada tombol analisis.
@@ -100,7 +107,7 @@ await page.getByRole('link', { name: /Setelan/ }).click()
 await page.getByRole('heading', { name: 'Setelan' }).waitFor()
 const navMs = Date.now() - clickT
 await page.getByRole('link', { name: /Analisis/ }).click()
-await poseCard().getByText('Frame dianalisis').waitFor({ timeout: 240000 })
+await waitDone(240000)
 const elapsed = (Date.now() - t0) / 1000
 const longTasks = await page.evaluate(() => window.__longTasks)
 const maxLong = longTasks.length ? Math.max(...longTasks) : 0
@@ -154,10 +161,10 @@ await page.waitForTimeout(400)
 const b = await overlayPixels()
 check('skeleton tergambar & bergerak mengikuti frame', a.n > 200 && b.n > 200 && Math.abs(a.cx - b.cx) > 0.5, `piksel ${a.n}→${b.n} · pusat-x ${a.cx.toFixed(1)}→${b.cx.toFixed(1)}`)
 await page.screenshot({ path: `${outDir}/skeleton.png` })
-await poseCard().getByRole('button', { name: 'Skeleton' }).click()
+await page.getByRole('button', { name: 'Skeleton' }).click()
 await page.waitForTimeout(200)
 check('skeleton dapat disembunyikan', (await overlayPixels()).n === 0)
-await poseCard().getByRole('button', { name: 'Skeleton' }).click()
+await page.getByRole('button', { name: 'Skeleton' }).click()
 await page.screenshot({ path: `${outDir}/pose-card.png`, fullPage: true })
 
 // 4. Batal: analisis ulang dibatalkan → tidak ada sesi yatim.
@@ -165,7 +172,7 @@ await poseCard().getByRole('button', { name: 'Analisis ulang' }).click()
 await poseCard().getByText(/^Frame \d+ \/ \d+/).waitFor({ timeout: 60000 })
 await page.waitForTimeout(800)
 await poseCard().getByRole('button', { name: 'Batalkan analisis' }).click()
-await poseCard().getByText('Frame dianalisis').waitFor({ timeout: 5000 })
+await page.getByText('Analisis AI selesai').waitFor({ timeout: 5000 })
 await page.waitForTimeout(500)
 const afterCancel = await all('sessions')
 check(

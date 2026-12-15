@@ -1,14 +1,17 @@
-import { AlertTriangle, Loader2, X } from 'lucide-react'
+import { AlertTriangle, BarChart3, ClipboardCheck, Info, Loader2, RotateCcw, X } from 'lucide-react'
 import { useMemo } from 'react'
 import { MAX_SEGMENT_SEC } from '../../modules/pose/analyzer'
 import { evaluateQuality } from '../../modules/video/quality/evaluate'
 import { MetadataCard } from './MetadataCard'
 import { PlayerPanel, type SkeletonOverlay } from './PlayerPanel'
+import { Tabs, TabPanel } from '../../components/ui/Tabs'
 import { BiomechanicsCard } from './BiomechanicsCard'
+import { OverlayToggles } from './OverlayToggles'
+import { SetupSteps } from './SetupSteps'
 import { PoseCard } from './PoseCard'
 import { QualityCard } from './QualityCard'
 import { SessionDetails } from './SessionDetails'
-import { studio, useStudio } from './studioStore'
+import { studio, useStudio, type StudioState } from './studioStore'
 import { VideoPicker } from './VideoPicker'
 
 export function VideoStudio() {
@@ -46,6 +49,7 @@ export function VideoStudio() {
     return { timestamps: p.frames.map((f) => f.timestamp), data, frameStep: (p.stats?.stride ?? 1) / (fps ?? 30), angles: s.poseView.angles }
   }, [s.pose, s.poseView, fps])
 
+  const poseDone = s.pose.status === 'done'
   if (s.phase === 'empty') return <VideoPicker />
 
   return (
@@ -109,15 +113,77 @@ export function VideoStudio() {
         />
       )}
 
+      {s.video && s.phase === 'ready' && poseDone && <OverlayToggles s={s} />}
+
       {s.video && s.phase === 'ready' && (
         <>
-          <QualityCard s={s} report={report} />
-          <SessionDetails s={s} />
-          <PoseCard s={s} />
-          {s.pose.status === 'done' && <BiomechanicsCard s={s} />}
+          <Tabs
+            label="Bagian studio"
+            value={s.tab}
+            onChange={(t) => studio.setTab(t)}
+            items={[
+              { key: 'hasil', label: 'Hasil', icon: <BarChart3 size={15} aria-hidden /> },
+              {
+                key: 'kualitas',
+                label: 'Kualitas',
+                icon: <ClipboardCheck size={15} aria-hidden />,
+                badge: report && report.overall !== 'ready' ? <span className="size-1.5 rounded-full bg-warn" aria-label="ada peringatan" /> : undefined,
+              },
+              { key: 'sesi', label: 'Sesi', icon: <Info size={15} aria-hidden /> },
+            ]}
+          />
+          <TabPanel id="hasil" active={s.tab === 'hasil'}>
+            {poseDone ? (
+              <>
+                <PoseDoneBar s={s} />
+                <BiomechanicsCard s={s} />
+              </>
+            ) : (
+              <SetupSteps s={s} report={report} />
+            )}
+          </TabPanel>
+          <TabPanel id="kualitas" active={s.tab === 'kualitas'}>
+            <QualityCard s={s} report={report} />
+            {poseDone && <PoseCard s={s} />}
+          </TabPanel>
+          <TabPanel id="sesi" active={s.tab === 'sesi'}>
+            <SessionDetails s={s} />
+            <MetadataCard s={s} />
+          </TabPanel>
         </>
       )}
-      {s.video && <MetadataCard s={s} />}
+      {s.video && s.phase !== 'ready' && <MetadataCard s={s} />}
+    </div>
+  )
+}
+
+const fmt = (v: number, d = 0) => v.toLocaleString('id-ID', { maximumFractionDigits: d, minimumFractionDigits: d })
+
+/** Ringkasan satu baris hasil AI di tab Hasil (detail lengkap di tab Kualitas). */
+function PoseDoneBar({ s }: { s: StudioState }) {
+  const p = s.pose
+  const seg = s.segment
+  const stale =
+    seg && p.segment && (Math.abs(p.segment.start - seg.start) > 0.01 || Math.abs(p.segment.end - Math.min(seg.end, seg.start + MAX_SEGMENT_SEC)) > 0.01)
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-3">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1 text-xs text-ink-2">
+          <p className="text-sm font-medium text-ink">Analisis AI selesai</p>
+          <p className="tabular-nums">
+            {p.summary ? `${fmt(p.summary.analyzed)} frame · pose ${p.summary.poseDetectedPct === null ? '—' : `${fmt(p.summary.poseDetectedPct)}%`}` : ''}
+            {p.stats ? ` · ${fmt(p.stats.elapsedMs / 1000, 1)} s · ${p.stats.delegate ?? ''}` : ''}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void studio.startPose()}
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line px-3 text-sm text-ink-2"
+        >
+          <RotateCcw size={15} aria-hidden /> Ulangi
+        </button>
+      </div>
+      {stale && <p className="mt-2 text-xs text-warn">Segmen sudah diubah — ketuk Ulangi agar hasil sesuai segmen sekarang.</p>}
     </div>
   )
 }

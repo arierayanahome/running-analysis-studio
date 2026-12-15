@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Pause, Play, Repeat, Scissors } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Repeat, Scissors } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { cn } from '../../lib/cn'
 import { formatClock, timeToFrame } from '../../modules/video/frameClock'
@@ -280,25 +280,33 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
       )}
 
       {segment && (
-        <div className="rounded-2xl border border-line bg-surface p-3">
-          <div className="mb-2 flex items-center gap-2 text-[13px] font-medium uppercase tracking-wide text-ink-2">
-            <Scissors size={14} aria-hidden /> Segmen analisis
+        <details data-no-swipe className="group rounded-2xl border border-line bg-surface">
+          <summary className="flex cursor-pointer list-none items-center gap-2 p-3 text-sm [&::-webkit-details-marker]:hidden">
+            <Scissors size={15} className="shrink-0 text-ink-2" aria-hidden />
+            <span className="font-medium text-ink">Segmen analisis</span>
+            <span className="min-w-0 flex-1 truncate text-right tabular-nums text-ink-2">
+              {formatClock(segment.start)} – {formatClock(segment.end)}
+            </span>
+            <ChevronDown size={16} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="px-3 pb-3">
+            <div className="grid grid-cols-2 gap-2">
+              <SegmentButton label="Mulai" value={segment.start} onSet={setStart} />
+              <SegmentButton label="Selesai" value={segment.end} onSet={setEnd} />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-xs text-ink-2">
+              <span className="tabular-nums">Durasi {(segment.end - segment.start).toFixed(2)} s</span>
+              <button
+                type="button"
+                onClick={() => studio.setSegment({ start: 0, end: dur })}
+                className="rounded-lg px-2 py-1.5 font-medium text-volt"
+              >
+                Seluruh video
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-ink-3">Putar/geser ke posisi, lalu ketuk Mulai atau Selesai untuk menetapkan batas.</p>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <SegmentButton label="Mulai" value={segment.start} onSet={setStart} />
-            <SegmentButton label="Selesai" value={segment.end} onSet={setEnd} />
-          </div>
-          <div className="mt-2 flex items-center justify-between text-xs text-ink-2">
-            <span className="tabular-nums">Durasi {(segment.end - segment.start).toFixed(2)} s</span>
-            <button
-              type="button"
-              onClick={() => studio.setSegment({ start: 0, end: dur })}
-              className="rounded-lg px-2 py-1.5 font-medium text-volt"
-            >
-              Seluruh video
-            </button>
-          </div>
-        </div>
+        </details>
       )}
     </div>
   )
