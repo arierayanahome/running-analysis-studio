@@ -103,7 +103,7 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 5. Ganti sudut kamera ke Depan → metrik berubah ke metrik frontal. Klip depan/belakang: simetri & condong samping.
 6. Klip diagonal → peringatan "tidak cocok dengan sudut kamera", sudut sendi Low.
 7. Tata letak Studio: tab Hasil / Kualitas / Sesi, langkah ①②③ sebelum analisis, kartu ringkasan, chip kategori,
-   ketuk metrik → panel bawah (tutup dengan ×, ketuk latar, atau tombol kembali). Halaman tidak perlu scroll panjang.
+   ketuk metrik → panel bawah (tutup dengan × atau ketuk latar). Halaman tidak perlu scroll panjang.
 
 ## Skenario Phase 2–6 (spesifikasi §16)
 
