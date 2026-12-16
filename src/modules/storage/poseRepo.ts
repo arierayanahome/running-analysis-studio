@@ -47,6 +47,16 @@ export async function deleteSession(db: StudioDB, sessionId: string): Promise<vo
   })
 }
 
+/**
+ * Bersihkan sesi 'processing' yang tertinggal (aplikasi ditutup/crash di tengah analisis).
+ * Hanya yang lebih tua dari `olderThanMs` agar analisis di tab lain yang masih jalan tidak tersentuh.
+ */
+export async function deleteStaleProcessing(db: StudioDB, olderThanMs = 30 * 60_000, now = Date.now()): Promise<number> {
+  const stale = await db.sessions.filter((s) => s.analysisStatus === 'processing' && now - s.createdAt > olderThanMs).primaryKeys()
+  for (const id of stale) await deleteSession(db, id)
+  return stale.length
+}
+
 export async function loadPoseFrames(db: StudioDB, sessionId: string): Promise<LandmarkFrame[]> {
   return db.landmarks.where('[sessionId+timestamp]').between([sessionId, -Infinity], [sessionId, Infinity]).toArray()
 }

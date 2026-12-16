@@ -15,6 +15,7 @@ import { analyzeSegment, MAX_SEGMENT_SEC, type AnalysisStats, type PoseFrame } f
 import { PoseClient } from '../../modules/pose/poseClient'
 import { smoothSequence } from '../../modules/pose/smoothing'
 import { summarizePose, type PoseSummary } from '../../modules/pose/summary'
+import { addDiag, deviceInfo, FORCE_CPU_KEY, startProbe, type DiagEntry } from '../../modules/diagnostics'
 import { createSession, deleteSession, getDb, getSetting, saveAnalysisResults, savePoseFrames, setSetting, updateSessionSummary } from '../../modules/storage'
 import type { SessionBioSummary, SessionPoseSummary, SessionQualitySummary } from '../../modules/storage/types'
 
@@ -516,6 +517,11 @@ export const studio = {
 
     const db = getDb()
     let sessionId: string | null = null
+    const probe = startProbe()
+    const forceCpu = await getSetting(db, FORCE_CPU_KEY, false).catch(() => false)
+    let lastStats: AnalysisStats | null = null
+    let outcome: DiagEntry['outcome'] = 'cancelled'
+    let errorText: string | null = null
     try {
       const session = await createSession(db, {
         date: state.sessionDate,
@@ -530,7 +536,9 @@ export const studio = {
         segmentEnd: seg.end,
       })
       sessionId = session.id
-      poseClient ??= new PoseClient(document.baseURI, true)
+      // Dibatalkan saat sesi dibuat: jangan pakai/buat worker untuk run yang sudah batal.
+      ctrl.signal.throwIfAborted()
+      poseClient ??= new PoseClient(document.baseURI, !forceCpu)
 
       let lastEmit = 0
       const out = await analyzeSegment({
@@ -544,12 +552,18 @@ export const studio = {
         signal: ctrl.signal,
         onProgress: (stats) => {
           const now = performance.now()
+          lastStats = stats
           if (poseAbort !== ctrl || now - lastEmit < 150) return
           lastEmit = now
           set({ pose: { ...state.pose, stats } })
         },
       })
-      if (poseAbort !== ctrl) return
+      lastStats = out.stats
+      if (poseAbort !== ctrl) {
+        // Dibatalkan tepat saat selesai: jangan tinggalkan sesi 'processing'.
+        await deleteSession(db, sessionId).catch(() => {})
+        return
+      }
       set({ pose: { ...state.pose, status: 'saving', stats: out.stats } })
       await savePoseFrames(
         db,
@@ -578,12 +592,15 @@ export const studio = {
           sessionId,
         },
       })
+      outcome = 'done'
       await computeBio().catch(() => {})
       // Tanpa sudut kamera/biomekanika, ringkasan pose tetap disimpan.
       if (!state.pose.bio) await persistSummaries()
     } catch (e) {
       if (sessionId) await deleteSession(db, sessionId).catch(() => {})
       if (ctrl.signal.aborted) return
+      outcome = 'error'
+      errorText = e instanceof Error ? e.message : String(e)
       // Worker bermasalah: buang agar percobaan berikutnya membuat yang baru.
       poseClient?.dispose()
       poseClient = null
@@ -596,6 +613,29 @@ export const studio = {
         },
       })
     } finally {
+      const { memory, longTasks } = probe.stop()
+      const sum = outcome === 'done' ? state.pose.summary : null
+      void addDiag(db, {
+        id: crypto.randomUUID(),
+        at: new Date().toISOString(),
+        appVersion: __APP_VERSION__,
+        outcome,
+        error: errorText,
+        forceCpu,
+        device: deviceInfo(),
+        video: {
+          width: element.width,
+          height: element.height,
+          fps,
+          codec: video.info?.video?.codecString ?? null,
+          segmentSec: Math.round((seg.end - seg.start) * 100) / 100,
+          sizeMb: Math.round((video.file.sizeBytes / 1048576) * 10) / 10,
+        },
+        stats: lastStats,
+        valid: sum ? { analyzed: sum.analyzed, poseDetectedPct: sum.poseDetectedPct, readablePct: sum.readablePct } : null,
+        memory,
+        longTasks,
+      }).catch(() => {})
       // Lepaskan worker & memori model setelah selesai; dibuat lagi saat dibutuhkan.
       if (poseAbort === ctrl) {
         poseAbort = null

@@ -10,6 +10,7 @@
 | `npm run build` | Build produksi + generate service worker |
 | `scripts/studio-test.mjs` | Video Studio: metadata, frame-by-frame, slow motion, playback, segmen, laporan usang, gesture di timeline, sesi antar-tab, cleanup object URL, deteksi duplikat 25→30, HEVC tak didukung, file rusak |
 | `scripts/pose-test.mjs` | AI Pose (butuh klip pelari lokal): pasang model, Studio menawarkan pemasangan, UI responsif selama analisis (long task), pose terdeteksi, antrean ≤ 2, landmark tersimpan dengan timestamp naik, Quality Check terisi, skeleton bergerak mengikuti frame & dapat disembunyikan, batal mengembalikan hasil lama, **analisis offline**, klip tanpa manusia tidak menghasilkan landmark andal |
+| `scripts/qa-test.mjs` | QA Phase 6 (butuh klip pelari + `scripts/make-qa-fixtures.sh`): budget bundle, heap & ImageBitmap/object URL setelah analisis & buka/tutup berulang, video 4K/120 fps/5 menit, pembatalan acak tanpa data yatim, Paksa CPU, long task saat playback, salin diagnostik, persistensi setelah aplikasi ditutup, perjalanan penuh offline. Hasil di `docs/QA.md` |
 | `scripts/smoke-test.mjs` | Chromium emulasi Pixel 7: semua halaman, navigasi, manifest, SW, **offline reload**, overflow 360px, error konsol |
 
 ### Cakupan unit test Phase 1
@@ -141,6 +142,10 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 5. **Hapus semua data lokal** → ketik HAPUS → Riwayat & Jurnal kosong, model AI tetap terpasang.
 6. **Import JSON** file tadi → tabel Ditambah; import lagi → semua "Sudah ada".
 7. Mode pesawat → Jurnal tetap terbuka.
+
+### Phase 6 — Uji perangkat (pakai alat diagnostik)
+Checklist lengkap ada di `docs/QA.md` → "Checklist Android". Setelah pengujian:
+Setelan → **Diagnostik & uji performa** → **Salin laporan diagnostik** → tempel ke chat.
 
 ## Skenario Phase 2–6 (spesifikasi §16)
 
