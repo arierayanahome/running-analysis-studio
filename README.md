@@ -3,7 +3,8 @@
 Laboratorium analisis biomekanika lari pribadi berbasis video. Android PWA, offline-first,
 tanpa server, tanpa akun. Video diproses lokal dan **tidak pernah disimpan**.
 
-**Aplikasi:** https://running-analysis-studio.netlify.app — buka di Chrome Android → ⋮ → *Install app*.
+**Aplikasi:** https://arierayanahome.github.io/running-analysis-studio/ — buka di Chrome Android → ⋮ → *Install app*.
+(Alamat lama di Netlify dibekukan di versi Phase 7 tahap 1 karena kuota deploy habis.)
 
 <p>
   <img src="docs/screenshots/dashboard.png" width="260" alt="Dashboard" />
@@ -53,12 +54,19 @@ scripts/make-qa-fixtures.sh && NODE_PATH=$(npm root -g) node scripts/qa-test.mjs
 `public/ai/mediapipe-<versi>/` (tidak di-commit). Model `public/ai/models/pose_landmarker_lite.task`
 (Apache 2.0, ±5,8 MB) disimpan di repo agar build tidak butuh jaringan.
 
-## Deploy (Netlify)
+## Deploy (GitHub Pages)
 
-Hosting statis HTTPS diperlukan agar PWA dapat di-install. `netlify.toml` sudah disiapkan.
-Terhubung ke repo ini: setiap push ke branch produksi di-deploy otomatis.
-Pengaturan: *Configure manually*, build `npm ci && npm run build`, publish `dist`, Node 22,
-Visitor access **Public** (diperlukan agar install & cache offline berjalan).
+Hosting statis HTTPS diperlukan agar PWA dapat di-install. Workflow `.github/workflows/pages.yml`
+menjalankan unit test lalu build (`BASE_PATH=/running-analysis-studio/`) dan deploy ke GitHub Pages
+**setiap ada merge ke `main`** (atau manual lewat *Run workflow*). Aktivasi sekali:
+repo → Settings → Pages → Source: **GitHub Actions**.
+
+Semua URL di aplikasi relatif terhadap `base`, jadi build yang sama bisa di root (`BASE_PATH` kosong,
+mis. Netlify dengan `netlify.toml`) maupun di subfolder.
+
+### Pindah alamat (data tetap di HP)
+Alamat berbeda = penyimpanan browser berbeda. Di app lama: Setelan → **Export JSON**. Install app dari
+alamat baru → Setelan → **Import JSON**. Model AI dipasang ulang dari Setelan (±21 MB).
 
 ## Dokumentasi
 

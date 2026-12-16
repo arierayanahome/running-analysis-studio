@@ -15,7 +15,7 @@ const mediapipe = JSON.parse(
 
 /** Kode build (commit) agar pengguna bisa memastikan versi yang terpasang di HP. */
 function buildId(): string {
-  const ref = process.env.COMMIT_REF // disediakan Netlify
+  const ref = process.env.COMMIT_REF // disediakan Netlify / workflow GitHub Pages
   if (ref) return ref.slice(0, 7)
   try {
     return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
@@ -24,7 +24,14 @@ function buildId(): string {
   }
 }
 
+/**
+ * Lokasi aplikasi di server. Netlify: '/'. GitHub Pages: '/running-analysis-studio/' (diset workflow).
+ * Semua URL di aplikasi relatif terhadap base ini.
+ */
+const BASE = process.env.BASE_PATH ?? '/'
+
 export default defineConfig({
+  base: BASE,
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_ID__: JSON.stringify(buildId()),
@@ -39,14 +46,14 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icons/favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        id: '/',
+        id: BASE,
         name: 'Running Analysis Studio — Road To 40',
         short_name: 'RT40 Studio',
         description: 'Laboratorium analisis biomekanika lari pribadi. Offline, tanpa akun, tanpa server.',
         lang: 'id',
         dir: 'ltr',
-        start_url: '/',
-        scope: '/',
+        start_url: BASE,
+        scope: BASE,
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#0a0d12',
