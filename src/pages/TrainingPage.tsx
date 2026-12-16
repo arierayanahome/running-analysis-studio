@@ -5,6 +5,7 @@ import { PhaseNotice } from '../components/ui/PhaseNotice'
 import { Tabs, type TabItem } from '../components/ui/Tabs'
 import { RunsPanel } from '../features/activities/RunsPanel'
 import { JournalPanel } from '../features/journal/JournalPanel'
+import { StrengthPanel } from '../features/strength/StrengthPanel'
 
 type TabKey = 'runs' | 'journal' | 'strength' | 'plan'
 const TABS: TabItem<TabKey>[] = [
@@ -25,7 +26,7 @@ export default function TrainingPage() {
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'runs' && <RunsPanel />}
         {tab === 'journal' && <JournalPanel />}
-        {tab === 'strength' && <PhaseNotice phase={7}>Strength training (library latihan, template sesi, catat set/rep/beban) — tahap 2 Phase 7.</PhaseNotice>}
+        {tab === 'strength' && <StrengthPanel />}
         {tab === 'plan' && <PhaseNotice phase={7}>Program & jadwal latihan berdasarkan target dan kondisi saat ini — tahap 3 Phase 7.</PhaseNotice>}
       </div>
     </div>

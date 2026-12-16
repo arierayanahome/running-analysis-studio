@@ -11,6 +11,7 @@
 | `scripts/studio-test.mjs` | Video Studio: metadata, frame-by-frame, slow motion, playback, segmen, laporan usang, gesture di timeline, sesi antar-tab, cleanup object URL, deteksi duplikat 25→30, HEVC tak didukung, file rusak |
 | `scripts/pose-test.mjs` | AI Pose (butuh klip pelari lokal): pasang model, Studio menawarkan pemasangan, UI responsif selama analisis (long task), pose terdeteksi, antrean ≤ 2, landmark tersimpan dengan timestamp naik, Quality Check terisi, skeleton bergerak mengikuti frame & dapat disembunyikan, batal mengembalikan hasil lama, **analisis offline**, klip tanpa manusia tidak menghasilkan landmark andal |
 | `scripts/qa-test.mjs` | QA Phase 6 (butuh klip pelari + `scripts/make-qa-fixtures.sh`): budget bundle, heap & ImageBitmap/object URL setelah analisis & buka/tutup berulang, video 4K/120 fps/5 menit, pembatalan acak tanpa data yatim, Paksa CPU, long task saat playback, salin diagnostik, persistensi setelah aplikasi ditutup, perjalanan penuh offline. Hasil di `docs/QA.md` |
+| `scripts/strength-test.mjs` | Phase 7 tahap 2: template & library, detail latihan, sesi dengan set kiri/kanan, timer istirahat, tambah set, draf setelah muat ulang, selesai (hanya set dicentang, RPE), isian dari sesi terakhir, buang sesi, saran naik level, progres per latihan, export JSON, offline, 360 px |
 | `scripts/strava-test.mjs` | Phase 7 tahap 1: menu Latihan & tab, tautan lama #journal, import ZIP Strava + GPX, duplikat lintas sumber, baris rusak dilaporkan, kondisi saat ini, grafik + tabel, import ulang ZIP64, file salah, hapus, export JSON, import offline, overflow 360 px |
 | `scripts/smoke-test.mjs` | Chromium emulasi Pixel 7: semua halaman, navigasi, manifest, SW, **offline reload**, overflow 360px, error konsol |
 
@@ -150,6 +151,12 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 3. Bandingkan beberapa lari (jarak, pace, HR) dengan aplikasi Strava. Jarak harus km.
 4. Import ZIP yang sama lagi → 0 baru. Export 1 lari dari Zepp sebagai GPX → terdeteksi "sudah ada".
 5. Kondisi saat ini: rata-rata/minggu & lari terpanjang masuk akal dibanding ingatan sendiri.
+
+### Phase 7 — Strength (tahap 2)
+1. Latihan → Strength → mulai template → isi kg/rep, centang set → timer istirahat & getar.
+2. Tutup aplikasi di tengah sesi, buka lagi → sesi berlanjut.
+3. Selesai dengan RPE → riwayat & progres. Sesi berikutnya: angka terisi dari sesi terakhir.
+4. Input angka nyaman dipakai dengan satu tangan (keyboard angka muncul).
 
 ### Phase 6 — Uji perangkat (pakai alat diagnostik)
 Checklist lengkap ada di `docs/QA.md` → "Checklist Android". Setelah pengujian:

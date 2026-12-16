@@ -37,6 +37,7 @@ async function seed(target: StudioDB) {
   await target.landmarks.add({ id: newId(), sessionId: s.id, timestamp: 1.25, frameIndex: 30, landmarkData: data, detectionConfidence: 0.9, kind: 'pose', confidence: 'high', bodyComplete: true, duplicateOf: null })
   await target.performanceJournal.add({ id: newId(), sessionId: s.id, date: '2026-12-10', distance: 10, averagePace: 330, averageHeartRate: 150, maxHeartRate: 170, cadence: 172, rpe: 6, bodyCondition: '', notes: '' })
   await target.activities.add({ id: newId(), source: 'strava', dedupeKey: 'strava:1', name: 'Lari pagi', sport: 'run', sportRaw: 'Run', startTime: 1, date: '2026-12-10', distanceKm: 10, movingSec: 3300, elapsedSec: 3400, elevationGainM: null, avgHr: 150, maxHr: null, importedAt: 1 })
+  await target.strengthSessions.add({ id: newId(), date: '2026-12-10', startedAt: 1, finishedAt: 2, templateId: 'core', name: 'Core', entries: [{ exerciseId: 'plank', target: { sets: 2, range: [30, 45], restSec: 30 }, sets: [{ side: null, reps: null, seconds: 40, weightKg: null, done: true }] }], rpe: 6, notes: '' })
   await target.settings.put({ id: 'pose.view', key: 'pose.view', value: { show: true } })
   return s
 }
@@ -45,7 +46,7 @@ describe('export', () => {
   it('berisi sesi, metrik, jurnal; landmark hanya bila diminta; tanpa video & setelan', async () => {
     await seed(db)
     const without = await buildBackup(db, { landmarks: false })
-    expect(without.counts).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, landmarks: 0 })
+    expect(without.counts).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, strengthSessions: 1, landmarks: 0 })
     expect(without.data.landmarks).toBeUndefined()
     expect(JSON.stringify(without)).not.toMatch(/blob:|pose\.view/)
     const withLm = await buildBackup(db, { landmarks: true })
@@ -64,7 +65,7 @@ describe('import', () => {
     await src.delete()
 
     const r = await importBackup(db, text)
-    expect(r.added).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, landmarks: 1 })
+    expect(r.added).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, strengthSessions: 1, landmarks: 1 })
     const lm = (await db.landmarks.toArray())[0]!
     expect(lm.landmarkData).toBeInstanceOf(Float32Array)
     expect(Number.isNaN(lm.landmarkData[3])).toBe(true)
@@ -74,8 +75,8 @@ describe('import', () => {
     await seed(db)
     const text = JSON.stringify(await buildBackup(db, { landmarks: true }))
     const r = await importBackup(db, text)
-    expect(r.added).toEqual({ sessions: 0, analysisResults: 0, performanceJournal: 0, activities: 0, landmarks: 0 })
-    expect(r.skipped).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, landmarks: 1 })
+    expect(r.added).toEqual({ sessions: 0, analysisResults: 0, performanceJournal: 0, activities: 0, strengthSessions: 0, landmarks: 0 })
+    expect(r.skipped).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, strengthSessions: 1, landmarks: 1 })
     expect(await db.sessions.count()).toBe(1)
   })
 

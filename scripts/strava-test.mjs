@@ -56,9 +56,9 @@ await page.getByText('Import riwayat lari').waitFor()
 await page.goto(`${BASE}/#journal`)
 await page.getByRole('tab', { name: 'Jurnal' }).waitFor()
 check('tautan lama #journal → tab Jurnal', (await page.getByRole('tab', { name: 'Jurnal' }).getAttribute('aria-selected')) === 'true' && (await page.getByText('Belum ada catatan').count()) === 1)
-await page.getByRole('tab', { name: 'Strength' }).click()
+await page.getByRole('tab', { name: 'Jadwal' }).click()
 await page.getByText('Belum tersedia — Phase 7').waitFor({ timeout: 3000 }).catch(() => {})
-check('tab Strength & Jadwal ditandai belum tersedia', (await page.getByText('Belum tersedia — Phase 7').count()) === 1)
+check('tab Jadwal ditandai belum tersedia', (await page.getByText('Belum tersedia — Phase 7').count()) === 1)
 await page.getByRole('tab', { name: 'Lari' }).click()
 
 // ---- Import ZIP Strava + GPX Zepp + GPX duplikat ----

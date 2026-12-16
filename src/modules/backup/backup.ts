@@ -7,7 +7,7 @@
  * - Seluruh import dalam satu transaksi: gagal = tidak ada yang berubah.
  */
 import type { StudioDB } from '../storage/db'
-import type { Activity, AnalysisResult, LandmarkFrame, PerformanceJournalEntry, Session } from '../storage/types'
+import type { Activity, AnalysisResult, LandmarkFrame, PerformanceJournalEntry, Session, StrengthSession } from '../storage/types'
 
 export const BACKUP_APP = 'running-analysis-studio'
 export const BACKUP_FORMAT = 1
@@ -29,25 +29,33 @@ export interface BackupFile {
     performanceJournal: PerformanceJournalEntry[]
     /** Phase 7 (opsional: cadangan lama tidak punya). */
     activities?: Activity[]
+    strengthSessions?: StrengthSession[]
     landmarks?: LandmarkJson[]
   }
 }
 
-export type BackupTable = 'sessions' | 'analysisResults' | 'performanceJournal' | 'activities' | 'landmarks'
-export const TABLES: BackupTable[] = ['sessions', 'analysisResults', 'performanceJournal', 'activities', 'landmarks']
+export type BackupTable = 'sessions' | 'analysisResults' | 'performanceJournal' | 'activities' | 'strengthSessions' | 'landmarks'
+export const TABLES: BackupTable[] = ['sessions', 'analysisResults', 'performanceJournal', 'activities', 'strengthSessions', 'landmarks']
 export const TABLE_LABEL: Record<BackupTable, string> = {
   sessions: 'Sesi',
   analysisResults: 'Metrik',
   performanceJournal: 'Jurnal',
   activities: 'Riwayat lari',
+  strengthSessions: 'Sesi strength',
   landmarks: 'Frame landmark',
 }
 
 const round = (v: number) => (Number.isFinite(v) ? Math.round(v * 1e5) / 1e5 : null)
 
 export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): Promise<BackupFile> {
-  return db.transaction('r', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.landmarks], async () => {
-    const [sessions, analysisResults, performanceJournal, activities] = await Promise.all([db.sessions.toArray(), db.analysisResults.toArray(), db.performanceJournal.toArray(), db.activities.toArray()])
+  return db.transaction('r', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.landmarks], async () => {
+    const [sessions, analysisResults, performanceJournal, activities, strengthSessions] = await Promise.all([
+      db.sessions.toArray(),
+      db.analysisResults.toArray(),
+      db.performanceJournal.toArray(),
+      db.activities.toArray(),
+      db.strengthSessions.toArray(),
+    ])
     const landmarks = opts.landmarks
       ? (await db.landmarks.toArray()).map((l) => ({ ...l, landmarkData: Array.from(l.landmarkData, round) }))
       : undefined
@@ -57,8 +65,8 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       dbVersion: db.verno,
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
-      counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, ...(landmarks ? { landmarks } : {}) },
+      counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, landmarks: landmarks?.length ?? 0 },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -132,6 +140,32 @@ export function validActivity(v: unknown): v is Activity {
     typeof v.importedAt === 'number'
   )
 }
+const validSet = (x: unknown) =>
+  isObj(x) && (x.side === null || x.side === 'L' || x.side === 'R') && ['reps', 'seconds', 'weightKg'].every((k) => numOrNull(x[k])) && typeof x.done === 'boolean'
+export function validStrength(v: unknown): v is StrengthSession {
+  return (
+    isObj(v) &&
+    id(v.id) &&
+    date(v.date) &&
+    typeof v.startedAt === 'number' &&
+    numOrNull(v.finishedAt) &&
+    (v.templateId === null || typeof v.templateId === 'string') &&
+    typeof v.name === 'string' &&
+    numOrNull(v.rpe) &&
+    typeof v.notes === 'string' &&
+    Array.isArray(v.entries) &&
+    v.entries.length <= 50 &&
+    v.entries.every(
+      (e) =>
+        isObj(e) &&
+        typeof e.exerciseId === 'string' &&
+        isObj(e.target) &&
+        Array.isArray(e.sets) &&
+        e.sets.length <= 60 &&
+        e.sets.every(validSet),
+    )
+  )
+}
 export function validLandmark(v: unknown): v is LandmarkJson {
   return (
     isObj(v) &&
@@ -149,7 +183,7 @@ export function validLandmark(v: unknown): v is LandmarkJson {
 
 export class BackupError extends Error {}
 
-const zero = (): Record<BackupTable, number> => ({ sessions: 0, analysisResults: 0, performanceJournal: 0, activities: 0, landmarks: 0 })
+const zero = (): Record<BackupTable, number> => ({ sessions: 0, analysisResults: 0, performanceJournal: 0, activities: 0, strengthSessions: 0, landmarks: 0 })
 
 /** Periksa struktur file. Baris yang tidak valid dihitung & dilewati, bukan menggagalkan seluruh file. */
 export function parseBackup(text: string): { file: BackupFile; invalid: Record<BackupTable, number> } {
@@ -187,6 +221,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       analysisResults: take('analysisResults', d.analysisResults, validResult),
       performanceJournal: take('performanceJournal', d.performanceJournal, validJournal),
       activities: take('activities', d.activities, validActivity),
+      strengthSessions: take('strengthSessions', d.strengthSessions, validStrength),
       landmarks: take('landmarks', d.landmarks, validLandmark),
     },
   }
@@ -195,6 +230,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
     analysisResults: file.data.analysisResults.length,
     performanceJournal: file.data.performanceJournal.length,
     activities: file.data.activities?.length ?? 0,
+    strengthSessions: file.data.strengthSessions?.length ?? 0,
     landmarks: file.data.landmarks?.length ?? 0,
   }
   return { file, invalid }
@@ -212,7 +248,7 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
   const { file, invalid } = parseBackup(text)
   const added = zero()
   const skipped = zero()
-  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.landmarks], async () => {
+  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.landmarks], async () => {
     const newRows = async <T extends { id: string }>(table: BackupTable, rows: T[], store: { bulkGet(keys: string[]): Promise<(unknown | undefined)[]> }) => {
       const existing = await store.bulkGet(rows.map((r) => r.id))
       const fresh = rows.filter((_, i) => existing[i] === undefined)
@@ -249,6 +285,10 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
     await db.activities.bulkAdd(actsOk)
     added.activities = actsOk.length
 
+    const strength = await newRows('strengthSessions', file.data.strengthSessions ?? [], db.strengthSessions)
+    await db.strengthSessions.bulkAdd(strength)
+    added.strengthSessions = strength.length
+
     const lms = await newRows('landmarks', file.data.landmarks ?? [], db.landmarks)
     const okL = await known(lms.map((l) => l.sessionId))
     const lmsOk = lms.filter((l) => okL.has(l.sessionId))
@@ -264,8 +304,16 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
 
 /** Hapus seluruh data analisis & jurnal di perangkat. Model AI dihapus terpisah (opsional). */
 export async function clearAllData(db: StudioDB): Promise<void> {
-  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.landmarks, db.activities, db.settings], async () => {
-    await Promise.all([db.sessions.clear(), db.analysisResults.clear(), db.performanceJournal.clear(), db.landmarks.clear(), db.activities.clear(), db.settings.clear()])
+  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.landmarks, db.activities, db.strengthSessions, db.settings], async () => {
+    await Promise.all([
+      db.sessions.clear(),
+      db.analysisResults.clear(),
+      db.performanceJournal.clear(),
+      db.landmarks.clear(),
+      db.activities.clear(),
+      db.strengthSessions.clear(),
+      db.settings.clear(),
+    ])
   })
 }
 
