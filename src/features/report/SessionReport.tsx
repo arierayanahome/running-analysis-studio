@@ -539,7 +539,7 @@ function LinkedJournal({ sessionId }: { sessionId: string }) {
       ) : (
         <p className="mt-1 text-ink-3">
           Belum ada.{' '}
-          <a href={hrefFor('journal')} className="font-medium text-volt print:hidden">
+          <a href={hrefFor('training', 'journal')} className="font-medium text-volt print:hidden">
             Catat di Jurnal
           </a>
         </p>

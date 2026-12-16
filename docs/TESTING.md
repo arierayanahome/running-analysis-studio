@@ -11,6 +11,7 @@
 | `scripts/studio-test.mjs` | Video Studio: metadata, frame-by-frame, slow motion, playback, segmen, laporan usang, gesture di timeline, sesi antar-tab, cleanup object URL, deteksi duplikat 25→30, HEVC tak didukung, file rusak |
 | `scripts/pose-test.mjs` | AI Pose (butuh klip pelari lokal): pasang model, Studio menawarkan pemasangan, UI responsif selama analisis (long task), pose terdeteksi, antrean ≤ 2, landmark tersimpan dengan timestamp naik, Quality Check terisi, skeleton bergerak mengikuti frame & dapat disembunyikan, batal mengembalikan hasil lama, **analisis offline**, klip tanpa manusia tidak menghasilkan landmark andal |
 | `scripts/qa-test.mjs` | QA Phase 6 (butuh klip pelari + `scripts/make-qa-fixtures.sh`): budget bundle, heap & ImageBitmap/object URL setelah analisis & buka/tutup berulang, video 4K/120 fps/5 menit, pembatalan acak tanpa data yatim, Paksa CPU, long task saat playback, salin diagnostik, persistensi setelah aplikasi ditutup, perjalanan penuh offline. Hasil di `docs/QA.md` |
+| `scripts/strava-test.mjs` | Phase 7 tahap 1: menu Latihan & tab, tautan lama #journal, import ZIP Strava + GPX, duplikat lintas sumber, baris rusak dilaporkan, kondisi saat ini, grafik + tabel, import ulang ZIP64, file salah, hapus, export JSON, import offline, overflow 360 px |
 | `scripts/smoke-test.mjs` | Chromium emulasi Pixel 7: semua halaman, navigasi, manifest, SW, **offline reload**, overflow 360px, error konsol |
 
 ### Cakupan unit test Phase 1
@@ -142,6 +143,13 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 5. **Hapus semua data lokal** → ketik HAPUS → Riwayat & Jurnal kosong, model AI tetap terpasang.
 6. **Import JSON** file tadi → tabel Ditambah; import lagi → semua "Sudah ada".
 7. Mode pesawat → Jurnal tetap terbuka.
+
+### Phase 7 — Import Strava (tahap 1)
+1. strava.com (browser) → Settings → My Account → Download or Delete Your Account → Request Your Archive. Unduh ZIP dari email ke HP.
+2. Latihan → Lari → **Pilih file** → ZIP tadi. Cek jumlah lari baru, non-lari dilewati, baris gagal.
+3. Bandingkan beberapa lari (jarak, pace, HR) dengan aplikasi Strava. Jarak harus km.
+4. Import ZIP yang sama lagi → 0 baru. Export 1 lari dari Zepp sebagai GPX → terdeteksi "sudah ada".
+5. Kondisi saat ini: rata-rata/minggu & lari terpanjang masuk akal dibanding ingatan sendiri.
 
 ### Phase 6 — Uji perangkat (pakai alat diagnostik)
 Checklist lengkap ada di `docs/QA.md` → "Checklist Android". Setelah pengujian:

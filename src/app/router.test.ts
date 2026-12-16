@@ -7,11 +7,16 @@ describe('router', () => {
     ['#/', 'dashboard'],
     ['#/analysis', 'analysis'],
     ['#/history', 'history'],
-    ['#/journal', 'journal'],
+    ['#/training', 'training'],
+    ['#/journal', 'training'],
     ['#/settings', 'settings'],
     ['#/tidak-ada', 'dashboard'],
   ])('parseHash(%j) -> %s', (hash, name) => {
     expect(parseHash(hash).name).toBe(name)
+  })
+
+  it('tautan lama #journal → tab Jurnal di Latihan', () => {
+    expect(parseHash('#journal')).toEqual({ name: 'training', params: ['journal'] })
   })
 
   it('membaca parameter tambahan', () => {

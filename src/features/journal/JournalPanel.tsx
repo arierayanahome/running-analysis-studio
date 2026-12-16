@@ -1,17 +1,16 @@
 import { HeartPulse, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
-import { hrefFor } from '../app/router'
-import { BottomSheet } from '../components/ui/BottomSheet'
-import { Card } from '../components/ui/Card'
-import { EmptyState } from '../components/ui/EmptyState'
-import { PageHeader } from '../components/ui/PageHeader'
-import { Sparkline } from '../features/progress/Sparkline'
-import { cn } from '../lib/cn'
-import { formatDate } from '../lib/format'
-import { CAMERA_ANGLE_LABEL } from '../lib/labels'
-import { deleteJournal, emptyForm, formatPace, listJournal, saveJournal, toForm, validateJournal, type JournalErrors, type JournalForm } from '../modules/journal'
-import { getDb, listSessions, useLiveQuery } from '../modules/storage'
-import type { PerformanceJournalEntry } from '../modules/storage/types'
+import { hrefFor } from '../../app/router'
+import { BottomSheet } from '../../components/ui/BottomSheet'
+import { Card } from '../../components/ui/Card'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { Sparkline } from '../progress/Sparkline'
+import { cn } from '../../lib/cn'
+import { formatDate } from '../../lib/format'
+import { CAMERA_ANGLE_LABEL } from '../../lib/labels'
+import { deleteJournal, emptyForm, formatPace, listJournal, saveJournal, toForm, validateJournal, type JournalErrors, type JournalForm } from '../../modules/journal'
+import { getDb, listSessions, useLiveQuery } from '../../modules/storage'
+import type { PerformanceJournalEntry } from '../../modules/storage/types'
 
 const today = () => {
   const d = new Date()
@@ -20,7 +19,8 @@ const today = () => {
 }
 const num = (v: number | null, d = 0) => (v === null ? '—' : v.toLocaleString('id-ID', { maximumFractionDigits: d }))
 
-export default function JournalPage() {
+/** Tab Jurnal di halaman Latihan: catatan manual (pace, HR, RPE, kondisi). */
+export function JournalPanel() {
   const q = useLiveQuery(() => listJournal(getDb()), [])
   const entries = useMemo(() => (q.status === 'ready' ? q.data : []), [q])
   const [editing, setEditing] = useState<{ id: string | null; form: JournalForm } | null>(null)
@@ -30,19 +30,16 @@ export default function JournalPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Road To 40"
-        title="Performance Journal"
-        action={
-          <button
-            type="button"
-            onClick={() => setEditing({ id: null, form: emptyForm(today()) })}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-volt px-3 text-sm font-medium text-volt-ink"
-          >
-            <Plus size={16} aria-hidden /> Catat
-          </button>
-        }
-      />
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-ink-2">Catatan manual: pace, HR, RPE, kondisi tubuh.</p>
+        <button
+          type="button"
+          onClick={() => setEditing({ id: null, form: emptyForm(today()) })}
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-volt px-3 text-sm font-medium text-volt-ink"
+        >
+          <Plus size={16} aria-hidden /> Catat
+        </button>
+      </div>
 
       {q.status === 'ready' && entries.length >= 2 && <Trends entries={entries} />}
 

@@ -38,7 +38,7 @@ export function DataCard() {
       const c = data.counts
       setMsg({
         tone: 'ok',
-        text: `Cadangan dibuat: ${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(blob.size / 1024).toFixed(0)} KB). Video tidak ikut.`,
+        text: `Cadangan dibuat: ${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal, ${c.activities} lari${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(blob.size / 1024).toFixed(0)} KB). Video tidak ikut.`,
       })
     } catch (e) {
       setMsg({ tone: 'bad', text: e instanceof Error ? e.message : 'Export gagal.' })
@@ -67,7 +67,7 @@ export function DataCard() {
   return (
     <Card title="Data & cadangan" icon={<HardDriveDownload size={14} aria-hidden />}>
       <p className="text-sm text-ink-2">
-        Cadangkan sesi, metrik, dan jurnal ke file JSON — mis. simpan di Drive. Video tidak pernah ikut. File berisi data latihan pribadi; simpan di tempat
+        Cadangkan sesi, metrik, jurnal, dan riwayat lari ke file JSON — mis. simpan di Drive. Video tidak pernah ikut. File berisi data latihan pribadi; simpan di tempat
         aman.
       </p>
       <label className="mt-3 flex items-start gap-2 text-sm text-ink-2">
@@ -166,7 +166,7 @@ function ClearSheet({ onClose, onDone }: { onClose: () => void; onDone: (text: s
     <BottomSheet open title="Hapus semua data lokal?" onClose={onClose}>
       <div className="space-y-3 text-sm">
         <p className="text-ink-2">
-          Seluruh sesi, metrik, landmark, laporan, catatan, jurnal, dan setelan tampilan dihapus permanen dari perangkat ini. Tidak bisa dibatalkan —
+          Seluruh sesi, metrik, landmark, laporan, catatan, jurnal, riwayat lari, dan setelan tampilan dihapus permanen dari perangkat ini. Tidak bisa dibatalkan —
           export dulu bila ingin menyimpan cadangan.
         </p>
         <label className="flex items-start gap-2 text-ink-2">
