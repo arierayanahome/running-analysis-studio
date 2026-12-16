@@ -1,0 +1,282 @@
+import { BookOpenText, ChevronRight, History, Play, Plus, Trash2, TrendingUp } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
+import { BottomSheet } from '../../components/ui/BottomSheet'
+import { Card } from '../../components/ui/Card'
+import { formatDate } from '../../lib/format'
+import { localDate } from '../../modules/activities'
+import { getDb, newId, useLiveQuery } from '../../modules/storage'
+import type { StrengthSession } from '../../modules/storage/types'
+import {
+  deleteStrength,
+  doneSets,
+  EQUIPMENT_LABEL,
+  exerciseById,
+  exerciseHistory,
+  EXERCISES,
+  GROUP_LABEL,
+  listStrength,
+  saveStrength,
+  startSession,
+  summarizeSets,
+  TEMPLATES,
+  type Exercise,
+  type ExerciseGroup,
+  type SessionTemplate,
+} from '../../modules/strength'
+import { ExerciseDetail } from './ExerciseDetail'
+import { SessionRunner } from './SessionRunner'
+
+/** Alat wajib template; beban (dumbel/plate) pada latihan lain bersifat opsional. */
+const equipmentOf = (t: SessionTemplate) => {
+  const exs = t.items.map((i) => exerciseById(i.exerciseId)).filter((e): e is Exercise => !!e)
+  const set = new Set(exs.flatMap((e) => e.needs))
+  const optional = !set.has('dumbbell') && exs.some((e) => e.loadable)
+  return `${set.size ? [...set].map((e) => EQUIPMENT_LABEL[e]).join(', ') : EQUIPMENT_LABEL.none}${optional ? ' · beban opsional' : ''}`
+}
+
+/** Buat & simpan sesi baru (di luar render: memakai waktu sekarang). */
+async function beginSession(history: StrengthSession[], opts: { template?: SessionTemplate; exerciseIds?: string[] }) {
+  const now = Date.now()
+  await saveStrength(getDb(), startSession({ id: newId(), date: localDate(now), now, history, ...opts }))
+  window.scrollTo(0, 0)
+}
+
+/** Tab Strength: mulai sesi (template/kustom), sesi berjalan, library, riwayat & progres. */
+export function StrengthPanel() {
+  const q = useLiveQuery(() => listStrength(getDb()), [])
+  const all = useMemo(() => (q.status === 'ready' ? q.data : []), [q])
+  const active = all.find((s) => s.finishedAt === null) ?? null
+  const history = useMemo(() => all.filter((s) => s.finishedAt !== null), [all])
+  const [detail, setDetail] = useState<Exercise | null>(null)
+  const [custom, setCustom] = useState(false)
+  const closeDetail = useCallback(() => setDetail(null), [])
+  const closeCustom = useCallback(() => setCustom(false), [])
+
+  const start = (opts: { template?: SessionTemplate; exerciseIds?: string[] }) => beginSession(history, opts)
+
+  if (q.status === 'loading') return <p className="py-6 text-center text-sm text-ink-3">Memuat…</p>
+  if (q.status === 'error')
+    return (
+      <p role="alert" className="text-sm text-bad">
+        Gagal membaca database: {q.error.message}
+      </p>
+    )
+  if (active) return <SessionRunner key={active.id} initial={active} history={history} />
+
+  return (
+    <div className="space-y-4">
+      <Card title="Mulai latihan" icon={<Play size={14} aria-hidden />}>
+        <ul className="space-y-2" data-templates>
+          {TEMPLATES.map((t) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                onClick={() => void start({ template: t })}
+                className="flex w-full items-center gap-3 rounded-xl border border-line bg-surface-2 p-3 text-left"
+                aria-label={`Mulai ${t.name}`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-ink">
+                    {t.name} <span className="font-normal text-ink-3">· ±{t.minutes} menit</span>
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-2">{t.description}</p>
+                  <p className="mt-1 text-xs text-ink-3">
+                    {t.items.length} latihan · {equipmentOf(t)}
+                  </p>
+                </div>
+                <Play size={16} className="shrink-0 text-volt" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={() => setCustom(true)} className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line-strong py-2.5 text-sm font-medium text-ink">
+          <Plus size={15} aria-hidden /> Sesi kustom
+        </button>
+        <p className="mt-3 text-xs text-ink-3">
+          Dosis di template adalah titik awal umum. Berhenti bila terasa nyeri (bukan sekadar pegal) dan konsultasikan ke tenaga kesehatan bila berlanjut.
+        </p>
+      </Card>
+
+      <Library onOpen={setDetail} />
+      <HistoryCard history={history} />
+      <ProgressCard history={history} />
+
+      <BottomSheet open={detail !== null} title={detail?.name ?? ''} onClose={closeDetail}>
+        {detail && <ExerciseDetail ex={detail} />}
+      </BottomSheet>
+      <CustomPicker open={custom} onClose={closeCustom} onStart={(ids) => void start({ exerciseIds: ids }).then(closeCustom)} />
+    </div>
+  )
+}
+
+function Library({ onOpen }: { onOpen: (e: Exercise) => void }) {
+  const groups = Object.keys(GROUP_LABEL) as ExerciseGroup[]
+  return (
+    <Card title={`Library latihan (${EXERCISES.length})`} icon={<BookOpenText size={14} aria-hidden />}>
+      <div className="space-y-3" data-library>
+        {groups.map((g) => (
+          <div key={g}>
+            <p className="mb-1 text-xs font-medium uppercase tracking-wide text-ink-3">{GROUP_LABEL[g]}</p>
+            <ul className="divide-y divide-line">
+              {EXERCISES.filter((e) => e.group === g).map((e) => (
+                <li key={e.id}>
+                  <button type="button" onClick={() => onOpen(e)} className="flex w-full items-center gap-2 py-2 text-left">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm text-ink">{e.name}</span>
+                      <span className="block truncate text-xs text-ink-3">
+                        {e.muscles} · {e.needs.length ? e.needs.map((n) => EQUIPMENT_LABEL[n]).join(', ') : 'tanpa alat'}
+                        {e.loadable && !e.needs.includes('dumbbell') ? ' (+ beban opsional)' : ''}
+                      </span>
+                    </span>
+                    <span className="text-xs text-ink-3">{'●'.repeat(e.level)}</span>
+                    <ChevronRight size={15} className="text-ink-3" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+function CustomPicker({ open, onClose, onStart }: { open: boolean; onClose: () => void; onStart: (ids: string[]) => void }) {
+  const [picked, setPicked] = useState<string[]>([])
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
+  return (
+    <BottomSheet open={open} title="Sesi kustom" onClose={onClose}>
+      <p className="text-sm text-ink-2">Pilih latihan sesuai urutan yang diinginkan.</p>
+      <ul className="mt-3 max-h-[50vh] space-y-1 overflow-y-auto">
+        {EXERCISES.map((e) => {
+          const i = picked.indexOf(e.id)
+          return (
+            <li key={e.id}>
+              <label className="flex items-center gap-3 rounded-lg px-1 py-1.5 text-sm text-ink">
+                <input type="checkbox" checked={i >= 0} onChange={() => toggle(e.id)} className="size-4 accent-[var(--color-volt)]" />
+                <span className="flex-1">{e.name}</span>
+                {i >= 0 && <span className="text-xs tabular-nums text-volt">#{i + 1}</span>}
+              </label>
+            </li>
+          )
+        })}
+      </ul>
+      <button
+        type="button"
+        disabled={!picked.length}
+        onClick={() => {
+          onStart(picked)
+          setPicked([])
+        }}
+        className="mt-4 w-full rounded-lg bg-volt py-2.5 text-sm font-semibold text-volt-ink disabled:opacity-50"
+      >
+        Mulai ({picked.length} latihan)
+      </button>
+    </BottomSheet>
+  )
+}
+
+const minutes = (s: StrengthSession) => (s.finishedAt ? Math.max(1, Math.round((s.finishedAt - s.startedAt) / 60000)) : null)
+
+function HistoryCard({ history }: { history: StrengthSession[] }) {
+  const [open, setOpen] = useState<string | null>(null)
+  if (!history.length) return null
+  return (
+    <Card title={`Riwayat sesi (${history.length})`} icon={<History size={14} aria-hidden />}>
+      <ul className="divide-y divide-line" data-strength-history>
+        {history.slice(0, 30).map((s) => (
+          <li key={s.id} className="py-2">
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)} className="min-w-0 flex-1 text-left">
+                <p className="truncate text-sm font-medium text-ink">{s.name}</p>
+                <p className="text-xs tabular-nums text-ink-2">
+                  {formatDate(s.date)} · {minutes(s)} menit · {doneSets(s)} set{s.rpe !== null ? ` · RPE ${s.rpe}` : ''}
+                </p>
+              </button>
+              <button type="button" aria-label={`Hapus sesi ${s.name}`} onClick={() => void deleteStrength(getDb(), s.id)} className="grid size-9 place-items-center rounded-lg text-ink-3">
+                <Trash2 size={15} aria-hidden />
+              </button>
+            </div>
+            {open === s.id && (
+              <ul className="mt-2 space-y-1 rounded-lg bg-surface-2 p-2 text-xs text-ink-2">
+                {s.entries.map((e) => {
+                  const ex = exerciseById(e.exerciseId)
+                  return (
+                    <li key={e.exerciseId}>
+                      <span className="text-ink">{ex?.name ?? e.exerciseId}</span>: {ex ? summarizeSets(ex, e.sets) : `${e.sets.length} set`}
+                    </li>
+                  )
+                })}
+                {s.notes && <li className="italic">“{s.notes}”</li>}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+function ProgressCard({ history }: { history: StrengthSession[] }) {
+  const used = useMemo(() => EXERCISES.filter((e) => exerciseHistory(history, e.id).length > 0), [history])
+  const [id, setId] = useState<string>('')
+  const ex = used.find((e) => e.id === id) ?? used[0]
+  if (!ex) return null
+  const pts = exerciseHistory(history, ex.id)
+  const useKg = ex.loadable && pts.some((p) => p.bestKg !== null)
+  const values = pts.map((p) => (useKg ? (p.bestKg ?? 0) : p.total))
+  const unit = useKg ? 'kg (beban terberat)' : ex.measure === 'seconds' ? 'detik (total semua set)' : 'rep (total semua set)'
+  return (
+    <Card title="Progres per latihan" icon={<TrendingUp size={14} aria-hidden />}>
+      <select
+        aria-label="Pilih latihan"
+        value={ex.id}
+        onChange={(e) => setId(e.target.value)}
+        className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-ink"
+      >
+        {used.map((e) => (
+          <option key={e.id} value={e.id}>
+            {e.name}
+          </option>
+        ))}
+      </select>
+      <p className="mt-3 text-xs text-ink-3">Satuan: {unit}</p>
+      <Dots values={values} label={`${ex.name}: ${unit}`} />
+      <table className="mt-2 w-full text-xs tabular-nums text-ink-2" data-progress-table>
+        <tbody>
+          {[...pts].reverse().slice(0, 8).map((p) => (
+            <tr key={p.sessionId}>
+              <td>{formatDate(p.date)}</td>
+              <td className="text-right">{p.sets} set</td>
+              <td className="text-right">
+                {p.total} {ex.measure === 'seconds' ? 'detik' : 'rep'}
+              </td>
+              <td className="text-right">{p.bestKg !== null ? `${p.bestKg} kg` : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {pts.length < 3 && <p className="mt-2 text-xs text-ink-3">Tren baru bermakna setelah beberapa sesi; satu angka yang berubah belum berarti progres.</p>}
+    </Card>
+  )
+}
+
+/** Satu seri titik + garis (tanpa legenda). */
+function Dots({ values, label }: { values: number[]; label: string }) {
+  const W = 300
+  const H = 80
+  const pad = 8
+  const max = Math.max(...values)
+  const min = Math.min(...values)
+  const span = max - min || 1
+  const pts = values.map((v, i) => [values.length === 1 ? W / 2 : pad + (i * (W - 2 * pad)) / (values.length - 1), H - pad - ((v - min) / span) * (H - 2 * pad)] as const)
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 h-20 w-full" role="img" aria-label={label}>
+      {pts.length > 1 && <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="var(--color-volt)" strokeWidth={2} strokeLinejoin="round" />}
+      {pts.map((p, i) => (
+        <circle key={i} cx={p[0]} cy={p[1]} r={4} fill="var(--color-volt)" stroke="var(--color-surface)" strokeWidth={2} />
+      ))}
+    </svg>
+  )
+}
+

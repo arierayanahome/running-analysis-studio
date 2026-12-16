@@ -189,6 +189,38 @@ export interface Activity {
   importedAt: number
 }
 
+/** Satu set latihan kekuatan (Phase 7 tahap 2). Nilai kosong = null. */
+export interface StrengthSet {
+  /** 'L'/'R' untuk latihan satu sisi */
+  side: 'L' | 'R' | null
+  reps: number | null
+  seconds: number | null
+  weightKg: number | null
+  done: boolean
+}
+
+export interface StrengthEntry {
+  exerciseId: string
+  /** Target saat sesi dibuat (salinan; library bisa berubah). */
+  target: { sets: number; range: [number, number]; restSec: number }
+  sets: StrengthSet[]
+}
+
+export interface StrengthSession {
+  id: string
+  /** Tanggal lokal (yyyy-mm-dd) */
+  date: string
+  startedAt: number
+  /** null = sesi masih berjalan (draf tersimpan otomatis) */
+  finishedAt: number | null
+  templateId: string | null
+  name: string
+  entries: StrengthEntry[]
+  /** 1–10 */
+  rpe: number | null
+  notes: string
+}
+
 export interface SettingEntry {
   id: string
   key: string

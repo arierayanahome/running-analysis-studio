@@ -116,7 +116,9 @@ await page.screenshot({ path: `${outDir}/compare.png`, fullPage: true })
 
 // ---- Bandingkan: sebagian (25 fps, Low) ----
 await page.goto(`${BASE}/#history/compare/${seed[1]}/${seed[2]}`)
-await page.locator('[data-comparability]').waitFor()
+// Hanya hash yang berubah: tunggu halaman merender pasangan baru (bukan elemen lama).
+await page.locator('[data-comparability]:not([data-comparability="comparable"])').waitFor({ timeout: 5000 }).catch(() => {})
+await page.waitForTimeout(300)
 check('25 fps vs 100 fps → Sebagian + alasan FPS', (await page.locator('[data-comparability]').getAttribute('data-comparability')) === 'partial' && (await page.getByText(/FPS berbeda/).isVisible()))
 check('metrik Low tidak dibandingkan', (await page.locator('[data-compare="cadence"]').getAttribute('data-status')) === 'not-compared')
 
