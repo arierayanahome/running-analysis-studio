@@ -1,0 +1,142 @@
+/**
+ * Pelacakan program: pencocokan dengan lari Strava/strength, ringkasan mingguan, dan penahanan volume otomatis.
+ * Volume yang terlewat TIDAK dikejar — minggu berikutnya ditahan, bukan ditambah.
+ */
+import { weekStart } from '../training/fitness'
+import type { Activity, PlanWorkout, StrengthSession, TrainingPlan } from '../storage/types'
+import { addDays, round05, runKm } from './generate'
+
+export interface WorkoutMatch {
+  by: 'activity' | 'strength'
+  km: number | null
+  label: string
+}
+
+export type EffectiveStatus = 'done' | 'skipped' | 'missed' | 'planned'
+
+/** Workout ↔ aktivitas di tanggal yang sama (lari ↔ lari, strength ↔ sesi strength selesai). */
+export function matchWorkouts(workouts: readonly PlanWorkout[], activities: readonly Activity[], strength: readonly StrengthSession[]): Map<string, WorkoutMatch> {
+  const runsByDate = new Map<string, Activity[]>()
+  for (const a of activities) runsByDate.set(a.date, [...(runsByDate.get(a.date) ?? []), a])
+  const strByDate = new Map<string, StrengthSession[]>()
+  for (const s of strength) if (s.finishedAt !== null) strByDate.set(s.date, [...(strByDate.get(s.date) ?? []), s])
+  const out = new Map<string, WorkoutMatch>()
+  for (const w of workouts) {
+    if (w.kind === 'strength') {
+      const s = strByDate.get(w.date)
+      if (s?.length) out.set(w.id, { by: 'strength', km: null, label: s.map((x) => x.name).join(', ') })
+    } else {
+      const rs = runsByDate.get(w.date)
+      if (rs?.length) {
+        const km = rs.reduce((t, a) => t + (a.distanceKm ?? 0), 0)
+        out.set(w.id, { by: 'activity', km: Math.round(km * 10) / 10, label: rs.length > 1 ? `${rs.length} lari` : rs[0]!.name || 'Lari' })
+      }
+    }
+  }
+  return out
+}
+
+export function effectiveStatus(w: PlanWorkout, match: WorkoutMatch | undefined, today: string): EffectiveStatus {
+  if (w.status === 'skipped') return 'skipped'
+  if (w.status === 'done' || match) return 'done'
+  return w.date < today ? 'missed' : 'planned'
+}
+
+export interface WeekSummary {
+  week: string
+  phase: PlanWorkout['phase']
+  plannedKm: number
+  /** Total km semua lari tercatat di minggu itu */
+  actualKm: number
+  keyPlanned: number
+  keyDone: number
+  strengthPlanned: number
+  strengthDone: number
+  /** actual / planned; null bila minggu belum lewat atau tidak ada rencana lari */
+  compliance: number | null
+}
+
+export function weekSummaries(workouts: readonly PlanWorkout[], activities: readonly Activity[], matches: Map<string, WorkoutMatch>, today: string): WeekSummary[] {
+  const weeks = [...new Set(workouts.map((w) => w.week))].sort()
+  return weeks.map((week) => {
+    const ws = workouts.filter((w) => w.week === week)
+    const end = addDays(week, 7)
+    const actualKm = Math.round(activities.filter((a) => a.date >= week && a.date < end).reduce((s, a) => s + (a.distanceKm ?? 0), 0) * 10) / 10
+    const plannedKm = runKm(ws)
+    const keys = ws.filter((w) => w.key)
+    const strs = ws.filter((w) => w.kind === 'strength')
+    const done = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), today) === 'done'
+    const phase = ws.find((w) => w.kind !== 'strength')?.phase ?? ws[0]!.phase
+    return {
+      week,
+      phase,
+      plannedKm,
+      actualKm,
+      keyPlanned: keys.length,
+      keyDone: keys.filter(done).length,
+      strengthPlanned: strs.length,
+      strengthDone: strs.filter(done).length,
+      compliance: end <= today && plannedKm > 0 ? actualKm / plannedKm : null,
+    }
+  })
+}
+
+export interface HoldResult {
+  plan: TrainingPlan
+  changed: PlanWorkout[]
+}
+
+const LIGHT = new Set(['taper', 'race', 'recovery'])
+
+/**
+ * Dievaluasi sekali per minggu (saat aplikasi dibuka): bila minggu lalu < 60% volume tercapai atau ≥ 2 sesi kunci
+ * terlewat, volume minggu ini ditahan di level sebelumnya. Kenaikan juga dibatasi max(10%, 3 km) dari level terakhir.
+ * "Tercatat" = lari hasil import + workout yang ditandai Selesai secara manual. Bila belum ada data apa pun
+ * untuk minggu lalu (arsip Strava belum diperbarui), minggu ini tidak dinilai.
+ * Hasil null = tidak ada yang perlu disimpan.
+ */
+export function evaluateHold(plan: TrainingPlan, workouts: readonly PlanWorkout[], activities: readonly Activity[], strength: readonly StrengthSession[], today: string): HoldResult | null {
+  const week = weekStart(today)
+  if (plan.evaluatedWeeks.includes(week)) return null
+  const mark = (extra: Partial<TrainingPlan> = {}): TrainingPlan => ({ ...plan, ...extra, evaluatedWeeks: [...plan.evaluatedWeeks, week].slice(-60) })
+  const cur = workouts.filter((w) => w.week === week)
+  const prevWeek = addDays(week, -7)
+  const prev = workouts.filter((w) => w.week === prevWeek)
+  const prev2 = workouts.filter((w) => w.week === addDays(week, -14))
+  const curPhase = cur.find((w) => w.kind !== 'strength')?.phase
+  const prevPhase = prev.find((w) => w.kind !== 'strength')?.phase
+  if (!cur.length || !prev.length || !curPhase || !prevPhase || LIGHT.has(curPhase) || LIGHT.has(prevPhase) || plan.startDate > prevWeek) return { plan: mark(), changed: [] }
+
+  const plannedPrev = runKm(prev)
+  if (plannedPrev <= 0) return { plan: mark(), changed: [] }
+  const end = week
+  // Tanpa data minggu lalu (belum import Strava terbaru & tidak ada tanda manual) → tidak bisa dinilai, jangan menahan.
+  const manual = prev.filter((w) => w.status !== 'planned')
+  const fresh = activities.some((a) => a.date >= prevWeek)
+  if (!fresh && !manual.length) return { plan: mark(), changed: [] }
+  const matches = matchWorkouts(prev, activities, strength)
+  const importedKm = activities.filter((a) => a.date >= prevWeek && a.date < end).reduce((s, a) => s + (a.distanceKm ?? 0), 0)
+  const markedKm = runKm(prev.filter((w) => w.status === 'done' && !matches.has(w.id)))
+  const actualPrev = importedKm + markedKm
+  const missedKey = prev.filter((w) => w.key && w.kind !== 'race' && effectiveStatus(w, matches.get(w.id), today) !== 'done').length
+  const compliance = actualPrev / plannedPrev
+  const low = compliance < 0.6 || missedKey >= 2
+  const base = Math.max(plannedPrev, runKm(prev2))
+  const cap = low ? base : Math.max(base * 1.1, base + 3)
+  const planned = runKm(cur)
+  if (planned <= cap + 0.5) return { plan: mark(), changed: [] }
+
+  const adjustable = cur.filter((w) => w.kind !== 'strength' && w.kind !== 'race' && w.status === 'planned' && w.date >= today)
+  const fixed = planned - runKm(adjustable)
+  const adjKm = runKm(adjustable)
+  if (adjKm <= 0) return { plan: mark(), changed: [] }
+  const factor = Math.max(0, cap - fixed) / adjKm
+  const changed = adjustable.map((w) => ({ ...w, distanceKm: Math.max(3, round05((w.distanceKm ?? 0) * factor)) }))
+  const toKm = Math.round((fixed + runKm(changed)) * 10) / 10
+  if (toKm >= planned) return { plan: mark(), changed: [] }
+  const pct = Math.round(compliance * 100)
+  const reason = low
+    ? `Minggu lalu tercatat ${pct}% dari volume rencana${missedKey >= 2 ? ` dan ${missedKey} sesi kunci terlewat` : ''}. Volume minggu ini ditahan di level sebelumnya; volume yang terlewat tidak dikejar.`
+    : 'Kenaikan volume dibatasi ±10% dari level minggu sebelumnya.'
+  return { plan: mark({ holds: [...plan.holds, { week, reason, fromKm: planned, toKm }], updatedAt: plan.updatedAt }), changed }
+}

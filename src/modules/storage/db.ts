@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Activity, AnalysisResult, LandmarkFrame, PerformanceJournalEntry, Session, SettingEntry, StrengthSession } from './types'
+import type { Activity, AnalysisResult, LandmarkFrame, PerformanceJournalEntry, Session, PlanWorkout, SettingEntry, StrengthSession, TrainingPlan } from './types'
 
 export const DB_NAME = 'running-analysis-studio'
 
@@ -20,6 +20,8 @@ export class StudioDB extends Dexie {
   settings!: EntityTable<SettingEntry, 'id'>
   activities!: EntityTable<Activity, 'id'>
   strengthSessions!: EntityTable<StrengthSession, 'id'>
+  trainingPlans!: EntityTable<TrainingPlan, 'id'>
+  planWorkouts!: EntityTable<PlanWorkout, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -53,6 +55,12 @@ export class StudioDB extends Dexie {
     // v4 (Phase 7 tahap 2): sesi latihan kekuatan (set tersimpan di dalam sesi).
     this.version(4).stores({
       strengthSessions: 'id, date, startedAt',
+    })
+
+    // v5 (Phase 7 tahap 3): program latihan & jadwal hariannya.
+    this.version(5).stores({
+      trainingPlans: 'id, status, createdAt',
+      planWorkouts: 'id, planId, date, [planId+date]',
     })
   }
 }

@@ -226,3 +226,85 @@ export interface SettingEntry {
   key: string
   value: unknown
 }
+
+// ---------- Program & jadwal (Phase 7 tahap 3) ----------
+
+export interface PlanRace {
+  id: string
+  name: string
+  /** yyyy-mm-dd */
+  date: string
+  distanceKm: number
+  /** Target waktu (detik); null = tanpa target */
+  targetSec: number | null
+}
+
+export interface PlanSettings {
+  /** Hari lari, 0 = Senin … 6 = Minggu */
+  runDays: number[]
+  longRunDay: number
+  strengthPerWeek: 0 | 1 | 2
+  /** Minggu ringan tiap N minggu */
+  recoveryEvery: 3 | 4
+  /** Template strength yang dirotasi (id dari modul strength) */
+  strengthTemplates: string[]
+}
+
+/** Titik awal: dari riwayat Strava (bisa diedit) atau isian manual. */
+export interface PlanStart {
+  weeklyKm: number
+  longestKm: number
+  runsPerWeek: number
+  /** Lari acuan (tercepat 12 minggu) untuk perkiraan pace; null = tidak ada */
+  ref: { distanceKm: number; timeSec: number; date: string } | null
+  source: 'strava' | 'manual'
+}
+
+export interface PlanHold {
+  /** Senin minggu yang ditahan */
+  week: string
+  reason: string
+  fromKm: number
+  toKm: number
+}
+
+export interface TrainingPlan {
+  id: string
+  status: 'active' | 'archived'
+  createdAt: number
+  updatedAt: number
+  /** Tanggal mulai (yyyy-mm-dd) */
+  startDate: string
+  races: PlanRace[]
+  settings: PlanSettings
+  start: PlanStart
+  /** Minggu yang sudah dievaluasi untuk auto-hold */
+  evaluatedWeeks: string[]
+  holds: PlanHold[]
+}
+
+export type PlanPhase = 'base' | 'build' | 'peak' | 'taper' | 'race' | 'recovery'
+export type PlanWorkoutKind = 'easy' | 'long' | 'quality' | 'strides' | 'race' | 'strength'
+
+export interface PlanWorkout {
+  id: string
+  planId: string
+  /** yyyy-mm-dd */
+  date: string
+  /** Senin minggu ini */
+  week: string
+  phase: PlanPhase
+  kind: PlanWorkoutKind
+  title: string
+  distanceKm: number | null
+  durationMin: number | null
+  /** Rentang pace perkiraan (detik/km), lambat → cepat tidak dijamin urut; null = pakai effort */
+  paceSec: [number, number] | null
+  effort: string
+  description: string
+  /** Sesi kunci (quality/long/race) */
+  key: boolean
+  strengthTemplateId: string | null
+  /** Status manual; 'planned' bisa tetap terdeteksi selesai lewat pencocokan Strava/strength */
+  status: 'planned' | 'done' | 'skipped'
+}

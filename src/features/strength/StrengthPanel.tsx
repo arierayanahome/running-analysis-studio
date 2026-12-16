@@ -30,7 +30,7 @@ import { SessionRunner } from './SessionRunner'
 const equipmentOf = (t: SessionTemplate) => {
   const exs = t.items.map((i) => exerciseById(i.exerciseId)).filter((e): e is Exercise => !!e)
   const set = new Set(exs.flatMap((e) => e.needs))
-  const optional = !set.has('dumbbell') && exs.some((e) => e.loadable)
+  const optional = !set.has('dumbbell') && !set.has('barbell') && exs.some((e) => e.loadable)
   return `${set.size ? [...set].map((e) => EQUIPMENT_LABEL[e]).join(', ') : EQUIPMENT_LABEL.none}${optional ? ' · beban opsional' : ''}`
 }
 
@@ -125,7 +125,7 @@ function Library({ onOpen }: { onOpen: (e: Exercise) => void }) {
                       <span className="block truncate text-sm text-ink">{e.name}</span>
                       <span className="block truncate text-xs text-ink-3">
                         {e.muscles} · {e.needs.length ? e.needs.map((n) => EQUIPMENT_LABEL[n]).join(', ') : 'tanpa alat'}
-                        {e.loadable && !e.needs.includes('dumbbell') ? ' (+ beban opsional)' : ''}
+                        {e.loadable && !e.needs.some((n) => n === 'dumbbell' || n === 'barbell') ? ' (+ beban opsional)' : ''}
                       </span>
                     </span>
                     <span className="text-xs text-ink-3">{'●'.repeat(e.level)}</span>

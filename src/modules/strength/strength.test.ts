@@ -16,7 +16,7 @@ describe('library & template', () => {
     for (const e of EXERCISES) {
       expect(e.steps.length).toBeGreaterThanOrEqual(2)
       expect(e.dose.range[0]).toBeLessThanOrEqual(e.dose.range[1])
-      expect(e.needs.every((n) => ['dumbbell', 'band', 'plate', 'bench'].includes(n))).toBe(true)
+      expect(e.needs.every((n) => ['dumbbell', 'barbell', 'band', 'plate', 'bench'].includes(n))).toBe(true)
     }
   })
   it('teks tidak mengklaim mencegah/menyembuhkan cedera', () => {

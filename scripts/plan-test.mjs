@@ -1,0 +1,151 @@
+/**
+ * Uji end-to-end Phase 7 tahap 3 (Program & jadwal) — Pixel 7, jam dipatok 16 Des 2026.
+ * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`.
+ * Jalankan:  NODE_PATH=$(npm root -g) node scripts/plan-test.mjs [outDir]
+ */
+import { createRequire } from 'node:module'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
+const outDir = process.argv[2] ?? 'test-results/plan'
+mkdirSync(outDir, { recursive: true })
+const results = []
+const check = (name, ok, detail = '') => {
+  results.push(ok)
+  console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`)
+}
+const fx = (f) => resolve('tests/fixtures/strava', f)
+
+const browser = await chromium.launch()
+const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta', acceptDownloads: true })
+const page = await context.newPage()
+await page.clock.setFixedTime(new Date('2026-12-16T07:00:00+07:00'))
+const errors = []
+page.on('pageerror', (e) => errors.push(String(e)))
+page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
+const table = (name) =>
+  page.evaluate(
+    (name) =>
+      new Promise((res) => {
+        const req = indexedDB.open('running-analysis-studio')
+        req.onsuccess = () => {
+          const r = req.result.transaction(name).objectStore(name).getAll()
+          r.onsuccess = () => {
+            req.result.close()
+            res(r.result)
+          }
+        }
+      }),
+    name,
+  )
+const form = () => page.locator('[data-plan-form]')
+const shot = (n) => page.screenshot({ path: `${outDir}/${n}.png`, fullPage: true })
+
+// ---- Tanpa riwayat: form kosong, validasi ----
+await page.goto(`${BASE}/#training/plan`)
+await page.getByText('Belum ada program').waitFor()
+check('tanpa program: empty state + tip import Strava', (await page.getByText('import riwayat Strava').count()) === 1)
+check('lomba kosong → pesan validasi & tombol simpan nonaktif', /tanggal belum diisi/.test(await page.locator('[data-plan-errors]').innerText()) && (await page.getByRole('button', { name: 'Simpan program' }).isDisabled()))
+
+// ---- Import Strava sintetis, lalu titik awal terisi ----
+await page.goto(`${BASE}/#training/runs`)
+await page.getByTestId('activity-input').setInputFiles([fx('strava-export.zip')])
+await page.locator('[data-import-report]').waitFor()
+await page.getByRole('tab', { name: 'Jadwal' }).click()
+await form().waitFor()
+const weekly = Number((await page.getByLabel('Volume per minggu').inputValue()).replace(',', '.'))
+check('titik awal terisi dari Strava', weekly > 0 && /riwayat Strava/.test(await form().innerText()), `${weekly} km/minggu`)
+check('lari acuan terisi', (await page.getByLabel('Jarak acuan').count()) === 1 && (await page.getByLabel('Waktu acuan').inputValue()) !== '')
+
+// ---- Lomba: 10K 4 Apr 2027 (target 45:00) + 21,1 km 12 Jun 2027 ----
+await page.getByLabel('Tanggal lomba 1').fill('2027-04-04')
+await page.getByLabel('Target lomba 1').fill('45:00')
+await form().getByRole('button', { name: 'Tambah lomba' }).click()
+await page.getByLabel('Tanggal lomba 2').fill('2027-06-12')
+await form().getByRole('button', { name: 'Half (21,1)' }).nth(1).click()
+await page.locator('[data-plan-preview]').waitFor()
+const verdicts = await page.locator('[data-race-assessment]').evaluateAll((els) => els.map((e) => e.getAttribute('data-race-assessment')))
+check('pratinjau: 2 lomba dinilai', verdicts.length === 2, verdicts.join(', '))
+check('target 45:00 → dinilai ambisius + saran kisaran', verdicts[0] === 'ambitious' && /lebih realistis/.test(await page.locator('[data-race-assessment]').first().innerText()))
+check('lomba tanpa target → perkiraan saja', verdicts[1] === 'no-target' && /bukan target/.test(await page.locator('[data-race-assessment]').nth(1).innerText()))
+check('pratinjau: jumlah minggu & puncak volume', /Minggu\s*\d+/.test(await page.locator('[data-plan-preview]').innerText()))
+// hari lari: hilangkan Sabtu (long run tetap Minggu)
+await form().getByRole('group', { name: 'Hari lari' }).getByRole('button', { name: 'Sab' }).click()
+check('hari lari bisa diubah', (await form().getByRole('group', { name: 'Hari lari' }).getByRole('button', { name: 'Sab' }).getAttribute('aria-pressed')) === 'false')
+await shot('01-form')
+await page.getByRole('button', { name: 'Simpan program' }).click()
+await page.locator('[data-plan-view]').waitFor()
+
+// ---- Tampilan program ----
+const plans = await table('trainingPlans')
+const wos = await table('planWorkouts')
+check('tersimpan: 1 program + jadwal', plans.length === 1 && wos.length > 40, `${wos.length} workout`)
+check('tidak ada workout sebelum hari ini', wos.every((w) => w.date >= '2026-12-16'))
+check('hari lomba ada di jadwal', wos.some((w) => w.kind === 'race' && w.date === '2027-04-04') && wos.some((w) => w.kind === 'race' && w.date === '2027-06-12'))
+check('tidak ada lari hari Sabtu (kecuali lomba)', wos.filter((w) => w.kind !== 'strength' && w.kind !== 'race' && new Date(`${w.date}T00:00:00Z`).getUTCDay() === 6).length === 0)
+check('countdown lomba', /109\s*hari lagi/i.test(await page.locator('[data-races]').innerText()))
+check('minggu ini tampil', /Minggu 1 dari \d+ · minggu ini/.test(await page.locator('[data-week-label]').innerText()))
+const todayCard = page.locator('[data-days] li').filter({ hasText: 'hari ini' })
+check('kartu hari ini disorot', (await todayCard.count()) >= 1)
+await shot('02-view')
+
+// Tandai selesai / lewati / batalkan
+const first = page.locator('[data-days] li[data-status="planned"]').first()
+await first.getByRole('button', { name: 'Selesai' }).click()
+await page.locator('[data-days] li[data-status="done"]').first().waitFor()
+check('tandai Selesai', (await page.locator('[data-days] li[data-status="done"]').count()) === 1)
+await page.locator('[data-days] li[data-status="done"]').first().getByRole('button', { name: 'Batalkan tanda' }).click()
+await page.locator('[data-days] li[data-status="planned"]').first().getByRole('button', { name: 'Lewati' }).click()
+await page.locator('[data-days] li[data-status="skipped"]').first().waitFor()
+check('batalkan & lewati', (await page.locator('[data-days] li[data-status="skipped"]').count()) === 1 && (await page.locator('[data-days] li[data-status="done"]').count()) === 0)
+
+// Navigasi minggu
+await page.getByRole('button', { name: 'Minggu berikutnya' }).click()
+check('navigasi minggu', /Minggu 2 dari/.test(await page.locator('[data-week-label]').innerText()) && (await page.getByRole('button', { name: 'Kembali ke minggu ini' }).count()) === 1)
+await page.getByRole('button', { name: 'Kembali ke minggu ini' }).click()
+await page.getByText(/Rencana vs tercatat per minggu/).click()
+check('tabel semua minggu', (await page.locator('[data-weeks-table] tbody tr').count()) > 20)
+
+// Dashboard
+await page.goto(`${BASE}/#dashboard`)
+await page.locator('[data-today-card]').waitFor()
+check('Dashboard: kartu latihan hari ini/berikutnya', /hari lagi/.test(await page.locator('[data-today-card]').innerText()))
+
+await page.goto(`${BASE}/#training/plan`)
+await page.locator('[data-plan-view]').waitFor()
+
+// Susun ulang: strength 0 → strength hilang dari hari ini ke depan, status lama tetap
+await page.getByRole('button', { name: /Ubah \/ susun ulang/ }).click()
+await form().waitFor()
+check('form susun ulang terisi lomba lama', (await page.locator('[data-race-row]').count()) === 2)
+await form().getByLabel('Strength / minggu').selectOption('0')
+await page.getByRole('button', { name: 'Susun ulang mulai hari ini' }).click()
+await page.locator('[data-plan-view]').waitFor()
+const wos2 = await table('planWorkouts')
+check('susun ulang: tanpa strength', wos2.every((w) => w.kind !== 'strength'))
+check('susun ulang: tetap satu program', (await table('trainingPlans')).length === 1)
+
+// Backup memuat program
+await page.goto(`${BASE}/#settings`)
+const dl = page.waitForEvent('download')
+await page.getByRole('button', { name: 'Export JSON' }).click()
+const download = await dl
+const bpath = `${outDir}/${download.suggestedFilename()}`
+await download.saveAs(bpath)
+const json = JSON.parse(readFileSync(bpath, 'utf8'))
+check('cadangan memuat program & jadwal', json.counts.trainingPlans === 1 && json.counts.planWorkouts === wos2.length)
+
+// Hapus program
+await page.goto(`${BASE}/#training/plan`)
+await page.getByRole('button', { name: 'Hapus program' }).click()
+await page.getByRole('dialog').getByRole('button', { name: 'Hapus program' }).click()
+await page.getByText('Belum ada program').waitFor()
+check('hapus program', (await table('trainingPlans')).length === 0 && (await table('planWorkouts')).length === 0 && (await table('activities')).length > 0)
+
+check('tanpa error konsol', errors.length === 0, errors.slice(0, 3).join(' | '))
+await browser.close()
+const failed = results.filter((r) => !r).length
+console.log(`\n${results.length - failed}/${results.length} lulus`)
+process.exit(failed ? 1 : 0)
