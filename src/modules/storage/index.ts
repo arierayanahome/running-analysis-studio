@@ -7,6 +7,7 @@ export type * from './types'
 export {
   createSession,
   deleteSession,
+  deleteStaleProcessing,
   getSession,
   loadAnalysisResults,
   loadPoseFrames,

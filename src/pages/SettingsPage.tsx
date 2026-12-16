@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { AiModelCard } from '../features/ai/AiModelCard'
 import { DataCard } from '../features/backup/DataCard'
+import { DiagnosticsCard } from '../features/diagnostics/DiagnosticsCard'
 import { Card } from '../components/ui/Card'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StatusBadge } from '../components/ui/StatusBadge'
@@ -109,6 +110,8 @@ export default function SettingsPage() {
       </Card>
 
       <DataCard />
+
+      <DiagnosticsCard />
 
       <Card title="Batasan analisis" icon={<ShieldAlert size={14} aria-hidden />}>
         <ul className="list-disc space-y-1.5 pl-4 text-sm text-ink-2">

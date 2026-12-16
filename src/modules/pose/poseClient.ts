@@ -22,10 +22,12 @@ export class PoseClient {
   private pending = new Map<number, { resolve: (r: PoseResult) => void; reject: (e: Error) => void }>()
   private ready: Promise<PoseEngineInfo>
   private disposed = false
+  private rejectReady: ((e: Error) => void) | null = null
 
   constructor(base: string, preferGpu = true) {
     this.worker = new Worker(new URL('./pose.worker.ts', import.meta.url), { type: 'module', name: 'pose' })
     this.ready = new Promise((resolve, reject) => {
+      this.rejectReady = reject
       const onInit = (ev: MessageEvent<FromWorker>) => {
         const m = ev.data
         if (m.type === 'ready') {
@@ -39,6 +41,8 @@ export class PoseClient {
       this.worker.addEventListener('message', onInit)
       this.worker.addEventListener('error', (e) => reject(new Error(e.message || 'Pose worker gagal dimuat.')), { once: true })
     })
+    // Penolakan saat dispose tidak boleh jadi unhandled rejection bila belum ada yang menunggu.
+    this.ready.catch(() => {})
     this.worker.addEventListener('message', (ev: MessageEvent<FromWorker>) => this.onMessage(ev.data))
     this.send({ type: 'init', base, preferGpu })
   }
@@ -72,6 +76,9 @@ export class PoseClient {
     if (this.disposed) return
     this.disposed = true
     this.worker.terminate()
+    // Dibatalkan saat model masih dimuat: tanpa ini whenReady() menggantung selamanya
+    // (analisis tak pernah selesai & sesi tertinggal berstatus 'processing').
+    this.rejectReady?.(new Error('Dibatalkan'))
     for (const p of this.pending.values()) p.reject(new Error('Dibatalkan'))
     this.pending.clear()
   }

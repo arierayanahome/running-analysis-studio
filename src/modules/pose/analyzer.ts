@@ -49,6 +49,8 @@ export interface AnalysisStats {
   /** frame per detik yang diselesaikan (termasuk duplikat yang dilewati) */
   processingFps: number
   avgInferenceMs: number | null
+  /** persentil 95 latensi inferensi (ms) — "frame lambat" */
+  p95InferenceMs: number | null
   maxInFlight: number
   delegate: Delegate | null
   initMs: number | null
@@ -113,6 +115,13 @@ const MIN_RATE = 0.0625
 const STALL_MS = 4000
 
 /** Kecepatan putar agar frame datang sedikit lebih lambat dari kemampuan AI. */
+/** Persentil sederhana (nearest-rank); null bila kosong. */
+export function percentile(values: readonly number[], q: number): number | null {
+  if (!values.length) return null
+  const sorted = [...values].sort((x, y) => x - y)
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * q) - 1))]!
+}
+
 export function adaptiveRate(avgInferenceMs: number, fps: number, stride: number, uniqueRatio = 1): number {
   const aiFps = 1000 / Math.max(1, avgInferenceMs)
   const arrivalPerSecAt1x = (fps / Math.max(1, stride)) * Math.max(0.1, uniqueRatio)
@@ -176,6 +185,7 @@ export async function analyzeSegment(opts: AnalyzeOptions): Promise<AnalyzeOutpu
       elapsedMs,
       processingFps: elapsedMs > 0 ? (done / elapsedMs) * 1000 : 0,
       avgInferenceMs: inferMs.length ? inferMs.reduce((x, y) => x + y, 0) / inferMs.length : null,
+      p95InferenceMs: percentile(inferMs, 0.95),
       maxInFlight,
       delegate: engine?.delegate ?? null,
       initMs: engine?.initMs ?? null,

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { StudioDB, newId } from './db'
-import { createSession, deleteSession, loadPoseFrames, savePoseFrames } from './poseRepo'
+import { createSession, deleteSession, deleteStaleProcessing, loadPoseFrames, savePoseFrames } from './poseRepo'
 import { getDashboardSummary, listSessions } from './sessionsRepo'
 import { getSetting, setSetting } from './settingsRepo'
 import type { Session } from './types'
@@ -221,5 +221,19 @@ describe('hapus sesi & jurnal', () => {
     await db.performanceJournal.add({ id: jid, sessionId: s.id, date: s.date, distance: 5, averagePace: null, averageHeartRate: null, maxHeartRate: null, cadence: null, rpe: null, bodyCondition: '', notes: '' })
     await deleteSession(db, s.id)
     expect((await db.performanceJournal.get(jid))?.sessionId).toBeNull()
+  })
+})
+
+describe('deleteStaleProcessing', () => {
+  it('hanya menghapus sesi processing yang sudah lama', async () => {
+    const now = 10_000_000
+    const old = session({ analysisStatus: 'processing', createdAt: now - 60 * 60_000 })
+    const fresh = session({ analysisStatus: 'processing', createdAt: now - 60_000 })
+    const done = session({ analysisStatus: 'completed', createdAt: now - 60 * 60_000 })
+    await db.sessions.bulkAdd([old, fresh, done])
+    await db.landmarks.add({ id: newId(), sessionId: old.id, timestamp: 0, frameIndex: 0, landmarkData: new Float32Array(0), detectionConfidence: null, kind: 'none', confidence: 'low', bodyComplete: false, duplicateOf: null } as never)
+    expect(await deleteStaleProcessing(db, 30 * 60_000, now)).toBe(1)
+    expect((await db.sessions.toArray()).map((s) => s.id).sort()).toEqual([fresh.id, done.id].sort())
+    expect(await db.landmarks.count()).toBe(0)
   })
 })
