@@ -57,6 +57,9 @@ antrean maks. 2, long task maks. ±60 ms. **Angka HP nyata belum diukur.**
 - Confidence: kaki hilang, visibility rendah, frame andal < 50%, < 2 siklus, kamera bergerak, duplikat, sudut kamera tak cocok/tidak diketahui, view frontal.
 - Kecepatan putar adaptif pengambilan frame; Quality Check "Sudut kamera" dari landmark.
 
+`scripts/progress-test.mjs` (e2e, data sintetis di IndexedDB): kartu & filter riwayat, Sebanding/Sebagian/Tidak sebanding,
+delta berubah vs tidak, grafik lazy + Low tanpa garis + tabel + tooltip, dashboard tren, hapus sesi, offline.
+
 `scripts/report-test.mjs` (e2e, klip lokal): ringkasan DB v2 tersimpan, laporan dari Studio & Riwayat, 11 bagian,
 temuan & drill, catatan pribadi, buka ulang setelah reload offline, sesi tak dikenal.
 
@@ -116,6 +119,16 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 5. Buka drill → tujuan, mengapa, cara, set & repetisi, cues, hindari.
 6. Catatan pribadi → Simpan → buka ulang laporan, catatan masih ada.
 7. Ikon share → teks ringkasan (WhatsApp dsb.). Ikon printer → semua bagian tercetak / simpan PDF.
+
+### Phase 5 — Riwayat & progres (tahap 2)
+1. Analisis ≥ 3 video dengan sudut kamera sama (idealnya samping, tripod) di hari berbeda.
+2. Riwayat: kartu menampilkan cadence/condong/simetri + titik confidence; filter Samping / Depan-belakang / 30 hari.
+3. **Bandingkan** → pilih 2 sesi → label Sebanding/Sebagian/Tidak sebanding + alasan; metrik Low "Tidak dibandingkan".
+4. Bandingkan sesi samping vs depan → "Tidak sebanding", tanpa angka.
+5. Tab **Progres** → grafik per metrik; Low berupa cincin tanpa garis; tabel data di bawah; sentuh titik → tooltip.
+6. Dashboard: kartu sesi terakhir + tren mini muncul setelah ≥ 2 sesi sebanding.
+7. Laporan → **Hapus sesi ini** → konfirmasi → sesi hilang dari Riwayat & grafik.
+8. Mode pesawat: Riwayat, Bandingkan, dan Progres tetap terbuka.
 
 ## Skenario Phase 2–6 (spesifikasi §16)
 
