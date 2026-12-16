@@ -1,7 +1,6 @@
 import { Camera, Film, ShieldCheck } from 'lucide-react'
 import { Card } from '../components/ui/Card'
 import { PageHeader } from '../components/ui/PageHeader'
-import { PhaseNotice } from '../components/ui/PhaseNotice'
 import { useStudio } from '../features/studio/studioStore'
 import { VideoStudio } from '../features/studio/VideoStudio'
 
@@ -24,11 +23,6 @@ export default function NewAnalysisPage() {
 
       {phase === 'empty' && (
         <>
-          <PhaseNotice phase={5}>
-            Saat ini tersedia: pemutar frame-by-frame, segmen, Video Quality Check, deteksi pose AI, dan hasil biomekanika (sudut,
-            event gait, cadence, simetri). Laporan analisis, riwayat, dan perbandingan progres menyusul di Phase 5.
-          </PhaseNotice>
-
           <Card title="Persiapan perekaman" icon={<Camera size={14} aria-hidden />}>
             <ul className="space-y-2 text-sm text-ink-2">
               {TIPS.map((t) => (

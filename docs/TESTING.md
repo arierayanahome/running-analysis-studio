@@ -57,6 +57,9 @@ antrean maks. 2, long task maks. ±60 ms. **Angka HP nyata belum diukur.**
 - Confidence: kaki hilang, visibility rendah, frame andal < 50%, < 2 siklus, kamera bergerak, duplikat, sudut kamera tak cocok/tidak diketahui, view frontal.
 - Kecepatan putar adaptif pengambilan frame; Quality Check "Sudut kamera" dari landmark.
 
+`scripts/journal-test.mjs` (e2e, data sintetis): validasi & simpan jurnal, tautan ke laporan, tren, export (dengan/tanpa landmark, tanpa video),
+hapus semua (HAPUS), import + import ulang (merge UUID), file asing ditolak, offline.
+
 `scripts/progress-test.mjs` (e2e, data sintetis di IndexedDB): kartu & filter riwayat, Sebanding/Sebagian/Tidak sebanding,
 delta berubah vs tidak, grafik lazy + Low tanpa garis + tabel + tooltip, dashboard tren, hapus sesi, offline.
 
@@ -129,6 +132,15 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 6. Dashboard: kartu sesi terakhir + tren mini muncul setelah ≥ 2 sesi sebanding.
 7. Laporan → **Hapus sesi ini** → konfirmasi → sesi hilang dari Riwayat & grafik.
 8. Mode pesawat: Riwayat, Bandingkan, dan Progres tetap terbuka.
+
+### Phase 5 — Jurnal & data (tahap 3)
+1. Jurnal → **Catat** → isi pace "5:75" → pesan format; HR maks < rata-rata → pesan. Perbaiki → tersimpan.
+2. Kaitkan catatan ke sesi analisis → laporan sesi menampilkan "Jurnal latihan terkait".
+3. ≥ 2 catatan → tren mini pace/HR/jarak/RPE.
+4. Setelan → **Export JSON** → file terunduh (buka: tidak ada video). Simpan ke Drive.
+5. **Hapus semua data lokal** → ketik HAPUS → Riwayat & Jurnal kosong, model AI tetap terpasang.
+6. **Import JSON** file tadi → tabel Ditambah; import lagi → semua "Sudah ada".
+7. Mode pesawat → Jurnal tetap terbuka.
 
 ## Skenario Phase 2–6 (spesifikasi §16)
 

@@ -22,9 +22,12 @@ src/
     biomechanics/ (Phase 4) Biomechanics Engine — TypeScript murni, tanpa React
     report/       (Phase 5) Analysis Report Engine + Drill Library — aturan temuan murni (docs/REPORT.md)
     progress/     (Phase 5) Progress Tracker — keterbandingan, delta, deret grafik (docs/PROGRESS.md)
+    journal/      (Phase 5) Performance Journal — validasi input, pace mm:ss, repositori
+    backup/       (Phase 5) Export/Import JSON (merge UUID, tanpa video) & hapus semua data (docs/JOURNAL_BACKUP.md)
   features/
     studio/       UI Video Studio: studioStore (sesi sementara), player, timeline, segmen, kartu kualitas, kartu pose
     ai/           Status & pemasangan model AI (Setelan + Studio)
+    report/       Laporan sesi · progress/ Riwayat, Bandingkan, Progres · backup/ kartu Data & cadangan
   lib/            Utilitas kecil (format, cn, label)
   styles/         Tailwind v4 + design tokens
 ```

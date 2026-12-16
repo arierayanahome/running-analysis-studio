@@ -2,9 +2,9 @@ import { Database, Info, RefreshCw, ShieldAlert } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { AiModelCard } from '../features/ai/AiModelCard'
+import { DataCard } from '../features/backup/DataCard'
 import { Card } from '../components/ui/Card'
 import { PageHeader } from '../components/ui/PageHeader'
-import { PhaseNotice } from '../components/ui/PhaseNotice'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { formatBytes } from '../lib/format'
 import {
@@ -93,7 +93,7 @@ export default function SettingsPage() {
                 {isInstalledApp()
                   ? 'Biasanya disetujui setelah aplikasi dipakai beberapa kali. Coba lagi nanti.'
                   : 'Install aplikasi dulu (Chrome ⋮ → Install app), lalu buka dari ikon di layar utama — permintaan dikirim otomatis.'}{' '}
-                Sambil menunggu, Export JSON (Phase 5) menjadi cadangan data.
+                Sambil menunggu, gunakan Export JSON di bawah sebagai cadangan data.
               </p>
             )}
             <button
@@ -108,7 +108,7 @@ export default function SettingsPage() {
         )}
       </Card>
 
-      <PhaseNotice phase={5}>Export/Import JSON, hapus sesi, dan hapus semua data lokal.</PhaseNotice>
+      <DataCard />
 
       <Card title="Batasan analisis" icon={<ShieldAlert size={14} aria-hidden />}>
         <ul className="list-disc space-y-1.5 pl-4 text-sm text-ink-2">

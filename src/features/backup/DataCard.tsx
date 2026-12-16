@@ -1,0 +1,207 @@
+import { Download, HardDriveDownload, Trash2, Upload } from 'lucide-react'
+import { useCallback, useRef, useState } from 'react'
+import { BottomSheet } from '../../components/ui/BottomSheet'
+import { Card } from '../../components/ui/Card'
+import { backupFileName, BackupError, buildBackup, clearAllData, importBackup, TABLE_LABEL, TABLES, type ImportReport } from '../../modules/backup'
+import { formatBytes } from '../../lib/format'
+import { AI_TOTAL_APPROX_BYTES } from '../../modules/pose/assets'
+import { ai } from '../ai/aiStore'
+import { getDb } from '../../modules/storage'
+
+const MAX_IMPORT_BYTES = 200 * 1024 * 1024
+
+/** Export / Import JSON & hapus semua data lokal (Setelan). */
+export function DataCard() {
+  const [landmarks, setLandmarks] = useState(false)
+  const [busy, setBusy] = useState<'export' | 'import' | null>(null)
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null)
+  const [report, setReport] = useState<ImportReport | null>(null)
+  const [clearOpen, setClearOpen] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const closeClear = useCallback(() => setClearOpen(false), [])
+
+  const onExport = async () => {
+    setBusy('export')
+    setMsg(null)
+    setReport(null)
+    try {
+      const data = await buildBackup(getDb(), { landmarks })
+      const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = backupFileName()
+      document.body.append(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      const c = data.counts
+      setMsg({
+        tone: 'ok',
+        text: `Cadangan dibuat: ${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(blob.size / 1024).toFixed(0)} KB). Video tidak ikut.`,
+      })
+    } catch (e) {
+      setMsg({ tone: 'bad', text: e instanceof Error ? e.message : 'Export gagal.' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const onImport = async (file: File | undefined) => {
+    if (!file) return
+    setBusy('import')
+    setMsg(null)
+    setReport(null)
+    try {
+      if (file.size > MAX_IMPORT_BYTES) throw new BackupError('File terlalu besar (> 200 MB).')
+      const r = await importBackup(getDb(), await file.text())
+      setReport(r)
+    } catch (e) {
+      setMsg({ tone: 'bad', text: e instanceof BackupError ? e.message : `Import gagal, tidak ada data yang berubah. ${e instanceof Error ? e.message : ''}` })
+    } finally {
+      setBusy(null)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  return (
+    <Card title="Data & cadangan" icon={<HardDriveDownload size={14} aria-hidden />}>
+      <p className="text-sm text-ink-2">
+        Cadangkan sesi, metrik, dan jurnal ke file JSON — mis. simpan di Drive. Video tidak pernah ikut. File berisi data latihan pribadi; simpan di tempat
+        aman.
+      </p>
+      <label className="mt-3 flex items-start gap-2 text-sm text-ink-2">
+        <input type="checkbox" checked={landmarks} onChange={(e) => setLandmarks(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-volt)]" />
+        <span>
+          Sertakan landmark per frame <span className="text-ink-3">(file jauh lebih besar; tidak perlu untuk laporan & grafik)</span>
+        </span>
+      </label>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={busy !== null}
+          onClick={() => void onExport()}
+          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-volt text-sm font-medium text-volt-ink disabled:opacity-60"
+        >
+          <Download size={16} aria-hidden /> {busy === 'export' ? 'Membuat…' : 'Export JSON'}
+        </button>
+        <button
+          type="button"
+          disabled={busy !== null}
+          onClick={() => fileRef.current?.click()}
+          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-surface-2 text-sm font-medium text-ink disabled:opacity-60"
+        >
+          <Upload size={16} aria-hidden /> {busy === 'import' ? 'Mengimpor…' : 'Import JSON'}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          data-testid="import-input"
+          className="hidden"
+          onChange={(e) => void onImport(e.target.files?.[0])}
+        />
+      </div>
+      {msg && (
+        <p role="status" className={msg.tone === 'ok' ? 'mt-3 rounded-lg bg-ok/10 p-3 text-xs text-ok' : 'mt-3 rounded-lg bg-bad/10 p-3 text-xs text-bad'}>
+          {msg.text}
+        </p>
+      )}
+      {report && (
+        <div role="status" data-import-report className="mt-3 rounded-lg bg-surface-2 p-3 text-xs">
+          <p className="mb-1.5 font-medium text-ink">Import selesai</p>
+          <table className="w-full text-ink-2">
+            <thead>
+              <tr className="text-left text-ink-3">
+                <th className="font-normal" />
+                <th className="text-right font-normal">Ditambah</th>
+                <th className="text-right font-normal">Sudah ada</th>
+                <th className="text-right font-normal">Dilewati</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TABLES.map((t) => (
+                <tr key={t} data-row={t}>
+                  <td>{TABLE_LABEL[t]}</td>
+                  <td className="text-right tabular-nums text-ink">{report.added[t]}</td>
+                  <td className="text-right tabular-nums">{report.skipped[t]}</td>
+                  <td className="text-right tabular-nums">{report.invalid[t]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1.5 text-ink-3">Data yang sudah ada tidak ditimpa. "Dilewati" = baris rusak atau tanpa sesi.</p>
+        </div>
+      )}
+
+      <div className="mt-4 border-t border-line pt-3">
+        <button type="button" onClick={() => setClearOpen(true)} className="inline-flex items-center gap-1.5 text-sm text-bad">
+          <Trash2 size={15} aria-hidden /> Hapus semua data lokal
+        </button>
+      </div>
+      {clearOpen && <ClearSheet onClose={closeClear} onDone={(t) => setMsg({ tone: 'ok', text: t })} />}
+    </Card>
+  )
+}
+
+function ClearSheet({ onClose, onDone }: { onClose: () => void; onDone: (text: string) => void }) {
+  const [typed, setTyped] = useState('')
+  const [model, setModel] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const ok = typed.trim() === 'HAPUS'
+  const run = async () => {
+    setBusy(true)
+    try {
+      await clearAllData(getDb())
+      if (model) await ai.remove()
+      onDone(model ? 'Semua data lokal & model AI dihapus.' : 'Semua data lokal dihapus. Model AI tetap terpasang.')
+      onClose()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal menghapus.')
+      setBusy(false)
+    }
+  }
+  return (
+    <BottomSheet open title="Hapus semua data lokal?" onClose={onClose}>
+      <div className="space-y-3 text-sm">
+        <p className="text-ink-2">
+          Seluruh sesi, metrik, landmark, laporan, catatan, jurnal, dan setelan tampilan dihapus permanen dari perangkat ini. Tidak bisa dibatalkan —
+          export dulu bila ingin menyimpan cadangan.
+        </p>
+        <label className="flex items-start gap-2 text-ink-2">
+          <input type="checkbox" checked={model} onChange={(e) => setModel(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-bad)]" />
+          <span>
+            Hapus juga model AI <span className="text-ink-3">(±{formatBytes(AI_TOTAL_APPROX_BYTES)}; perlu dipasang ulang dengan internet)</span>
+          </span>
+        </label>
+        <div>
+          <label htmlFor="confirm-clear" className="text-xs text-ink-2">
+            Ketik <b className="text-ink">HAPUS</b> untuk konfirmasi
+          </label>
+          <input
+            id="confirm-clear"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="characters"
+            className="mt-1 h-11 w-full rounded-xl border border-line bg-surface-2 px-3 text-ink"
+          />
+        </div>
+        {error && (
+          <p role="alert" className="text-bad">
+            {error}
+          </p>
+        )}
+        <div className="flex gap-2">
+          <button type="button" onClick={onClose} className="h-11 flex-1 rounded-xl border border-line text-ink-2">
+            Batal
+          </button>
+          <button type="button" disabled={!ok || busy} onClick={() => void run()} className="h-11 flex-1 rounded-xl bg-bad font-medium text-white disabled:opacity-40">
+            {busy ? 'Menghapus…' : 'Hapus semua'}
+          </button>
+        </div>
+      </div>
+    </BottomSheet>
+  )
+}
