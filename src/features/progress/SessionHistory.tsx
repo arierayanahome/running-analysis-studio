@@ -1,0 +1,195 @@
+import { CheckSquare, GitCompareArrows, History, Square, Video, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { hrefFor, navigate } from '../../app/router'
+import { Card } from '../../components/ui/Card'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { StatusBadge, type Tone } from '../../components/ui/StatusBadge'
+import { cn } from '../../lib/cn'
+import { formatDate } from '../../lib/format'
+import { ANALYSIS_STATUS_LABEL, CAMERA_ANGLE_LABEL } from '../../lib/labels'
+import { chronological, loadSessionsWithMetrics, type SessionFilter, type SessionWithMetrics } from '../../modules/progress'
+import { getDb, useLiveQuery } from '../../modules/storage'
+import { HistoryNav, KEY_METRICS, MetricChip, viewOfAngle } from './shared'
+
+type AngleFilter = 'all' | 'side' | 'frontal'
+type RangeFilter = 'all' | '30' | '90' | '365'
+
+const STATUS_TONE: Record<string, Tone> = { draft: 'none', processing: 'warn', 'pose-ready': 'volt', completed: 'ok', cancelled: 'none', failed: 'bad' }
+
+// Filter bertahan selama aplikasi terbuka (kembali dari laporan tidak mereset).
+/** Pilihan bertahan selama aplikasi terbuka. */
+const saved: { angle: AngleFilter; range: RangeFilter } = { angle: 'all', range: 'all' }
+const remember = (patch: Partial<typeof saved>) => Object.assign(saved, patch)
+
+function fromDate(range: RangeFilter): string | null {
+  if (range === 'all') return null
+  const d = new Date()
+  d.setDate(d.getDate() - Number(range))
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+export function SessionHistory() {
+  const [angle, setAngleState] = useState<AngleFilter>(saved.angle)
+  const [range, setRangeState] = useState<RangeFilter>(saved.range)
+  const setAngle = (a: AngleFilter) => {
+    remember({ angle: a })
+    setAngleState(a)
+  }
+  const setRange = (r: RangeFilter) => {
+    remember({ range: r })
+    setRangeState(r)
+  }
+  const [selecting, setSelecting] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+
+  const filter: SessionFilter = useMemo(() => ({ angle: angle === 'all' ? null : angle, from: fromDate(range) }), [angle, range])
+  const q = useLiveQuery(() => loadSessionsWithMetrics(getDb(), filter), [filter])
+  const list = q.status === 'ready' ? q.data : []
+  const filtered = angle !== 'all' || range !== 'all'
+
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 2 ? [p[1]!, id] : [...p, id]))
+  const compare = () => {
+    const [a, b] = picked.map((id) => list.find((x) => x.session.id === id)!)
+    if (!a || !b) return
+    const [older, newer] = chronological(a, b)
+    navigate('history', 'compare', older.session.id, newer.session.id)
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Progress Tracker"
+        title="Riwayat"
+        action={
+          list.length >= 2 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSelecting((s) => !s)
+                setPicked([])
+              }}
+              className={cn('inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-sm', selecting ? 'border-volt/50 text-volt' : 'border-line text-ink-2')}
+            >
+              {selecting ? <X size={16} aria-hidden /> : <GitCompareArrows size={16} aria-hidden />}
+              {selecting ? 'Batal' : 'Bandingkan'}
+            </button>
+          ) : undefined
+        }
+      />
+      <HistoryNav active="sessions" />
+
+      <div data-no-swipe className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter">
+        {(
+          [
+            ['all', 'Semua sudut'],
+            ['side', 'Samping'],
+            ['frontal', 'Depan/belakang'],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={angle === k}
+            onClick={() => setAngle(k)}
+            className={cn('h-9 rounded-full border px-3.5 text-sm', angle === k ? 'border-volt/50 bg-volt/10 text-volt' : 'border-line text-ink-2')}
+          >
+            {label}
+          </button>
+        ))}
+        <label className="sr-only" htmlFor="range-filter">
+          Rentang tanggal
+        </label>
+        <select
+          id="range-filter"
+          value={range}
+          onChange={(e) => setRange(e.target.value as RangeFilter)}
+          className="h-9 rounded-full border border-line bg-surface px-3 text-sm text-ink-2"
+        >
+          <option value="all">Semua waktu</option>
+          <option value="30">30 hari terakhir</option>
+          <option value="90">90 hari terakhir</option>
+          <option value="365">1 tahun terakhir</option>
+        </select>
+      </div>
+
+      {selecting && (
+        <p className="rounded-xl bg-volt/10 p-3 text-sm text-volt">Pilih 2 sesi untuk dibandingkan ({picked.length}/2).</p>
+      )}
+
+      <Card>
+        {q.status === 'loading' && <p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}
+        {q.status === 'error' && (
+          <p role="alert" className="text-sm text-bad">
+            Gagal membaca database: {q.error.message}
+          </p>
+        )}
+        {q.status === 'ready' &&
+          (list.length ? (
+            <ul className="-mx-1 divide-y divide-line">
+              {list.map((s) => (
+                <SessionRow key={s.session.id} s={s} selecting={selecting} picked={picked.includes(s.session.id)} onToggle={() => toggle(s.session.id)} />
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              icon={<History size={22} />}
+              title={filtered ? 'Tidak ada sesi untuk filter ini' : 'Belum ada sesi'}
+              description={filtered ? 'Ubah sudut kamera atau rentang tanggal.' : 'Sesi analisis yang selesai akan muncul di sini, tersimpan lokal di perangkat.'}
+            />
+          ))}
+      </Card>
+
+      {selecting && picked.length === 2 && (
+        <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md px-4">
+          <button type="button" onClick={compare} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-volt font-medium text-volt-ink shadow-lg">
+            <GitCompareArrows size={18} aria-hidden /> Bandingkan 2 sesi
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SessionRow({ s, selecting, picked, onToggle }: { s: SessionWithMetrics; selecting: boolean; picked: boolean; onToggle: () => void }) {
+  const { session, metrics } = s
+  const view = viewOfAngle(session.cameraAngle)
+  const keys = view ? KEY_METRICS[view] : []
+  const body = (
+    <>
+      <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-2">
+        {selecting ? picked ? <CheckSquare size={18} className="text-volt" aria-hidden /> : <Square size={18} aria-hidden /> : <Video size={18} aria-hidden />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-sm font-medium text-ink">
+            {formatDate(session.date)} · {CAMERA_ANGLE_LABEL[session.cameraAngle]}
+          </p>
+          {session.analysisStatus !== 'completed' && <StatusBadge tone={STATUS_TONE[session.analysisStatus] ?? 'none'}>{ANALYSIS_STATUS_LABEL[session.analysisStatus]}</StatusBadge>}
+        </div>
+        <p className="truncate text-xs text-ink-3">{session.videoName}</p>
+        {metrics.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {keys.map((k) => (
+              <MetricChip key={k.key} short={k.short} m={metrics.find((m) => m.key === k.key)} />
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  )
+  return (
+    <li>
+      {selecting ? (
+        <button type="button" onClick={onToggle} aria-pressed={picked} data-session={session.id} className={cn('flex w-full items-center gap-3 rounded-xl px-1 py-3 text-left', picked && 'bg-volt/5')}>
+          {body}
+        </button>
+      ) : (
+        <a href={hrefFor('history', session.id)} data-session={session.id} className="flex items-center gap-3 px-1 py-3">
+          {body}
+        </a>
+      )}
+    </li>
+  )
+}

@@ -12,9 +12,11 @@ import {
   Share2,
   ShieldCheck,
   Target,
+  Trash2,
 } from 'lucide-react'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import { hrefFor } from '../../app/router'
+import { hrefFor, navigate } from '../../app/router'
+import { BottomSheet } from '../../components/ui/BottomSheet'
 import { DetailSheet, GROUPS, parts, Row, SUMMARY, SummaryTile, toItems } from '../../components/metrics/MetricItems'
 import { Card } from '../../components/ui/Card'
 import { CONFIDENCE, ConfidenceBadge } from '../../components/ui/ConfidenceBadge'
@@ -25,7 +27,7 @@ import { formatDate } from '../../lib/format'
 import { CAMERA_ANGLE_LABEL } from '../../lib/labels'
 import type { Metric } from '../../modules/biomechanics/types'
 import { generateFindings, reportText, resultToMetric, type Finding } from '../../modules/report'
-import { getDb, getSession, loadAnalysisResults, setSessionNotes, useLiveQuery } from '../../modules/storage'
+import { deleteSession, getDb, getSession, loadAnalysisResults, setSessionNotes, useLiveQuery } from '../../modules/storage'
 import type { ConfidenceLevel, QualityCheckStatus, Session } from '../../modules/storage/types'
 
 type ReportTab = 'ringkasan' | 'metrik' | 'temuan'
@@ -262,6 +264,7 @@ export function SessionReport({ id }: { id: string }) {
         <Section n={8} title="Confidence & kualitas data" icon={<ShieldCheck size={14} aria-hidden />}>
           <ConfidenceSection session={session} metrics={metrics} />
         </Section>
+        <DeleteSession id={session.id} />
       </TabPanel>
 
       <TabPanel id="metrik" active={tab === 'metrik'}>
@@ -465,6 +468,48 @@ function Notes({ session }: { session: Session }) {
           Simpan catatan
         </button>
       </div>
+    </div>
+  )
+}
+
+function DeleteSession({ id }: { id: string }) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const remove = async () => {
+    setBusy(true)
+    try {
+      await deleteSession(getDb(), id)
+      setOpen(false)
+      navigate('history')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal menghapus.')
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="print:hidden">
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 px-1 text-sm text-bad">
+        <Trash2 size={15} aria-hidden /> Hapus sesi ini
+      </button>
+      <BottomSheet open={open} title="Hapus sesi?" onClose={() => setOpen(false)}>
+        <div className="space-y-3 text-sm">
+          <p className="text-ink-2">Metrik, landmark, ringkasan, dan catatan sesi ini dihapus permanen dari perangkat. Tidak bisa dibatalkan.</p>
+          {error && (
+            <p role="alert" className="text-bad">
+              {error}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setOpen(false)} className="h-11 flex-1 rounded-xl border border-line text-ink-2">
+              Batal
+            </button>
+            <button type="button" disabled={busy} onClick={remove} className="h-11 flex-1 rounded-xl bg-bad font-medium text-white disabled:opacity-60">
+              {busy ? 'Menghapus…' : 'Hapus'}
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
     </div>
   )
 }

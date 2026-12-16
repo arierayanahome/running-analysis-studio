@@ -54,6 +54,8 @@ export type AnalysisResultInput = Omit<AnalysisResult, 'id' | 'sessionId'>
 /** Ganti seluruh hasil metrik sesi lalu tandai 'completed' (satu transaksi). */
 export async function saveAnalysisResults(db: StudioDB, sessionId: string, results: readonly AnalysisResultInput[]): Promise<void> {
   await db.transaction('rw', db.analysisResults, db.sessions, async () => {
+    // Sesi sudah dihapus pengguna (mis. dari Riwayat) saat Studio masih terbuka: jangan buat data yatim.
+    if (!(await db.sessions.get(sessionId))) return
     await db.analysisResults.where('sessionId').equals(sessionId).delete()
     if (results.length) await db.analysisResults.bulkAdd(results.map((r) => ({ ...r, id: newId(), sessionId })))
     await db.sessions.update(sessionId, { analysisStatus: 'completed' })
