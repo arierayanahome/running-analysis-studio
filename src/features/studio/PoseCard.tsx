@@ -10,9 +10,18 @@ import { AiModelCard } from '../ai/AiModelCard'
 import { useAi } from '../ai/aiStore'
 import { studio, type StudioState } from './studioStore'
 
-const fmt = (v: number, d = 0) => v.toLocaleString('id-ID', { maximumFractionDigits: d, minimumFractionDigits: d })
+const fmt = (v: number, d = 0) =>
+  v.toLocaleString('id-ID', {
+    maximumFractionDigits: d,
+    minimumFractionDigits: d,
+  })
 const LEVELS: ConfidenceLevel[] = ['high', 'medium', 'low', 'insufficient']
-const LEVEL_BG: Record<ConfidenceLevel, string> = { high: 'bg-ok', medium: 'bg-warn', low: 'bg-low', insufficient: 'bg-none' }
+const LEVEL_BG: Record<ConfidenceLevel, string> = {
+  high: 'bg-ok',
+  medium: 'bg-warn',
+  low: 'bg-low',
+  insufficient: 'bg-none',
+}
 
 /** Tanpa bingkai kartu (di dalam langkah persiapan); judul tetap ada untuk pembaca layar. */
 function Bare({ children }: { title?: string; children: ReactNode }) {
@@ -33,7 +42,10 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
   const segEnd = seg ? Math.min(seg.end, seg.start + MAX_SEGMENT_SEC) : 0
   const planned = seg && fps ? planFrames(seg.start, segEnd, fps, p.stride, s.video?.info?.video?.timing?.sampleCount).length : 0
   const stale =
-    p.status === 'done' && seg && p.segment && (Math.abs(p.segment.start - seg.start) > 0.01 || Math.abs(p.segment.end - Math.min(seg.end, seg.start + MAX_SEGMENT_SEC)) > 0.01)
+    p.status === 'done' &&
+    seg &&
+    p.segment &&
+    (Math.abs(p.segment.start - seg.start) > 0.01 || Math.abs(p.segment.end - Math.min(seg.end, seg.start + MAX_SEGMENT_SEC)) > 0.01)
 
   if (aiState.status !== 'installed' && p.status !== 'done') return <AiModelCard compact />
 
@@ -58,20 +70,18 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
     <Wrap
       title="Analisis AI · pose"
       icon={<ScanLine size={14} aria-hidden />}
-      action={
-        p.status === 'done' ? (
-          stale ? <StatusBadge tone="warn">Segmen berubah</StatusBadge> : <StatusBadge tone="ok">Selesai</StatusBadge>
-        ) : undefined
-      }
+      action={p.status === 'done' ? stale ? <StatusBadge tone="warn">Segmen berubah</StatusBadge> : <StatusBadge tone="ok">Selesai</StatusBadge> : undefined}
     >
       {(p.status === 'idle' || p.status === 'error') && (
         <div className="space-y-3 text-sm">
           <p className="text-ink-2">
-            AI mendeteksi 33 titik tubuh pada setiap frame segmen ({fmt(segEnd - (seg?.start ?? 0), 2)} detik ·{' '}
-            {fmt(planned)} frame). Frame duplikat dilewati otomatis.
+            AI mendeteksi 33 titik tubuh pada setiap frame segmen ({fmt(segEnd - (seg?.start ?? 0), 2)} detik · {fmt(planned)} frame). Frame duplikat dilewati
+            otomatis.
           </p>
           {seg && seg.end - seg.start > MAX_SEGMENT_SEC && (
-            <p className="text-xs text-warn">Segmen lebih dari {MAX_SEGMENT_SEC} detik: hanya {MAX_SEGMENT_SEC} detik pertama yang dianalisis.</p>
+            <p className="text-xs text-warn">
+              Segmen lebih dari {MAX_SEGMENT_SEC} detik: hanya {MAX_SEGMENT_SEC} detik pertama yang dianalisis.
+            </p>
           )}
           {fps !== null && fps > 60 && (
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kepadatan analisis">
@@ -112,11 +122,7 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
               <>
                 <p className="flex items-center gap-2 text-sm text-ink">
                   <Loader2 size={16} className="animate-spin" aria-hidden />
-                  {p.status === 'saving'
-                    ? 'Menyimpan hasil…'
-                    : !st || st.delegate === null
-                      ? 'Memuat model AI…'
-                      : `Frame ${fmt(done)} / ${fmt(total)}`}
+                  {p.status === 'saving' ? 'Menyimpan hasil…' : !st || st.delegate === null ? 'Memuat model AI…' : `Frame ${fmt(done)} / ${fmt(total)}`}
                 </p>
                 <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
                   <div className="h-full bg-volt transition-[width]" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
@@ -148,10 +154,26 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
           {stale && <p className="text-xs text-warn">Hasil ini untuk segmen sebelumnya. Analisis ulang agar sesuai segmen sekarang.</p>}
           <dl className="grid grid-cols-2 gap-2">
             {[
-              { label: 'Frame dianalisis', value: fmt(p.summary.analyzed), hint: p.summary.duplicates ? `${fmt(p.summary.duplicates)} duplikat dilewati` : 'tanpa duplikat' },
-              { label: 'Pose terdeteksi', value: p.summary.poseDetectedPct === null ? '—' : `${fmt(p.summary.poseDetectedPct)}%`, hint: `${fmt(p.summary.poseDetected)} frame` },
-              { label: 'Tubuh lengkap', value: p.summary.bodyCompletePct === null ? '—' : `${fmt(p.summary.bodyCompletePct)}%`, hint: 'kepala–kaki di frame' },
-              { label: 'High + Medium', value: p.summary.readablePct === null ? '—' : `${fmt(p.summary.readablePct)}%`, hint: 'landmark andal' },
+              {
+                label: 'Frame dianalisis',
+                value: fmt(p.summary.analyzed),
+                hint: p.summary.duplicates ? `${fmt(p.summary.duplicates)} duplikat dilewati` : 'tanpa duplikat',
+              },
+              {
+                label: 'Pose terdeteksi',
+                value: p.summary.poseDetectedPct === null ? '—' : `${fmt(p.summary.poseDetectedPct)}%`,
+                hint: `${fmt(p.summary.poseDetected)} frame`,
+              },
+              {
+                label: 'Tubuh lengkap',
+                value: p.summary.bodyCompletePct === null ? '—' : `${fmt(p.summary.bodyCompletePct)}%`,
+                hint: 'kepala–kaki di frame',
+              },
+              {
+                label: 'High + Medium',
+                value: p.summary.readablePct === null ? '—' : `${fmt(p.summary.readablePct)}%`,
+                hint: 'landmark andal',
+              },
             ].map((t) => (
               <div key={t.label} className="rounded-xl bg-surface-2 p-3">
                 <dt className="text-xs text-ink-3">{t.label}</dt>
@@ -165,7 +187,13 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
             <p className="mb-1.5 text-xs text-ink-3">Confidence per frame</p>
             <div className="flex h-2.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
               {LEVELS.map((l) => (
-                <div key={l} className={LEVEL_BG[l]} style={{ width: `${p.summary!.analyzed ? (p.summary!.levels[l] / p.summary!.analyzed) * 100 : 0}%` }} />
+                <div
+                  key={l}
+                  className={LEVEL_BG[l]}
+                  style={{
+                    width: `${p.summary!.analyzed ? (p.summary!.levels[l] / p.summary!.analyzed) * 100 : 0}%`,
+                  }}
+                />
               ))}
             </div>
             <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-ink-2">
@@ -179,8 +207,8 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
           </div>
 
           <p className="text-xs text-ink-3">
-            Warna titik: hijau = yakin, kuning = sedang, oranye = rendah. Titik yang tidak terbaca disembunyikan. Tampilan skeleton, penghalus,
-            dan label sudut diatur di bawah pemutar.
+            Warna titik: hijau = yakin, kuning = sedang, oranye = rendah. Titik yang tidak terbaca disembunyikan. Tampilan skeleton, penghalus, dan label sudut
+            diatur di bawah pemutar.
           </p>
 
           <details className="rounded-xl bg-surface-2 p-3 text-xs text-ink-2">
@@ -189,13 +217,18 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
             </summary>
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 tabular-nums">
               <dt>Mesin</dt>
-              <dd>{p.stats.delegate ?? '—'}{p.stats.gpuError ? ' (GPU gagal, pakai CPU)' : ''}</dd>
+              <dd>
+                {p.stats.delegate ?? '—'}
+                {p.stats.gpuError ? ' (GPU gagal, pakai CPU)' : ''}
+              </dd>
               <dt>Muat model</dt>
               <dd>{p.stats.initMs === null ? '—' : `${fmt(p.stats.initMs)} ms`}</dd>
               <dt>Inferensi</dt>
               <dd>{p.stats.avgInferenceMs === null ? '—' : `${fmt(p.stats.avgInferenceMs)} ms/frame rata-rata`}</dd>
               <dt>Kecepatan</dt>
-              <dd>{fmt(p.stats.processingFps, 1)} frame/detik · total {fmt(p.stats.elapsedMs / 1000, 1)} s</dd>
+              <dd>
+                {fmt(p.stats.processingFps, 1)} frame/detik · total {fmt(p.stats.elapsedMs / 1000, 1)} s
+              </dd>
               <dt>Pengambilan</dt>
               <dd>
                 {p.stats.captureMode === 'playback'
@@ -205,7 +238,9 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
               <dt>Antrean maks.</dt>
               <dd>{p.stats.maxInFlight} frame</dd>
               <dt>Ukuran input</dt>
-              <dd>{p.stats.inferenceWidth}×{p.stats.inferenceHeight}</dd>
+              <dd>
+                {p.stats.inferenceWidth}×{p.stats.inferenceHeight}
+              </dd>
               <dt>Kepadatan</dt>
               <dd>{p.stats.stride === 1 ? 'setiap frame' : `tiap ${p.stats.stride} frame`}</dd>
               <dt>Tak terbaca</dt>

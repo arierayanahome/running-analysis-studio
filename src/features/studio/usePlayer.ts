@@ -110,5 +110,15 @@ export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, fps: num
     [videoRef],
   )
 
-  return { playing, rate, time, loopSegment, setLoopSegment, toggle, seek, step, setRate }
+  return {
+    playing,
+    rate,
+    time,
+    loopSegment,
+    setLoopSegment,
+    toggle,
+    seek,
+    step,
+    setRate,
+  }
 }

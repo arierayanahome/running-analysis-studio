@@ -57,6 +57,9 @@ antrean maks. 2, long task maks. ±60 ms. **Angka HP nyata belum diukur.**
 - Confidence: kaki hilang, visibility rendah, frame andal < 50%, < 2 siklus, kamera bergerak, duplikat, sudut kamera tak cocok/tidak diketahui, view frontal.
 - Kecepatan putar adaptif pengambilan frame; Quality Check "Sudut kamera" dari landmark.
 
+`scripts/report-test.mjs` (e2e, klip lokal): ringkasan DB v2 tersimpan, laporan dari Studio & Riwayat, 11 bagian,
+temuan & drill, catatan pribadi, buka ulang setelah reload offline, sesi tak dikenal.
+
 `scripts/bio-test.mjs` (e2e, klip lokal): kartu & grup metrik, badge confidence, "Tidak diketahui" + alasan,
 GCT ditahan pada 25 fps, tanpa skor/diagnosis, analysisResults + status `completed`, penanda event melompat,
 label fase, "Lihat frame", toggle label sudut, ganti sudut → frontal & tersimpan ulang.
@@ -104,6 +107,15 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 6. Klip diagonal → peringatan "tidak cocok dengan sudut kamera", sudut sendi Low.
 7. Tata letak Studio: tab Hasil / Kualitas / Sesi, langkah ①②③ sebelum analisis, kartu ringkasan, chip kategori,
    ketuk metrik → panel bawah (tutup dengan × atau ketuk latar). Halaman tidak perlu scroll panjang.
+
+### Phase 5 — Laporan (tahap 1)
+1. Setelah analisis → **Lihat laporan & drill** → laporan dengan tab Ringkasan / Metrik / Temuan.
+2. Riwayat → ketuk sesi → laporan yang sama. Mode pesawat + tutup/buka aplikasi → laporan tetap terbuka.
+3. Sesi lama (sebelum update) → bagian kualitas/confidence "Tidak tersedia (sesi dibuat sebelum Phase 5)", metrik tetap tampil.
+4. Temuan hanya dari metrik High/Medium; klip buruk (kamera goyang, kaki terpotong) → "Tidak ada rekomendasi latihan".
+5. Buka drill → tujuan, mengapa, cara, set & repetisi, cues, hindari.
+6. Catatan pribadi → Simpan → buka ulang laporan, catatan masih ada.
+7. Ikon share → teks ringkasan (WhatsApp dsb.). Ikon printer → semua bagian tercetak / simpan PDF.
 
 ## Skenario Phase 2–6 (spesifikasi §16)
 

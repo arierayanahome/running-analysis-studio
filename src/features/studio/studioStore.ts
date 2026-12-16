@@ -8,14 +8,15 @@ import { useSyncExternalStore } from 'react'
 import type { CameraAngle } from '../../modules/storage/types'
 import { checkDecodeSupport, type DecodeSupport } from '../../modules/video/capabilities'
 import { describeMediaError, loadVideoFile, VideoLoadError, type LoadedVideo } from '../../modules/video/loader'
-import { isCameraMoving, type FrameSamples } from '../../modules/video/quality/evaluate'
+import { evaluateQuality, isCameraMoving, type FrameSamples, type QualityReport } from '../../modules/video/quality/evaluate'
 import { analyzeBiomechanics, type BiomechanicsResult } from '../../modules/biomechanics'
 import { sampleFrames } from '../../modules/video/quality/sampler'
 import { analyzeSegment, MAX_SEGMENT_SEC, type AnalysisStats, type PoseFrame } from '../../modules/pose/analyzer'
 import { PoseClient } from '../../modules/pose/poseClient'
 import { smoothSequence } from '../../modules/pose/smoothing'
 import { summarizePose, type PoseSummary } from '../../modules/pose/summary'
-import { createSession, deleteSession, getDb, getSetting, saveAnalysisResults, savePoseFrames, setSetting } from '../../modules/storage'
+import { createSession, deleteSession, getDb, getSetting, saveAnalysisResults, savePoseFrames, setSetting, updateSessionSummary } from '../../modules/storage'
+import type { SessionBioSummary, SessionPoseSummary, SessionQualitySummary } from '../../modules/storage/types'
 
 export interface Segment {
   start: number
@@ -92,7 +93,13 @@ export interface StudioState {
   seekRequest: { t: number; n: number } | null
 }
 
-const idleQuality: QualityRun = { status: 'idle', progress: 0, samples: null, sampledSegment: null, error: null }
+const idleQuality: QualityRun = {
+  status: 'idle',
+  progress: 0,
+  samples: null,
+  sampledSegment: null,
+  error: null,
+}
 const idlePose: PoseRun = {
   status: 'idle',
   stats: null,
@@ -156,6 +163,99 @@ function cameraMovingFor(seg: Segment | null): boolean | null {
   return overlap > 0 ? isCameraMoving(q.samples) : null
 }
 
+/** Ringkasan pose hanya dipakai Quality Check bila segmennya sama dengan segmen sekarang. */
+export function poseSummaryForQuality(s: StudioState): PoseSummary | null {
+  const p = s.pose
+  if (p.status !== 'done' || !p.summary || !p.segment || !s.segment) return null
+  const sameSeg =
+    Math.abs(p.segment.start - s.segment.start) < 0.01 && Math.abs(p.segment.end - Math.min(s.segment.end, s.segment.start + MAX_SEGMENT_SEC)) < 0.01
+  return sameSeg ? p.summary : null
+}
+
+/** Laporan Quality Check untuk state sekarang (null bila pemeriksaan belum selesai). */
+export function qualityReportOf(s: StudioState): QualityReport | null {
+  if (!s.element || !s.segment || s.quality.status !== 'done') return null
+  const pose = poseSummaryForQuality(s)
+  return evaluateQuality({
+    info: s.video?.info ?? null,
+    displayWidth: s.element.width,
+    displayHeight: s.element.height,
+    segmentDuration: s.segment.end - s.segment.start,
+    cameraAngleChosen: s.cameraAngle !== null,
+    samples: s.quality.samples,
+    pose,
+    viewConsistent: pose ? (s.pose.bio?.viewConsistent ?? null) : null,
+  })
+}
+
+function qualitySnapshot(): SessionQualitySummary | null {
+  const r = qualityReportOf(state)
+  if (!r) return null
+  return {
+    overall: r.overall,
+    items: r.items.map(({ key, label, status, value, detail }) => ({
+      key,
+      label,
+      status,
+      value,
+      detail,
+    })),
+    analysisFps: r.analysisFps,
+    advice: r.advice,
+  }
+}
+
+function poseSnapshot(): SessionPoseSummary | null {
+  const p = state.pose
+  if (!p.summary) return null
+  const m = p.summary
+  return {
+    analyzed: m.analyzed,
+    duplicates: m.duplicates,
+    unread: m.unread,
+    poseDetectedPct: m.poseDetectedPct,
+    bodyCompletePct: m.bodyCompletePct,
+    readablePct: m.readablePct,
+    levels: { ...m.levels },
+    delegate: p.stats?.delegate ?? null,
+    elapsedMs: p.stats?.elapsedMs ?? null,
+    stride: p.stats?.stride ?? p.stride,
+  }
+}
+
+function bioSnapshot(): SessionBioSummary | null {
+  const b = state.pose.bio
+  if (!b) return null
+  return {
+    view: b.view,
+    direction: b.direction === 1 ? 'right' : b.direction === -1 ? 'left' : null,
+    effectiveFps: b.effectiveFps,
+    uniqueFrames: b.uniqueFrames,
+    reliableFrames: b.reliableFrames,
+    steps: b.steps,
+    strides: b.strides,
+    viewConsistent: b.viewConsistent,
+    shoulderRatio: b.shoulderRatio,
+    cameraMoving: state.pose.cameraMoving,
+    notes: [...b.notes],
+  }
+}
+
+/** Simpan ringkasan Quality Check/pose/biomekanika ke sesi (untuk Laporan & Riwayat). */
+async function persistSummaries() {
+  const id = state.pose.status === 'done' ? state.pose.sessionId : null
+  if (!id) return
+  try {
+    await updateSessionSummary(getDb(), id, {
+      qualitySummary: qualitySnapshot(),
+      poseSummary: poseSnapshot(),
+      bioSummary: bioSnapshot(),
+    })
+  } catch {
+    // Laporan tetap bisa dibuka; ringkasan dicoba lagi pada perhitungan berikutnya.
+  }
+}
+
 let bioToken = 0
 
 /**
@@ -205,6 +305,7 @@ async function computeBio() {
         reason: m.reason,
       })),
     )
+    if (token === bioToken) await persistSummaries()
   } catch {
     // Hasil tetap tampil; penyimpanan dicoba lagi saat perhitungan berikutnya.
   }
@@ -239,7 +340,10 @@ export const studio = {
       if (token === loadToken) set({ decode })
     } catch (e) {
       if (token !== loadToken) return
-      set({ phase: 'error', error: e instanceof VideoLoadError ? e.message : 'Video tidak dapat dibuka.' })
+      set({
+        phase: 'error',
+        error: e instanceof VideoLoadError ? e.message : 'Video tidak dapat dibuka.',
+      })
     }
   },
 
@@ -270,7 +374,11 @@ export const studio = {
       void studio.reloadPlayer()
       return
     }
-    set({ phase: 'error', error: describeMediaError(code, state.video?.info ?? null), errorDetail })
+    set({
+      phase: 'error',
+      error: describeMediaError(code, state.video?.info ?? null),
+      errorDetail,
+    })
   },
 
   /** Muat ulang elemen <video>; bila memungkinkan putar dari salinan di memori. */
@@ -289,7 +397,12 @@ export const studio = {
       }
     }
     if (token !== loadToken) return
-    set({ video: next, attempt: state.attempt + 1, quality: idleQuality, reloading: false })
+    set({
+      video: next,
+      attempt: state.attempt + 1,
+      quality: idleQuality,
+      reloading: false,
+    })
   },
 
   /** Tombol "Coba putar lagi". */
@@ -335,12 +448,27 @@ export const studio = {
         },
       })
       if (qualityAbort === ctrl) {
-        set({ quality: { status: 'done', progress: 1, samples, sampledSegment: segment, error: null } })
+        set({
+          quality: {
+            status: 'done',
+            progress: 1,
+            samples,
+            sampledSegment: segment,
+            error: null,
+          },
+        })
         if (state.pose.status === 'done' && state.pose.cameraMoving !== cameraMovingFor(state.pose.segment)) void computeBio()
+        else void persistSummaries()
       }
     } catch (e) {
       if (ctrl.signal.aborted) return
-      set({ quality: { ...idleQuality, status: 'error', error: e instanceof Error ? e.message : 'Pemeriksaan gagal.' } })
+      set({
+        quality: {
+          ...idleQuality,
+          status: 'error',
+          error: e instanceof Error ? e.message : 'Pemeriksaan gagal.',
+        },
+      })
     } finally {
       if (qualityAbort === ctrl) qualityAbort = null
     }
@@ -377,8 +505,14 @@ export const studio = {
     poseBeforeRun = previous
     const ctrl = new AbortController()
     poseAbort = ctrl
-    const seg = { start: segment.start, end: Math.min(segment.end, segment.start + MAX_SEGMENT_SEC) }
-    set({ pose: { ...idlePose, stride, status: 'running', segment: seg }, tab: 'hasil' })
+    const seg = {
+      start: segment.start,
+      end: Math.min(segment.end, segment.start + MAX_SEGMENT_SEC),
+    }
+    set({
+      pose: { ...idlePose, stride, status: 'running', segment: seg },
+      tab: 'hasil',
+    })
 
     const db = getDb()
     let sessionId: string | null = null
@@ -445,13 +579,22 @@ export const studio = {
         },
       })
       await computeBio().catch(() => {})
+      // Tanpa sudut kamera/biomekanika, ringkasan pose tetap disimpan.
+      if (!state.pose.bio) await persistSummaries()
     } catch (e) {
       if (sessionId) await deleteSession(db, sessionId).catch(() => {})
       if (ctrl.signal.aborted) return
       // Worker bermasalah: buang agar percobaan berikutnya membuat yang baru.
       poseClient?.dispose()
       poseClient = null
-      set({ pose: { ...(previous ?? idlePose), stride, status: 'error', error: e instanceof Error ? e.message : 'Analisis gagal.' } })
+      set({
+        pose: {
+          ...(previous ?? idlePose),
+          stride,
+          status: 'error',
+          error: e instanceof Error ? e.message : 'Analisis gagal.',
+        },
+      })
     } finally {
       // Lepaskan worker & memori model setelah selesai; dibuat lagi saat dibutuhkan.
       if (poseAbort === ctrl) {
@@ -468,7 +611,9 @@ export const studio = {
     poseAbort = null
     poseClient?.dispose()
     poseClient = null
-    set({ pose: poseBeforeRun ? { ...poseBeforeRun } : { ...idlePose, stride: state.pose.stride } })
+    set({
+      pose: poseBeforeRun ? { ...poseBeforeRun } : { ...idlePose, stride: state.pose.stride },
+    })
     poseBeforeRun = null
   },
 

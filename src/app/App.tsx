@@ -25,14 +25,18 @@ const TITLES: Record<RouteName, string> = {
 export function App() {
   const route = useRoute()
   const Page = PAGES[route.name]
+  const routeKey = [route.name, ...route.params].join('/')
   // Arah animasi masuk halaman setelah geser: 1 = dari kanan, -1 = dari kiri.
   const [enterFrom, setEnterFrom] = useState<-1 | 0 | 1>(0)
   const swipeRef = useSwipeNavigation<HTMLDivElement>(route.name, setEnterFrom)
 
   useEffect(() => {
     document.title = `${TITLES[route.name]} · Road To 40`
-    window.scrollTo(0, 0)
   }, [route.name])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [routeKey])
 
   return (
     <div ref={swipeRef} className="pt-safe min-h-dvh overflow-x-clip">

@@ -90,3 +90,21 @@
 .enter-from-left {
   animation: enter-left 180ms ease-out;
 }
+
+/* Cetak laporan: tampilkan semua tab, sembunyikan navigasi. */
+@media print {
+  [role='tabpanel'][hidden] {
+    display: block !important;
+  }
+  [role='tabpanel'] + [role='tabpanel'] {
+    margin-top: 1rem;
+  }
+  nav,
+  .print-hidden {
+    display: none !important;
+  }
+  section,
+  details {
+    break-inside: avoid;
+  }
+}

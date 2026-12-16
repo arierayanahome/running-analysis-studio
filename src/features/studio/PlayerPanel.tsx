@@ -112,8 +112,18 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
   }, [toggle, step])
 
   const frame = fps ? timeToFrame(p.time, fps) : null
-  const setStart = () => segment && studio.setSegment({ start: Math.min(p.time, segment.end - MIN_SEGMENT), end: segment.end })
-  const setEnd = () => segment && studio.setSegment({ start: segment.start, end: Math.max(p.time, segment.start + MIN_SEGMENT) })
+  const setStart = () =>
+    segment &&
+    studio.setSegment({
+      start: Math.min(p.time, segment.end - MIN_SEGMENT),
+      end: segment.end,
+    })
+  const setEnd = () =>
+    segment &&
+    studio.setSegment({
+      start: segment.start,
+      end: Math.max(p.time, segment.start + MIN_SEGMENT),
+    })
   const pct = (t: number) => (dur > 0 ? (t / dur) * 100 : 0)
 
   return (
@@ -128,7 +138,11 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
           onClick={p.toggle}
           onLoadedMetadata={(e) => {
             const v = e.currentTarget
-            studio.setElementMeta({ width: v.videoWidth, height: v.videoHeight, duration: v.duration })
+            studio.setElementMeta({
+              width: v.videoWidth,
+              height: v.videoHeight,
+              duration: v.duration,
+            })
           }}
           onLoadedData={() => studio.setElementReady()}
           onError={(e) => {
@@ -157,9 +171,7 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
 
       <div className="flex items-baseline justify-between text-xs tabular-nums text-ink-2">
         <span className="text-sm font-medium text-ink">{formatClock(p.time)}</span>
-        <span>
-          {frame !== null ? `Frame ${frame + 1}${frameCount ? ` / ${frameCount}` : ''}` : 'Frame: FPS tidak diketahui'}
-        </span>
+        <span>{frame !== null ? `Frame ${frame + 1}${frameCount ? ` / ${frameCount}` : ''}` : 'Frame: FPS tidak diketahui'}</span>
         <span>{formatClock(dur)}</span>
       </div>
 
@@ -206,7 +218,10 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
           <div aria-label="Rentang segmen" className="relative mx-2 h-1.5 rounded-full bg-surface-2">
             <div
               className="absolute inset-y-0 rounded-full bg-volt/70"
-              style={{ left: `${pct(segment.start)}%`, width: `${pct(segment.end - segment.start)}%` }}
+              style={{
+                left: `${pct(segment.start)}%`,
+                width: `${pct(segment.end - segment.start)}%`,
+              }}
             />
           </div>
         )}
@@ -223,8 +238,10 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
             )
           })}
           <span className="text-ink-3">
-            <span className="mr-1 inline-block h-2.5 w-0.5 bg-volt align-middle" />IC
-            <span className="ml-2 mr-1 inline-block h-2 w-0.5 bg-ink-2 align-middle" />TO · fase perkiraan
+            <span className="mr-1 inline-block h-2.5 w-0.5 bg-volt align-middle" />
+            IC
+            <span className="ml-2 mr-1 inline-block h-2 w-0.5 bg-ink-2 align-middle" />
+            TO · fase perkiraan
           </span>
         </div>
       )}
@@ -275,9 +292,7 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
           <Repeat size={16} /> Ulang
         </button>
       </div>
-      {p.rate < 1 && (
-        <p className="text-xs text-ink-3">Slow motion hanya memperlambat tampilan — jumlah frame data tetap sama.</p>
-      )}
+      {p.rate < 1 && <p className="text-xs text-ink-3">Slow motion hanya memperlambat tampilan — jumlah frame data tetap sama.</p>}
 
       {segment && (
         <details data-no-swipe className="group rounded-2xl border border-line bg-surface">
@@ -296,11 +311,7 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
             </div>
             <div className="mt-2 flex items-center justify-between text-xs text-ink-2">
               <span className="tabular-nums">Durasi {(segment.end - segment.start).toFixed(2)} s</span>
-              <button
-                type="button"
-                onClick={() => studio.setSegment({ start: 0, end: dur })}
-                className="rounded-lg px-2 py-1.5 font-medium text-volt"
-              >
+              <button type="button" onClick={() => studio.setSegment({ start: 0, end: dur })} className="rounded-lg px-2 py-1.5 font-medium text-volt">
                 Seluruh video
               </button>
             </div>
@@ -312,16 +323,11 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
   )
 }
 
-const ctl =
-  'grid size-12 place-items-center rounded-full border border-line bg-surface text-ink disabled:opacity-30'
+const ctl = 'grid size-12 place-items-center rounded-full border border-line bg-surface text-ink disabled:opacity-30'
 
 function SegmentButton({ label, value, onSet }: { label: string; value: number; onSet: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onSet}
-      className="flex flex-col items-start rounded-xl border border-line-strong bg-surface-2 px-3 py-2 text-left"
-    >
+    <button type="button" onClick={onSet} className="flex flex-col items-start rounded-xl border border-line-strong bg-surface-2 px-3 py-2 text-left">
       <span className="text-[11px] text-ink-3">{label} · set ke posisi kini</span>
       <span className="text-sm font-medium tabular-nums text-ink">{formatClock(value)}</span>
     </button>

@@ -25,10 +25,7 @@ export function VideoPicker() {
         setDrag(false)
         pick(e.dataTransfer.files)
       }}
-      className={cn(
-        'rounded-2xl border border-dashed p-6 text-center transition-colors',
-        drag ? 'border-volt bg-volt/5' : 'border-line-strong bg-surface',
-      )}
+      className={cn('rounded-2xl border border-dashed p-6 text-center transition-colors', drag ? 'border-volt bg-volt/5' : 'border-line-strong bg-surface')}
     >
       <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-volt/10 text-volt">
         <FileVideo size={28} aria-hidden />
@@ -46,9 +43,7 @@ export function VideoPicker() {
         <button type="button" onClick={() => docInput.current?.click()} className="inline-flex items-center gap-1.5 text-sm font-medium text-volt">
           <FolderOpen size={16} aria-hidden /> Pilih dari File / folder
         </button>
-        <p className="mx-auto mt-1 max-w-xs text-xs text-ink-3">
-          Gunakan bila video dari galeri gagal dibuka. Biasanya di folder DCIM/Camera atau Download.
-        </p>
+        <p className="mx-auto mt-1 max-w-xs text-xs text-ink-3">Gunakan bila video dari galeri gagal dibuka. Biasanya di folder DCIM/Camera atau Download.</p>
       </div>
       <input
         ref={docInput}

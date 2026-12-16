@@ -1,8 +1,19 @@
-export { getDb, newId, StudioDB, DB_NAME } from './db'
+export { getDb, newId, StudioDB, DB_NAME, SESSION_DATA_VERSION } from './db'
 export { getDashboardSummary, listSessions } from './sessionsRepo'
 export type { DashboardSummary, SessionSummary } from './sessionsRepo'
 export { getSetting, setSetting } from './settingsRepo'
 export { useLiveQuery } from './useLiveQuery'
 export type * from './types'
-export { createSession, deleteSession, loadAnalysisResults, loadPoseFrames, saveAnalysisResults, savePoseFrames, setSessionStatus } from './poseRepo'
-export type { AnalysisResultInput, PoseFrameInput } from './poseRepo'
+export {
+  createSession,
+  deleteSession,
+  getSession,
+  loadAnalysisResults,
+  loadPoseFrames,
+  saveAnalysisResults,
+  savePoseFrames,
+  setSessionNotes,
+  setSessionStatus,
+  updateSessionSummary,
+} from './poseRepo'
+export type { AnalysisResultInput, PoseFrameInput, SessionSummaryPatch } from './poseRepo'
