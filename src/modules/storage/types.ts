@@ -160,6 +160,35 @@ export interface PerformanceJournalEntry {
   notes: string
 }
 
+export type ActivitySport = 'run' | 'trail-run' | 'virtual-run'
+export type ActivitySource = 'strava' | 'gpx'
+
+/**
+ * Aktivitas lari hasil import file (Phase 7). Hanya ringkasan — tanpa rute GPS, foto, atau media.
+ * Nilai yang tidak ada di file disimpan `null` (tidak ditebak).
+ */
+export interface Activity {
+  id: string
+  source: ActivitySource
+  /** Kunci unik anti-duplikat, mis. 'strava:123456' atau 'gpx:<start>:<meter>'. */
+  dedupeKey: string
+  name: string
+  sport: ActivitySport
+  /** Jenis asli dari file, mis. 'Trail Run'. */
+  sportRaw: string
+  /** Waktu mulai, epoch ms (UTC). */
+  startTime: number
+  /** Tanggal lokal perangkat saat import (yyyy-mm-dd). */
+  date: string
+  distanceKm: number | null
+  movingSec: number | null
+  elapsedSec: number | null
+  elevationGainM: number | null
+  avgHr: number | null
+  maxHr: number | null
+  importedAt: number
+}
+
 export interface SettingEntry {
   id: string
   key: string

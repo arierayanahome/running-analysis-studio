@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { AnalysisResult, LandmarkFrame, PerformanceJournalEntry, Session, SettingEntry } from './types'
+import type { Activity, AnalysisResult, LandmarkFrame, PerformanceJournalEntry, Session, SettingEntry } from './types'
 
 export const DB_NAME = 'running-analysis-studio'
 
@@ -18,6 +18,7 @@ export class StudioDB extends Dexie {
   landmarks!: EntityTable<LandmarkFrame, 'id'>
   performanceJournal!: EntityTable<PerformanceJournalEntry, 'id'>
   settings!: EntityTable<SettingEntry, 'id'>
+  activities!: EntityTable<Activity, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -42,6 +43,11 @@ export class StudioDB extends Dexie {
             s.dataVersion ??= 1
           }),
       )
+
+    // v3 (Phase 7): riwayat lari hasil import Strava/GPX. Tabel baru saja; data lama tidak disentuh.
+    this.version(3).stores({
+      activities: 'id, &dedupeKey, startTime, date',
+    })
   }
 }
 

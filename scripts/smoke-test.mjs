@@ -32,7 +32,7 @@ const routes = [
   ['dashboard', '#/', 'Running Analysis Studio'],
   ['analysis', '#/analysis', 'Analisis Baru'],
   ['history', '#/history', 'Riwayat'],
-  ['journal', '#/journal', 'Performance Journal'],
+  ['training', '#/training', 'Latihan'],
   ['settings', '#/settings', 'Setelan'],
 ]
 await page.goto(BASE + '/')
@@ -85,8 +85,8 @@ await page.getByRole('heading', { level: 1, name: 'Running Analysis Studio' }).w
 await page.getByText('Offline', { exact: true }).waitFor()
 await page.screenshot({ path: `${outDir}/dashboard-offline.png`, fullPage: true })
 check('aplikasi terbuka saat OFFLINE', true)
-await page.goto(`${BASE}/#/journal`)
-await page.getByRole('heading', { level: 1, name: 'Performance Journal' }).waitFor({ timeout: 5000 })
+await page.goto(`${BASE}/#/training/journal`)
+await page.getByRole('heading', { level: 1, name: 'Latihan' }).waitFor({ timeout: 5000 })
 check('halaman lazy-load terbuka saat OFFLINE', true)
 await context.setOffline(false)
 

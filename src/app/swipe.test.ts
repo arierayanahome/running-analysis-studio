@@ -32,7 +32,7 @@ describe('swipeDirection', () => {
 describe('neighborRoute', () => {
   it('mengikuti urutan navigasi bawah', () => {
     expect(neighborRoute('dashboard', 1)).toBe('analysis')
-    expect(neighborRoute('journal', 1)).toBe('settings')
+    expect(neighborRoute('training', 1)).toBe('settings')
     expect(neighborRoute('history', -1)).toBe('analysis')
   })
   it('tidak berputar di ujung', () => {

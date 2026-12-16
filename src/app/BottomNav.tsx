@@ -1,4 +1,4 @@
-import { BookOpen, History, LayoutDashboard, Plus, Settings } from 'lucide-react'
+import { Dumbbell, History, LayoutDashboard, Plus, Settings } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { cn } from '../lib/cn'
 import { hrefFor, type RouteName } from './router'
@@ -14,7 +14,7 @@ const ITEMS: NavItem[] = [
   { route: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { route: 'analysis', label: 'Analisis', icon: Plus, primary: true },
   { route: 'history', label: 'Riwayat', icon: History },
-  { route: 'journal', label: 'Jurnal', icon: BookOpen },
+  { route: 'training', label: 'Latihan', icon: Dumbbell },
   { route: 'settings', label: 'Setelan', icon: Settings },
 ]
 

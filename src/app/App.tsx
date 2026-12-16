@@ -10,7 +10,7 @@ const PAGES: Record<RouteName, ComponentType | LazyExoticComponent<ComponentType
   dashboard: DashboardPage,
   analysis: lazy(() => import('../pages/NewAnalysisPage')),
   history: lazy(() => import('../pages/HistoryPage')),
-  journal: lazy(() => import('../pages/JournalPage')),
+  training: lazy(() => import('../pages/TrainingPage')),
   settings: lazy(() => import('../pages/SettingsPage')),
 }
 
@@ -18,7 +18,7 @@ const TITLES: Record<RouteName, string> = {
   dashboard: 'Dashboard',
   analysis: 'Analisis Baru',
   history: 'Riwayat',
-  journal: 'Jurnal',
+  training: 'Latihan',
   settings: 'Setelan',
 }
 
