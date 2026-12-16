@@ -1,10 +1,10 @@
 import { BookOpen, CalendarDays, Dumbbell, Footprints } from 'lucide-react'
 import { navigate, useRoute } from '../app/router'
 import { PageHeader } from '../components/ui/PageHeader'
-import { PhaseNotice } from '../components/ui/PhaseNotice'
 import { Tabs, type TabItem } from '../components/ui/Tabs'
 import { RunsPanel } from '../features/activities/RunsPanel'
 import { JournalPanel } from '../features/journal/JournalPanel'
+import { PlanPanel } from '../features/plan/PlanPanel'
 import { StrengthPanel } from '../features/strength/StrengthPanel'
 
 type TabKey = 'runs' | 'journal' | 'strength' | 'plan'
@@ -27,7 +27,7 @@ export default function TrainingPage() {
         {tab === 'runs' && <RunsPanel />}
         {tab === 'journal' && <JournalPanel />}
         {tab === 'strength' && <StrengthPanel />}
-        {tab === 'plan' && <PhaseNotice phase={7}>Program & jadwal latihan berdasarkan target dan kondisi saat ini — tahap 3 Phase 7.</PhaseNotice>}
+        {tab === 'plan' && <PlanPanel />}
       </div>
     </div>
   )

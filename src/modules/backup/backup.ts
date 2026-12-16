@@ -1,13 +1,13 @@
 /**
  * Export / Import JSON (spesifikasi §10 & Phase 5).
  *
- * - Video TIDAK PERNAH ikut: hanya sesi, metrik, jurnal, riwayat lari hasil import, dan (opsional) landmark.
+ * - Video TIDAK PERNAH ikut: hanya sesi, metrik, jurnal, riwayat lari hasil import, strength, program latihan, dan (opsional) landmark.
  * - Setelan perangkat (tampilan overlay, model AI) tidak diekspor.
  * - Import menggabungkan berdasarkan UUID: baris yang sudah ada dilewati (tidak ditimpa).
  * - Seluruh import dalam satu transaksi: gagal = tidak ada yang berubah.
  */
 import type { StudioDB } from '../storage/db'
-import type { Activity, AnalysisResult, LandmarkFrame, PerformanceJournalEntry, Session, StrengthSession } from '../storage/types'
+import type { Activity, AnalysisResult, LandmarkFrame, PerformanceJournalEntry, PlanWorkout, Session, StrengthSession, TrainingPlan } from '../storage/types'
 
 export const BACKUP_APP = 'running-analysis-studio'
 export const BACKUP_FORMAT = 1
@@ -30,31 +30,37 @@ export interface BackupFile {
     /** Phase 7 (opsional: cadangan lama tidak punya). */
     activities?: Activity[]
     strengthSessions?: StrengthSession[]
+    trainingPlans?: TrainingPlan[]
+    planWorkouts?: PlanWorkout[]
     landmarks?: LandmarkJson[]
   }
 }
 
-export type BackupTable = 'sessions' | 'analysisResults' | 'performanceJournal' | 'activities' | 'strengthSessions' | 'landmarks'
-export const TABLES: BackupTable[] = ['sessions', 'analysisResults', 'performanceJournal', 'activities', 'strengthSessions', 'landmarks']
+export type BackupTable = 'sessions' | 'analysisResults' | 'performanceJournal' | 'activities' | 'strengthSessions' | 'trainingPlans' | 'planWorkouts' | 'landmarks'
+export const TABLES: BackupTable[] = ['sessions', 'analysisResults', 'performanceJournal', 'activities', 'strengthSessions', 'trainingPlans', 'planWorkouts', 'landmarks']
 export const TABLE_LABEL: Record<BackupTable, string> = {
   sessions: 'Sesi',
   analysisResults: 'Metrik',
   performanceJournal: 'Jurnal',
   activities: 'Riwayat lari',
   strengthSessions: 'Sesi strength',
+  trainingPlans: 'Program',
+  planWorkouts: 'Jadwal latihan',
   landmarks: 'Frame landmark',
 }
 
 const round = (v: number) => (Number.isFinite(v) ? Math.round(v * 1e5) / 1e5 : null)
 
 export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): Promise<BackupFile> {
-  return db.transaction('r', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.landmarks], async () => {
-    const [sessions, analysisResults, performanceJournal, activities, strengthSessions] = await Promise.all([
+  return db.transaction('r', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.landmarks], async () => {
+    const [sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts] = await Promise.all([
       db.sessions.toArray(),
       db.analysisResults.toArray(),
       db.performanceJournal.toArray(),
       db.activities.toArray(),
       db.strengthSessions.toArray(),
+      db.trainingPlans.toArray(),
+      db.planWorkouts.toArray(),
     ])
     const landmarks = opts.landmarks
       ? (await db.landmarks.toArray()).map((l) => ({ ...l, landmarkData: Array.from(l.landmarkData, round) }))
@@ -65,8 +71,8 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       dbVersion: db.verno,
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
-      counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, ...(landmarks ? { landmarks } : {}) },
+      counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, landmarks: landmarks?.length ?? 0 },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -166,6 +172,59 @@ export function validStrength(v: unknown): v is StrengthSession {
     )
   )
 }
+const PHASES = ['base', 'build', 'peak', 'taper', 'race', 'recovery'] as const
+const WKINDS = ['easy', 'long', 'quality', 'strides', 'race', 'strength'] as const
+const days = (v: unknown) => Array.isArray(v) && v.length <= 7 && v.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+export function validPlan(v: unknown): v is TrainingPlan {
+  const st = isObj(v) ? v.settings : null
+  const sp = isObj(v) ? v.start : null
+  return (
+    isObj(v) &&
+    id(v.id) &&
+    oneOf(v.status, ['active', 'archived'] as const) &&
+    typeof v.createdAt === 'number' &&
+    typeof v.updatedAt === 'number' &&
+    date(v.startDate) &&
+    Array.isArray(v.races) &&
+    v.races.length <= 20 &&
+    v.races.every((r) => isObj(r) && typeof r.id === 'string' && typeof r.name === 'string' && date(r.date) && typeof r.distanceKm === 'number' && r.distanceKm > 0 && numOrNull(r.targetSec)) &&
+    isObj(st) &&
+    days(st.runDays) &&
+    Number.isInteger(st.longRunDay) &&
+    [0, 1, 2].includes(st.strengthPerWeek as number) &&
+    [3, 4].includes(st.recoveryEvery as number) &&
+    Array.isArray(st.strengthTemplates) &&
+    st.strengthTemplates.every((t) => typeof t === 'string') &&
+    isObj(sp) &&
+    ['weeklyKm', 'longestKm', 'runsPerWeek'].every((k) => typeof sp[k] === 'number') &&
+    (sp.ref === null || (isObj(sp.ref) && typeof sp.ref.distanceKm === 'number' && typeof sp.ref.timeSec === 'number' && date(sp.ref.date))) &&
+    oneOf(sp.source, ['strava', 'manual'] as const) &&
+    Array.isArray(v.evaluatedWeeks) &&
+    v.evaluatedWeeks.every(date) &&
+    Array.isArray(v.holds) &&
+    v.holds.every((h) => isObj(h) && date(h.week) && typeof h.reason === 'string' && typeof h.fromKm === 'number' && typeof h.toKm === 'number')
+  )
+}
+export function validPlanWorkout(v: unknown): v is PlanWorkout {
+  return (
+    isObj(v) &&
+    id(v.id) &&
+    id(v.planId) &&
+    date(v.date) &&
+    date(v.week) &&
+    oneOf(v.phase, PHASES) &&
+    oneOf(v.kind, WKINDS) &&
+    typeof v.title === 'string' &&
+    numOrNull(v.distanceKm) &&
+    numOrNull(v.durationMin) &&
+    (v.paceSec === null || (Array.isArray(v.paceSec) && v.paceSec.length === 2 && v.paceSec.every((p) => typeof p === 'number'))) &&
+    typeof v.effort === 'string' &&
+    typeof v.description === 'string' &&
+    typeof v.key === 'boolean' &&
+    (v.strengthTemplateId === null || typeof v.strengthTemplateId === 'string') &&
+    oneOf(v.status, ['planned', 'done', 'skipped'] as const)
+  )
+}
 export function validLandmark(v: unknown): v is LandmarkJson {
   return (
     isObj(v) &&
@@ -183,7 +242,7 @@ export function validLandmark(v: unknown): v is LandmarkJson {
 
 export class BackupError extends Error {}
 
-const zero = (): Record<BackupTable, number> => ({ sessions: 0, analysisResults: 0, performanceJournal: 0, activities: 0, strengthSessions: 0, landmarks: 0 })
+const zero = (): Record<BackupTable, number> => ({ sessions: 0, analysisResults: 0, performanceJournal: 0, activities: 0, strengthSessions: 0, trainingPlans: 0, planWorkouts: 0, landmarks: 0 })
 
 /** Periksa struktur file. Baris yang tidak valid dihitung & dilewati, bukan menggagalkan seluruh file. */
 export function parseBackup(text: string): { file: BackupFile; invalid: Record<BackupTable, number> } {
@@ -222,6 +281,8 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       performanceJournal: take('performanceJournal', d.performanceJournal, validJournal),
       activities: take('activities', d.activities, validActivity),
       strengthSessions: take('strengthSessions', d.strengthSessions, validStrength),
+      trainingPlans: take('trainingPlans', d.trainingPlans, validPlan),
+      planWorkouts: take('planWorkouts', d.planWorkouts, validPlanWorkout),
       landmarks: take('landmarks', d.landmarks, validLandmark),
     },
   }
@@ -231,6 +292,8 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
     performanceJournal: file.data.performanceJournal.length,
     activities: file.data.activities?.length ?? 0,
     strengthSessions: file.data.strengthSessions?.length ?? 0,
+    trainingPlans: file.data.trainingPlans?.length ?? 0,
+    planWorkouts: file.data.planWorkouts?.length ?? 0,
     landmarks: file.data.landmarks?.length ?? 0,
   }
   return { file, invalid }
@@ -248,7 +311,7 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
   const { file, invalid } = parseBackup(text)
   const added = zero()
   const skipped = zero()
-  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.landmarks], async () => {
+  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.landmarks], async () => {
     const newRows = async <T extends { id: string }>(table: BackupTable, rows: T[], store: { bulkGet(keys: string[]): Promise<(unknown | undefined)[]> }) => {
       const existing = await store.bulkGet(rows.map((r) => r.id))
       const fresh = rows.filter((_, i) => existing[i] === undefined)
@@ -289,6 +352,19 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
     await db.strengthSessions.bulkAdd(strength)
     added.strengthSessions = strength.length
 
+    // Program: hanya satu program aktif. Bila perangkat sudah punya program aktif, program dari cadangan
+    // disimpan sebagai arsip agar tidak ada dua jadwal yang bertabrakan.
+    const plans = await newRows('trainingPlans', file.data.trainingPlans ?? [], db.trainingPlans)
+    const hasActive = (await db.trainingPlans.where('status').equals('active').count()) > 0
+    await db.trainingPlans.bulkAdd(plans.map((p) => (hasActive ? { ...p, status: 'archived' as const } : p)))
+    added.trainingPlans = plans.length
+    const planIds = new Set((await db.trainingPlans.toCollection().primaryKeys()) as string[])
+    const pws = await newRows('planWorkouts', file.data.planWorkouts ?? [], db.planWorkouts)
+    const pwsOk = pws.filter((w) => planIds.has(w.planId))
+    invalid.planWorkouts += pws.length - pwsOk.length
+    await db.planWorkouts.bulkAdd(pwsOk)
+    added.planWorkouts = pwsOk.length
+
     const lms = await newRows('landmarks', file.data.landmarks ?? [], db.landmarks)
     const okL = await known(lms.map((l) => l.sessionId))
     const lmsOk = lms.filter((l) => okL.has(l.sessionId))
@@ -304,7 +380,7 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
 
 /** Hapus seluruh data analisis & jurnal di perangkat. Model AI dihapus terpisah (opsional). */
 export async function clearAllData(db: StudioDB): Promise<void> {
-  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.landmarks, db.activities, db.strengthSessions, db.settings], async () => {
+  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.landmarks, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.settings], async () => {
     await Promise.all([
       db.sessions.clear(),
       db.analysisResults.clear(),
@@ -312,6 +388,8 @@ export async function clearAllData(db: StudioDB): Promise<void> {
       db.landmarks.clear(),
       db.activities.clear(),
       db.strengthSessions.clear(),
+      db.trainingPlans.clear(),
+      db.planWorkouts.clear(),
       db.settings.clear(),
     ])
   })

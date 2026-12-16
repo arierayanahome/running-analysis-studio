@@ -20,6 +20,7 @@ import { CAMERA_ANGLE_LABEL } from '../lib/labels'
 import { buildSeries, loadSessionsWithMetrics, type AngleGroup } from '../modules/progress'
 import { fmtWithUnit, KEY_METRICS, viewOfAngle } from '../features/progress/shared'
 import { Sparkline } from '../features/progress/Sparkline'
+import { TodayCard } from '../features/plan/TodayCard'
 
 export default function DashboardPage() {
   const summary = useLiveQuery(() => getDashboardSummary(getDb()), [])
@@ -62,6 +63,8 @@ export default function DashboardPage() {
           Gagal membaca database lokal: {summary.error.message}
         </p>
       )}
+
+      <TodayCard />
 
       <div className="grid grid-cols-2 gap-3">
         <StatTile

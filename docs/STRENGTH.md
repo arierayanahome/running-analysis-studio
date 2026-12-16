@@ -3,13 +3,13 @@
 Tab **Latihan → Strength**. Semua offline, tersimpan lokal (tabel `strengthSessions`, IndexedDB v4),
 ikut Export/Import JSON & "Hapus semua data".
 
-## Library (19 latihan)
+## Library (22 latihan)
 `src/modules/strength/exercises.ts`. Disesuaikan dengan alat pengguna: tanpa alat, dumbel,
-resistance band, plate, bangku/kursi.
+barbel (dumbel yang disambung), resistance band, plate, bangku/kursi.
 
 | Kelompok | Latihan |
 |---|---|
-| Kaki & pinggul | goblet squat, split squat, Bulgarian split squat, reverse lunge, step-up, single-leg RDL, glute bridge, single-leg hip thrust, lateral band walk |
+| Kaki & pinggul | back squat (barbel), Romanian deadlift (barbel), hip thrust (barbel), goblet squat, split squat, Bulgarian split squat, reverse lunge, step-up, single-leg RDL, glute bridge, single-leg hip thrust, lateral band walk |
 | Betis & kaki bawah | single-leg calf raise, bent-knee calf raise, tibialis raise |
 | Core | dead bug, bird dog, side plank, front plank, Pallof press, Copenhagen plank (versi pendek) |
 | Mobilitas | ankle rocker |
@@ -19,9 +19,14 @@ versi lebih mudah/berat, alat, dosis awal (set × rentang rep/detik, istirahat),
 atau tidak, dan apakah bisa diberi beban. Teks disusun sendiri; tanpa gambar dari internet.
 **Tidak ada klaim mencegah/menyembuhkan cedera** (dicek unit test).
 
+## Barbel tanpa rack (tahap 3)
+Back squat ditulis untuk kondisi **tanpa rack**: beban hanya sebesar yang masih aman dinaikkan ke punggung
+atas dengan terkendali. Bila sudah terlalu berat untuk itu, ganti goblet squat atau Bulgarian split squat.
+RDL boleh dimulai dari barbel yang diletakkan di atas kursi.
+
 ## Template
 Pemula tanpa alat (±20'), Kaki & pinggul (±30'), Core & stabilitas (±15'), Betis & kaki bawah (±15'),
-Dumbel lengkap (±35'), serta **Sesi kustom** (pilih latihan & urutan).
+Dumbel lengkap (±35'), Barbel (±40': back squat, RDL, hip thrust, calf raise, side plank), serta **Sesi kustom** (pilih latihan & urutan).
 
 ## Mode latihan
 - Set per sisi (Ki/Ka) untuk latihan satu kaki; kolom kg hanya untuk latihan yang bisa diberi beban.

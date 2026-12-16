@@ -12,7 +12,7 @@ export const GROUP_LABEL: Record<ExerciseGroup, string> = {
   mobility: 'Mobilitas',
 }
 
-export const EQUIPMENT_LABEL = { none: 'Tanpa alat', dumbbell: 'Dumbel', band: 'Resistance band', plate: 'Plate', bench: 'Bangku/kursi' } as const
+export const EQUIPMENT_LABEL = { none: 'Tanpa alat', dumbbell: 'Dumbel', barbell: 'Barbel (dumbel sambung)', band: 'Resistance band', plate: 'Plate', bench: 'Bangku/kursi' } as const
 
 export const EXERCISES: Exercise[] = [
   {
@@ -213,6 +213,74 @@ export const EXERCISES: Exercise[] = [
     easier: 'Band lebih ringan atau di atas lutut.',
     harder: 'Band lebih berat atau di pergelangan kaki.',
     dose: { sets: 2, range: [12, 15], restSec: 30 },
+  },
+  {
+    id: 'barbell-back-squat',
+    name: 'Back squat (barbel)',
+    group: 'hip-leg',
+    needs: ['barbell'],
+    loadable: true,
+    measure: 'reps',
+    unilateral: false,
+    level: 2,
+    muscles: 'Paha depan, bokong, punggung bawah',
+    why: 'Squat dua kaki dengan beban lebih besar untuk kekuatan dasar kaki & pinggul.',
+    steps: [
+      'Tanpa rack: pakai beban yang masih aman diangkat ke punggung atas dengan terkendali. Bila sudah terlalu berat untuk dinaikkan dengan aman, ganti dengan goblet squat atau Bulgarian split squat.',
+      'Barbel di punggung atas (bukan di leher), tangan sedikit lebih lebar dari bahu, kaki selebar bahu.',
+      'Tarik napas, kencangkan perut, turun dengan mendorong pinggul ke belakang & lutut ke depan-samping.',
+      'Turun sedalam yang bisa dengan punggung tetap netral, lalu dorong lantai untuk berdiri.',
+    ],
+    cues: ['Pasang pengunci/collar plate', 'Perut kencang sepanjang gerak', 'Lutut searah ujung kaki', 'Turun terkendali 2–3 detik'],
+    mistakes: ['Barbel menekan leher', 'Punggung membulat di bawah', 'Menaikkan beban berat ke punggung tanpa rack', 'Tumit terangkat'],
+    easier: 'Goblet squat dengan dumbel, atau barbel tanpa tambahan plate.',
+    harder: 'Tambah beban sedikit-sedikit (bila tetap aman dinaikkan tanpa rack), atau jeda 2 detik di bawah.',
+    dose: { sets: 3, range: [5, 8], restSec: 120 },
+  },
+  {
+    id: 'barbell-rdl',
+    name: 'Romanian deadlift (barbel)',
+    group: 'hip-leg',
+    needs: ['barbell'],
+    loadable: true,
+    measure: 'reps',
+    unilateral: false,
+    level: 2,
+    muscles: 'Hamstring, bokong, punggung bawah',
+    why: 'Melatih rantai belakang (paha belakang & bokong) dengan beban lebih besar.',
+    steps: [
+      'Angkat barbel dari lantai ke posisi berdiri dengan punggung lurus (atau letakkan di atas kursi agar tidak perlu dari lantai).',
+      'Lutut sedikit ditekuk, dorong pinggul ke belakang; barbel meluncur dekat paha & tulang kering.',
+      'Turun sampai terasa tarikan kuat di paha belakang (biasanya sekitar bawah lutut), punggung tetap lurus.',
+      'Dorong pinggul ke depan untuk berdiri; jangan melengkung ke belakang di atas.',
+    ],
+    cues: ['Barbel tetap menempel dekat kaki', 'Punggung netral', 'Gerak dari pinggul, bukan punggung'],
+    mistakes: ['Membungkuk dengan punggung membulat', 'Barbel menjauh dari badan', 'Menekuk lutut terlalu banyak (jadi squat)'],
+    easier: 'Single-leg RDL dengan dumbel ringan atau RDL dumbel dua kaki.',
+    harder: 'Tambah beban, atau tempo turun 3 detik.',
+    dose: { sets: 3, range: [6, 10], restSec: 120 },
+  },
+  {
+    id: 'barbell-hip-thrust',
+    name: 'Hip thrust (barbel)',
+    group: 'hip-leg',
+    needs: ['barbell', 'bench'],
+    loadable: true,
+    measure: 'reps',
+    unilateral: false,
+    level: 2,
+    muscles: 'Bokong',
+    why: 'Melatih bokong dengan beban besar tanpa perlu rack.',
+    steps: [
+      'Duduk di lantai, punggung atas bersandar di bangku/kursi yang stabil, barbel di lipatan pinggul (beri alas handuk).',
+      'Telapak kaki di lantai selebar pinggul, lutut ditekuk.',
+      'Dorong pinggul ke atas hingga badan lurus dari bahu ke lutut, tahan 1 detik, turun pelan.',
+    ],
+    cues: ['Dagu sedikit menunduk', 'Remas bokong di atas', 'Tulang rusuk turun'],
+    mistakes: ['Punggung bawah melengkung berlebihan di atas', 'Kursi bergeser', 'Tanpa alas sehingga nyeri di tulang pinggul'],
+    easier: 'Glute bridge dengan plate/dumbel.',
+    harder: 'Tambah beban atau tahan 3 detik di atas.',
+    dose: { sets: 3, range: [8, 12], restSec: 90 },
   },
   {
     id: 'calf-raise',

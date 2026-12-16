@@ -1,0 +1,338 @@
+import { CalendarPlus, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Card } from '../../components/ui/Card'
+import { formatDate } from '../../lib/format'
+import {
+  assessPlan,
+  createPlan,
+  DAY_LONG,
+  DAY_SHORT,
+  DIST_LABEL,
+  distClass,
+  formatDuration,
+  generatePlan,
+  parseDuration,
+  rebuildPlan,
+  runKm,
+  type PlanInput,
+} from '../../modules/plan'
+import { getDb, newId } from '../../modules/storage'
+import type { PlanRace, PlanSettings, PlanStart, TrainingPlan } from '../../modules/storage/types'
+import { TEMPLATES } from '../../modules/strength'
+import { weekStart } from '../../modules/training'
+import { PlanPreview } from './PlanPreview'
+
+interface RaceRow {
+  id: string
+  name: string
+  date: string
+  distance: string
+  target: string
+}
+const PRESETS = [
+  { v: '5', l: '5K' },
+  { v: '10', l: '10K' },
+  { v: '21.1', l: 'Half (21,1)' },
+  { v: '42.2', l: 'Full (42,2)' },
+]
+
+const toRow = (r: PlanRace): RaceRow => ({ id: r.id, name: r.name, date: r.date, distance: String(r.distanceKm), target: r.targetSec ? formatDuration(r.targetSec) : '' })
+const num = (s: string) => {
+  const v = Number(s.replace(',', '.'))
+  return s.trim() && Number.isFinite(v) ? v : null
+}
+
+/** Simpan (di luar render: memakai waktu sekarang). */
+async function savePlan(input: PlanInput, existing: TrainingPlan | null) {
+  const db = getDb()
+  if (existing) await rebuildPlan(db, existing, input, { newId, now: Date.now(), week: weekStart(input.today) })
+  else await createPlan(db, input, { newId, now: Date.now() })
+  window.scrollTo(0, 0)
+}
+
+export interface PlanFormProps {
+  today: string
+  /** Titik awal dari Strava (atau manual kosong) */
+  suggestedStart: PlanStart
+  initial: { races: PlanRace[]; settings: PlanSettings; start: PlanStart } | null
+  existing: TrainingPlan | null
+  onDone?: () => void
+}
+
+/** Form buat / susun ulang program: lomba, hari lari, strength, titik awal → pratinjau → simpan. */
+export function PlanForm({ today, suggestedStart, initial, existing, onDone }: PlanFormProps) {
+  const [races, setRaces] = useState<RaceRow[]>(() =>
+    initial?.races.filter((r) => r.date >= today).map(toRow) ?? [{ id: newId(), name: '', date: '', distance: '10', target: '' }],
+  )
+  const [settings, setSettings] = useState<PlanSettings>(() => initial?.settings ?? { runDays: [1, 3, 5, 6], longRunDay: 6, strengthPerWeek: 2, recoveryEvery: 4, strengthTemplates: ['barbell', 'hip-leg', 'calf-foot'] })
+  const startInit = initial?.start ?? suggestedStart
+  const [weekly, setWeekly] = useState(String(startInit.weeklyKm || ''))
+  const [longest, setLongest] = useState(String(startInit.longestKm || ''))
+  const [withRef, setWithRef] = useState(startInit.ref !== null)
+  const [refKm, setRefKm] = useState(startInit.ref ? String(startInit.ref.distanceKm) : '')
+  const [refTime, setRefTime] = useState(startInit.ref ? formatDuration(startInit.ref.timeSec) : '')
+  const [refDate] = useState(startInit.ref?.date ?? today)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const patchRace = (id: string, p: Partial<RaceRow>) => setRaces((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)))
+  const toggleDay = (d: number) =>
+    setSettings((s) => {
+      const has = s.runDays.includes(d)
+      if (has && d === s.longRunDay) return s
+      return { ...s, runDays: has ? s.runDays.filter((x) => x !== d) : [...s.runDays, d].sort((a, b) => a - b) }
+    })
+
+  const parsed = useMemo(() => {
+    const errors: string[] = []
+    const out: PlanRace[] = []
+    races.forEach((r, i) => {
+      const label = r.name.trim() || `Lomba ${i + 1}`
+      const km = num(r.distance)
+      const target = r.target.trim() ? parseDuration(r.target) : null
+      if (!r.date) errors.push(`${label}: tanggal belum diisi.`)
+      else if (r.date < today) errors.push(`${label}: tanggal sudah lewat.`)
+      if (km === null || km <= 0 || km > 100) errors.push(`${label}: jarak 1–100 km.`)
+      if (r.target.trim() && target === null) errors.push(`${label}: format target mm:ss atau j:mm:ss.`)
+      if (r.date && km) out.push({ id: r.id, name: r.name.trim() || `Lomba ${DIST_LABEL[distClass(km)]}`, date: r.date, distanceKm: km, targetSec: target })
+    })
+    if (!races.length) errors.push('Tambahkan minimal satu lomba.')
+    const dates = out.map((r) => r.date)
+    if (new Set(dates).size !== dates.length) errors.push('Ada dua lomba di tanggal yang sama.')
+    if (settings.runDays.length < 2) errors.push('Pilih minimal 2 hari lari.')
+    const w = weekly.trim() ? num(weekly) : 0
+    const l = longest.trim() ? num(longest) : 0
+    if (w === null || w < 0 || w > 250) errors.push('Volume mingguan tidak valid.')
+    if (l === null || l < 0 || l > 60) errors.push('Lari terpanjang tidak valid.')
+    let ref: PlanStart['ref'] = null
+    if (withRef) {
+      const rk = num(refKm)
+      const rt = parseDuration(refTime)
+      if (!rk || rk < 1 || rk > 50 || !rt) errors.push('Lari acuan: isi jarak (km) dan waktu (mm:ss).')
+      else if (rt / rk < 150 || rt / rk > 900) errors.push('Lari acuan: pace di luar batas wajar (2:30–15:00 /km).')
+      else ref = { distanceKm: rk, timeSec: rt, date: refDate }
+    }
+    const start: PlanStart = {
+      weeklyKm: w ?? 0,
+      longestKm: l ?? 0,
+      runsPerWeek: startInit.runsPerWeek,
+      ref,
+      source: startInit.source === 'strava' && w === startInit.weeklyKm && l === startInit.longestKm && ref?.timeSec === startInit.ref?.timeSec ? 'strava' : 'manual',
+    }
+    const input: PlanInput = { today, races: out.sort((a, b) => a.date.localeCompare(b.date)), settings, start }
+    return { errors, input }
+  }, [races, settings, weekly, longest, withRef, refKm, refTime, refDate, today, startInit])
+
+  const preview = useMemo(() => {
+    if (parsed.errors.length) return null
+    const g = generatePlan(parsed.input)
+    return { g, a: assessPlan(parsed.input, g.workouts), weeks: g.frames.map((f) => ({ week: f.week, phase: f.phase, km: runKm(g.workouts.filter((w) => w.week === f.week)) })) }
+  }, [parsed])
+
+  const submit = async () => {
+    if (!preview) return
+    setSaving(true)
+    setError(null)
+    try {
+      await savePlan(parsed.input, existing)
+      onDone?.()
+    } catch (e) {
+      setError(`Gagal menyimpan: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const input = 'w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-ink'
+  const chip = (on: boolean) => `rounded-lg border px-2.5 py-1.5 text-sm ${on ? 'border-volt bg-volt/15 text-ink' : 'border-line text-ink-2'}`
+
+  return (
+    <div className="space-y-4" data-plan-form>
+      <Card title="Lomba / target" icon={<CalendarPlus size={14} aria-hidden />}>
+        <ul className="space-y-3">
+          {races.map((r, i) => (
+            <li key={r.id} data-race-row className="rounded-xl bg-surface-2 p-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-ink-3">Lomba {i + 1}</p>
+                {races.length > 1 && (
+                  <button type="button" aria-label={`Hapus lomba ${i + 1}`} onClick={() => setRaces((rs) => rs.filter((x) => x.id !== r.id))} className="grid size-8 place-items-center rounded-lg text-ink-3">
+                    <Trash2 size={14} aria-hidden />
+                  </button>
+                )}
+              </div>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                <label className="col-span-2 text-xs text-ink-2">
+                  Nama (opsional)
+                  <input className={input} value={r.name} maxLength={60} onChange={(e) => patchRace(r.id, { name: e.target.value })} placeholder="mis. 10K April" />
+                </label>
+                <label className="text-xs text-ink-2">
+                  Tanggal
+                  <input type="date" className={input} value={r.date} min={today} onChange={(e) => patchRace(r.id, { date: e.target.value })} aria-label={`Tanggal lomba ${i + 1}`} />
+                </label>
+                <label className="text-xs text-ink-2">
+                  Jarak (km)
+                  <input inputMode="decimal" className={input} value={r.distance} onChange={(e) => patchRace(r.id, { distance: e.target.value })} aria-label={`Jarak lomba ${i + 1}`} />
+                </label>
+                <div className="col-span-2 flex flex-wrap gap-1.5">
+                  {PRESETS.map((p) => (
+                    <button key={p.v} type="button" className={chip(r.distance === p.v)} onClick={() => patchRace(r.id, { distance: p.v })}>
+                      {p.l}
+                    </button>
+                  ))}
+                </div>
+                <label className="col-span-2 text-xs text-ink-2">
+                  Target waktu (opsional, mm:ss atau j:mm:ss)
+                  <input className={input} value={r.target} onChange={(e) => patchRace(r.id, { target: e.target.value })} placeholder="mis. 55:00" aria-label={`Target lomba ${i + 1}`} />
+                </label>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {races.length < 8 && (
+          <button
+            type="button"
+            onClick={() => setRaces((rs) => [...rs, { id: newId(), name: '', date: '', distance: '10', target: '' }])}
+            className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-2 text-sm text-ink-2"
+          >
+            <Plus size={14} aria-hidden /> Tambah lomba
+          </button>
+        )}
+        <p className="mt-2 text-xs text-ink-3">Jarak lomba berikutnya belum pasti? Isi perkiraan dulu — program bisa disusun ulang kapan saja.</p>
+      </Card>
+
+      <Card title="Hari latihan">
+        <p className="text-xs text-ink-2">Hari lari</p>
+        <div className="mt-1.5 grid grid-cols-7 gap-1" role="group" aria-label="Hari lari">
+          {DAY_SHORT.map((d, i) => (
+            <button key={d} type="button" aria-pressed={settings.runDays.includes(i)} onClick={() => toggleDay(i)} className={chip(settings.runDays.includes(i)) + ' px-0'}>
+              {d}
+            </button>
+          ))}
+        </div>
+        <label className="mt-3 block text-xs text-ink-2">
+          Hari long run
+          <select
+            className={input}
+            value={settings.longRunDay}
+            onChange={(e) => {
+              const d = Number(e.target.value)
+              setSettings((s) => ({ ...s, longRunDay: d, runDays: s.runDays.includes(d) ? s.runDays : [...s.runDays, d].sort((a, b) => a - b) }))
+            }}
+          >
+            {DAY_LONG.map((d, i) => (
+              <option key={d} value={i}>
+                {d}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <label className="text-xs text-ink-2">
+            Strength / minggu
+            <select className={input} value={settings.strengthPerWeek} onChange={(e) => setSettings((s) => ({ ...s, strengthPerWeek: Number(e.target.value) as 0 | 1 | 2 }))}>
+              <option value={0}>Tidak ada</option>
+              <option value={1}>1×</option>
+              <option value={2}>2×</option>
+            </select>
+          </label>
+          <label className="text-xs text-ink-2">
+            Minggu ringan tiap
+            <select className={input} value={settings.recoveryEvery} onChange={(e) => setSettings((s) => ({ ...s, recoveryEvery: Number(e.target.value) as 3 | 4 }))}>
+              <option value={3}>3 minggu</option>
+              <option value={4}>4 minggu</option>
+            </select>
+          </label>
+        </div>
+        {settings.strengthPerWeek > 0 && (
+          <fieldset className="mt-3">
+            <legend className="text-xs text-ink-2">Template strength yang dirotasi</legend>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {TEMPLATES.map((t) => {
+                const on = settings.strengthTemplates.includes(t.id)
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-pressed={on}
+                    className={chip(on)}
+                    onClick={() =>
+                      setSettings((s) => ({
+                        ...s,
+                        strengthTemplates: on ? (s.strengthTemplates.length > 1 ? s.strengthTemplates.filter((x) => x !== t.id) : s.strengthTemplates) : [...s.strengthTemplates, t.id],
+                      }))
+                    }
+                  >
+                    {t.name}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="mt-1.5 text-xs text-ink-3">Menjelang & setelah lomba otomatis diganti versi ringan (Core & stabilitas).</p>
+          </fieldset>
+        )}
+      </Card>
+
+      <Card title="Titik awal">
+        <p className="text-xs text-ink-2">
+          {suggestedStart.source === 'strava' ? 'Terisi dari riwayat Strava (4–8 minggu terakhir). Ubah bila tidak sesuai.' : 'Belum ada riwayat Strava — isi sendiri (boleh 0 bila baru mulai).'}
+        </p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <label className="text-xs text-ink-2">
+            Volume / minggu (km)
+            <input inputMode="decimal" className={input} value={weekly} onChange={(e) => setWeekly(e.target.value)} aria-label="Volume per minggu" />
+          </label>
+          <label className="text-xs text-ink-2">
+            Lari terpanjang (km)
+            <input inputMode="decimal" className={input} value={longest} onChange={(e) => setLongest(e.target.value)} aria-label="Lari terpanjang" />
+          </label>
+        </div>
+        <label className="mt-3 flex items-center gap-2 text-sm text-ink">
+          <input type="checkbox" checked={withRef} onChange={(e) => setWithRef(e.target.checked)} className="size-4 accent-volt" />
+          Pakai lari acuan untuk perkiraan pace
+        </label>
+        {withRef && (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <label className="text-xs text-ink-2">
+              Jarak acuan (km)
+              <input inputMode="decimal" className={input} value={refKm} onChange={(e) => setRefKm(e.target.value)} aria-label="Jarak acuan" />
+            </label>
+            <label className="text-xs text-ink-2">
+              Waktu (mm:ss)
+              <input className={input} value={refTime} onChange={(e) => setRefTime(e.target.value)} aria-label="Waktu acuan" />
+            </label>
+            <p className="col-span-2 text-xs text-ink-3">Acuan: {formatDate(refDate)}. Sebaiknya lari dengan usaha penuh/hampir penuh; lari santai membuat perkiraan pace terlalu lambat.</p>
+          </div>
+        )}
+      </Card>
+
+      {parsed.errors.length > 0 && (
+        <ul role="alert" data-plan-errors className="space-y-1 rounded-xl bg-warn/10 p-3 text-sm text-ink">
+          {parsed.errors.map((e) => (
+            <li key={e} className="flex gap-2">
+              <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warn" aria-hidden /> {e}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {preview && <PlanPreview assessment={preview.a} weeks={preview.weeks} workouts={preview.g.workouts.length} />}
+
+      {error && (
+        <p role="alert" className="rounded-lg bg-bad/10 p-3 text-sm text-bad">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        {onDone && existing && (
+          <button type="button" onClick={onDone} className="flex-1 rounded-lg border border-line py-2.5 text-sm text-ink-2">
+            Batal
+          </button>
+        )}
+        <button type="button" disabled={!preview || saving} onClick={() => void submit()} className="flex-[2] rounded-lg bg-volt py-2.5 text-sm font-semibold text-volt-ink disabled:opacity-50">
+          {saving ? 'Menyimpan…' : existing ? 'Susun ulang mulai hari ini' : 'Simpan program'}
+        </button>
+      </div>
+      {existing && <p className="text-xs text-ink-3">Jadwal sebelum hari ini (beserta status Selesai/Lewati) tetap tersimpan; mulai hari ini disusun ulang.</p>}
+    </div>
+  )
+}

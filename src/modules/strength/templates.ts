@@ -56,6 +56,19 @@ export const TEMPLATES: SessionTemplate[] = [
       { exerciseId: 'plank' },
     ],
   },
+  {
+    id: 'barbell',
+    name: 'Barbel',
+    minutes: 40,
+    description: 'Barbel (dumbel sambung) + bangku: squat, RDL, hip thrust, ditambah betis & core.',
+    items: [
+      { exerciseId: 'barbell-back-squat' },
+      { exerciseId: 'barbell-rdl' },
+      { exerciseId: 'barbell-hip-thrust' },
+      { exerciseId: 'calf-raise' },
+      { exerciseId: 'side-plank' },
+    ],
+  },
 ]
 
 export function templateById(id: string): SessionTemplate | undefined {

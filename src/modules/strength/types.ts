@@ -1,4 +1,4 @@
-export type Equipment = 'none' | 'dumbbell' | 'band' | 'plate' | 'bench'
+export type Equipment = 'none' | 'dumbbell' | 'barbell' | 'band' | 'plate' | 'bench'
 export type ExerciseGroup = 'hip-leg' | 'calf-foot' | 'core' | 'mobility'
 export type Measure = 'reps' | 'seconds'
 
