@@ -212,3 +212,14 @@ describe('schema v2 (Phase 5)', () => {
     expect('qualitySummary' in (got ?? {})).toBe(false)
   })
 })
+
+describe('hapus sesi & jurnal', () => {
+  it('jurnal terkait tidak ikut terhapus, hanya tautannya dilepas', async () => {
+    const s = session()
+    await db.sessions.add(s)
+    const jid = newId()
+    await db.performanceJournal.add({ id: jid, sessionId: s.id, date: s.date, distance: 5, averagePace: null, averageHeartRate: null, maxHeartRate: null, cadence: null, rpe: null, bodyCondition: '', notes: '' })
+    await deleteSession(db, s.id)
+    expect((await db.performanceJournal.get(jid))?.sessionId).toBeNull()
+  })
+})

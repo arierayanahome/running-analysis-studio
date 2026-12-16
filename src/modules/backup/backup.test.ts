@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { newId, StudioDB } from '../storage/db'
+import type { Session } from '../storage/types'
+import { BackupError, buildBackup, clearAllData, importBackup, parseBackup } from '.'
+
+let db: StudioDB
+beforeEach(async () => {
+  db = new StudioDB(`b-${newId()}`)
+  await db.open()
+})
+afterEach(async () => {
+  db.close()
+  await db.delete()
+})
+
+const session = (o: Partial<Session> = {}): Session => ({
+  id: newId(),
+  date: '2026-12-10',
+  videoName: 'a.mp4',
+  videoDuration: 10,
+  videoWidth: 1920,
+  videoHeight: 1080,
+  sourceFps: 30,
+  cameraAngle: 'side-right',
+  analysisStatus: 'completed',
+  createdAt: 1,
+  dataVersion: 2,
+  ...o,
+})
+
+async function seed(target: StudioDB) {
+  const s = session()
+  await target.sessions.add(s)
+  await target.analysisResults.add({ id: newId(), sessionId: s.id, category: 'running-metrics', metricName: 'Cadence', value: 172, unit: 'spm', confidence: 'high', timestamp: null, notes: '', key: 'cadence' })
+  const data = new Float32Array(165).fill(0.5)
+  data[3] = NaN
+  await target.landmarks.add({ id: newId(), sessionId: s.id, timestamp: 1.25, frameIndex: 30, landmarkData: data, detectionConfidence: 0.9, kind: 'pose', confidence: 'high', bodyComplete: true, duplicateOf: null })
+  await target.performanceJournal.add({ id: newId(), sessionId: s.id, date: '2026-12-10', distance: 10, averagePace: 330, averageHeartRate: 150, maxHeartRate: 170, cadence: 172, rpe: 6, bodyCondition: '', notes: '' })
+  await target.settings.put({ id: 'pose.view', key: 'pose.view', value: { show: true } })
+  return s
+}
+
+describe('export', () => {
+  it('berisi sesi, metrik, jurnal; landmark hanya bila diminta; tanpa video & setelan', async () => {
+    await seed(db)
+    const without = await buildBackup(db, { landmarks: false })
+    expect(without.counts).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, landmarks: 0 })
+    expect(without.data.landmarks).toBeUndefined()
+    expect(JSON.stringify(without)).not.toMatch(/blob:|pose\.view/)
+    const withLm = await buildBackup(db, { landmarks: true })
+    expect(withLm.data.landmarks![0]!.landmarkData[3]).toBeNull()
+    expect(withLm.data.landmarks![0]!.landmarkData[0]).toBe(0.5)
+  })
+})
+
+describe('import', () => {
+  it('ke perangkat kosong: semua ditambahkan, landmark kembali Float32Array (null → NaN)', async () => {
+    const src = new StudioDB(`src-${newId()}`)
+    await src.open()
+    await seed(src)
+    const text = JSON.stringify(await buildBackup(src, { landmarks: true }))
+    src.close()
+    await src.delete()
+
+    const r = await importBackup(db, text)
+    expect(r.added).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, landmarks: 1 })
+    const lm = (await db.landmarks.toArray())[0]!
+    expect(lm.landmarkData).toBeInstanceOf(Float32Array)
+    expect(Number.isNaN(lm.landmarkData[3])).toBe(true)
+  })
+
+  it('import ulang file yang sama: semua dilewati (merge berdasarkan UUID)', async () => {
+    await seed(db)
+    const text = JSON.stringify(await buildBackup(db, { landmarks: true }))
+    const r = await importBackup(db, text)
+    expect(r.added).toEqual({ sessions: 0, analysisResults: 0, performanceJournal: 0, landmarks: 0 })
+    expect(r.skipped).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, landmarks: 1 })
+    expect(await db.sessions.count()).toBe(1)
+  })
+
+  it('baris rusak dilewati & dihitung; metrik tanpa sesi tidak diimpor; jurnal tanpa sesi dilepas tautannya', async () => {
+    const s = session()
+    const text = JSON.stringify({
+      app: 'running-analysis-studio',
+      format: 1,
+      data: {
+        sessions: [s, { id: 'x' }, { ...session(), video: 'blob:abc' }],
+        analysisResults: [
+          { id: newId(), sessionId: s.id, category: 'posture', metricName: 'Lean', value: 5, unit: '°', confidence: 'medium' },
+          { id: newId(), sessionId: newId(), category: 'posture', metricName: 'Lean', value: 5, unit: '°', confidence: 'medium' },
+        ],
+        performanceJournal: [{ id: newId(), sessionId: newId(), date: '2026-12-01', distance: 5, averagePace: null, averageHeartRate: null, maxHeartRate: null, cadence: null, rpe: null, bodyCondition: '', notes: '' }],
+      },
+    })
+    const r = await importBackup(db, text)
+    expect(r.added.sessions).toBe(1)
+    expect(r.invalid.sessions).toBe(2)
+    expect(r.added.analysisResults).toBe(1)
+    expect(r.invalid.analysisResults).toBe(1)
+    expect((await db.performanceJournal.toArray())[0]!.sessionId).toBeNull()
+    expect((await db.sessions.get(s.id))?.dataVersion).toBe(2)
+  })
+
+  it('menolak file yang bukan cadangan aplikasi ini', () => {
+    expect(() => parseBackup('bukan json')).toThrow(BackupError)
+    expect(() => parseBackup('{"app":"lain","format":1,"data":{}}')).toThrow(/Bukan file cadangan/)
+    expect(() => parseBackup('{"app":"running-analysis-studio","format":99,"data":{}}')).toThrow(/lebih baru/)
+  })
+})
+
+describe('hapus semua', () => {
+  it('mengosongkan seluruh tabel', async () => {
+    await seed(db)
+    await clearAllData(db)
+    for (const t of db.tables) expect(await t.count()).toBe(0)
+  })
+})

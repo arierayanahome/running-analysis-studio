@@ -36,11 +36,13 @@ export async function setSessionStatus(db: StudioDB, sessionId: string, status: 
   await db.sessions.update(sessionId, { analysisStatus: status })
 }
 
-/** Hapus sesi beserta seluruh data turunannya. */
+/** Hapus sesi beserta seluruh data turunannya (jurnal terkait dilepas tautannya, tidak dihapus). */
 export async function deleteSession(db: StudioDB, sessionId: string): Promise<void> {
-  await db.transaction('rw', db.sessions, db.landmarks, db.analysisResults, async () => {
+  await db.transaction('rw', [db.sessions, db.landmarks, db.analysisResults, db.performanceJournal], async () => {
     await db.landmarks.where('sessionId').equals(sessionId).delete()
     await db.analysisResults.where('sessionId').equals(sessionId).delete()
+    // Catatan jurnal tetap ada; hanya tautannya ke sesi yang dilepas.
+    await db.performanceJournal.where('sessionId').equals(sessionId).modify({ sessionId: null })
     await db.sessions.delete(sessionId)
   })
 }

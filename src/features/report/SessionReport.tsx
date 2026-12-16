@@ -26,6 +26,7 @@ import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
 import { CAMERA_ANGLE_LABEL } from '../../lib/labels'
 import type { Metric } from '../../modules/biomechanics/types'
+import { formatPace, journalForSession } from '../../modules/journal'
 import { generateFindings, reportText, resultToMetric, type Finding } from '../../modules/report'
 import { deleteSession, getDb, getSession, loadAnalysisResults, setSessionNotes, useLiveQuery } from '../../modules/storage'
 import type { ConfidenceLevel, QualityCheckStatus, Session } from '../../modules/storage/types'
@@ -230,6 +231,7 @@ export function SessionReport({ id }: { id: string }) {
             <KV k="Metrik terhitung" v={`${counted}/${metrics.length}`} />
           </dl>
           <Notes key={session.id} session={session} />
+          <LinkedJournal sessionId={session.id} />
         </Section>
 
         <Section n={2} title="Kualitas video" icon={<ClipboardCheck size={14} aria-hidden />}>
@@ -510,6 +512,38 @@ function DeleteSession({ id }: { id: string }) {
           </div>
         </div>
       </BottomSheet>
+    </div>
+  )
+}
+
+function LinkedJournal({ sessionId }: { sessionId: string }) {
+  const q = useLiveQuery(() => journalForSession(getDb(), sessionId), [sessionId])
+  const rows = q.status === 'ready' ? q.data : []
+  return (
+    <div className="mt-3 rounded-xl bg-surface-2 p-3 text-sm" data-linked-journal>
+      <p className="text-xs text-ink-3">Jurnal latihan terkait</p>
+      {rows.length ? (
+        rows.map((e) => (
+          <p key={e.id} className="mt-1 tabular-nums text-ink-2">
+            {[
+              e.distance !== null && `${e.distance.toLocaleString('id-ID', { maximumFractionDigits: 2 })} km`,
+              e.averagePace !== null && `${formatPace(e.averagePace)} /km`,
+              e.averageHeartRate !== null && `HR ${e.averageHeartRate}`,
+              e.rpe !== null && `RPE ${e.rpe}`,
+              e.bodyCondition,
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Catatan tanpa angka'}
+          </p>
+        ))
+      ) : (
+        <p className="mt-1 text-ink-3">
+          Belum ada.{' '}
+          <a href={hrefFor('journal')} className="font-medium text-volt print:hidden">
+            Catat di Jurnal
+          </a>
+        </p>
+      )}
     </div>
   )
 }
