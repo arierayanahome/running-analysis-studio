@@ -80,7 +80,7 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 
 ## Manual di perangkat Android (wajib, tidak bisa disimulasikan)
 
-1. Buka URL Netlify di Chrome Android → menu ⋮ → **Install app / Tambahkan ke layar utama**.
+1. Buka URL aplikasi (GitHub Pages) di Chrome Android → menu ⋮ → **Install app / Tambahkan ke layar utama**.
 2. Buka dari ikon: tampil standalone (tanpa address bar), ikon & warna tema benar.
 3. Setelan → Kesiapan offline: App shell ✓, Service worker ✓, Model AI & WASM "belum terpasang" (sampai dipasang di Phase 3).
 4. Aktifkan **mode pesawat** → tutup & buka ulang aplikasi → semua halaman tetap terbuka.
