@@ -80,6 +80,7 @@ check('ketuk insight volume → Lari › Progres (perkembangan bulanan)', page.u
 
 await page.goto(`${BASE}/#dashboard`)
 await page.locator('[data-home-insights]').waitFor()
+check('kesiapan offline ringkas 1 baris; status Online tidak memakan tempat', (await page.locator('[data-offline-compact]').count()) === 1 && (await page.getByText('Online', { exact: true }).count()) === 0)
 await page.setViewportSize({ width: 360, height: 780 })
 check('tanpa overflow horizontal di 360 px', await page.evaluate(() => document.documentElement.scrollWidth <= 360))
 check('tanpa error konsol', errors.length === 0, errors.slice(0, 3).join(' | '))
