@@ -73,6 +73,10 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit }
           </button>
         }
       >
+        <a href={hrefFor('training', 'plan', 'season')} className="mb-3 flex items-center justify-between rounded-xl border border-volt/40 px-3 py-2 text-sm font-medium text-volt" data-season-link>
+          <span>Timeline musim lomba</span>
+          <span aria-hidden>→</span>
+        </a>
         {finished ? (
           <p className="text-sm text-ink-2">Semua lomba di program ini sudah lewat. Susun ulang dengan lomba baru, atau hapus program.</p>
         ) : (

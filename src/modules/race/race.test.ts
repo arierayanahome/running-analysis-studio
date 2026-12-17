@@ -92,6 +92,11 @@ describe('setelah lomba', () => {
   it('lari di tanggal lomba dengan jarak ±15%', () => {
     expect(findRaceActivity(race(), [act('2027-04-04', 3), act('2027-04-04', 10.1), act('2027-04-03', 10)])!.distanceKm).toBe(10.1)
     expect(findRaceActivity(race(), [act('2027-04-04', 5)])).toBeNull()
+    // dua lari 10 km di hari lomba: bertanda lomba diutamakan, lalu pace tercepat
+    const slow = act('2027-04-04', 10, { id: 'long', elapsedSec: 4300 })
+    const fast = act('2027-04-04', 10, { id: 'fast', elapsedSec: 3100 })
+    expect(findRaceActivity(race(), [slow, fast])!.id).toBe('fast')
+    expect(findRaceActivity(race(), [fast, { ...slow, runType: { type: 'race', confirmedAt: 1 } }])!.id).toBe('long')
   })
   it('rencana vs aktual per km & hasil vs prediksi', () => {
     const plan = pacePlan(10, 3000, 'even')

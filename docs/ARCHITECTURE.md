@@ -352,3 +352,13 @@ Setiap lomba punya `goal?: 'pb' | 'fun'` (kosong = `pb`, data lama tetap Kejar P
 - **Prediksi** (Beranda & Progres): memakai lomba Kejar PB berikutnya; chip lomba di Beranda tetap lomba terdekat.
 - **Halaman lomba santai**: acuan = target saja (tanpa banding prediksi), pacing rata tanpa pilihan strategi & tanpa HR, checklist keluarga (`funChecklist`), hasil vs target tanpa banding prediksi, tombol "Tandai sebagai lari santai" (jenis `easy`, tidak dipakai untuk prediksi/VDOT).
 - **Cadangan**: `goal` divalidasi (`pb`/`fun`/kosong).
+
+## Timeline musim lomba (Phase 9 tahap 8D)
+
+Halaman `#training/plan/season` (tautan "Timeline musim lomba" di kartu Program). Tidak ada data baru — semuanya turunan dari program aktif, lari, dan `racePlans`.
+
+- `season/phaseBlocks`: minggu program berurutan dengan fase yang sama digabung (fase minggu = fase terbanyak).
+- `season/seasonRaces`: status (lewat / hari ini / akan datang), lari lomba (pilihan manual di halaman lomba, selain itu `findRaceActivity`), waktu & selisih target. `seasonSummary` hanya menghitung (selesai, target PB tercapai dari yang punya hasil, lomba santai, belum ada hasil) — tanpa skor keseluruhan.
+- `season/pbTrend`: arah prediksi bulanan (`predictionSeries`) untuk lomba PB. Titik keyakinan rendah tidak dihitung. Arah disebut hanya bila ≥ 3 bulan andal dan perubahan ≥ max(15 dtk, 1%); selain itu "belum cukup data". Untuk lomba yang sudah lewat, seri berhenti sebulan sebelum lomba dan ditambah prediksi sehari sebelum lomba vs hasil.
+- `findRaceActivity` kini mengutamakan lari bertanda lomba, lalu pace tercepat, bila ada beberapa lari berjarak mirip di hari lomba (mis. long run/pemanasan).
+- Grafik kecil SVG tanpa dependency: waktu lebih cepat = lebih tinggi, garis putus-putus = target.
