@@ -6,6 +6,7 @@ import { AiModelCard } from '../features/ai/AiModelCard'
 import { DataCard } from '../features/backup/DataCard'
 import { DiagnosticsCard } from '../features/diagnostics/DiagnosticsCard'
 import { ProfileCard } from '../features/settings/ProfileCard'
+import { ThemeCard } from '../features/settings/ThemeCard'
 import { Card } from '../components/ui/Card'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StatusBadge } from '../components/ui/StatusBadge'
@@ -57,6 +58,8 @@ export default function SettingsPage() {
       />
 
       <ProfileCard />
+
+      <ThemeCard />
 
       <OfflineReadinessCard
         report={report}

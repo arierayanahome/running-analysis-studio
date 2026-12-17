@@ -34,6 +34,37 @@
 
   /* Kalender aktivitas (9A): lari = ok, strength = bad */
   --color-badminton: #38bdf8;
+  /* Garis kedua di grafik (elevasi, lari pembanding) */
+  --color-sky: #7dd3fc;
+}
+
+/*
+ * Tema terang (9B): ditimpa lewat html[data-theme='light'] (lebih spesifik dari :root).
+ * Volt neon tidak terbaca sebagai teks di atas putih → zaitun gelap; teks di atas volt jadi putih.
+ * Semua pasangan teks utama ≥ 4,5:1 terhadap kartu putih.
+ */
+html {
+  color-scheme: dark;
+}
+html[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #f2f4f7;
+  --color-surface: #ffffff;
+  --color-surface-2: #eef1f5;
+  --color-line: #dce2ea;
+  --color-line-strong: #c3ccd7;
+  --color-ink: #0f1720;
+  --color-ink-2: #3f4b59;
+  --color-ink-3: #5f6b78;
+  --color-volt: #416600;
+  --color-volt-ink: #ffffff;
+  --color-ok: #0b7d50;
+  --color-warn: #8f5b00;
+  --color-low: #b04b06;
+  --color-bad: #c22f2f;
+  --color-none: #66717e;
+  --color-badminton: #0270a8;
+  --color-sky: #0369a1;
 }
 
 @layer base {

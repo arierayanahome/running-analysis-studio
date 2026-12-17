@@ -31,7 +31,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'dec', label: 'Decoupling' },
   { id: 'best', label: 'Segmen' },
 ]
-const C = { line: '#d7ff3a', grid: '#232c38', axis: '#6f7c8c', surface: '#171e27' }
+const C = { line: 'var(--color-volt)', grid: 'var(--color-line)', axis: 'var(--color-ink-3)', surface: 'var(--color-surface-2)' }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const short = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`
 
