@@ -10,6 +10,7 @@ const VERDICT: Record<string, { label: string; tone: string }> = {
   short: { label: 'Persiapan pendek', tone: 'bg-warn/15 text-warn' },
   unknown: { label: 'Tidak bisa dicek', tone: 'bg-line text-ink-2' },
   'no-target': { label: 'Tanpa target waktu', tone: 'bg-line text-ink-2' },
+  fun: { label: 'Santai', tone: 'bg-sky-400/15 text-sky-300' },
 }
 export const PHASE_TONE: Record<PlanPhase, string> = {
   base: 'bg-sky-400/70',
@@ -62,7 +63,7 @@ export function PlanPreview({ assessment, weeks, workouts }: { assessment: PlanA
                 <div className="min-w-0">
                   <p className="truncate font-medium text-ink">{r.race.name}</p>
                   <p className="text-xs text-ink-2">
-                    {formatDate(r.race.date)} · {r.race.distanceKm.toLocaleString('id-ID')} km ({DIST_LABEL[r.cls]}) · {r.weeks} minggu persiapan
+                    {formatDate(r.race.date)} · {r.race.distanceKm.toLocaleString('id-ID')} km ({DIST_LABEL[r.cls]}){r.verdict === 'fun' ? '' : ` · ${r.weeks} minggu persiapan`}
                     {r.race.targetSec ? ` · target ${formatDuration(r.race.targetSec)}` : ''}
                   </p>
                 </div>

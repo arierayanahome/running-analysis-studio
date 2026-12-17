@@ -23,7 +23,7 @@ async function load(today: string) {
     else if (byId.has(a.id)) types.set(a.id, classifyRun(byId.get(a.id)!, ref).type)
   })
   const from = Date.parse(`${shiftMonth(today.slice(0, 7), -6)}-01T00:00:00Z`) - 42 * 86_400_000
-  const race: PlanRace | null = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
+  const race: PlanRace | null = active?.plan.races.filter((r) => r.date >= today && r.goal !== 'fun').sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   return { activities, types, segments: bestSegments(streams, from), race }
 }
 

@@ -244,7 +244,10 @@ export interface PlanRace {
   distanceKm: number
   /** Target waktu (detik); null = tanpa target */
   targetSec: number | null
+  /** Tahap 8C: 'pb' (default bila kosong) = siklus latihan + taper; 'fun' = lomba santai, tanpa taper/pemulihan */
+  goal?: RaceGoal
 }
+export type RaceGoal = 'pb' | 'fun'
 
 export interface PlanSettings {
   /** Hari lari, 0 = Senin … 6 = Minggu */

@@ -33,6 +33,7 @@ import { getDb, getSetting, setSetting, useLiveQuery } from '../../modules/stora
 import { analyzeStream, CONFIDENCE_LABEL } from '../../modules/streams'
 import { CONF_TONE } from '../home/PredictionCard'
 import { loadPhysioBase } from '../physio/load'
+import { GoalBadge } from '../plan/PlanView'
 
 const DAY = 86_400_000
 const shiftDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
@@ -69,13 +70,14 @@ export function RacePlanView({ raceId }: { raceId: string }) {
   const d = q.status === 'ready' ? q.data : null
   const view = useMemo(() => {
     if (!d) return null
+    const fun = d.race.goal === 'fun'
     const goal = goalTime(d.race, d.prediction)
-    const rows = goal.sec ? pacePlan(d.race.distanceKm, goal.sec, d.state.strategy) : []
+    const rows = goal.sec ? pacePlan(d.race.distanceKm, goal.sec, fun ? 'even' : d.state.strategy) : []
     const days = daysTo(today, d.race.date)
     const pain = recentPain(d.checkins, today)
     const checklist = raceChecklist({ race: d.race, today, workouts: d.active?.workouts ?? null, checkins: d.checkins, pain, shoe: d.shoe })
     const an = d.stream ? analyzeStream(d.stream) : null
-    const result = d.chosen ? raceResult(d.chosen, goal.sec, d.prediction, an?.splits ?? null) : null
+    const result = d.chosen ? raceResult(d.chosen, goal.sec, fun ? null : d.prediction, an?.splits ?? null) : null
     const compare = an && rows.length ? compareSplits(rows, an.splits) : null
     return { goal, rows, days, checklist, result, compare }
   }, [d, today])
@@ -95,6 +97,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
   const { goal, rows, days, checklist, result, compare } = view
   const save = (next: Partial<RacePlanState>) => void setSetting(getDb(), RACE_PLANS_KEY, { ...d.plans, [race.id]: { ...state, ...next } })
   const done = days <= 0
+  const fun = race.goal === 'fun'
   const hrFrom = Math.ceil(race.distanceKm * 0.85)
 
   return (
@@ -104,7 +107,10 @@ export function RacePlanView({ raceId }: { raceId: string }) {
         <p className="text-xs text-ink-3">
           {formatDate(race.date)} · {race.distanceKm.toLocaleString('id-ID')} km
         </p>
-        <h2 className="text-lg font-semibold text-ink">{race.name}</h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-ink">
+          <span>{race.name}</span>
+          <GoalBadge fun={fun} />
+        </h2>
         <p className="text-sm text-ink-2" data-race-days={days}>
           {days > 0 ? `${days} hari lagi` : days === 0 ? 'Hari ini' : `Selesai ${-days} hari lalu`}
         </p>
@@ -123,7 +129,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
               </p>
             </div>
           </div>
-          {prediction.range && (
+          {!fun && prediction.range && (
             <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink-2" data-race-prediction>
               Prediksi {done ? 'sebelum lomba' : 'saat ini'}: {formatRaceTime(prediction.range[0])}–{formatRaceTime(prediction.range[1])}
               <span className={`rounded-full border px-1.5 text-[10px] ${CONF_TONE[prediction.confidence]}`}>{CONFIDENCE_LABEL[prediction.confidence]}</span>
@@ -136,7 +142,13 @@ export function RacePlanView({ raceId }: { raceId: string }) {
       {/* Pacing */}
       {goal.sec && (
         <Card title="Rencana pacing" icon={<Flag size={14} aria-hidden />}>
-          <div className="space-y-3" data-race-pacing={state.strategy}>
+          <div className="space-y-3" data-race-pacing={fun ? 'fun' : state.strategy}>
+            {fun ? (
+              <p className="text-xs text-ink-2" data-fun-pacing>
+                Pace rata sepanjang jalan — patokan saja. Jalan kaki sebentar atau berhenti untuk foto itu wajar; nikmati.
+              </p>
+            ) : (
+              <>
             <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Strategi">
               {STRATEGIES.map((s) => (
                 <button
@@ -152,13 +164,15 @@ export function RacePlanView({ raceId }: { raceId: string }) {
               ))}
             </div>
             <p className="text-xs text-ink-2">{STRATEGY_HINT[state.strategy]}</p>
+              </>
+            )}
             <table className="w-full text-xs" data-pace-table>
               <thead>
                 <tr className="text-left text-ink-3">
                   <th className="py-1 font-normal">Km</th>
                   <th className="py-1 text-right font-normal">Pace</th>
                   <th className="py-1 text-right font-normal">Waktu</th>
-                  <th className="py-1 text-right font-normal">HR</th>
+                  {!fun && <th className="py-1 text-right font-normal">HR</th>}
                 </tr>
               </thead>
               <tbody>
@@ -169,24 +183,24 @@ export function RacePlanView({ raceId }: { raceId: string }) {
                       <td className="py-1.5 text-ink-2">{r.distM < 1000 ? `${r.km - 1}–${(r.km - 1 + r.distM / 1000).toLocaleString('id-ID')}` : r.km}</td>
                       <td className="py-1.5 text-right tabular-nums text-ink">{formatPace(r.paceSec)}</td>
                       <td className="py-1.5 text-right tabular-nums text-ink-2">{formatRaceTime(r.cumSec)}</td>
-                      <td className="py-1.5 text-right tabular-nums text-ink-3">{!band ? '—' : r.km > hrFrom ? 'bebas' : `${band[0]}–${band[1]}`}</td>
+                      {!fun && <td className="py-1.5 text-right tabular-nums text-ink-3">{!band ? '—' : r.km > hrFrom ? 'bebas' : `${band[0]}–${band[1]}`}</td>}
                     </tr>
                   )
                 })}
               </tbody>
             </table>
-            <ul className="space-y-0.5 text-[11px] text-ink-3">
+            {!fun && <ul className="space-y-0.5 text-[11px] text-ink-3">
               <li>• {d.lthr ? `HR: kisaran umum untuk jarak ini dari LTHR ${d.lthr}. 15% terakhir boleh naik. HR di awal sering naik karena tegang — patokan utama tetap pace & rasa.` : 'HR “—”: LTHR belum diketahui (isi lewat Lari › Progres › Ubah, atau tes 30 menit).'}</li>
               <li>• Aplikasi belum tahu kontur rute: di tanjakan jaga usaha, bukan pace; kembalikan di turunan.</li>
               <li>• Cuaca panas/lembap (pagi Jakarta) biasanya membuat pace yang sama terasa lebih berat — lebih baik mulai lebih lambat.</li>
-            </ul>
+            </ul>}
           </div>
         </Card>
       )}
 
       {/* Checklist race week */}
       {days >= 0 && days <= 14 && (
-        <Card title="Checklist race week" icon={<ClipboardList size={14} aria-hidden />}>
+        <Card title={fun ? 'Checklist lari santai' : 'Checklist race week'} icon={<ClipboardList size={14} aria-hidden />}>
           <ul className="space-y-2" data-race-checklist>
             {checklist.map((c) => {
               const checked = state.checked.includes(c.id)
@@ -261,7 +275,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
                         {result.vsGoalSec !== null ? signed(result.vsGoalSec) : '—'}
                       </p>
                       <p className="text-[11px] text-ink-2">
-                        {result.vsPrediction === 'faster' ? 'lebih cepat dari prediksi' : result.vsPrediction === 'slower' ? 'lebih lambat dari prediksi' : result.vsPrediction === 'within' ? 'di dalam rentang prediksi' : 'prediksi belum cukup yakin'}
+                        {fun ? 'lari santai — tidak dibandingkan dengan prediksi' : result.vsPrediction === 'faster' ? 'lebih cepat dari prediksi' : result.vsPrediction === 'slower' ? 'lebih lambat dari prediksi' : result.vsPrediction === 'within' ? 'di dalam rentang prediksi' : 'prediksi belum cukup yakin'}
                       </p>
                     </div>
                   </div>
@@ -293,8 +307,18 @@ export function RacePlanView({ raceId }: { raceId: string }) {
                       </tbody>
                     </table>
                   )}
-                  {!compare && <p className="text-xs text-ink-3">Import file GPX lari ini untuk melihat rencana vs aktual per km.</p>}
-                  {d.chosen.runType?.type !== 'race' ? (
+                  {!compare && !fun && <p className="text-xs text-ink-3">Import file GPX lari ini untuk melihat rencana vs aktual per km.</p>}
+                  {fun ? (
+                    d.chosen.runType?.type !== 'easy' ? (
+                      <button type="button" onClick={() => void setRunType(getDb(), d.chosen!.id, 'easy', Date.now())} className="h-10 w-full rounded-xl border border-sky-400/50 text-sm font-medium text-sky-300" data-mark-fun>
+                        Tandai sebagai lari santai
+                      </button>
+                    ) : (
+                      <p className="text-xs text-ok" data-marked-fun>
+                        Ditandai sebagai lari santai — tidak dipakai untuk prediksi & VDOT.
+                      </p>
+                    )
+                  ) : d.chosen.runType?.type !== 'race' ? (
                     <button type="button" onClick={() => void setRunType(getDb(), d.chosen!.id, 'race', Date.now())} className="h-10 w-full rounded-xl border border-volt/50 text-sm font-medium text-volt" data-mark-race>
                       Tandai sebagai lomba
                     </button>

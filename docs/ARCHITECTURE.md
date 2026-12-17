@@ -342,3 +342,13 @@ Data kosong → kartu "Mulai di sini" (import lari, buat program, analisa video)
 - **Tampilan**:
   - Jadwal: tiap lomba bertautan ke halaman ini; lomba yang selesai ≤ 30 hari punya tautan "Hasil".
   - Beranda: kartu lomba mengajak ke rencana mulai H-14, dan muncul kartu "… selesai" sampai H+7.
+
+## Prioritas lomba (Phase 9 tahap 8C)
+
+Setiap lomba punya `goal?: 'pb' | 'fun'` (kosong = `pb`, data lama tetap Kejar PB). Tujuannya: lomba santai (bareng keluarga) tidak memecah siklus latihan.
+
+- **Generator** (`plan/generate.ts`): siklus (base → build → peak → taper → lomba → pemulihan) hanya dibangun menuju lomba Kejar PB (`isFunRace`). Lomba santai disisipkan ke minggu berjalan (`insertFunRaces`): lari di tanggal itu diganti sesi "lomba santai" (bukan sesi kunci, pace ±10 dtk sekitar target); bila jarak ≥ 8 km, long run minggu itu dihapus; strength tidak dijadwalkan di hari H & H-1. Tanpa taper dan tanpa minggu pemulihan. Bila lomba terakhir santai, program diteruskan dengan minggu pemeliharaan (volume ±85%). Bila semua lomba santai, lomba terakhir jadi tujuan (tanpa taper) dan muncul peringatan.
+- **Cek realistis** (`assess.ts`): lomba santai diberi verdict `fun` — target tidak dinilai.
+- **Prediksi** (Beranda & Progres): memakai lomba Kejar PB berikutnya; chip lomba di Beranda tetap lomba terdekat.
+- **Halaman lomba santai**: acuan = target saja (tanpa banding prediksi), pacing rata tanpa pilihan strategi & tanpa HR, checklist keluarga (`funChecklist`), hasil vs target tanpa banding prediksi, tombol "Tandai sebagai lari santai" (jenis `easy`, tidak dipakai untuk prediksi/VDOT).
+- **Cadangan**: `goal` divalidasi (`pb`/`fun`/kosong).
