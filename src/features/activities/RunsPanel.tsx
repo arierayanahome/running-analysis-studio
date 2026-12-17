@@ -15,6 +15,7 @@ import { RecapCard } from './RecapCard'
 import { WeeklyChart } from './WeeklyChart'
 import { MonthlyCard } from './MonthlyCard'
 import { PredictionPanel } from './PredictionPanel'
+import { ShoesCard } from '../shoes/ShoesCard'
 
 const ProgressCard = lazy(() => import('./ProgressCard'))
 
@@ -108,6 +109,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
               ))}
             </ul>
           </Card>
+          <ShoesCard />
         </>
       )}
       {q.status === 'ready' && hasData && view === 'history' && <History list={list} streams={streams} filter={filter ?? 'all'} />}

@@ -23,6 +23,40 @@ export const painKey = (p: Pick<PainEntry, 'area' | 'side'>) => `${p.area}:${p.s
 
 export const checkinId = (date: string) => `checkin-${date}`
 
+const DAY = 86_400_000
+const shiftDate = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
+
+export interface PainFlag {
+  key: string
+  label: string
+  /** hari dengan nyeri > 0 dalam 5 hari terakhir */
+  days: number
+  /** skor tertinggi dalam 3 hari terakhir */
+  max3: number
+  /** skor hari ini (0 bila tidak ada / belum check-in) */
+  today: number
+}
+
+/** Nyeri yang perlu diperhatikan: ≥ 5/10 dalam 3 hari terakhir, atau area+sisi sama ≥ 3 dari 5 hari terakhir. */
+export function painFlags(checkins: readonly Checkin[], today: string): PainFlag[] {
+  const byDate = new Map(checkins.map((c) => [c.date, c]))
+  const out = new Map<string, PainFlag>()
+  for (let i = 0; i < 5; i++) {
+    const c = byDate.get(shiftDate(today, -i))
+    if (!c) continue
+    for (const p of c.pain) {
+      if (p.score <= 0) continue
+      const k = painKey(p)
+      const e = out.get(k) ?? { key: k, label: painLabel(p), days: 0, max3: 0, today: 0 }
+      e.days++
+      if (i < 3) e.max3 = Math.max(e.max3, p.score)
+      if (i === 0) e.today = p.score
+      out.set(k, e)
+    }
+  }
+  return [...out.values()].filter((e) => e.max3 >= 5 || e.days >= 3).sort((a, b) => b.max3 - a.max3 || b.days - a.days)
+}
+
 export interface CheckinForm {
   sleepHours: string
   sleepQuality: number | null

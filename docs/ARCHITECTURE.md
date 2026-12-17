@@ -213,3 +213,21 @@ Data kosong → kartu "Mulai di sini" (import lari, buat program, analisa video)
   - **cadangan**: ada data dan belum pernah export, atau export terakhir > 14 hari → info ke Setelan. Waktu export disimpan di setelan `lastBackupAt`.
 - Check-in ikut export/import JSON (merge per tanggal) dan ikut terhapus oleh "Hapus semua data".
 
+## Penyesuaian latihan & sepatu (Phase 9 tahap 7C)
+
+**Saran penyesuaian** (`plan/adjust.ts`, kartu "Latihan hari ini" di Beranda) hanya muncul untuk sesi lari hari ini yang masih "rencana", dan hanya bila sudah check-in hari ini:
+- **Nyeri**: nyeri yang terasa hari ini, ≥ 5/10 dalam 3 hari terakhir atau area sama ≥ 3 dari 5 hari (`painFlags`, sama dengan insight 7B) → istirahat / latihan tanpa benturan, plus kapan ke dokter/fisioterapis. Berlaku juga untuk easy run.
+- **Lelah ≥ 4, pegal ≥ 4, atau tidur < 6 jam**: quality → easy 60% jarak (min. 3 km); long run dipotong 30%. Easy, strides, strength, dan lomba tidak diubah.
+- **Tanpa check-in**: sesi berat menampilkan ajakan check-in, tanpa saran.
+- Tidak ada skor kesiapan gabungan; alasan ditulis apa adanya (mis. "Lelah 4/5 · tidur 5,5 jam").
+- Pengguna memilih **Pakai saran** atau **Tetap sesuai rencana**. Keputusan disimpan di `PlanWorkout.adjustment` (opsional, tanpa ubah skema). Rencana awal tidak ditimpa dan bisa dikembalikan.
+- Sesi yang diistirahatkan berstatus **Disesuaikan**, bukan "terlewat". Rekap tidak menghitungnya sebagai sesi wajib. Sesi yang diturunkan jadi easy dibandingkan dengan easy.
+- Penahanan volume mingguan tetap memakai km rencana awal, jadi minggu dengan istirahat karena nyeri otomatis menahan kenaikan.
+
+**Sepatu** (`modules/shoes`, DB v8 tabel `shoes`; pilihan per lari di `Activity.shoeId`):
+- **Pilihan per lari**: undefined = otomatis ke sepatu default bila tanggal lari ≥ mulai dipakai; id = pilihan manual; null = tanpa sepatu tercatat.
+- **Km** = km awal + jarak lari yang terhubung. Batas default 700 km.
+- **Insight** (info, keyakinan sedang) mulai 85% batas. Sepatu pensiun tidak dihitung otomatis dan tidak diingatkan.
+- **Tampilan**: kartu Sepatu di Lari › Ringkasan (tambah/ubah/pensiun/hapus) dan pemilih sepatu di detail lari.
+- Sepatu ikut export/import. Import tidak menambah default kedua.
+

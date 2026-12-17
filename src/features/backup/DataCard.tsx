@@ -40,7 +40,7 @@ export function DataCard() {
       const c = data.counts
       setMsg({
         tone: 'ok',
-        text: `Cadangan dibuat: ${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal, ${c.activities} lari, ${c.strengthSessions} sesi strength, ${c.trainingPlans} program, ${c.activityStreams} rekaman detail lari, ${c.checkins} check-in${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(blob.size / 1024).toFixed(0)} KB). Video tidak ikut.`,
+        text: `Cadangan dibuat: ${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal, ${c.activities} lari, ${c.strengthSessions} sesi strength, ${c.trainingPlans} program, ${c.activityStreams} rekaman detail lari, ${c.checkins} check-in, ${c.shoes} sepatu${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(blob.size / 1024).toFixed(0)} KB). Video tidak ikut.`,
       })
     } catch (e) {
       setMsg({ tone: 'bad', text: e instanceof Error ? e.message : 'Export gagal.' })

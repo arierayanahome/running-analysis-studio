@@ -5,6 +5,7 @@ import { CheckinCard } from '../features/checkin/CheckinCard'
 import { CheckinSheet } from '../features/checkin/CheckinSheet'
 import { LAST_BACKUP_KEY } from '../modules/backup'
 import { listCheckins } from '../modules/checkin'
+import { listShoes } from '../modules/shoes'
 import { BrandMark } from '../components/BrandMark'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { StatusBadge } from '../components/ui/StatusBadge'
@@ -27,7 +28,7 @@ import { summarizeFitness } from '../modules/training'
 async function load(today: string) {
   const db = getDb()
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
-  const [activities, streams, active, strength, checkins, lastBackupAt, otherData] = await Promise.all([
+  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
@@ -35,6 +36,7 @@ async function load(today: string) {
     listCheckins(db, since),
     getSetting<number | null>(db, LAST_BACKUP_KEY, null),
     Promise.all([db.sessions.count(), db.performanceJournal.count()]).then(([a, b]) => a + b > 0),
+    listShoes(db),
   ])
   const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
   const byId = new Map(activities.map((a) => [a.id, a]))
@@ -50,7 +52,7 @@ async function load(today: string) {
   const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
   const lastBackupDate = lastBackupAt ? localDate(lastBackupAt) : null
-  const home = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0 })
+  const home = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes })
   const nextRace = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   return { home, fitness: summarizeFitness(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null }

@@ -33,7 +33,7 @@ export interface RecapRun {
   source: TypeSource | null
 }
 
-export type SessionStatus = PlanVerdict | 'done-unknown' | 'missed' | 'skipped' | 'upcoming'
+export type SessionStatus = PlanVerdict | 'done-unknown' | 'missed' | 'skipped' | 'adjusted' | 'upcoming'
 
 export interface RecapSession {
   workout: PlanWorkout
@@ -65,7 +65,7 @@ export interface Recap {
   plannedKm: number | null
   mix: RecapMix
   plannedEasyPct: number | null
-  counts: { planned: number; done: number; match: number; harder: number; easier: number; different: number; unknown: number; missed: number; skipped: number; upcoming: number }
+  counts: { planned: number; done: number; match: number; harder: number; easier: number; different: number; unknown: number; missed: number; skipped: number; adjusted: number; upcoming: number }
   /** lari yang jenisnya masih saran (belum dikonfirmasi) */
   suggestedOnly: number
   /** lari tanpa jenis (tanpa rekaman & belum dipilih) */
@@ -122,18 +122,21 @@ export function buildRecap(input: {
     const rs = usedDates.has(w.date) ? [] : (byDate.get(w.date) ?? [])
     if (rs.length) usedDates.add(w.date)
     if (!rs.length) {
-      const status: SessionStatus = w.status === 'skipped' ? 'skipped' : w.date < today ? (w.status === 'done' ? 'done-unknown' : 'missed') : w.status === 'done' ? 'done-unknown' : 'upcoming'
+      const rest = w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest'
+      const status: SessionStatus = w.status === 'skipped' ? 'skipped' : rest && w.status !== 'done' ? 'adjusted' : w.date < today ? (w.status === 'done' ? 'done-unknown' : 'missed') : w.status === 'done' ? 'done-unknown' : 'upcoming'
       return { workout: w, status, runs: [], actual: null, actualSource: null }
     }
     const typed = rs.filter((r) => r.type !== null)
     if (!typed.length) return { workout: w, status: 'done-unknown', runs: rs, actual: null, actualSource: null }
     // jenis paling berat di tanggal itu yang dibandingkan
     const top = [...typed].sort((a, b) => (RANK[INTENSITY_OF[b.type!] ?? 'easy'] ?? 0) - (RANK[INTENSITY_OF[a.type!] ?? 'easy'] ?? 0))[0]!
-    return { workout: w, status: comparePlan(w, top.type!), runs: rs, actual: top.type, actualSource: top.source }
+    // sesi yang disesuaikan jadi easy dibandingkan dengan versi easy-nya
+    const cmp = w.adjustment?.decision === 'applied' && w.adjustment.to === 'easy' ? { ...w, kind: 'easy' as const, title: 'Easy run' } : w
+    return { workout: w, status: comparePlan(cmp, top.type!), runs: rs, actual: top.type, actualSource: top.source }
   })
   const extras = input.workouts ? runs.filter((r) => !usedDates.has(r.date)) : []
 
-  const c = { planned: sessions.length, done: 0, match: 0, harder: 0, easier: 0, different: 0, unknown: 0, missed: 0, skipped: 0, upcoming: 0 }
+  const c = { planned: sessions.length, done: 0, match: 0, harder: 0, easier: 0, different: 0, unknown: 0, missed: 0, skipped: 0, adjusted: 0, upcoming: 0 }
   for (const s of sessions) {
     if (s.status === 'match' || s.status === 'harder' || s.status === 'easier' || s.status === 'different') {
       c.done++
@@ -152,12 +155,13 @@ export function buildRecap(input: {
 
   const parts: string[] = []
   if (sessions.length) {
-    const due = c.planned - c.upcoming
+    const due = c.planned - c.upcoming - c.adjusted
     parts.push(`${c.done} dari ${due} sesi terencana dijalani`)
     if (c.harder) parts.push(`${c.harder} lebih berat`)
     if (c.easier) parts.push(`${c.easier} lebih ringan`)
     if (c.different) parts.push(`${c.different} beda jenis`)
     if (c.missed) parts.push(`${c.missed} terlewat`)
+    if (c.adjusted) parts.push(`${c.adjusted} diistirahatkan (kondisi badan)`)
   } else parts.push(`${runs.length} lari`)
   if (extras.length) parts.push(`${extras.length} lari tambahan`)
   if (mix.easyPct !== null) parts.push(`porsi santai ${mix.easyPct}%${pk > 0 ? ` (rencana ${Math.round((pEasy / pk) * 100)}%)` : ''}`)
@@ -187,5 +191,6 @@ export const STATUS_LABEL: Record<SessionStatus, string> = {
   'done-unknown': 'Dijalani (jenis belum diketahui)',
   missed: 'Terlewat',
   skipped: 'Dilewati',
+  adjusted: 'Disesuaikan',
   upcoming: 'Akan datang',
 }

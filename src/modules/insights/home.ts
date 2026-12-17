@@ -7,8 +7,9 @@
  * - Urutan: peringatan → info → kabar baik; dalam kelompok, keyakinan tinggi dulu.
  * - Tidak ada skor keseluruhan; tidak ada diagnosis.
  */
-import type { Activity, Checkin, PlanRace, PlanSettings, PlanWorkout, RunType, StrengthSession } from '../storage/types'
-import { recoveryInsights } from './recovery'
+import type { Activity, Checkin, Shoe, PlanRace, PlanSettings, PlanWorkout, RunType, StrengthSession } from '../storage/types'
+import { shoeTotals } from '../shoes/shoes'
+import { recoveryInsights, shoeInsights } from './recovery'
 import { buildMonthly, dayLabel, shiftMonth, type Confidence, type MonthlyReport } from '../streams/monthly'
 import { buildRecap, type Recap, type TypeSource } from '../streams/recap'
 import type { BestEffort } from '../streams/analyze'
@@ -44,6 +45,8 @@ export interface HomeInput {
   lastBackupDate?: string | null
   /** ada data lain (strength/jurnal/video) selain lari — untuk pengingat cadangan */
   hasOtherData?: boolean
+  /** sepatu (tahap 7C) */
+  shoes?: readonly Shoe[]
 }
 
 export interface HomeWeek {
@@ -190,6 +193,8 @@ export function buildHome(input: HomeInput): HomeReport {
   // pemulihan & cadangan
   const loadSpike = out.some((i) => i.tone === 'warn' && ['recent-long', 'recent-week', 'month-load'].includes(i.id))
   out.push(...recoveryInsights({ today, checkins: input.checkins ?? [], loadSpike, lastBackupDate: input.lastBackupDate, hasData: runs.length > 0 || !!input.hasOtherData || (input.checkins?.length ?? 0) > 0 }))
+
+  if (input.shoes?.length) out.push(...shoeInsights(shoeTotals(input.shoes, input.activities)))
 
   // status data
   if (input.pending > 0)

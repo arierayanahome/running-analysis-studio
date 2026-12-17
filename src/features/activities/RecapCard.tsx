@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { localDate } from '../../modules/activities'
-import { DAY_SHORT, dayOfWeek, getActivePlan, pacesFrom } from '../../modules/plan'
+import { adjustedLabel, DAY_SHORT, dayOfWeek, getActivePlan, pacesFrom } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
 import { buildRecap, classifyRun, INTENSITY_LABEL, paceReference, RUN_TYPE_LABEL, STATUS_LABEL, type Recap, type RecapRun, type SessionStatus, type TypeSource } from '../../modules/streams'
@@ -54,6 +54,7 @@ const STATUS_TONE: Record<SessionStatus, string> = {
   'done-unknown': 'text-ink-2',
   missed: 'text-low',
   skipped: 'text-ink-3',
+  adjusted: 'text-ink-2',
   upcoming: 'text-ink-3',
 }
 const MIX_COLOR = { easy: 'bg-ok', moderate: 'bg-warn', hard: 'bg-bad', unknown: 'bg-line-strong' } as const
@@ -189,6 +190,11 @@ function RecapBody({ r, compact, more, onToggle }: { r: Recap; compact: boolean;
                     {s.workout.title}
                     {s.workout.distanceKm !== null ? ` ${s.workout.distanceKm.toLocaleString('id-ID')} km` : ''}
                   </span>
+                  {s.workout.adjustment?.decision === 'applied' && (
+                    <span className="block text-xs text-ink-2" data-recap-adjusted>
+                      ↳ disesuaikan: {adjustedLabel(s.workout.adjustment)} ({s.workout.adjustment.reason})
+                    </span>
+                  )}
                   {s.runs.length > 0 && (
                     <a href={hrefFor('runs', s.runs[0]!.activityId)} className="block text-xs text-ink-2">
                       → {s.actual ? RUN_TYPE_LABEL[s.actual] : 'jenis belum diketahui'}

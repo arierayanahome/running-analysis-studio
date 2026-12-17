@@ -9,6 +9,7 @@ import {
   DAY_LONG,
   dayOfWeek,
   deletePlan,
+  adjustedLabel,
   effectiveStatus,
   formatDuration,
   formatPaceRange,
@@ -39,6 +40,7 @@ const km = (v: number) => `${v.toLocaleString('id-ID', { maximumFractionDigits: 
 const STATUS: Record<EffectiveStatus, { label: string; tone: string }> = {
   done: { label: 'Selesai', tone: 'bg-ok/15 text-ok' },
   skipped: { label: 'Dilewati', tone: 'bg-line text-ink-2' },
+  adjusted: { label: 'Disesuaikan', tone: 'bg-line text-ink-2' },
   missed: { label: 'Belum tercatat', tone: 'bg-warn/15 text-warn' },
   planned: { label: 'Rencana', tone: 'bg-line text-ink-2' },
 }
@@ -230,6 +232,11 @@ function DayCard({ w, match, today }: { w: PlanWorkout; match: WorkoutMatch | un
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${s.tone}`}>{s.label}</span>
       </div>
       <p className="mt-1.5 text-xs text-ink-2">{w.description}</p>
+      {w.adjustment?.decision === 'applied' && (
+        <p className="mt-1.5 rounded-lg bg-surface px-2 py-1 text-xs text-ink" data-adjusted>
+          ↳ Disesuaikan: {adjustedLabel(w.adjustment)} · {w.adjustment.reason}
+        </p>
+      )}
       {match && (
         <p className="mt-1.5 text-xs text-ok" data-match>
           ✓ {match.by === 'activity' ? `Strava: ${match.label}${match.km !== null ? ` · ${km(match.km)}` : ''}` : `Sesi strength: ${match.label}`}
