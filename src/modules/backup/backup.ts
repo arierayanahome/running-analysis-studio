@@ -7,6 +7,7 @@
  * - Seluruh import dalam satu transaksi: gagal = tidak ada yang berubah.
  */
 import type { StudioDB } from '../storage/db'
+import { RUN_TYPES } from '../streams/classify'
 import type { Activity, ActivityStream, AnalysisResult, LandmarkFrame, PerformanceJournalEntry, PlanWorkout, Session, StrengthSession, TrainingPlan } from '../storage/types'
 
 export const BACKUP_APP = 'running-analysis-studio'
@@ -146,7 +147,8 @@ export function validActivity(v: unknown): v is Activity {
     typeof v.startTime === 'number' &&
     date(v.date) &&
     ['distanceKm', 'movingSec', 'elapsedSec', 'elevationGainM', 'avgHr', 'maxHr'].every((k) => numOrNull(v[k])) &&
-    typeof v.importedAt === 'number'
+    typeof v.importedAt === 'number' &&
+    (v.runType === undefined || (isObj(v.runType) && oneOf(v.runType.type, RUN_TYPES) && typeof v.runType.confirmedAt === 'number'))
   )
 }
 const validSet = (x: unknown) =>

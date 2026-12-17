@@ -1,6 +1,6 @@
 import { Activity as ActivityIcon, ChevronRight, FileUp, Gauge, ListOrdered, Trash2, TriangleAlert } from 'lucide-react'
 import { hrefFor } from '../../app/router'
-import { streamIds } from '../../modules/streams'
+import { RUN_TYPE_LABEL, streamIds } from '../../modules/streams'
 import { StreamTrendsCard } from './StreamTrendsCard'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
@@ -124,7 +124,7 @@ function ImportResult({ r }: { r: ImportReport }) {
       </p>
       {r.streamsAdded > 0 && (
         <p className="mt-1" data-streams-added>
-          <b>{r.streamsAdded}</b> rekaman detail (GPX) ditautkan — ketuk lari di daftar untuk melihat analisisnya.
+          <b>{r.streamsAdded}</b> rekaman detail (GPX) ditautkan — ketuk lari di daftar untuk melihat analisisnya & mengonfirmasi jenis larinya (app memberi saran).
         </p>
       )}
       {r.distanceUnitAssumed && (
@@ -238,7 +238,18 @@ function ActivityList({ list, streams }: { list: Activity[]; streams: Set<string
                 {a.sport !== 'run' ? ` · ${SPORT_LABEL[a.sport]}` : ''}
                 {a.source === 'gpx' ? ' · GPX' : ''}
               </p>
-              {streams.has(a.id) && <p className="text-[11px] font-medium text-volt">Rekaman detail ✓</p>}
+              <p className="flex flex-wrap gap-x-2 text-[11px] font-medium">
+                {a.runType ? (
+                  <span className="text-ink" data-run-type-badge={a.runType.type}>
+                    {RUN_TYPE_LABEL[a.runType.type]}
+                  </span>
+                ) : streams.has(a.id) ? (
+                  <span className="text-warn" data-run-type-pending>
+                    Konfirmasi jenis lari →
+                  </span>
+                ) : null}
+                {streams.has(a.id) && <span className="text-volt">Rekaman detail ✓</span>}
+              </p>
             </a>
             <ChevronRight size={15} className="shrink-0 text-ink-3" aria-hidden />
             <button type="button" aria-label={`Hapus ${a.name}`} onClick={() => void deleteActivity(getDb(), a.id)} className="grid size-9 place-items-center rounded-lg text-ink-3">

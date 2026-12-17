@@ -187,7 +187,12 @@ export interface Activity {
   avgHr: number | null
   maxHr: number | null
   importedAt: number
+  /** Jenis lari yang DIKONFIRMASI pengguna (saran otomatis tidak disimpan). Tidak ada = belum dikonfirmasi. */
+  runType?: { type: RunType; confirmedAt: number }
 }
+
+/** Jenis lari (Phase 7 tahap 5). */
+export type RunType = 'recovery' | 'easy' | 'moderate' | 'long' | 'progression' | 'tempo' | 'fartlek' | 'interval' | 'run-walk' | 'race' | 'other'
 
 /** Satu set latihan kekuatan (Phase 7 tahap 2). Nilai kosong = null. */
 export interface StrengthSet {

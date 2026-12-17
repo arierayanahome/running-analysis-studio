@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { importActivityFiles, parseGpx, saveActivities } from '../activities'
-import { buildBackup, importBackup } from '../backup'
+import { importActivityFiles, parseGpx, saveActivities, setRunType } from '../activities'
+import { buildBackup, importBackup, validActivity } from '../backup'
 import { newId, StudioDB } from '../storage/db'
 import type { Activity } from '../storage/types'
-import { analyzeStream, buildStream, elevationGainLoss, getStream, listStreamRuns, parseGpxPoints, streamTrends } from '.'
+import { analyzeStream, buildStream, classifyRun, comparePlan, elevationGainLoss, getStream, listStreamRuns, paceReference, parseGpxPoints, streamTrends, type PaceRef } from '.'
 
 const M_PER_DEG = 111_195 // meter per derajat lintang
 
@@ -12,7 +12,7 @@ interface Opts {
   /** detik/km per segmen [durasi detik, pace] */
   segments?: [number, number][]
   hr?: (sec: number) => number | null
-  cad?: number | null
+  cad?: number | null | ((sec: number) => number | null)
   ele?: (sec: number) => number | null
   stopAt?: number
   stopSec?: number
@@ -31,7 +31,7 @@ export function makeGpx(o: Opts = {}): string {
   let elapsed = 0
   const push = (extraLat = 0) => {
     const hr = o.hr ? o.hr(sec) : 140 + Math.floor(sec / 120)
-    const cad = o.cad === undefined ? 88 : o.cad
+    const cad = o.cad === undefined ? 88 : typeof o.cad === 'function' ? o.cad(sec) : o.cad
     const ele = o.ele ? o.ele(sec) : 20 + 10 * Math.sin(sec / 300)
     const ext =
       o.ns === 'none'
@@ -221,5 +221,128 @@ describe('import & penyimpanan', () => {
     expect(await other.activityStreams.get(id)).toBeDefined()
     other.close()
     await other.delete()
+  })
+})
+
+// ---------- jenis lari (tahap 5) ----------
+const REF: PaceRef = { source: 'plan', easy: [390, 450], tempo: [340, 355] }
+const streamOf = (o: Opts) => buildStream(parseGpxPoints(makeGpx(o)), { activityId: 'c', fileName: 'c.gpx', importedAt: 0 })!
+/** pace bergantian: [durasi, pace][] berulang */
+const reps = (n: number, on: [number, number], off: [number, number]): [number, number][] => Array.from({ length: n }, () => [on, off]).flat()
+
+describe('jenis lari', () => {
+  it('easy rata → easy; tanpa patokan → easy dengan keyakinan rendah', () => {
+    const s = streamOf({ segments: [[2400, 420]] })
+    expect(classifyRun(s, REF).type).toBe('easy')
+    const c = classifyRun(s, null)
+    expect(c.type).toBe('easy')
+    expect(c.confidence).toBe('low')
+    expect(c.surges).toHaveLength(0)
+  })
+
+  it('derau GPS per detik ±15% tidak dianggap dorongan', () => {
+    let seed = 7
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    const segs: [number, number][] = Array.from({ length: 2400 }, () => [1, 420 * (0.85 + rnd() * 0.3)])
+    const c = classifyRun(streamOf({ segments: segs }), REF)
+    expect(c.surges).toHaveLength(0)
+    expect(c.type).toBe('easy')
+  })
+
+  it('fartlek: dorongan tak beraturan diselingi jog', () => {
+    const segs: [number, number][] = [[600, 420], [30, 285], [90, 450], [60, 285], [150, 450], [45, 285], [60, 450], [90, 285], [120, 450], [40, 285], [200, 450], [75, 285], [480, 420]]
+    const c = classifyRun(streamOf({ segments: segs }), REF)
+    expect(c.type).toBe('fartlek')
+    expect(c.surges).toHaveLength(6)
+    expect(c.surges.every((x) => x.paceSec < 310 && x.recovery !== 'walk')).toBe(true)
+    expect(c.alternatives).toContain('interval')
+  })
+
+  it('interval: repetisi & recovery teratur', () => {
+    const c = classifyRun(streamOf({ segments: [[600, 420], ...reps(6, [120, 270], [90, 480]), [480, 420]] }), REF)
+    expect(c.type).toBe('interval')
+    expect(c.surges).toHaveLength(6)
+    expect(c.surges[0]!.durSec).toBeGreaterThanOrEqual(110)
+  })
+
+  it('progresif: makin cepat tiap bagian', () => {
+    const segs: [number, number][] = [420, 400, 380, 360, 345].map((p) => [Math.round(1.6 * p), p])
+    const c = classifyRun(streamOf({ segments: segs }), REF)
+    expect(c.type).toBe('progression')
+  })
+
+  it('tempo dengan pemanasan & pendinginan', () => {
+    const c = classifyRun(streamOf({ segments: [[900, 420], [1200, 330], [600, 420]] }), REF)
+    expect(c.type).toBe('tempo')
+  })
+
+  it('lari-jalan dari cadence (jalan < 128 spm)', () => {
+    const segs = reps(8, [240, 420], [60, 660])
+    // cadence per kaki: lari 82 (→164), jalan 55 (→110)
+    const cad = (sec: number) => (sec % 300 > 240 ? 55 : 82)
+    const c = classifyRun(streamOf({ segments: segs, cad }), REF)
+    expect(c.type).toBe('run-walk')
+    expect(c.walkPct).toBeGreaterThanOrEqual(15)
+  })
+
+  it('easy + strides di akhir tetap easy', () => {
+    const c = classifyRun(streamOf({ segments: [[2100, 420], ...reps(4, [20, 270], [70, 450])] }), REF)
+    expect(c.type).toBe('easy')
+    expect(c.strides).toBe(4)
+  })
+
+  it('intensitas lari rata dari patokan pace: moderate, tempo, recovery', () => {
+    expect(classifyRun(streamOf({ segments: [[2400, 370]] }), REF).type).toBe('moderate')
+    expect(classifyRun(streamOf({ segments: [[1800, 345]] }), REF).type).toBe('tempo')
+    expect(classifyRun(streamOf({ segments: [[1500, 500]] }), REF).type).toBe('recovery')
+  })
+
+  it('terlalu pendek → lainnya', () => {
+    expect(classifyRun(streamOf({ segments: [[300, 420]] }), REF).type).toBe('other')
+  })
+
+  it('patokan pace: program dulu; tanpa program butuh ≥ 5 lari 12 minggu', () => {
+    const now = Date.parse('2026-12-17T00:00:00Z')
+    const act = (i: number, pace: number): Activity => ({ id: `a${i}`, source: 'strava', dedupeKey: `k${i}`, name: 'Lari', sport: 'run', sportRaw: 'Run', startTime: now - i * 86_400_000, date: '2026-12-01', distanceKm: 5, movingSec: 5 * pace, elapsedSec: null, elevationGainM: null, avgHr: null, maxHr: null, importedAt: 0 })
+    expect(paceReference(null, [1, 2, 3, 4].map((i) => act(i, 600)), now)).toBeNull()
+    const p = paceReference(null, [1, 2, 3, 4, 5].map((i) => act(i, 600)), now)!
+    expect(p.source).toBe('personal')
+    expect(p.easy[0]).toBe(585)
+    expect(paceReference({ easy: [1, 2], tempo: [3, 4] }, [], now)!.source).toBe('plan')
+  })
+
+  it('rencana vs aktual', () => {
+    expect(comparePlan({ kind: 'easy', title: 'Easy' }, 'fartlek')).toBe('harder')
+    expect(comparePlan({ kind: 'easy', title: 'Easy' }, 'easy')).toBe('match')
+    expect(comparePlan({ kind: 'quality', title: 'Interval' }, 'fartlek')).toBe('match')
+    expect(comparePlan({ kind: 'quality', title: 'Tempo' }, 'easy')).toBe('easier')
+    expect(comparePlan({ kind: 'long', title: 'Long run' }, 'progression')).toBe('harder')
+    expect(comparePlan({ kind: 'easy', title: 'Easy' }, 'other')).toBe('different')
+  })
+})
+
+describe('konfirmasi jenis lari', () => {
+  let db: StudioDB
+  beforeEach(() => {
+    db = new StudioDB(`rt-${newId()}`)
+  })
+  afterEach(async () => {
+    db.close()
+    await db.delete()
+  })
+  it('simpan, ganti, batalkan; ikut backup & tervalidasi', async () => {
+    const r = await importActivityFiles(db, [new File([makeGpx()], 'zepp.gpx')])
+    expect(r.added).toBe(1)
+    const id = (await db.activities.toArray())[0]!.id
+    await setRunType(db, id, 'fartlek', 1000)
+    expect((await db.activities.get(id))!.runType).toEqual({ type: 'fartlek', confirmedAt: 1000 })
+    await setRunType(db, id, 'easy', 2000)
+    expect((await db.activities.get(id))!.runType!.type).toBe('easy')
+    const b = await buildBackup(db, { landmarks: false })
+    expect(b.data.activities![0]!.runType!.type).toBe('easy')
+    expect(validActivity(b.data.activities![0])).toBe(true)
+    expect(validActivity({ ...b.data.activities![0], runType: { type: 'sprint', confirmedAt: 1 } })).toBe(false)
+    await setRunType(db, id, null, 4000)
+    expect((await db.activities.get(id))!.runType).toBeUndefined()
   })
 })
