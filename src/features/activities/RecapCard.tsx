@@ -190,7 +190,7 @@ function RecapBody({ r, compact, more, onToggle }: { r: Recap; compact: boolean;
                     {s.workout.distanceKm !== null ? ` ${s.workout.distanceKm.toLocaleString('id-ID')} km` : ''}
                   </span>
                   {s.runs.length > 0 && (
-                    <a href={hrefFor('training', 'runs', s.runs[0]!.activityId)} className="block text-xs text-ink-2">
+                    <a href={hrefFor('runs', s.runs[0]!.activityId)} className="block text-xs text-ink-2">
                       → {s.actual ? RUN_TYPE_LABEL[s.actual] : 'jenis belum diketahui'}
                       {s.actualSource === 'suggested' ? ' (saran)' : ''} · {s.runs.reduce((t, x) => t + x.km, 0).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km
                     </a>
@@ -224,7 +224,7 @@ function RunList({ title, runs, attr }: { title: string; runs: RecapRun[]; attr:
       <ul className="mt-1 divide-y divide-line text-sm" {...{ [attr]: '' }}>
         {runs.map((x) => (
           <li key={x.activityId} className="py-1.5">
-            <a href={hrefFor('training', 'runs', x.activityId)} className="flex justify-between gap-2">
+            <a href={hrefFor('runs', x.activityId)} className="flex justify-between gap-2">
               <span className="min-w-0 truncate text-ink">
                 <span className="text-ink-3">
                   {DAY_SHORT[dayOfWeek(x.date)]} {short(x.date)} ·{' '}

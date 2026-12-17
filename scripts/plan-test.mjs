@@ -50,10 +50,10 @@ check('tanpa program: empty state + tip import Strava', (await page.getByText('i
 check('lomba kosong → pesan validasi & tombol simpan nonaktif', /tanggal belum diisi/.test(await page.locator('[data-plan-errors]').innerText()) && (await page.getByRole('button', { name: 'Simpan program' }).isDisabled()))
 
 // ---- Import Strava sintetis, lalu titik awal terisi ----
-await page.goto(`${BASE}/#training/runs`)
+await page.goto(`${BASE}/#runs`)
 await page.getByTestId('activity-input').setInputFiles([fx('strava-export.zip')])
 await page.locator('[data-import-report]').waitFor()
-await page.getByRole('tab', { name: 'Jadwal' }).click()
+await page.goto(`${BASE}/#training/plan`)
 await form().waitFor()
 const weekly = Number((await page.getByLabel('Volume per minggu').inputValue()).replace(',', '.'))
 check('titik awal terisi dari Strava', weekly > 0 && /riwayat Strava/.test(await form().innerText()), `${weekly} km/minggu`)

@@ -7,7 +7,7 @@
  * - Abaikan sentuhan yang dimulai ≤ 24 px dari tepi layar (gesture "kembali" Android).
  * - Elemen bertanda `data-no-swipe` (mis. timeline video di Phase 2) tidak memicu pindah tab.
  */
-import { ROUTES, type RouteName } from './router'
+import { NAV_ORDER, type RouteName } from './router'
 
 export interface SwipeSample {
   x: number
@@ -35,6 +35,7 @@ export function swipeDirection(start: SwipeSample, end: SwipeSample, viewportWid
 
 /** Tab tetangga sesuai urutan navigasi bawah; null di ujung (tidak berputar). */
 export function neighborRoute(current: RouteName, dir: -1 | 1): RouteName | null {
-  const i = ROUTES.indexOf(current)
-  return ROUTES[i + dir] ?? null
+  const i = NAV_ORDER.indexOf(current)
+  if (i < 0) return null
+  return NAV_ORDER[i + dir] ?? null
 }

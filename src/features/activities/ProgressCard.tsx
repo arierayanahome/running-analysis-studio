@@ -149,7 +149,7 @@ export default function ProgressCard() {
             <ul className="mt-2 divide-y divide-line text-sm" data-progress-points>
               {[...view.pts].reverse().slice(0, 6).map((p) => (
                 <li key={p.activityId}>
-                  <a href={hrefFor('training', 'runs', p.activityId)} className="flex justify-between gap-2 py-1.5">
+                  <a href={hrefFor('runs', p.activityId)} className="flex justify-between gap-2 py-1.5">
                     <span className="min-w-0 truncate text-ink-2">
                       {short(p.date)} · {p.name}
                     </span>

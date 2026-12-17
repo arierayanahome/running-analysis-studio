@@ -23,7 +23,7 @@ export function ComparePicker({ id, type }: { id: string; type: RunType | null }
   const other = list.filter((a) => !same.includes(a))
   const item = (a: Activity) => (
     <li key={a.id}>
-      <a href={hrefFor('training', 'runs', 'compare', id, a.id)} className="flex justify-between gap-2 py-2.5" data-compare-candidate>
+      <a href={hrefFor('runs', 'compare', id, a.id)} className="flex justify-between gap-2 py-2.5" data-compare-candidate>
         <span className="min-w-0">
           <span className="block truncate text-sm text-ink">{a.name}</span>
           <span className="text-xs text-ink-2">

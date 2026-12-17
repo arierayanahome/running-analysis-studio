@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, History, LineChart, ScanLine, Wifi, WifiOff } from 'lucide-react'
+import { Activity, ArrowRight, History, LineChart, ScanLine, Settings, Wifi, WifiOff } from 'lucide-react'
 import { hrefFor } from '../app/router'
 import { BrandMark } from '../components/BrandMark'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
@@ -42,6 +42,9 @@ export default function DashboardPage() {
           {online ? <Wifi size={12} aria-hidden /> : <WifiOff size={12} aria-hidden />}
           {online ? 'Online' : 'Offline'}
         </StatusBadge>
+        <a href={hrefFor('settings')} aria-label="Setelan" className="grid size-10 place-items-center rounded-xl border border-line text-ink-2" data-settings-link>
+          <Settings size={18} aria-hidden />
+        </a>
       </header>
 
       <a

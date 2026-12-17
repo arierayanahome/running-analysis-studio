@@ -81,7 +81,7 @@ Kartu **Tren progres** di tab Lari (dimuat terpisah) — hanya membandingkan bag
   ambang "relatif sama" 2% (pace), 2 bpm (HR), 1 poin (decoupling), 3 spm (cadence). Selalu dengan catatan faktor lain.
 
 ## Bandingkan 2 lari (`compare.ts`, tahap 5D)
-Dari detail lari → **Bandingkan dengan lari lain** (yang sejenis & dikonfirmasi di atas) → `#training/runs/compare/<a>/<b>`.
+Dari detail lari → **Bandingkan dengan lari lain** (yang sejenis & dikonfirmasi di atas) → `#runs/compare/<a>/<b>`.
 - **A = lari lebih lama, B = lebih baru**; selisih ditulis B − A (pace minus = B lebih cepat). Fakta, bukan nilai.
 - Ringkasan: jarak, pace, waktu bergerak, HR rata-rata/maks, cadence, naik, 1 km tercepat, decoupling (hanya lari rata).
 - **Di kondisi yang sama** (keduanya lari rata): pace di rentang HR 10 bpm yang sama & HR di rentang pace 30 dtk
@@ -90,11 +90,11 @@ Dari detail lari → **Bandingkan dengan lari lain** (yang sejenis & dikonfirmas
 - Catatan otomatis bila jenis berbeda, jarak berbeda > 20%, tanjakan berbeda > 30 m, tanpa HR, atau kualitas rendah.
 
 ## Tata letak tab Lari
-- **Ringkasan** (`#training/runs`): rekap ringkas (detail dibuka dengan "Lihat detail"), ajakan konfirmasi jenis,
+- **Ringkasan** (`#runs`): rekap ringkas (detail dibuka dengan "Lihat detail"), ajakan konfirmasi jenis,
   kondisi saat ini (4 angka), 5 lari terakhir. Tombol **+ Import** di atas membuka panduan & pemilih file.
-- **Riwayat** (`#training/runs/history[/<filter>]`): filter Semua / Perlu konfirmasi / per jenis, dikelompokkan per bulan
+- **Riwayat** (`#runs/history[/<filter>]`): filter Semua / Perlu konfirmasi / per jenis, dikelompokkan per bulan
   (bulan terbaru terbuka). "Hapus semua" di bawah. Hapus satu lari ada di halaman detail lari.
-- **Progres** (`#training/runs/progress`): tren progres, lari tercepat per jarak, volume mingguan.
+- **Progres** (`#runs/progress`): tren progres, lari tercepat per jarak, volume mingguan.
 
 ## Perkembangan bulanan (`monthly.ts`, kartu `MonthlyCard.tsx` di tab Progres)
 Memakai ringkasan tiap lari (Strava & GPX): jarak, waktu bergerak, HR rata-rata, elevasi. Bulan awal = bulan lalu

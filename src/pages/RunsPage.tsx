@@ -1,0 +1,38 @@
+import { lazy, Suspense } from 'react'
+import { useRoute } from '../app/router'
+import { PageHeader } from '../components/ui/PageHeader'
+import { RunsPanel } from '../features/activities/RunsPanel'
+
+const RunDetail = lazy(() => import('../features/activities/RunDetail'))
+const RunCompare = lazy(() => import('../features/activities/RunCompare'))
+
+/**
+ * #runs                      → Ringkasan
+ * #runs/history[/<filter>]   → Riwayat
+ * #runs/progress             → Progres
+ * #runs/import               → Ringkasan + panduan import terbuka (dari menu cepat ＋)
+ * #runs/compare/<a>/<b>      → bandingkan 2 lari
+ * #runs/<id>                 → detail lari
+ */
+export default function RunsPage() {
+  const { params } = useRoute()
+  const [first, ...rest] = params
+  const list = !first || first === 'history' || first === 'progress' || first === 'import'
+  return (
+    <div className="space-y-4">
+      <PageHeader eyebrow="Road To 40" title="Lari" />
+      {list ? (
+        <RunsPanel
+          key={first ?? 'summary'}
+          view={first === 'history' ? 'history' : first === 'progress' ? 'progress' : 'summary'}
+          filter={rest[0]}
+          openImport={first === 'import'}
+        />
+      ) : (
+        <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
+          {first === 'compare' ? <RunCompare a={rest[0] ?? ''} b={rest[1] ?? ''} /> : <RunDetail id={first!} />}
+        </Suspense>
+      )}
+    </div>
+  )
+}

@@ -21,7 +21,7 @@ export function DeleteRun({ activity, hasStream }: { activity: Activity; hasStre
         </p>
         <button
           type="button"
-          onClick={() => void deleteActivity(getDb(), activity.id).then(() => navigate('training', 'runs', 'history'))}
+          onClick={() => void deleteActivity(getDb(), activity.id).then(() => navigate('runs', 'history'))}
           className="mt-4 w-full rounded-lg bg-bad px-3 py-2.5 text-sm font-semibold text-white"
         >
           Hapus lari

@@ -33,7 +33,7 @@ const dNum = (a: number | null | undefined, b: number | null | undefined, unit =
 export default function RunCompare({ a, b }: { a: string; b: string }) {
   const q = useLiveQuery(() => load(a, b), [a, b])
   const back = (
-    <a href={hrefFor('training', 'runs', b)} className="inline-flex items-center gap-1 text-sm text-ink-2">
+    <a href={hrefFor('runs', b)} className="inline-flex items-center gap-1 text-sm text-ink-2">
       <ArrowLeft size={15} aria-hidden /> Kembali ke detail lari
     </a>
   )
@@ -77,7 +77,7 @@ export default function RunCompare({ a, b }: { a: string; b: string }) {
 
 function Who({ s, tag, color }: { s: CompareSide; tag: string; color: string }) {
   return (
-    <a href={hrefFor('training', 'runs', s.activity.id)} className="rounded-2xl border border-line bg-surface p-3">
+    <a href={hrefFor('runs', s.activity.id)} className="rounded-2xl border border-line bg-surface p-3">
       <p className="text-[11px] font-medium" style={{ color }}>
         {tag}
       </p>

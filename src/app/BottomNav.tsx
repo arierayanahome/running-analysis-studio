@@ -1,63 +1,104 @@
-import { Dumbbell, History, LayoutDashboard, Plus, Settings } from 'lucide-react'
-import type { ComponentType } from 'react'
+import { BookOpen, ChevronRight, Dumbbell, FileUp, Footprints, House, Plus, Video, type LucideIcon } from 'lucide-react'
+import { useState } from 'react'
+import { BottomSheet } from '../components/ui/BottomSheet'
 import { cn } from '../lib/cn'
-import { hrefFor, type RouteName } from './router'
+import { hrefFor, navigate, type RouteName } from './router'
 
 interface NavItem {
   route: RouteName
   label: string
-  icon: ComponentType<{ size?: number; strokeWidth?: number }>
-  primary?: boolean
+  icon: LucideIcon
+  /** rute lain yang membuat tab ini aktif */
+  also?: RouteName[]
 }
 
-const ITEMS: NavItem[] = [
-  { route: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { route: 'analysis', label: 'Analisis', icon: Plus, primary: true },
-  { route: 'history', label: 'Riwayat', icon: History },
+const LEFT: NavItem[] = [
+  { route: 'dashboard', label: 'Beranda', icon: House, also: ['settings'] },
+  { route: 'runs', label: 'Lari', icon: Footprints },
+]
+const RIGHT: NavItem[] = [
   { route: 'training', label: 'Latihan', icon: Dumbbell },
-  { route: 'settings', label: 'Setelan', icon: Settings },
+  { route: 'history', label: 'Video', icon: Video, also: ['analysis'] },
 ]
 
-/** Navigasi bawah: area sentuh ≥ 48px, mudah dijangkau satu tangan. */
-export function BottomNav({ active }: { active: RouteName }) {
+const ACTIONS: { label: string; hint: string; icon: LucideIcon; go: () => void }[] = [
+  { label: 'Import lari', hint: 'GPX Zepp atau arsip Strava', icon: FileUp, go: () => navigate('runs', 'import') },
+  { label: 'Catat strength', hint: 'Mulai sesi latihan beban', icon: Dumbbell, go: () => navigate('training', 'strength') },
+  { label: 'Tulis jurnal', hint: 'Catatan latihan, rasa badan', icon: BookOpen, go: () => navigate('training', 'journal') },
+  { label: 'Analisa video', hint: 'Teknik lari dari video', icon: Video, go: () => navigate('analysis') },
+]
+
+/** Navigasi bawah: 4 tab + tombol aksi cepat di tengah. Area sentuh ≥ 48px. */
+export function BottomNav({ active, routeKey }: { active: RouteName; routeKey: string }) {
+  // menu tertutup otomatis bila rute berubah (mis. tombol kembali Android)
+  const [openOn, setOpenOn] = useState<string | null>(null)
+  const open = openOn === routeKey
+  const setOpen = (v: boolean) => setOpenOn(v ? routeKey : null)
+  const tab = ({ route, label, icon: Icon, also }: NavItem) => {
+    const isActive = route === active || !!also?.includes(active)
+    return (
+      <li key={route}>
+        <a
+          href={hrefFor(route)}
+          aria-current={isActive ? 'page' : undefined}
+          className={cn('flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors', isActive ? 'text-ink' : 'text-ink-3 hover:text-ink-2')}
+        >
+          <span className="relative grid h-9 place-items-center">
+            <Icon size={22} strokeWidth={isActive ? 2.25 : 1.75} />
+          </span>
+          <span>{label}</span>
+        </a>
+      </li>
+    )
+  }
   return (
-    <nav
-      aria-label="Navigasi utama"
-      className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur supports-[backdrop-filter]:bg-bg/80"
-    >
-      <ul className="mx-auto grid max-w-md grid-cols-5">
-        {ITEMS.map(({ route, label, icon: Icon, primary }) => {
-          const isActive = route === active
-          return (
-            <li key={route}>
-              <a
-                href={hrefFor(route)}
-                aria-current={isActive ? 'page' : undefined}
-                className={cn(
-                  'flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
-                  isActive ? 'text-ink' : 'text-ink-3 hover:text-ink-2',
-                )}
+    <>
+      <nav aria-label="Navigasi utama" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur supports-[backdrop-filter]:bg-bg/80">
+        <ul className="mx-auto grid max-w-md grid-cols-5">
+          {LEFT.map(tab)}
+          <li>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-haspopup="dialog"
+              aria-label="Aksi cepat"
+              className="flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium text-volt/90"
+              data-quick-actions
+            >
+              <span className="grid size-10 place-items-center rounded-full bg-volt text-volt-ink">
+                <Plus size={22} strokeWidth={2.5} />
+              </span>
+            </button>
+          </li>
+          {RIGHT.map(tab)}
+        </ul>
+      </nav>
+      <BottomSheet open={open} title="Aksi cepat" onClose={() => setOpen(false)}>
+        <ul className="-mx-1 divide-y divide-line">
+          {ACTIONS.map(({ label, hint, icon: Icon, go }) => (
+            <li key={label}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  go()
+                }}
+                className="flex w-full items-center gap-3 px-1 py-3 text-left"
+                data-quick-action={label}
               >
-                {primary ? (
-                  <span
-                    className={cn(
-                      'grid size-9 place-items-center rounded-full transition-colors',
-                      isActive ? 'bg-volt text-volt-ink' : 'bg-volt/15 text-volt',
-                    )}
-                  >
-                    <Icon size={20} strokeWidth={2.5} />
-                  </span>
-                ) : (
-                  <span className="relative grid h-9 place-items-center">
-                    <Icon size={22} strokeWidth={isActive ? 2.25 : 1.75} />
-                  </span>
-                )}
-                <span className={cn(primary && !isActive && 'text-volt/90')}>{label}</span>
-              </a>
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-volt">
+                  <Icon size={18} aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-ink">{label}</span>
+                  <span className="block text-xs text-ink-3">{hint}</span>
+                </span>
+                <ChevronRight size={16} className="text-ink-3" aria-hidden />
+              </button>
             </li>
-          )
-        })}
-      </ul>
-    </nav>
+          ))}
+        </ul>
+      </BottomSheet>
+    </>
   )
 }

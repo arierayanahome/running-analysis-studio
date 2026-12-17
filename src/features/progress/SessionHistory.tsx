@@ -11,6 +11,7 @@ import { ANALYSIS_STATUS_LABEL, CAMERA_ANGLE_LABEL } from '../../lib/labels'
 import { chronological, loadSessionsWithMetrics, type SessionFilter, type SessionWithMetrics } from '../../modules/progress'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import { HistoryNav, KEY_METRICS, MetricChip, viewOfAngle } from './shared'
+import { VideoNav } from '../studio/VideoNav'
 
 type AngleFilter = 'all' | 'side' | 'frontal'
 type RangeFilter = 'all' | '30' | '90' | '365'
@@ -60,7 +61,7 @@ export function SessionHistory() {
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow="Progress Tracker"
+        eyebrow="Analisa video"
         title="Riwayat"
         action={
           list.length >= 2 ? (
@@ -78,6 +79,7 @@ export function SessionHistory() {
           ) : undefined
         }
       />
+      <VideoNav active="history" />
       <HistoryNav active="sessions" />
 
       <div data-no-swipe className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter">

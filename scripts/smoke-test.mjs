@@ -30,6 +30,7 @@ page.on('pageerror', (e) => errors.push(String(e)))
 // 1. Halaman & screenshot
 const routes = [
   ['dashboard', '#/', 'Running Analysis Studio'],
+  ['runs', '#/runs', 'Lari'],
   ['analysis', '#/analysis', 'Analisis Baru'],
   ['history', '#/history', 'Riwayat'],
   ['training', '#/training', 'Latihan'],
@@ -47,11 +48,28 @@ for (const [name, hash, heading] of routes) {
   check(`halaman ${name} tampil`, true)
 }
 
-// 2. Navigasi bawah
+// 2. Navigasi bawah: Beranda · Lari · ＋ · Latihan · Video
 await page.goto(`${BASE}/#/`)
-await page.getByRole('navigation', { name: 'Navigasi utama' }).getByRole('link', { name: 'Riwayat' }).click()
+const nav = page.getByRole('navigation', { name: 'Navigasi utama' })
+check('navigasi bawah: 4 tab + tombol aksi cepat', (await nav.getByRole('link').allInnerTexts()).join() === 'Beranda,Lari,Latihan,Video' && (await nav.getByRole('button', { name: 'Aksi cepat' }).count()) === 1)
+await nav.getByRole('link', { name: 'Video' }).click()
 await page.getByRole('heading', { level: 1, name: 'Riwayat' }).waitFor()
-check('navigasi bawah berfungsi', page.url().endsWith('#history'))
+check('tab Video → riwayat analisa + sub-menu', page.url().endsWith('#history') && (await page.locator('[data-video-nav] a').count()) === 2)
+await page.locator('[data-video-nav]').getByRole('link', { name: 'Analisa baru' }).click()
+await page.getByRole('heading', { level: 1, name: 'Analisis Baru' }).waitFor()
+check('sub-menu Video → Analisa baru; tab Video tetap aktif', (await nav.getByRole('link', { name: 'Video' }).getAttribute('aria-current')) === 'page')
+await nav.getByRole('link', { name: 'Lari' }).click()
+await page.getByRole('heading', { level: 1, name: 'Lari' }).waitFor()
+check('tab Lari → halaman Lari', page.url().endsWith('#runs'))
+await nav.getByRole('button', { name: 'Aksi cepat' }).click()
+check('aksi cepat: 4 pilihan', (await page.locator('[data-quick-action]').count()) === 4)
+await page.locator('[data-quick-action="Tulis jurnal"]').click()
+await page.getByRole('tab', { name: 'Jurnal' }).waitFor()
+check('aksi cepat → Tulis jurnal', page.url().endsWith('#training/journal') && (await page.getByRole('tab', { name: 'Jurnal' }).getAttribute('aria-selected')) === 'true')
+await page.goto(`${BASE}/#/`)
+await page.locator('[data-settings-link]').click()
+await page.getByRole('heading', { level: 1, name: 'Setelan' }).waitFor()
+check('Setelan dari ikon di Beranda', page.url().endsWith('#settings'))
 
 // 3. Manifest
 const manifest = await page.evaluate(async () => {

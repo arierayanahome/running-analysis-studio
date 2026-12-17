@@ -25,13 +25,13 @@ const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
 
-await page.goto(`${BASE}/#training/runs`)
+await page.goto(`${BASE}/#runs`)
 await page.getByText('Import riwayat lari').waitFor()
 await page.getByTestId('activity-input').setInputFiles([resolve('tests/fixtures/strava/monthly-6m.csv')])
 await page.locator('[data-import-report]').waitFor()
 check('import 79 lari sintetis 6 bulan', /79 lari baru/.test(await page.locator('[data-import-report]').innerText()))
 
-await page.goto(`${BASE}/#training/runs/progress`)
+await page.goto(`${BASE}/#runs/progress`)
 const card = page.locator('[data-monthly]')
 await card.locator('[data-monthly-findings]').waitFor()
 check('bulan awal = bulan lalu yang lengkap (November 2026)', (await card.getAttribute('data-monthly')) === '2026-11' && /November 2026/.test(await page.locator('[data-monthly-label]').innerText()))

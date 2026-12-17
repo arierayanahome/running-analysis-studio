@@ -53,7 +53,7 @@ export function PlanPanel() {
           />
           {!activities.length && (
             <p className="mt-1 text-center text-xs text-ink-3">
-              Tip: <a href={hrefFor('training', 'runs')} className="text-volt">import riwayat Strava</a> dulu agar titik awal terisi otomatis.
+              Tip: <a href={hrefFor('runs')} className="text-volt">import riwayat Strava</a> dulu agar titik awal terisi otomatis.
             </p>
           )}
         </Card>

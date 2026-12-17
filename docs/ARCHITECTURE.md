@@ -11,7 +11,7 @@ Akurasi dan kejujuran data di atas jumlah fitur: nilai yang tidak diketahui dita
 ```
 src/
   app/            App shell, router hash, BottomNav
-  pages/          Dashboard, NewAnalysis, History, Journal, Settings (lazy-load kecuali Dashboard)
+  pages/          Dashboard (Beranda), Runs (Lari), Training (Jadwal/Strength/Jurnal), History + NewAnalysis (Video), Settings (lazy-load kecuali Dashboard)
   components/     Komponen bersama (BrandMark, SessionList, OfflineReadinessCard)
     ui/           Primitif UI: Card, StatTile, StatusBadge, ConfidenceBadge, QualityBadge, ...
   modules/
@@ -168,3 +168,10 @@ PoseFrame[] (Phase 3) + sudut kamera + ukuran frame + kamera bergerak (Quality C
 
 Dihitung ulang otomatis bila sudut kamera diganti atau Quality Check segmen yang sama selesai.
 Rumus, ambang, dan keterbatasan: [BIOMECHANICS.md](BIOMECHANICS.md).
+
+## Navigasi (Phase 8 tahap 6A)
+Menu bawah: **Beranda** (`#dashboard`) · **Lari** (`#runs`) · **＋ Aksi cepat** · **Latihan** (`#training`, tab Jadwal/Strength/Jurnal)
+· **Video** (`#history` riwayat analisa, `#analysis` analisa baru — sub-menu di atas halaman). Setelan lewat ikon ⚙ di Beranda.
+- Aksi cepat: Import lari (`#runs/import` membuka panduan import), Catat strength, Tulis jurnal, Analisa video.
+- Tautan lama tetap jalan: `#training/runs/...` → `#runs/...`, `#journal` → `#training/journal`.
+- Geser kiri/kanan berpindah antar Beranda → Lari → Latihan → Video (Analisa & Setelan tidak ikut).
