@@ -52,9 +52,18 @@ const TREND_TEXT: Record<NonNullable<Trend['direction']>, { label: string; tone:
 export default function ProgressCard() {
   const q = useLiveQuery(load, [])
   const runs = useMemo(() => (q.status === 'ready' ? q.data : []), [q])
-  const [tab, setTab] = useState<Tab>('paceHr')
+  const [picked, setTab] = useState<Tab | null>(null)
   const hrBands = useMemo(() => bandOptions(runs, 'hr'), [runs])
   const paceBands = useMemo(() => bandOptions(runs, 'pace'), [runs])
+  // tab awal: yang pertama punya data
+  const firstWithData = useMemo<Tab>(() => {
+    if (hrBands[0] && paceAtHr(runs, hrBands[0]).length) return 'paceHr'
+    if (paceBands[0] && hrAtPace(runs, paceBands[0]).length) return 'hrPace'
+    if (decouplingSeries(runs).length) return 'dec'
+    if (bestSeries(runs, 1000).length) return 'best'
+    return paceBands[0] && cadAtPace(runs, paceBands[0]).length ? 'cad' : 'paceHr'
+  }, [runs, hrBands, paceBands])
+  const tab = picked ?? firstWithData
   const [hrSel, setHrSel] = useState<number | null>(null)
   const [paceSel, setPaceSel] = useState<number | null>(null)
   const hrBand = hrBands.find((b) => b[0] === hrSel) ?? hrBands[0] ?? null
