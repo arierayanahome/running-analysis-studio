@@ -1,4 +1,4 @@
-import { Settings, Wifi, WifiOff } from 'lucide-react'
+import { Settings, WifiOff } from 'lucide-react'
 import { useState } from 'react'
 import { hrefFor } from '../app/router'
 import { BrandMark } from '../components/BrandMark'
@@ -55,10 +55,13 @@ export default function DashboardPage() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-volt">Road To 40</p>
           <h1 className="truncate text-lg font-semibold tracking-tight">Running Analysis Studio</h1>
         </div>
-        <StatusBadge tone={online ? 'ok' : 'none'}>
-          {online ? <Wifi size={12} aria-hidden /> : <WifiOff size={12} aria-hidden />}
-          {online ? 'Online' : 'Offline'}
-        </StatusBadge>
+        {/* Status online hanya ditampilkan saat offline (kondisi yang perlu diketahui) */}
+        {!online && (
+          <StatusBadge tone="none">
+            <WifiOff size={12} aria-hidden />
+            Offline
+          </StatusBadge>
+        )}
         <a href={hrefFor('settings')} aria-label="Setelan" className="grid size-10 place-items-center rounded-xl border border-line text-ink-2" data-settings-link>
           <Settings size={18} aria-hidden />
         </a>

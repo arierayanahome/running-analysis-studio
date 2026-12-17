@@ -184,7 +184,7 @@ export function MonthCard({ home }: { home: HomeReport }) {
     <Card title={`Progres ${m.label}`} icon={<TrendingUp size={14} aria-hidden />} action={more(['runs', 'progress'])}>
       <div className="space-y-2 text-sm" data-home-month>
         <Row label="Jarak" value={`${n1(m.current.km)} km · ${m.current.runs} lari`} />
-        <Row label="Volume vs 3 bulan sebelumnya" value={m.load.status ? `${LOAD_LABEL[m.load.status]} (×${m.load.ratio?.toLocaleString('id-ID')})` : 'Belum bisa dinilai'} />
+        <Row label="Volume vs 3 bln" value={m.load.status ? `${LOAD_LABEL[m.load.status]} (×${m.load.ratio?.toLocaleString('id-ID')})` : 'Belum bisa dinilai'} />
         <Row label="Aerobic base" value={v === 'better' ? 'Tampak meningkat' : v === 'worse' ? 'Tampak menurun' : v === 'mixed' ? 'Belum terlihat jelas' : 'Data belum cukup'} />
       </div>
     </Card>

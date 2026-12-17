@@ -31,6 +31,16 @@ export function OfflineReadinessCard({
     <StatusBadge tone="bad">Belum siap offline</StatusBadge>
   )
 
+  // Versi ringkas (Beranda): satu baris status, detail di Setelan.
+  if (compact)
+    return (
+      <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3" data-offline-compact>
+        <WifiOff size={16} className="shrink-0 text-ink-3" aria-hidden />
+        <span className="min-w-0 flex-1">{badge}</span>
+        {action}
+      </div>
+    )
+
   return (
     <Card title="Kesiapan offline" icon={<WifiOff size={14} aria-hidden />} action={action}>
       <div className="mb-3">{badge}</div>
