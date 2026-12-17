@@ -231,3 +231,26 @@ Data kosong → kartu "Mulai di sini" (import lari, buat program, analisa video)
 - **Tampilan**: kartu Sepatu di Lari › Ringkasan (tambah/ubah/pensiun/hapus) dan pemilih sepatu di detail lari.
 - Sepatu ikut export/import. Import tidak menambah default kedua.
 
+## Ringkasan mingguan (Phase 9 tahap 7D)
+
+`insights/weekly.ts` (`buildWeekly`) merangkum satu minggu Senin–Minggu dari data yang sudah ada. Tidak ada aturan baru dan tidak ada skor minggu.
+
+- **Lari** (dari `buildRecap`):
+  - km aktual vs rencana;
+  - sesi dijalani/wajib (yang diistirahatkan tidak dihitung wajib) dan sesi kunci;
+  - porsi santai vs rencana, lari terjauh;
+  - perubahan vs rata-rata 3 minggu sebelumnya (hanya minggu yang sudah ada datanya).
+  - Rencana km dan target strength hanya tampil bila program punya jadwal di minggu itu.
+- **Data belum lengkap**: lari terakhir tercatat lebih awal dari sesi lari terencana terakhir minggu itu, atau tanpa program tidak ada lari sama sekali padahal minggu sebelumnya ada. Dalam kondisi ini angka lari disembunyikan dan diganti ajakan import.
+- **Pemulihan**: jumlah hari check-in. Rata-rata tidur/lelah/pegal hanya bila ≥ 3 hari terisi. Area nyeri ditampilkan dengan skor maksimal dan jumlah hari.
+- **Catatan** (maks. 3):
+  - nyeri dari `painFlags` di hari Minggu;
+  - volume ≥ +30% vs rata-rata 3 minggu (dasar ≥ 10 km);
+  - lari terjauh > 10% di atas 30 hari sebelumnya;
+  - sesi kunci tidak tercatat;
+  - sepatu ≥ 85% batas.
+- **Fokus minggu berikutnya**: rencana km, sesi kunci, alasan penahanan volume (dari `plan.holds`), dan satu saran. Urutan prioritas: nyeri → lonjakan → lelah/tidur kurang → sesuai jadwal.
+- **Tampilan**:
+  - kartu Beranda Senin–Rabu untuk minggu lalu; bisa ditutup (setelan `weeklyDismissed` = Senin minggu itu);
+  - panel di Lari › Ringkasan dengan navigasi mundur sampai 12 minggu.
+
