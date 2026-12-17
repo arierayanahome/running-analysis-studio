@@ -7,6 +7,7 @@ import { listCheckins } from '../../modules/checkin'
 import { buildWeekly, lastWeekOf, type WeeklyReport } from '../../modules/insights'
 import { getActivePlan, pacesFrom } from '../../modules/plan'
 import { EMPTY_PHYSIO, PHYSIO_KEY, weekMix, zoneContext, type IntensityMix, type PhysioSettings } from '../../modules/physio'
+import { computeLoads, rpeByDate, weekLoad, type WeekLoad } from '../../modules/load'
 import { listShoes } from '../../modules/shoes'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
@@ -25,7 +26,7 @@ const TONE_DOT = { warn: 'bg-warn', info: 'bg-ink-3', ok: 'bg-ok' } as const
 /** Data mentah untuk ringkasan mingguan (dipakai Beranda & Lari). */
 export async function loadWeeklyInput(today: string) {
   const db = getDb()
-  const [activities, streams, active, strength, checkins, shoes, physio] = await Promise.all([
+  const [activities, streams, active, strength, checkins, shoes, physio, journal] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
@@ -33,6 +34,7 @@ export async function loadWeeklyInput(today: string) {
     listCheckins(db),
     listShoes(db),
     getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
+    db.performanceJournal.toArray(),
   ])
   const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
   const byId = new Map(activities.map((a) => [a.id, a]))
@@ -44,7 +46,9 @@ export async function loadWeeklyInput(today: string) {
   })
   const plan = active ? { settings: active.plan.settings, workouts: active.workouts, holds: active.plan.holds } : null
   const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => types.get(id)?.type ?? null, today)
-  return { today, activities, types, strength, plan, checkins, shoes, zctx }
+  const loads = computeLoads(activities, { zones: zctx.zones, maxHr: zctx.maxHr.value, streams: zctx.streamMap, types: new Map([...types].map(([k, v]) => [k, v.type])), rpeByDate: rpeByDate(journal, activities) })
+  const firstRun = activities.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)
+  return { today, activities, types, strength, plan, checkins, shoes, zctx, loads, firstRun }
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -58,7 +62,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 
 /** Isi ringkasan satu minggu. */
-export function WeeklyBody({ r, compact = false, mix = null }: { r: WeeklyReport; compact?: boolean; mix?: IntensityMix | null }) {
+export function WeeklyBody({ r, compact = false, mix = null, load = null }: { r: WeeklyReport; compact?: boolean; mix?: IntensityMix | null; load?: WeekLoad | null }) {
   const { run, recovery, strength, focus } = r
   return (
     <div className="space-y-3" data-weekly={r.week} data-weekly-complete={r.runDataComplete}>
@@ -76,6 +80,13 @@ export function WeeklyBody({ r, compact = false, mix = null }: { r: WeeklyReport
             {strength.target !== null ? ` · strength ${strength.done}/${strength.target}` : strength.done ? ` · strength ${strength.done}` : ''}
           </p>
           {run.adjusted > 0 && <p className="mt-1 text-xs text-ink-2">{run.adjusted} sesi diistirahatkan karena kondisi badan (bukan terlewat).</p>}
+          {load && load.runs > 0 && (
+            <p className="mt-1 text-xs text-ink-2" data-weekly-load={load.run}>
+              Beban lari {load.run}
+              {load.prevAvg !== null ? ` · rata-rata 4 minggu sebelumnya ${load.prevAvg}` : ''}{' '}
+              <span className="text-ink-3">({load.measuredPct}% dari HR terukur)</span>
+            </p>
+          )}
           {mix && (
             <p className="mt-1 text-xs text-ink-2" data-weekly-zones={mix.lowPct}>
               Zona HR: rendah {mix.lowPct}% · sedang {mix.midPct}% · tinggi {mix.highPct}%{' '}
@@ -136,7 +147,7 @@ export function WeeklyBody({ r, compact = false, mix = null }: { r: WeeklyReport
 }
 
 /** Kartu Beranda (Senin–Rabu): ringkasan minggu lalu, bisa ditutup. */
-export function WeeklyCard({ r, mix = null, onDismiss }: { r: WeeklyReport; mix?: IntensityMix | null; onDismiss: () => void }) {
+export function WeeklyCard({ r, mix = null, load = null, onDismiss }: { r: WeeklyReport; mix?: IntensityMix | null; load?: WeekLoad | null; onDismiss: () => void }) {
   return (
     <Card
       title={`Minggu lalu · ${weekRange(r.week)}`}
@@ -153,7 +164,7 @@ export function WeeklyCard({ r, mix = null, onDismiss }: { r: WeeklyReport; mix?
       }
     >
       <div data-home-weekly>
-        <WeeklyBody r={r} compact mix={mix} />
+        <WeeklyBody r={r} compact mix={mix} load={load} />
       </div>
     </Card>
   )
@@ -169,6 +180,7 @@ export function WeeklyPanel() {
   if (q.status !== 'ready' || !q.data.activities.length) return null
   const r = buildWeekly({ ...q.data, week })
   const mix = weekMix(q.data.zctx, q.data.activities, week)
+  const load = weekLoad(q.data.loads, week, q.data.firstRun)
   return (
     <Card title="Ringkasan mingguan" icon={<CalendarCheck size={14} aria-hidden />}>
       <div className="mb-2 flex items-center justify-between" data-weekly-nav>
@@ -183,7 +195,7 @@ export function WeeklyPanel() {
           <ChevronRight size={16} aria-hidden />
         </button>
       </div>
-      <WeeklyBody r={r} mix={mix} />
+      <WeeklyBody r={r} mix={mix} load={load} />
     </Card>
   )
 }
