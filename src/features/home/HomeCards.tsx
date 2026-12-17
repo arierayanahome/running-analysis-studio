@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarRange, Dumbbell, Flag, Gauge, Lightbulb, Rocket, TrendingUp } from 'lucide-react'
+import { ArrowRight, CalendarDays, CalendarRange, Dumbbell, Flag, Gauge, Lightbulb, Rocket, TrendingUp } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { hrefFor, type RouteName } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -8,8 +8,9 @@ import type { HomeReport, HomeRace, Insight } from '../../modules/insights'
 import type { StrengthSession } from '../../modules/storage/types'
 import { CONFIDENCE_LABEL, LOAD_LABEL, type Confidence } from '../../modules/streams'
 import { doneSets } from '../../modules/strength'
-import type { FitnessSummary } from '../../modules/training'
+import type { FitnessSummary, MonthlyVolume } from '../../modules/training'
 
+const r1d = (v: number) => Math.round(v * 10) / 10
 const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const dd = (iso: string) => `${Number(iso.slice(8, 10))} ${SHORT[Number(iso.slice(5, 7)) - 1]}`
@@ -195,6 +196,52 @@ export function FitnessCard({ s }: { s: FitnessSummary }) {
   )
 }
 
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const mon = (ym: string) => MON[Number(ym.slice(5, 7)) - 1]!
+
+/** Mileage bulanan: bulan berjalan vs bulan lalu di tanggal yang sama, rata-rata 3 bulan, 12 bulan terakhir. */
+export function MonthlyVolumeCard({ v }: { v: MonthlyVolume }) {
+  const max = Math.max(1, ...v.months.map((m) => m.km))
+  const diff = r1d(v.current.km - v.lastSameDay.km)
+  return (
+    <Card title={`Mileage bulanan · ${mon(v.current.ym)} ${v.current.ym.slice(0, 4)}`} icon={<CalendarDays size={14} aria-hidden />} action={more(['runs', 'progress'])}>
+      <div className="space-y-3" data-home-monthly-km>
+        <div>
+          <p className="text-2xl font-semibold tabular-nums text-ink" data-month-km>
+            {n1(v.current.km)} km
+          </p>
+          <p className="text-xs text-ink-2">
+            {v.current.runs} lari · s.d. tanggal {v.dayOfMonth}
+            {v.lastSameDay.runs > 0 || v.lastFull.runs > 0 ? ` · ${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${n1(Math.abs(diff))} km vs ${mon(v.lastSameDay.ym)} di tanggal yang sama` : ''}
+          </p>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <Mini label={`${mon(v.lastSameDay.ym)} s.d. tgl ${v.dayOfMonth}`} value={`${n1(v.lastSameDay.km)} km`} />
+          <Mini label={`${mon(v.lastFull.ym)} penuh`} value={`${n1(v.lastFull.km)} km`} />
+          <Mini label="Rata-rata 3 bln" value={v.avg3Km !== null ? `${n1(v.avg3Km)} km` : '—'} />
+        </div>
+        <div>
+          <div className="flex h-16 items-end gap-1" aria-label="Mileage 12 bulan terakhir" data-month-bars>
+            {v.months.map((m, i) => (
+              <span key={m.ym} className="flex h-full flex-1 flex-col items-center justify-end" title={`${mon(m.ym)} ${m.ym.slice(0, 4)}: ${n1(m.km)} km · ${m.runs} lari`} data-month-bar={m.ym}>
+                <span className={`w-full rounded-t ${i === v.months.length - 1 ? 'bg-volt/50' : 'bg-line-strong'}`} style={{ height: `${Math.max(2, (m.km / max) * 100)}%` }} />
+              </span>
+            ))}
+          </div>
+          <p className="mt-1 flex justify-between text-[10px] text-ink-3">
+            {v.months.map((m, i) => (
+              <span key={m.ym} className="flex-1 text-center">
+                {i % 2 === (v.months.length - 1) % 2 ? mon(m.ym) : ''}
+              </span>
+            ))}
+          </p>
+          <p className="mt-1 text-[10px] text-ink-3">12 bulan · bulan ini masih berjalan</p>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
 export function MonthCard({ home }: { home: HomeReport }) {
   const m = home.lastMonth
   if (!m) return null
@@ -226,7 +273,6 @@ export function StartCard() {
   const steps: { label: string; hint: string; to: string[] }[] = [
     { label: 'Import riwayat lari', hint: 'Arsip Strava (ZIP) dan/atau GPX dari Zepp', to: ['runs', 'import'] },
     { label: 'Buat program latihan', hint: 'Tanggal lomba, hari lari, target', to: ['training', 'plan'] },
-    { label: 'Analisa video teknik lari', hint: 'Opsional — dari video di galeri', to: ['analysis'] },
   ]
   return (
     <Card title="Mulai di sini" icon={<Rocket size={14} aria-hidden />}>

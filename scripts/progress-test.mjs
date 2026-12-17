@@ -26,10 +26,10 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND/i.test(m.text()) && errors.push(m.text()))
 page.on('request', (r) => requests.push(r.url()))
 
-await page.goto(`${BASE}/#dashboard`)
+await page.goto(`${BASE}/#history`)
 await page.locator('[data-home-video-empty]').waitFor()
-check('Beranda kosong: kartu teknik video kosong, tanpa tren karangan', (await page.locator('[data-dashboard-trend]').count()) === 0)
-check('Recharts tidak dimuat di dashboard', !requests.some((u) => /ProgressPage/i.test(u)))
+check('tab Video kosong: kartu teknik video kosong + kesiapan offline, tanpa tren karangan', (await page.locator('[data-offline-compact]').count()) === 1 && (await page.locator('[data-dashboard-trend]').count()) === 0)
+check('Recharts tidak dimuat di tab Video (daftar)', !requests.some((u) => /ProgressPage/i.test(u)))
 
 // ---- Seed: 4 sesi samping kanan (100 fps), 1 sesi samping kanan 25 fps + Low, 1 sesi depan ----
 const seed = await page.evaluate(async () => {
@@ -80,12 +80,12 @@ const seed = await page.evaluate(async () => {
 })
 check('6 sesi sintetis diisi', seed.length === 6)
 
-// ---- Dashboard dengan data ----
+// ---- Tab Video dengan data ----
 await page.reload()
 await page.locator('[data-dashboard-latest]').waitFor()
-check('dashboard: biomekanika sesi terakhir (depan)', (await page.locator('[data-dashboard-latest]').innerText()).includes('176'))
+check('tab Video: biomekanika sesi terakhir (depan)', (await page.locator('[data-dashboard-latest]').innerText()).includes('176'))
 // Sesi terakhir = depan: tren hanya punya 1 sesi depan → belum cukup
-check('dashboard: tren tidak mencampur sudut kamera (belum cukup → disembunyikan)', (await page.locator('[data-dashboard-trend]').count()) === 0)
+check('tab Video: tren tidak mencampur sudut kamera (belum cukup → disembunyikan)', (await page.locator('[data-dashboard-trend]').count()) === 0)
 await page.screenshot({ path: `${outDir}/dashboard.png`, fullPage: true })
 
 // ---- Riwayat: kartu, filter ----
@@ -156,9 +156,9 @@ await page.getByRole('button', { name: 'Semua sudut' }).click()
 await page.waitForTimeout(300)
 const left = await page.locator('[data-session]').count()
 check('hapus sesi → kembali ke Riwayat, sesi hilang', left === 5 && (await page.locator(`[data-session="${seed[5]}"]`).count()) === 0, `${left} sesi`)
-await page.goto(`${BASE}/#dashboard`)
+await page.goto(`${BASE}/#history`)
 await page.locator('[data-dashboard-trend]').waitFor({ timeout: 5000 }).catch(() => {})
-check('dashboard: tren samping kanan (4 sesi High/Medium)', (await page.locator('[data-dashboard-trend]').innerText().catch(() => '')).includes('4 sesi'))
+check('tab Video: tren samping kanan (4 sesi High/Medium)', (await page.locator('[data-dashboard-trend]').innerText().catch(() => '')).includes('4 sesi'))
 await page.screenshot({ path: `${outDir}/dashboard-trend.png`, fullPage: true })
 
 // ---- Offline ----

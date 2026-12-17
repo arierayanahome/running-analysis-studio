@@ -143,3 +143,41 @@ export function summarizeFitness(all: readonly Activity[], today: string): Fitne
 
   return { asOf: today, totalRuns: runs.length, firstDate, lastDate, daysSinceLast, weeks, thisWeek, avg4Km, avg8Km, runsPerWeek4, activeWeeks8, change4Pct, longest8, typicalPaceSec, typicalPaceRuns: paced.length, best, hrCoveragePct, level, notes }
 }
+
+export interface MonthVolume {
+  /** yyyy-mm */
+  ym: string
+  km: number
+  runs: number
+}
+
+export interface MonthlyVolume {
+  /** n bulan terakhir, terakhir = bulan berjalan */
+  months: MonthVolume[]
+  current: MonthVolume
+  /** hari ke-berapa bulan berjalan */
+  dayOfMonth: number
+  /** bulan lalu sampai tanggal yang sama — pembanding adil untuk bulan berjalan */
+  lastSameDay: MonthVolume
+  lastFull: MonthVolume
+  /** rata-rata 3 bulan penuh terakhir; null bila riwayat belum mencakup 3 bulan */
+  avg3Km: number | null
+}
+
+/** Mileage per bulan kalender (lari s.d. `today`). */
+export function monthlyVolume(all: readonly Activity[], today: string, n = 12): MonthlyVolume {
+  const runs = all.filter((a) => a.date <= today)
+  const ym0 = today.slice(0, 7)
+  const shift = (ym: string, by: number) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + by, 1)).toISOString().slice(0, 7)
+  const sum = (ym: string, maxDay = 31): MonthVolume => {
+    const w = runs.filter((a) => a.date.startsWith(ym) && Number(a.date.slice(8, 10)) <= maxDay)
+    return { ym, km: r1(w.reduce((s, a) => s + (a.distanceKm ?? 0), 0)), runs: w.length }
+  }
+  const months = Array.from({ length: n }, (_, i) => sum(shift(ym0, i - n + 1)))
+  const dayOfMonth = Number(today.slice(8, 10))
+  const prev = shift(ym0, -1)
+  const first = runs.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)
+  const full3 = [1, 2, 3].map((k) => months[n - 1 - k]).filter((m): m is MonthVolume => !!m)
+  const avg3Km = first && first.slice(0, 7) <= shift(ym0, -3) && full3.length === 3 ? r1(full3.reduce((s, m) => s + m.km, 0) / 3) : null
+  return { months, current: months[n - 1]!, dayOfMonth, lastSameDay: sum(prev, dayOfMonth), lastFull: sum(prev), avg3Km }
+}

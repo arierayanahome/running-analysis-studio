@@ -36,8 +36,8 @@ const routes = [
   ['training', '#/training', 'Latihan'],
   ['settings', '#/settings', 'Setelan'],
 ]
-await page.goto(BASE + '/')
-// Kunjungan pertama: tanpa reload, SW harus mengambil alih & readiness app shell menjadi siap.
+await page.goto(BASE + '/#/history')
+// Kunjungan pertama: tanpa reload, SW harus mengambil alih & readiness app shell menjadi siap (kartu kesiapan ada di tab Video).
 await page.getByText('Aplikasi offline · AI belum').waitFor({ timeout: 10000 })
 check('kunjungan pertama: app shell siap offline tanpa reload', true)
 for (const [name, hash, heading] of routes) {
