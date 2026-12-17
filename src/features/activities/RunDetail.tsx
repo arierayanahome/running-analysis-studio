@@ -14,6 +14,7 @@ import { analyzeStream, classifyRun, getStream, paceReference, RUN_TYPE_LABEL, S
 import { ComparePicker } from './ComparePicker'
 import { DeleteRun } from './DeleteRun'
 import { RunTypeCard } from './RunTypeCard'
+import { ShoePicker } from '../shoes/ShoePicker'
 
 const C = { line: '#d7ff3a', hr: '#ff6b6b', ele: '#7dd3fc', grid: '#232c38', axis: '#6f7c8c', surface: '#171e27' }
 const km = (m: number, d = 2) => `${(m / 1000).toLocaleString('id-ID', { maximumFractionDigits: d })} km`
@@ -105,6 +106,7 @@ export default function RunDetail({ id }: { id: string }) {
           <ComparePicker id={activity.id} type={effType} />
         </>
       )}
+      <ShoePicker activity={activity} />
       <DeleteRun activity={activity} hasStream={!!an} />
     </div>
   )

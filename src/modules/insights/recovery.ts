@@ -4,7 +4,8 @@
  * Prinsip: semua nilai dicatat pengguna sendiri; aplikasi tidak mendiagnosis cedera.
  * Saran berupa pengurangan beban & kapan perlu ke tenaga medis, tidak lebih.
  */
-import { painKey, painLabel } from '../checkin/checkin'
+import { painFlags } from '../checkin/checkin'
+import { WARN_RATIO, type ShoeTotal } from '../shoes/shoes'
 import type { Checkin } from '../storage/types'
 import type { Insight } from './home'
 
@@ -33,23 +34,9 @@ export function recoveryInsights(input: RecoveryInput): Insight[] {
   const last = (n: number) => Array.from({ length: n }, (_, i) => byDate.get(shift(today, -i))).filter((c): c is Checkin => !!c)
 
   // ---- nyeri: per area+sisi
-  const w5 = last(5)
-  const w3 = new Set(last(3).map((c) => c.date))
-  const pains = new Map<string, { label: string; days: number; max3: number; latest: number }>()
-  for (const c of w5)
-    for (const p of c.pain) {
-      if (p.score <= 0) continue
-      const k = painKey(p)
-      const e = pains.get(k) ?? { label: painLabel(p), days: 0, max3: 0, latest: 0 }
-      e.days++
-      if (w3.has(c.date)) e.max3 = Math.max(e.max3, p.score)
-      e.latest = Math.max(e.latest, p.score)
-      pains.set(k, e)
-    }
-  const flagged = [...pains.entries()].filter(([, e]) => e.max3 >= 5 || e.days >= 3).sort((a, b) => b[1].max3 - a[1].max3 || b[1].days - a[1].days)
-  for (const [k, e] of flagged.slice(0, 2))
+  for (const e of painFlags(input.checkins, today).slice(0, 2))
     out.push({
-      id: `pain-${k}`,
+      id: `pain-${e.key}`,
       tone: 'warn',
       title: e.max3 >= 5 ? `Nyeri ${e.label} ${e.max3}/10` : `Nyeri ${e.label} berulang (${e.days} dari 5 hari)`,
       text: 'Dari check-in yang kamu isi. Aplikasi tidak bisa mendiagnosis penyebabnya.',
@@ -103,4 +90,24 @@ export function recoveryInsights(input: RecoveryInput): Insight[] {
       })
   }
   return out
+}
+
+// ---------- Sepatu (tahap 7C) ----------
+
+
+const km = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 0 })
+
+/** Sepatu aktif yang mendekati / melewati batas km. */
+export function shoeInsights(totals: readonly ShoeTotal[]): Insight[] {
+  return totals
+    .filter((t) => !t.shoe.retired && t.ratio >= WARN_RATIO)
+    .map((t) => ({
+      id: `shoe-${t.shoe.id}`,
+      tone: 'info' as const,
+      title: t.ratio >= 1 ? `Sepatu ${t.shoe.name} lewat batas: ${km(t.totalKm)} / ${km(t.shoe.limitKm)} km` : `Sepatu ${t.shoe.name} ${km(t.totalKm)} / ${km(t.shoe.limitKm)} km`,
+      text: 'Dihitung dari km awal + lari yang tercatat. Umur sepatu umumnya 500–800 km, tergantung model, permukaan & berat badan.',
+      confidence: 'medium' as const,
+      advice: 'Cek bantalan yang mulai keras/tipis dan sol yang aus; siapkan pengganti dan rotasi bila memungkinkan.',
+      to: ['runs'],
+    }))
 }

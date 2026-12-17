@@ -12,7 +12,7 @@ export interface WorkoutMatch {
   label: string
 }
 
-export type EffectiveStatus = 'done' | 'skipped' | 'missed' | 'planned'
+export type EffectiveStatus = 'done' | 'skipped' | 'adjusted' | 'missed' | 'planned'
 
 /** Workout ↔ aktivitas di tanggal yang sama (lari ↔ lari, strength ↔ sesi strength selesai). */
 export function matchWorkouts(workouts: readonly PlanWorkout[], activities: readonly Activity[], strength: readonly StrengthSession[]): Map<string, WorkoutMatch> {
@@ -39,6 +39,8 @@ export function matchWorkouts(workouts: readonly PlanWorkout[], activities: read
 export function effectiveStatus(w: PlanWorkout, match: WorkoutMatch | undefined, today: string): EffectiveStatus {
   if (w.status === 'skipped') return 'skipped'
   if (w.status === 'done' || match) return 'done'
+  // disesuaikan jadi istirahat karena kondisi badan → bukan "terlewat"
+  if (w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest') return 'adjusted'
   return w.date < today ? 'missed' : 'planned'
 }
 

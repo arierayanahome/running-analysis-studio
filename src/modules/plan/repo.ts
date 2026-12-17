@@ -54,6 +54,15 @@ export async function getActivePlan(db: StudioDB): Promise<{ plan: TrainingPlan;
   return { plan, workouts }
 }
 
+/** Simpan keputusan atas saran penyesuaian; null = batalkan (kembali ke rencana awal & saran muncul lagi). */
+export async function setAdjustment(db: StudioDB, id: string, adjustment: PlanWorkout['adjustment'] | null): Promise<void> {
+  const w = await db.planWorkouts.get(id)
+  if (!w) return
+  const { adjustment: _old, ...rest } = w
+  void _old
+  await db.planWorkouts.put(adjustment ? { ...rest, adjustment } : rest)
+}
+
 export async function setWorkoutStatus(db: StudioDB, id: string, status: PlanWorkout['status']): Promise<void> {
   await db.planWorkouts.update(id, { status })
 }

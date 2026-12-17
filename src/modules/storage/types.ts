@@ -189,6 +189,8 @@ export interface Activity {
   importedAt: number
   /** Jenis lari yang DIKONFIRMASI pengguna (saran otomatis tidak disimpan). Tidak ada = belum dikonfirmasi. */
   runType?: { type: RunType; confirmedAt: number }
+  /** Sepatu (tahap 7C): id = dipilih manual, null = tanpa sepatu tercatat, tidak ada = otomatis (sepatu default). */
+  shoeId?: string | null
 }
 
 /** Jenis lari (Phase 7 tahap 5). */
@@ -312,6 +314,20 @@ export interface PlanWorkout {
   strengthTemplateId: string | null
   /** Status manual; 'planned' bisa tetap terdeteksi selesai lewat pencocokan Strava/strength */
   status: 'planned' | 'done' | 'skipped'
+  /** Keputusan atas saran penyesuaian dari check-in (tahap 7C). Rencana awal di kolom lain tidak diubah. */
+  adjustment?: WorkoutAdjustment
+}
+
+export interface WorkoutAdjustment {
+  /** applied = saran dipakai; kept = tetap sesuai rencana */
+  decision: 'applied' | 'kept'
+  /** rest = istirahat/latihan tanpa benturan; easy = jadi easy pendek; shorten = jarak dipotong */
+  to: 'rest' | 'easy' | 'shorten'
+  /** jarak setelah penyesuaian (null untuk rest) */
+  km: number | null
+  /** alasan, mis. "Lelah 4/5 · tidur 5,5 jam" */
+  reason: string
+  at: number
 }
 
 // ---------- Rekaman detail per lari (Phase 7 tahap 4) ----------
@@ -380,4 +396,21 @@ export interface Checkin {
   notes: string
   createdAt: number
   updatedAt: number
+}
+
+// ---------- Sepatu (Phase 9 tahap 7C) ----------
+
+export interface Shoe {
+  id: string
+  name: string
+  /** mulai dipakai (yyyy-mm-dd); lari otomatis dihitung sejak tanggal ini */
+  startDate: string
+  /** km sebelum dicatat di aplikasi */
+  startKm: number
+  /** batas km pengingat */
+  limitKm: number
+  /** sepatu default untuk lari tanpa pilihan manual (maks. satu) */
+  isDefault: boolean
+  retired: boolean
+  createdAt: number
 }
