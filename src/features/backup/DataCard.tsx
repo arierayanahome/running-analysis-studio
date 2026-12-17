@@ -6,7 +6,8 @@ import { backupFileName, BackupError, buildBackup, clearAllData, importBackup, T
 import { formatBytes } from '../../lib/format'
 import { AI_TOTAL_APPROX_BYTES } from '../../modules/pose/assets'
 import { ai } from '../ai/aiStore'
-import { getDb } from '../../modules/storage'
+import { getDb, setSetting } from '../../modules/storage'
+import { LAST_BACKUP_KEY } from '../../modules/backup'
 
 const MAX_IMPORT_BYTES = 200 * 1024 * 1024
 
@@ -35,10 +36,11 @@ export function DataCard() {
       a.click()
       a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      await setSetting(getDb(), LAST_BACKUP_KEY, Date.now())
       const c = data.counts
       setMsg({
         tone: 'ok',
-        text: `Cadangan dibuat: ${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal, ${c.activities} lari, ${c.strengthSessions} sesi strength, ${c.trainingPlans} program, ${c.activityStreams} rekaman detail lari${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(blob.size / 1024).toFixed(0)} KB). Video tidak ikut.`,
+        text: `Cadangan dibuat: ${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal, ${c.activities} lari, ${c.strengthSessions} sesi strength, ${c.trainingPlans} program, ${c.activityStreams} rekaman detail lari, ${c.checkins} check-in${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(blob.size / 1024).toFixed(0)} KB). Video tidak ikut.`,
       })
     } catch (e) {
       setMsg({ tone: 'bad', text: e instanceof Error ? e.message : 'Export gagal.' })
@@ -67,7 +69,7 @@ export function DataCard() {
   return (
     <Card title="Data & cadangan" icon={<HardDriveDownload size={14} aria-hidden />}>
       <p className="text-sm text-ink-2">
-        Cadangkan sesi, metrik, jurnal, riwayat lari (termasuk rekaman detail GPX), sesi strength, dan program latihan ke file JSON — mis. simpan di Drive. Video tidak pernah ikut. File berisi data latihan pribadi; simpan di tempat
+        Cadangkan sesi, metrik, jurnal, riwayat lari (termasuk rekaman detail GPX), sesi strength, program latihan, dan check-in pemulihan ke file JSON — mis. simpan di Drive. Video tidak pernah ikut. File berisi data latihan pribadi; simpan di tempat
         aman.
       </p>
       <label className="mt-3 flex items-start gap-2 text-sm text-ink-2">

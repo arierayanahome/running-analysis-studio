@@ -5,6 +5,7 @@ import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Sparkline } from '../progress/Sparkline'
+import { CheckinHistory } from '../checkin/CheckinHistory'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
 import { CAMERA_ANGLE_LABEL } from '../../lib/labels'
@@ -40,6 +41,8 @@ export function JournalPanel() {
           <Plus size={16} aria-hidden /> Catat
         </button>
       </div>
+
+      <CheckinHistory />
 
       {q.status === 'ready' && entries.length >= 2 && <Trends entries={entries} />}
 

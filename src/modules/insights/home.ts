@@ -7,7 +7,8 @@
  * - Urutan: peringatan → info → kabar baik; dalam kelompok, keyakinan tinggi dulu.
  * - Tidak ada skor keseluruhan; tidak ada diagnosis.
  */
-import type { Activity, PlanRace, PlanSettings, PlanWorkout, RunType, StrengthSession } from '../storage/types'
+import type { Activity, Checkin, PlanRace, PlanSettings, PlanWorkout, RunType, StrengthSession } from '../storage/types'
+import { recoveryInsights } from './recovery'
 import { buildMonthly, dayLabel, shiftMonth, type Confidence, type MonthlyReport } from '../streams/monthly'
 import { buildRecap, type Recap, type TypeSource } from '../streams/recap'
 import type { BestEffort } from '../streams/analyze'
@@ -37,6 +38,12 @@ export interface HomeInput {
   plan: { races: readonly PlanRace[]; settings: PlanSettings; workouts: PlanWorkout[] } | null
   /** segmen tercepat dari rekaman GPX (untuk prediksi lomba) */
   segments?: ReadonlyMap<string, readonly BestEffort[]>
+  /** check-in pemulihan (tahap 7B) */
+  checkins?: readonly Checkin[]
+  /** tanggal lokal cadangan terakhir; undefined = pengingat cadangan tidak dijalankan */
+  lastBackupDate?: string | null
+  /** ada data lain (strength/jurnal/video) selain lari — untuk pengingat cadangan */
+  hasOtherData?: boolean
 }
 
 export interface HomeWeek {
@@ -179,6 +186,10 @@ export function buildHome(input: HomeInput): HomeReport {
       advice: null,
       to: ['runs', 'progress'],
     })
+
+  // pemulihan & cadangan
+  const loadSpike = out.some((i) => i.tone === 'warn' && ['recent-long', 'recent-week', 'month-load'].includes(i.id))
+  out.push(...recoveryInsights({ today, checkins: input.checkins ?? [], loadSpike, lastBackupDate: input.lastBackupDate, hasData: runs.length > 0 || !!input.hasOtherData || (input.checkins?.length ?? 0) > 0 }))
 
   // status data
   if (input.pending > 0)

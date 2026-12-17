@@ -350,3 +350,34 @@ export interface ActivityStream {
   }
   importedAt: number
 }
+
+// ---------- Check-in pemulihan (Phase 9 tahap 7B) ----------
+
+export type PainArea = 'foot' | 'achilles' | 'calf' | 'shin' | 'knee' | 'hamstring' | 'quad' | 'hip' | 'lower-back' | 'other'
+export type Side = 'L' | 'R'
+
+export interface PainEntry {
+  area: PainArea
+  /** null untuk area tengah (punggung bawah) / tidak ditentukan */
+  side: Side | null
+  /** 0–10, dari pengguna */
+  score: number
+}
+
+/** Satu check-in per hari (id = `checkin-yyyy-mm-dd`). Semua nilai dari pengguna; null = tidak diisi. */
+export interface Checkin {
+  id: string
+  /** yyyy-mm-dd (tanggal lokal) */
+  date: string
+  sleepHours: number | null
+  /** 1 = sangat buruk … 5 = sangat baik */
+  sleepQuality: number | null
+  /** 1 = segar … 5 = sangat lelah */
+  fatigue: number | null
+  /** 1 = tidak pegal … 5 = sangat pegal */
+  soreness: number | null
+  pain: PainEntry[]
+  notes: string
+  createdAt: number
+  updatedAt: number
+}

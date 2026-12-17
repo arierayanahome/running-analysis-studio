@@ -1,0 +1,122 @@
+import type { StudioDB } from '../storage/db'
+import type { Checkin, PainArea, PainEntry, Side } from '../storage/types'
+
+export const PAIN_AREAS: readonly PainArea[] = ['foot', 'achilles', 'calf', 'shin', 'knee', 'hamstring', 'quad', 'hip', 'lower-back', 'other']
+export const PAIN_LABEL: Record<PainArea, string> = {
+  foot: 'Telapak kaki',
+  achilles: 'Achilles',
+  calf: 'Betis',
+  shin: 'Tulang kering',
+  knee: 'Lutut',
+  hamstring: 'Paha belakang',
+  quad: 'Paha depan',
+  hip: 'Pinggul',
+  'lower-back': 'Punggung bawah',
+  other: 'Lainnya',
+}
+/** Area tanpa sisi kiri/kanan. */
+export const CENTER_AREAS: readonly PainArea[] = ['lower-back', 'other']
+export const SIDE_LABEL: Record<Side, string> = { L: 'kiri', R: 'kanan' }
+
+export const painLabel = (p: Pick<PainEntry, 'area' | 'side'>) => `${PAIN_LABEL[p.area]}${p.side ? ` ${SIDE_LABEL[p.side]}` : ''}`
+export const painKey = (p: Pick<PainEntry, 'area' | 'side'>) => `${p.area}:${p.side ?? '-'}`
+
+export const checkinId = (date: string) => `checkin-${date}`
+
+export interface CheckinForm {
+  sleepHours: string
+  sleepQuality: number | null
+  fatigue: number | null
+  soreness: number | null
+  pain: PainEntry[]
+  notes: string
+}
+
+export const emptyCheckin = (): CheckinForm => ({ sleepHours: '', sleepQuality: null, fatigue: null, soreness: null, pain: [], notes: '' })
+export const toCheckinForm = (c: Checkin): CheckinForm => ({
+  sleepHours: c.sleepHours === null ? '' : String(c.sleepHours).replace('.', ','),
+  sleepQuality: c.sleepQuality,
+  fatigue: c.fatigue,
+  soreness: c.soreness,
+  pain: c.pain.map((p) => ({ ...p })),
+  notes: c.notes,
+})
+
+const scale = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5)
+
+/** Validasi form → nilai tersimpan, atau pesan galat per kolom. */
+export function validateCheckin(f: CheckinForm): { value: Omit<Checkin, 'id' | 'date' | 'createdAt' | 'updatedAt'> } | { errors: Partial<Record<'sleepHours' | 'pain' | 'empty', string>> } {
+  const errors: Partial<Record<'sleepHours' | 'pain' | 'empty', string>> = {}
+  let sleepHours: number | null = null
+  const raw = f.sleepHours.trim().replace(',', '.')
+  if (raw) {
+    const n = Number(raw)
+    if (!Number.isFinite(n) || n < 0 || n > 16) errors.sleepHours = 'Jam tidur 0–16.'
+    else sleepHours = Math.round(n * 4) / 4
+  }
+  const keys = new Set<string>()
+  for (const p of f.pain) {
+    if (!PAIN_AREAS.includes(p.area) || !Number.isInteger(p.score) || p.score < 0 || p.score > 10) errors.pain = 'Nilai nyeri 0–10.'
+    const k = painKey(p)
+    if (keys.has(k)) errors.pain = `${painLabel(p)} tercatat dua kali.`
+    keys.add(k)
+  }
+  const pain = f.pain.filter((p) => p.score > 0)
+  if (sleepHours === null && f.sleepQuality === null && f.fatigue === null && f.soreness === null && pain.length === 0 && !f.notes.trim() && !errors.sleepHours)
+    errors.empty = 'Isi minimal satu bagian.'
+  if (Object.keys(errors).length) return { errors }
+  return { value: { sleepHours, sleepQuality: f.sleepQuality, fatigue: f.fatigue, soreness: f.soreness, pain, notes: f.notes.trim().slice(0, 1000) } }
+}
+
+export function validCheckinRow(v: unknown): v is Checkin {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
+  const c = v as Record<string, unknown>
+  return (
+    typeof c.date === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(c.date) &&
+    c.id === checkinId(c.date) &&
+    (c.sleepHours === null || (typeof c.sleepHours === 'number' && c.sleepHours >= 0 && c.sleepHours <= 16)) &&
+    scale(c.sleepQuality) &&
+    scale(c.fatigue) &&
+    scale(c.soreness) &&
+    Array.isArray(c.pain) &&
+    c.pain.length <= 20 &&
+    c.pain.every(
+      (p) =>
+        typeof p === 'object' &&
+        p !== null &&
+        PAIN_AREAS.includes((p as PainEntry).area) &&
+        ((p as PainEntry).side === null || (p as PainEntry).side === 'L' || (p as PainEntry).side === 'R') &&
+        Number.isInteger((p as PainEntry).score) &&
+        (p as PainEntry).score >= 0 &&
+        (p as PainEntry).score <= 10,
+    ) &&
+    typeof c.notes === 'string' &&
+    typeof c.createdAt === 'number' &&
+    typeof c.updatedAt === 'number'
+  )
+}
+
+// ---------- Repo ----------
+
+/** Terbaru dulu. */
+export async function listCheckins(db: StudioDB, fromDate?: string): Promise<Checkin[]> {
+  const rows = fromDate ? await db.checkins.where('date').aboveOrEqual(fromDate).toArray() : await db.checkins.toArray()
+  return rows.sort((a, b) => b.date.localeCompare(a.date))
+}
+
+export async function getCheckin(db: StudioDB, date: string): Promise<Checkin | undefined> {
+  return db.checkins.get(checkinId(date))
+}
+
+/** Satu per hari: menyimpan ulang tanggal yang sama = memperbarui. */
+export async function saveCheckin(db: StudioDB, date: string, value: Omit<Checkin, 'id' | 'date' | 'createdAt' | 'updatedAt'>, now = Date.now()): Promise<Checkin> {
+  const prev = await getCheckin(db, date)
+  const row: Checkin = { ...value, id: checkinId(date), date, createdAt: prev?.createdAt ?? now, updatedAt: now }
+  await db.checkins.put(row)
+  return row
+}
+
+export async function deleteCheckin(db: StudioDB, date: string): Promise<void> {
+  await db.checkins.delete(checkinId(date))
+}
