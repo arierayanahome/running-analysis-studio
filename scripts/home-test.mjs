@@ -28,9 +28,9 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 // 1) Beranda kosong → langkah awal
 await page.goto(`${BASE}/`)
 await page.locator('[data-home-start]').waitFor()
-check('data kosong: kartu "Mulai di sini" 3 langkah', (await page.locator('[data-home-start] li').count()) === 3)
+check('data kosong: kartu "Mulai di sini" 2 langkah (tanpa video)', (await page.locator('[data-home-start] li').count()) === 2)
 check('data kosong: tanpa insight karangan', (await page.locator('[data-home-insights-empty]').count()) === 1 && (await page.locator('[data-home-week]').count()) === 0)
-check('data kosong: kartu video dengan ajakan analisa', (await page.locator('[data-home-video-empty]').count()) === 1)
+check('Beranda tanpa kartu teknik video & kesiapan offline', (await page.locator('[data-home-video-empty], [data-dashboard-latest]').count()) === 0 && (await page.locator('[data-offline-compact]').count()) === 0)
 await page.locator('[data-home-start] a').first().click()
 await page.getByRole('heading', { level: 1, name: 'Lari' }).waitFor()
 check('langkah 1 → halaman Lari + panduan import terbuka', page.url().endsWith('#runs/import') && (await page.getByRole('dialog').count()) === 1)
@@ -48,6 +48,10 @@ check('insight peringatan punya saran', (await page.locator('[data-insight="mont
 check('tidak ada insight keyakinan rendah', (await page.locator('[data-insight][data-confidence="low"]').count()) === 0)
 check('kartu minggu ini & kondisi lari', (await page.locator('[data-home-week]').count()) === 1 && /km/.test(await page.locator('[data-home-fitness]').innerText()) && (await page.locator('[data-home-volume] > span').count()) === 12)
 check('kartu progres November: naik tajam', /November 2026/i.test(await page.locator('[data-home-month]').locator('xpath=ancestor::section').innerText()) && /Naik tajam/.test(await page.locator('[data-home-month]').innerText()))
+const mk = page.locator('[data-home-monthly-km]')
+check('kartu mileage bulanan: bulan berjalan + 12 bulan', (await mk.count()) === 1 && /km/.test(await mk.locator('[data-month-km]').innerText()) && (await mk.locator('[data-month-bar]').count()) === 12 && /vs Nov di tanggal yang sama/.test(await mk.innerText()), (await mk.innerText()).replace(/\n/g, ' | '))
+const order = await page.evaluate(() => ['[data-home-checkin]', '[data-insight]', '[data-home-week]', '[data-home-monthly-km]', '[data-home-fitness]', '[data-home-month]', '[data-home-prediction]', '[data-home-strength]'].map((q) => { const el = document.querySelector(q); return el ? el.getBoundingClientRect().top + window.scrollY : -1 }))
+check('urutan Beranda: check-in → insight → minggu → bulan → 12 minggu → progres → prediksi → strength', order.every((y, i) => y >= 0 && (i === 0 || y > order[i - 1])), order.map(Math.round).join(','))
 check('tanpa program: tidak ada hitung mundur', (await page.locator('[data-home-race]').count()) === 0 && (await page.locator('[data-home-start]').count()) === 0)
 await page.screenshot({ path: `${outDir}/beranda-data.png`, fullPage: true })
 
@@ -80,7 +84,7 @@ check('ketuk insight volume → Lari › Progres (perkembangan bulanan)', page.u
 
 await page.goto(`${BASE}/#dashboard`)
 await page.locator('[data-home-insights]').waitFor()
-check('kesiapan offline ringkas 1 baris; status Online tidak memakan tempat', (await page.locator('[data-offline-compact]').count()) === 1 && (await page.getByText('Online', { exact: true }).count()) === 0)
+check('kesiapan offline pindah ke tab Video; status Online tidak memakan tempat', (await page.locator('[data-offline-compact]').count()) === 0 && (await page.getByText('Online', { exact: true }).count()) === 0)
 await page.setViewportSize({ width: 360, height: 780 })
 check('tanpa overflow horizontal di 360 px', await page.evaluate(() => document.documentElement.scrollWidth <= 360))
 check('tanpa error konsol', errors.length === 0, errors.slice(0, 3).join(' | '))

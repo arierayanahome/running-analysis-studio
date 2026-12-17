@@ -362,3 +362,16 @@ Halaman `#training/plan/season` (tautan "Timeline musim lomba" di kartu Program)
 - `season/pbTrend`: arah prediksi bulanan (`predictionSeries`) untuk lomba PB. Titik keyakinan rendah tidak dihitung. Arah disebut hanya bila ≥ 3 bulan andal dan perubahan ≥ max(15 dtk, 1%); selain itu "belum cukup data". Untuk lomba yang sudah lewat, seri berhenti sebulan sebelum lomba dan ditambah prediksi sehari sebelum lomba vs hasil.
 - `findRaceActivity` kini mengutamakan lari bertanda lomba, lalu pace tercepat, bila ada beberapa lari berjarak mirip di hari lomba (mis. long run/pemanasan).
 - Grafik kecil SVG tanpa dependency: waktu lebih cepat = lebih tinggi, garis putus-putus = target.
+
+## Susunan Beranda & tab Video (penyesuaian setelah 8D)
+
+Beranda khusus latihan lari pemilik aplikasi, urut dari yang paling mendesak ke jangka panjang:
+1. Lomba (selesai ≤ 7 hari / berikutnya) — atau "Mulai di sini" bila belum ada data
+2. Hari ini: check-in pemulihan → latihan hari ini → insight utama
+3. Volume: minggu ini → ringkasan minggu lalu (Senin–Rabu) → **mileage bulanan** → kondisi lari 12 minggu
+4. Progres & target: progres bulan lalu → prediksi lomba PB
+5. Strength
+
+**Mileage bulanan** (`training/monthlyVolume`): km & jumlah lari bulan berjalan, pembanding adil = bulan lalu sampai tanggal yang sama, bulan lalu penuh, rata-rata 3 bulan penuh (kosong bila riwayat < 3 bulan), batang 12 bulan.
+
+Kartu teknik lari dari video, perkembangan teknik, dan kesiapan offline (model AI) dipindah ke tab **Video** (Riwayat analisa), karena analisa video bisa dipakai untuk pelari lain.

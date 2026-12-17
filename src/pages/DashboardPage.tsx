@@ -7,10 +7,8 @@ import { LAST_BACKUP_KEY } from '../modules/backup'
 import { listCheckins } from '../modules/checkin'
 import { listShoes } from '../modules/shoes'
 import { BrandMark } from '../components/BrandMark'
-import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { FitnessCard, InsightsCard, MonthCard, RaceChip, RaceDoneChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
-import { LatestBiomechanics, TechniqueTrend } from '../features/home/VideoCards'
+import { FitnessCard, InsightsCard, MonthCard, MonthlyVolumeCard, RaceChip, RaceDoneChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
 import { PredictionCard } from '../features/home/PredictionCard'
 import { TodayCard } from '../features/plan/TodayCard'
 import { formatDate } from '../lib/format'
@@ -20,13 +18,12 @@ import { acwr, computeLoads, loadInsight, rpeByDate, weekLoad } from '../modules
 import { bestSegments, buildHome, buildWeekly, lastWeekOf, showWeeklyOnHome } from '../modules/insights'
 import { getActivePlan, pacesFrom } from '../modules/plan'
 import { useOnlineStatus } from '../modules/pwa/useOnlineStatus'
-import { useReadiness } from '../modules/pwa/useReadiness'
 import { getDb, getSetting, setSetting, useLiveQuery } from '../modules/storage'
 import { WeeklyCard } from '../features/home/WeeklySummary'
 import type { RunType } from '../modules/storage/types'
 import { classifyRun, paceReference, type TypeSource } from '../modules/streams'
 import { listStrength } from '../modules/strength'
-import { summarizeFitness } from '../modules/training'
+import { monthlyVolume, summarizeFitness } from '../modules/training'
 
 /** Setelan: Senin minggu yang ringkasannya sudah ditutup di Beranda. */
 const WEEKLY_DISMISSED_KEY = 'weeklyDismissed'
@@ -80,13 +77,12 @@ async function load(today: string) {
   const nextRace = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const raceDone = active?.plan.races.filter((r) => r.date < today && r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
-  return { home, fitness: summarizeFitness(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone }
+  return { home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone }
 }
 
-/** Beranda: pusat insight semua latihan — program, minggu ini, insight, kondisi, progres, strength, teknik video. */
+/** Beranda: pusat insight semua latihan — program, minggu ini, insight, kondisi, progres, strength. Teknik lari video ada di tab Video. */
 export default function DashboardPage() {
   const online = useOnlineStatus()
-  const { report } = useReadiness()
   const [today] = useState(() => localDate(Date.now()))
   const q = useLiveQuery(() => load(today), [today])
   const d = q.status === 'ready' ? q.data : null
@@ -127,23 +123,26 @@ export default function DashboardPage() {
 
       {d && (
         <>
+          {/* 1. Arah: lomba */}
+          {!d.hasRuns && !d.hasPlan && <StartCard />}
           {d.raceDone && <RaceDoneChip race={d.raceDone} />}
           {d.home.race && <RaceChip race={d.home.race} />}
-          {d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />}
-          {!d.hasRuns && !d.hasPlan && <StartCard />}
-          {d.hasRuns && <PredictionCard p={d.home.prediction} target={d.home.target} raceName={d.home.predRaceName} hasTarget={d.hasTarget} />}
+          {/* 2. Hari ini: kondisi badan → latihan → hal penting */}
           <CheckinCard today={d.checkinToday} onOpen={() => setSheet(true)} />
           <TodayCard />
-          {(d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />}
           <InsightsCard insights={d.home.insights} hasRuns={d.hasRuns} />
+          {/* 3. Volume: minggu ini → minggu lalu → bulan → 12 minggu */}
+          {(d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />}
+          {d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />}
+          {d.hasRuns && <MonthlyVolumeCard v={d.monthly} />}
           {d.hasRuns && <FitnessCard s={d.fitness} />}
+          {/* 4. Progres & target */}
           <MonthCard home={d.home} />
+          {d.hasRuns && <PredictionCard p={d.home.prediction} target={d.home.target} raceName={d.home.predRaceName} hasTarget={d.hasTarget} />}
+          {/* 5. Pelengkap lari */}
           <StrengthCard home={d.home} last={d.lastStrength} />
         </>
       )}
-
-      <LatestBiomechanics />
-      <TechniqueTrend />
 
       {d?.home.lastRunDate && (
         <p className="text-center text-[11px] text-ink-3" data-home-data>
@@ -153,15 +152,6 @@ export default function DashboardPage() {
 
       {d && <CheckinSheet open={open} date={today} existing={d.checkinToday} onClose={close} />}
 
-      <OfflineReadinessCard
-        report={report}
-        compact
-        action={
-          <a href={hrefFor('settings')} className="text-xs font-medium text-volt">
-            Detail
-          </a>
-        }
-      />
     </div>
   )
 }

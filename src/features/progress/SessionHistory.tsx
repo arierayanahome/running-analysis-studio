@@ -12,6 +12,9 @@ import { chronological, loadSessionsWithMetrics, type SessionFilter, type Sessio
 import { getDb, useLiveQuery } from '../../modules/storage'
 import { HistoryNav, KEY_METRICS, MetricChip, viewOfAngle } from './shared'
 import { VideoNav } from '../studio/VideoNav'
+import { OfflineReadinessCard } from '../../components/OfflineReadinessCard'
+import { useReadiness } from '../../modules/pwa/useReadiness'
+import { LatestBiomechanics, TechniqueTrend } from '../home/VideoCards'
 
 type AngleFilter = 'all' | 'side' | 'frontal'
 type RangeFilter = 'all' | '30' | '90' | '365'
@@ -32,6 +35,7 @@ function fromDate(range: RangeFilter): string | null {
 }
 
 export function SessionHistory() {
+  const { report } = useReadiness()
   const [angle, setAngleState] = useState<AngleFilter>(saved.angle)
   const [range, setRangeState] = useState<RangeFilter>(saved.range)
   const setAngle = (a: AngleFilter) => {
@@ -81,6 +85,17 @@ export function SessionHistory() {
       />
       <VideoNav active="history" />
       <HistoryNav active="sessions" />
+      <OfflineReadinessCard
+        report={report}
+        compact
+        action={
+          <a href={hrefFor('settings')} className="text-xs font-medium text-volt">
+            Detail
+          </a>
+        }
+      />
+      <LatestBiomechanics />
+      <TechniqueTrend />
 
       <div data-no-swipe className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter">
         {(
