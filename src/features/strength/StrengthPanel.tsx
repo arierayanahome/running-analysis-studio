@@ -64,7 +64,7 @@ export function StrengthPanel() {
   if (active) return <SessionRunner key={active.id} initial={active} history={history} />
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Card title="Mulai latihan" icon={<Play size={14} aria-hidden />}>
         <ul className="space-y-2" data-templates>
           {TEMPLATES.map((t) => (

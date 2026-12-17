@@ -34,6 +34,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | 7.5 — Analisa lari | Jenis lari otomatis + konfirmasi (5A), rekap minggu/bulan rencana vs aktual (5B), tren progres per sesi (5C), bandingkan 2 lari (5D), perkembangan bulanan: volume & lonjakan, aerobic base, jarak sama, porsi intensitas (5E) — docs/STREAMS.md | ✅ Selesai |
 | 8 — Dashboard latihan | Navigasi baru Beranda/Lari/＋/Latihan/Video (6A), Beranda insight dengan prioritas & keyakinan (6B), perapian layar kecil & dokumentasi (6C) — docs/ARCHITECTURE.md | ✅ Selesai |
 | 9 — Prediksi & check-in | Prediksi waktu lomba dari usaha tercepat 6 minggu (Riegel) + keyakinan, banding target, arah 6 bulan (7A) — docs/ARCHITECTURE.md · check-in pemulihan harian: tidur, lelah, pegal, nyeri + insight & pengingat cadangan (7B), saran penyesuaian latihan hari ini dari check-in + km sepatu (7C), ringkasan mingguan + fokus minggu ini (7D), zona HR + estimasi VO2max (VDOT & HR), LTHR & threshold pace, distribusi intensitas 80/20 (7E), beban latihan TRIMP + rasio 7 hari vs 4 minggu (8A), rencana hari lomba: pacing per km, checklist race week, hasil vs rencana (8B), prioritas lomba Kejar PB vs Santai (8C), timeline musim lomba + arah prediksi ke target PB (8D), pemulihan setelah lomba: tahap harian, cek nyeri H+1–H+3, syarat kembali ke sesi berat (8F) | ✅ Selesai |
+| 9A — Beranda ringkas | Layar pertama muat 1 tangkapan layar: sapaan + total hari/km lari, insight di popup 💡 (angka = jumlah), check-in pagi di ikon 🫀 dengan angka Zepp (tidur, HRV, RHR, fatigue, fitness) vs rata-rata 7 hari tanpa skor gabungan, prediksi 5K/10K/21K/42K (21K/42K terkunci sampai long run cukup), kalender titik bulanan (lari/badminton/strength), badminton dari Strava atau dicatat manual, nama sapaan di Setelan, tampilan semua tab lebih rapat — docs/ARCHITECTURE.md | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").
@@ -63,6 +64,7 @@ node scripts/make-gpx-fixtures.mjs && NODE_PATH=$(npm root -g) node scripts/stre
 NODE_PATH=$(npm root -g) node scripts/plan-test.mjs out/                     # Program & jadwal (jam dipatok 16 Des 2026)
 python3 -I scripts/make-monthly-fixture.py && NODE_PATH=$(npm root -g) node scripts/monthly-test.mjs out/  # Perkembangan bulanan
 NODE_PATH=$(npm root -g) node scripts/home-test.mjs out/                     # Beranda insight
+NODE_PATH=$(npm root -g) node scripts/compact-test.mjs out/                  # Beranda ringkas 9A (412×876)
 NODE_PATH=$(npm root -g) node scripts/predict-test.mjs out/                  # prediksi lomba
 NODE_PATH=$(npm root -g) node scripts/checkin-test.mjs out/                  # check-in pemulihan
 NODE_PATH=$(npm root -g) node scripts/adjust-test.mjs out/                   # penyesuaian latihan & sepatu

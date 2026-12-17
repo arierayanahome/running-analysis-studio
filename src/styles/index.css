@@ -31,6 +31,9 @@
   --color-low: #ff9a4d;
   --color-bad: #ff6b6b;
   --color-none: #7d8898;
+
+  /* Kalender aktivitas (9A): lari = ok, strength = bad */
+  --color-badminton: #38bdf8;
 }
 
 @layer base {

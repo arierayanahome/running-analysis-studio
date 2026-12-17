@@ -28,7 +28,7 @@ const today = page.locator('[data-today-card]')
 
 // 1) Program disuntik: hari ini tempo 8 km
 await page.goto(`${BASE}/`)
-await page.locator('[data-home-checkin]').waitFor()
+await page.locator('[data-home-readiness]').waitFor()
 await page.evaluate(() => new Promise((res) => {
   const r = indexedDB.open('running-analysis-studio')
   r.onsuccess = () => {
@@ -114,9 +114,9 @@ const expected = await page.evaluate(() => new Promise((res) => {
 check('km = 300 awal + lari sejak 1 Sep', total === expected, `${kmText} vs ${expected}`)
 await page.locator('[data-shoes]').locator('xpath=ancestor::section').screenshot({ path: `${outDir}/sepatu.png` })
 await page.goto(`${BASE}/#dashboard`)
-await page.locator('[data-home-insights]').waitFor()
-const more = page.getByRole('button', { name: /Lihat semua/ })
-if (await more.count()) await more.click()
+await page.locator('[data-home-readiness]').waitFor()
+await page.locator('[data-insight-icon]').click()
+await page.locator('[data-insight-sheet]').waitFor()
 const shoeIns = page.locator('[data-insight^="shoe-"]')
 check('insight sepatu (≥ 85% batas) di Beranda', total >= 595 ? (await shoeIns.count()) === 1 && /Daily A/.test(await shoeIns.innerText()) : (await shoeIns.count()) === 0, `${total} km`)
 

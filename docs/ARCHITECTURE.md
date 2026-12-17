@@ -388,3 +388,16 @@ Modul `recovery/` — semuanya turunan dari program, check-in, dan lari (tanpa d
 - `hardInWindow` + `recoveryInsights`: insight `recovery-hard` (sesi quality/long terencana di dalam masa pemulihan, lomba PB) dan `recovery-pain` (nyeri H+1..H+3; dilewati bila insight nyeri check-in sudah ada).
 - `suggestAdjustment` menerima konteks pemulihan: quality/long di masa pemulihan → saran easy 60% tanpa perlu check-in. Nyeri hari ini (aturan 7C) tetap diutamakan. Memakai "Pakai saran / Tetap sesuai rencana" yang sudah ada — rencana awal tidak ditimpa.
 - UI: `RecoveryCard` di Beranda (menggantikan "lomba selesai"; tampil selama masa pemulihan, lalu sampai syarat terpenuhi, maks 7 hari setelahnya), `RecoveryDetail` di halaman lomba (≤ 28 hari setelah lomba itu).
+
+## Beranda ringkas (Phase 9A)
+
+Target: layar pertama Beranda (412×876 px, area aplikasi HP Android) muat satu tangkapan layar.
+
+- **Header**: sapaan `Hi, <nama>` (nama dari Setelan › Profil, disimpan hanya di perangkat & cadangan JSON; bawaan "Pelari"), total **hari lari** (tanggal unik) + **km** semua lari tersimpan + "sejak <tahun data pertama>". Ikon 🫀 = check-in pagi (✓ hijau bila hari ini sudah diisi), 💡 = insight dalam popup (angka = jumlah; kuning bila ada peringatan), ⚙ = Setelan.
+- **Urutan layar pertama**: (pemulihan) → lomba berikutnya → prediksi 4 jarak → kesiapan pagi → kalender titik → latihan hari ini → minggu ini. Grafik progres (mileage bulanan, kondisi 12 minggu, progres bulan lalu, prediksi detail, strength) tetap ada di bawahnya.
+- **Kesiapan pagi** (`modules/readiness`): angka dari layar pagi Zepp (Sleep duration, HRV, RHR, Fatigue level, Fitness level) — urutan input sama dengan *Core metrics* Zepp. Tiap angka dibandingkan rata-rata 7 hari **sebelumnya** milik pengguna; tren baru tampil bila ada ≥ 5 nilai. **Tidak ada skor gabungan.** Status hanya dari aturan terbuka: RHR naik ≥ 5 bpm, HRV turun ≥ 15 %, tidur lebih pendek ≥ 45 menit. Fatigue/Fitness Zepp ditampilkan apa adanya, tidak ditafsirkan. HybridCharge/Sleep score/PAI tidak dicatat (skor gabungan buatan Zepp).
+- **Prediksi 4 jarak** (`insights/tiles.ts`): 5K/10K dari prediksi Riegel yang sama (7A) + titik keyakinan; jarak lomba Kejar PB berikutnya dibingkai, status target hanya bila keyakinan bukan rendah. 21K terkunci sampai ada long run ≥ 15 km dalam 8 minggu, 42K ≥ 28 km — tanpa angka selama terkunci.
+- **Kalender titik** (`modules/calendar`): satu titik per hari, tanpa angka tanggal. Hijau lari, biru badminton, merah strength (sesi selesai); dua jenis = titik terbelah; outline = rencana program (hari ini & ke depan); putus-putus = hari depan kosong; cincin = hari ini. ‹ › ganti bulan, ketuk titik → detail hari + catat badminton.
+- **Badminton** (`modules/cross`, DB v9 `crossSessions`): dari arsip Strava (jenis "Badminton") atau dicatat manual (＋ › Catat badminton / detail hari). Hanya untuk kalender — **tidak** dihitung ke km, beban, atau prediksi lari. Ikut cadangan JSON.
+- **Check-in**: kolom opsional `rhr`, `hrv`, `zeppFatigue`, `zeppFitness` (tanpa index → tanpa versi DB baru); jam tidur menerima `6:18` maupun `6,5`.
+- **Semua tab lebih rapat**: kartu `p-3`, judul halaman `text-xl`, jarak antarkartu `space-y-3`.

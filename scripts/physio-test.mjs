@@ -26,7 +26,7 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
 
 await page.goto(`${BASE}/`)
-await page.locator('[data-home-checkin]').waitFor()
+await page.locator('[data-home-readiness]').waitFor()
 
 // ---- data sintetis: 6 lari easy (HR 155 = terlalu tinggi untuk easy), 1 tempo, 1 tes 30 menit
 await page.evaluate(() => new Promise((res) => {
@@ -133,10 +133,11 @@ check('lari easy tanpa lonjakan: tidak ada peringatan sensor', (await page.locat
 // ---- Beranda: insight & ringkasan mingguan
 await page.goto(`${BASE}/`)
 await page.locator('[data-home-weekly]').waitFor()
-const more = page.getByRole('button', { name: /insight lain|Lihat semua|lainnya/i })
-if (await more.count()) await more.first().click()
+await page.locator('[data-insight-icon]').click()
+await page.locator('[data-insight-sheet]').waitFor()
 const ins = page.locator('[data-insight="hr-low"]')
 check('Beranda: insight intensitas rendah (keyakinan sedang, ada saran Z2)', (await ins.count()) === 1 && (await ins.getAttribute('data-confidence')) === 'medium' && /Z2/.test(await ins.innerText()))
+await page.keyboard.press('Escape')
 check('ringkasan minggu lalu: baris zona HR + jumlah lari ber-HR', /Zona HR: rendah \d+% · sedang \d+% · tinggi \d+%/.test(await page.locator('[data-weekly-zones]').innerText()) && /dari \d+ lari ber-HR/.test(await page.locator('[data-weekly-zones]').innerText()))
 await page.screenshot({ path: `${outDir}/beranda.png`, fullPage: true })
 

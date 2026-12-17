@@ -17,7 +17,7 @@ const TIPS = [
 export default function NewAnalysisPage() {
   const { phase } = useStudio()
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader eyebrow="Analisa video" title="Analisis Baru" />
       <VideoNav active="analysis" />
 

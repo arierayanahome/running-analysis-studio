@@ -24,13 +24,25 @@ await page.clock.setFixedTime(new Date('2026-12-16T07:00:00+07:00'))
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
-const insightIds = () => page.locator('[data-insight]').evaluateAll((els) => els.map((e) => e.getAttribute('data-insight')))
+// insight ada di popup 💡 (9A): buka dulu, baca, biarkan terbuka sampai closeIns()
+const openIns = async () => {
+  if (!(await page.locator('[data-insight-sheet]').count())) await page.locator('[data-insight-icon]').click()
+  await page.locator('[data-insight-sheet]').waitFor()
+}
+const closeIns = async () => {
+  if (await page.locator('[data-insight-sheet]').count()) await page.keyboard.press('Escape')
+}
+const insightIds = async () => {
+  await openIns()
+  return page.locator('[data-insight]').evaluateAll((els) => els.map((e) => e.getAttribute('data-insight')))
+}
 
 // 1) Beranda kosong
 await page.goto(`${BASE}/`)
-await page.locator('[data-home-checkin="todo"]').waitFor()
-check('kartu check-in tampil: belum check-in hari ini', /Belum check-in hari ini/.test(await page.locator('[data-home-checkin]').innerText()))
+await page.locator('[data-home-readiness="todo"]').waitFor()
+check('kartu kesiapan: belum diisi pagi ini', /belum diisi/.test(await page.locator('[data-home-readiness]').innerText()) && (await page.locator('[data-checkin-icon="todo"]').count()) === 1)
 check('tanpa data: tidak ada pengingat cadangan', !(await insightIds()).includes('backup'))
+await closeIns()
 
 // 2) Isi check-in: tidur 5 j, lelah 4, pegal 4, nyeri lutut kiri 6/10
 await page.locator('[data-checkin-open]').click()
@@ -46,14 +58,16 @@ await page.locator('[data-area="knee"]').click()
 await page.locator('[data-pain-entry="knee:L"] [data-pain-score]').fill('6')
 await page.screenshot({ path: `${outDir}/checkin-form.png` })
 await page.getByRole('button', { name: 'Simpan check-in' }).click()
-await page.locator('[data-home-checkin="done"]').waitFor()
-const card = await page.locator('[data-home-checkin]').innerText()
-check('ringkasan hari ini: tidur 5,5 j · kualitas 2/5 · lelah 4/5 · pegal 4/5', /5,5 j/.test(card) && /2\/5/.test(card) && /4\/5/.test(card), card.replace(/\n/g, ' '))
-check('ringkasan nyeri: lutut kiri 6/10', /lutut kiri 6\/10/.test(card))
+await page.locator('[data-home-readiness="done"]').waitFor()
+const card = await page.locator('[data-home-readiness]').innerText()
+check('kesiapan hari ini: tidur 5:30; ikon check-in ✓', /5:30/.test(await page.locator('[data-readiness="sleep"]').innerText()) && (await page.locator('[data-checkin-icon="done"]').count()) === 1, card.replace(/\n/g, ' '))
+check('baseline belum cukup → tanpa tren & tanpa saran', /Baseline belum cukup/.test(card) && (await page.locator('[data-readiness-status="info"]').count()) === 1)
+await openIns()
 await page.locator('[data-insight="pain-knee:L"]').waitFor()
 const pain = await page.locator('[data-insight="pain-knee:L"]').innerText()
 check('insight nyeri ≥ 5/10 → peringatan paling atas', (await insightIds())[0] === 'pain-knee:L' && (await page.locator('[data-insight="pain-knee:L"]').getAttribute('data-tone')) === 'warn')
 check('saran: kurangi beban + kapan ke dokter/fisioterapis, tanpa diagnosis', /dokter atau fisioterapis/.test(pain) && /tidak bisa mendiagnosis/.test(pain))
+await closeIns()
 
 // 3) Dua hari sebelumnya (disuntik): lelah tinggi & tidur pendek → pola 3 hari
 await page.evaluate(() => new Promise((res) => {
@@ -66,16 +80,17 @@ await page.evaluate(() => new Promise((res) => {
   }
 }))
 await page.reload()
-await page.locator('[data-insight="fatigue"]').waitFor()
+await page.locator('[data-home-readiness]').waitFor()
 const ids = await insightIds()
 check('insight: lelah/pegal tinggi 3 hari berturut-turut', ids.includes('fatigue'), ids.join(', '))
 check('insight: tidur rata-rata < 6 jam', ids.includes('sleep') && /Tidur rata-rata 5,3 jam/.test(await page.locator('[data-insight="sleep"]').innerText()))
 check('urutan: peringatan sebelum info', ids.indexOf('fatigue') < ids.indexOf('sleep'))
+await closeIns()
 await page.screenshot({ path: `${outDir}/beranda-checkin.png`, fullPage: true })
 
 // 4) Aksi cepat ＋ → Check-in pemulihan (ubah hari ini)
 await page.getByRole('button', { name: 'Aksi cepat' }).click()
-await page.locator('[data-quick-action="Check-in pemulihan"]').click()
+await page.locator('[data-quick-action="Check-in pagi"]').click()
 await page.locator('[data-checkin-form]').waitFor()
 check('aksi cepat membuka form berisi check-in hari ini', page.url().endsWith('#dashboard/checkin') && (await page.locator('[data-checkin-sleep]').inputValue()) === '5,5' && (await page.getByRole('heading', { name: 'Ubah check-in hari ini' }).count()) === 1)
 await page.keyboard.press('Escape')
@@ -97,31 +112,26 @@ await page.goto(`${BASE}/#runs/import`)
 await page.getByTestId('activity-input').setInputFiles([resolve('tests/fixtures/strava/monthly-6m.csv')])
 await page.locator('[data-import-report]').waitFor()
 await page.goto(`${BASE}/#dashboard`)
-await page.locator('[data-home-insights]').waitFor()
-const all = await page.locator('[data-insight]').evaluateAll((els) => els.map((e) => e.getAttribute('data-insight')))
-const allIds = all
+await page.locator('[data-home-readiness]').waitFor()
+const allIds = await insightIds()
+await closeIns()
 await page.goto(`${BASE}/#settings`)
 const dl = page.waitForEvent('download')
 await page.getByRole('button', { name: 'Export JSON' }).click()
 const json = JSON.parse(readFileSync(await (await dl).path(), 'utf8'))
 check('cadangan berisi check-in', json.counts.checkins === 2 && json.data.checkins.every((c) => /^checkin-2026-12-1[56]$/.test(c.id)), JSON.stringify(json.counts))
 await page.goto(`${BASE}/#dashboard`)
-await page.locator('[data-home-insights]').waitFor()
-// insight cadangan bisa berada di luar 4 teratas → cek lewat "Lihat semua" bila ada
-const listed = async () => {
-  const more = page.getByRole('button', { name: /Lihat semua/ })
-  if (await more.count()) await more.click()
-  return page.locator('[data-insight]').evaluateAll((els) => els.map((e) => e.getAttribute('data-insight')))
-}
-check('sesudah export: pengingat cadangan hilang', !(await listed()).includes('backup'))
+await page.locator('[data-home-readiness]').waitFor()
+check('sesudah export: pengingat cadangan hilang', !(await insightIds()).includes('backup'))
+await closeIns()
 check('sebelum export: pengingat cadangan ada', allIds.includes('backup'), allIds.join(', '))
 
 // 7) 360 px
 await page.setViewportSize({ width: 360, height: 780 })
 await page.reload()
-await page.locator('[data-home-checkin]').waitFor()
+await page.locator('[data-home-readiness]').waitFor()
 check('360px Beranda: tanpa overflow horizontal', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 360)
-await page.locator('[data-home-checkin]').locator('xpath=ancestor::section').getByRole('button', { name: 'Ubah' }).click()
+await page.locator('[data-checkin-icon]').click()
 await page.locator('[data-checkin-form]').waitFor()
 check('360px form: tanpa overflow horizontal', (await page.evaluate(() => document.querySelector('[role=dialog]').scrollWidth <= document.querySelector('[role=dialog]').clientWidth)))
 

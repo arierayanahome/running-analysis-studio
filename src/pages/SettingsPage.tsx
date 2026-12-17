@@ -5,6 +5,7 @@ import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { AiModelCard } from '../features/ai/AiModelCard'
 import { DataCard } from '../features/backup/DataCard'
 import { DiagnosticsCard } from '../features/diagnostics/DiagnosticsCard'
+import { ProfileCard } from '../features/settings/ProfileCard'
 import { Card } from '../components/ui/Card'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StatusBadge } from '../components/ui/StatusBadge'
@@ -44,7 +45,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader
         eyebrow="Aplikasi"
         title="Setelan"
@@ -54,6 +55,8 @@ export default function SettingsPage() {
           </a>
         }
       />
+
+      <ProfileCard />
 
       <OfflineReadinessCard
         report={report}

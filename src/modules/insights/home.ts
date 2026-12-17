@@ -14,6 +14,7 @@ import { buildMonthly, dayLabel, shiftMonth, type Confidence, type MonthlyReport
 import { buildRecap, type Recap, type TypeSource } from '../streams/recap'
 import type { BestEffort } from '../streams/analyze'
 import { checkTarget, formatRaceTime, predict, type Prediction, type TargetCheck } from './predict'
+import { raceTiles, type RaceTile } from './tiles'
 
 export type InsightTone = 'warn' | 'info' | 'ok'
 export interface Insight {
@@ -78,6 +79,8 @@ export interface HomeReport {
   target: TargetCheck | null
   /** nama lomba Kejar PB yang dipakai prediksi (lomba Santai dilewati) */
   predRaceName: string | null
+  /** prediksi 5K/10K/21K/42K (Phase 9A) */
+  tiles: RaceTile[]
   insights: Insight[]
   lastRunDate: string | null
   daysSinceRun: number | null
@@ -216,5 +219,6 @@ export function buildHome(input: HomeInput): HomeReport {
   if (daysSinceRun !== null && daysSinceRun > 7)
     out.push({ id: 'stale', tone: 'info', title: `Lari terakhir tercatat ${daysSinceRun} hari lalu`, text: 'Bila sudah lari sejak itu, import GPX/Strava terbaru agar insight akurat.', confidence: 'high', advice: null, to: ['runs', 'import'] })
 
-  return { race, week, lastMonth, prediction, target, predRaceName: nextPb?.name ?? null, insights: sortInsights(out), lastRunDate, daysSinceRun }
+  const tiles = raceTiles({ activities: runs, types: plainTypes, segments: input.segments ?? new Map(), asOf: today }, nextPb)
+  return { race, week, lastMonth, prediction, target, predRaceName: nextPb?.name ?? null, tiles, insights: sortInsights(out), lastRunDate, daysSinceRun }
 }

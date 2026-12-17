@@ -1,14 +1,16 @@
-import { Settings, WifiOff } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { hrefFor, navigate, useRoute } from '../app/router'
-import { CheckinCard } from '../features/checkin/CheckinCard'
+import { navigate, useRoute } from '../app/router'
 import { CheckinSheet } from '../features/checkin/CheckinSheet'
+import { DaySheet } from '../features/home/DaySheet'
+import { DotCalendarCard, HomeHeader, RaceTilesCard, ReadinessCard } from '../features/home/HomeTop'
+import { runTotals } from '../modules/calendar'
+import { listCross } from '../modules/cross'
+import { greeting, PROFILE_NAME_KEY } from '../modules/profile'
+import { readinessSummary } from '../modules/readiness'
 import { LAST_BACKUP_KEY } from '../modules/backup'
 import { listCheckins } from '../modules/checkin'
 import { listShoes } from '../modules/shoes'
-import { BrandMark } from '../components/BrandMark'
-import { StatusBadge } from '../components/ui/StatusBadge'
-import { FitnessCard, InsightsCard, MonthCard, MonthlyVolumeCard, RaceChip, RaceDoneChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
+import { FitnessCard, MonthCard, MonthlyVolumeCard, RaceChip, RaceDoneChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
 import { PredictionCard } from '../features/home/PredictionCard'
 import { TodayCard } from '../features/plan/TodayCard'
 import { formatDate } from '../lib/format'
@@ -33,7 +35,7 @@ const WEEKLY_DISMISSED_KEY = 'weeklyDismissed'
 async function load(today: string) {
   const db = getDb()
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
-  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal] = await Promise.all([
+  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
@@ -45,6 +47,8 @@ async function load(today: string) {
     getSetting<string | null>(db, WEEKLY_DISMISSED_KEY, null),
     getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
     db.performanceJournal.toArray(),
+    listCross(db),
+    getSetting<string | null>(db, PROFILE_NAME_KEY, null),
   ])
   const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
   const byId = new Map(activities.map((a) => [a.id, a]))
@@ -83,43 +87,38 @@ async function load(today: string) {
   const nextRace = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const raceDone = active?.plan.races.filter((r) => r.date < today && r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
-  return { home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery }
+  const calendar = { activities, strength, cross, workouts: active?.workouts ?? [] }
+  return { greeting: greeting(profileName), totals: runTotals(activities.filter((a) => a.date <= today)), readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery }
 }
 
-/** Beranda: pusat insight semua latihan — program, minggu ini, insight, kondisi, progres, strength. Teknik lari video ada di tab Video. */
+/** Beranda (9A): layar pertama ringkas untuk tangkapan layar; insight di popup 💡, check-in di ikon 🫀. Teknik lari video ada di tab Video. */
 export default function DashboardPage() {
   const online = useOnlineStatus()
   const [today] = useState(() => localDate(Date.now()))
   const q = useLiveQuery(() => load(today), [today])
   const d = q.status === 'ready' ? q.data : null
-  // #dashboard/checkin membuka form (dari aksi cepat ＋)
+  // #dashboard/checkin membuka form check-in; #dashboard/badminton membuka detail hari ini (catat badminton)
   const { params } = useRoute()
   const [sheet, setSheet] = useState(false)
+  const [day, setDay] = useState<string | null>(null)
   const open = sheet || params[0] === 'checkin'
+  const dayOpen = day ?? (params[0] === 'badminton' ? today : null)
   const close = useCallback(() => {
     setSheet(false)
     if (window.location.hash.startsWith('#dashboard/checkin')) navigate('dashboard')
   }, [])
+  const closeDay = useCallback(() => {
+    setDay(null)
+    if (window.location.hash.startsWith('#dashboard/badminton')) navigate('dashboard')
+  }, [])
 
   return (
-    <div className="space-y-4">
-      <header className="flex items-center gap-3 pb-1 pt-4">
-        <BrandMark size={40} />
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-volt">Road To 40</p>
-          <h1 className="truncate text-lg font-semibold tracking-tight">Running Analysis Studio</h1>
-        </div>
-        {/* Status online hanya ditampilkan saat offline (kondisi yang perlu diketahui) */}
-        {!online && (
-          <StatusBadge tone="none">
-            <WifiOff size={12} aria-hidden />
-            Offline
-          </StatusBadge>
-        )}
-        <a href={hrefFor('settings')} aria-label="Setelan" className="grid size-10 place-items-center rounded-xl border border-line text-ink-2" data-settings-link>
-          <Settings size={18} aria-hidden />
-        </a>
-      </header>
+    <div className="space-y-2.5">
+      {d ? (
+        <HomeHeader greeting={d.greeting} totals={d.totals} online={online} checkedIn={!!d.checkinToday} insights={d.home.insights} hasRuns={d.hasRuns} onCheckin={() => setSheet(true)} />
+      ) : (
+        <div className="h-[52px] pt-3" aria-busy="true" />
+      )}
 
       {q.status === 'error' && (
         <p role="alert" className="rounded-xl border border-bad/40 bg-bad/10 p-3 text-sm text-bad">
@@ -129,23 +128,21 @@ export default function DashboardPage() {
 
       {d && (
         <>
-          {/* 1. Arah: lomba */}
+          {/* Layar pertama (±1 tangkapan layar): lomba → prediksi → kesiapan → kalender → latihan hari ini → minggu ini */}
           {!d.hasRuns && !d.hasPlan && <StartCard />}
           {d.recovery ? <RecoveryCard r={d.recovery.r} readiness={d.recovery.readiness} checkedInToday={!!d.checkinToday} onCheckin={() => setSheet(true)} /> : d.raceDone && <RaceDoneChip race={d.raceDone} />}
           {d.home.race && <RaceChip race={d.home.race} />}
-          {/* 2. Hari ini: kondisi badan → latihan → hal penting */}
-          <CheckinCard today={d.checkinToday} onOpen={() => setSheet(true)} />
+          {d.hasRuns && <RaceTilesCard tiles={d.home.tiles} />}
+          <ReadinessCard r={d.readiness} onOpen={() => setSheet(true)} />
+          <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />
           <TodayCard />
-          <InsightsCard insights={d.home.insights} hasRuns={d.hasRuns} />
-          {/* 3. Volume: minggu ini → minggu lalu → bulan → 12 minggu */}
           {(d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />}
+          {/* Di bawah layar pertama: grafik progres */}
           {d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />}
           {d.hasRuns && <MonthlyVolumeCard v={d.monthly} />}
           {d.hasRuns && <FitnessCard s={d.fitness} />}
-          {/* 4. Progres & target */}
           <MonthCard home={d.home} />
           {d.hasRuns && <PredictionCard p={d.home.prediction} target={d.home.target} raceName={d.home.predRaceName} hasTarget={d.hasTarget} />}
-          {/* 5. Pelengkap lari */}
           <StrengthCard home={d.home} last={d.lastStrength} />
         </>
       )}
@@ -157,6 +154,7 @@ export default function DashboardPage() {
       )}
 
       {d && <CheckinSheet open={open} date={today} existing={d.checkinToday} onClose={close} />}
+      {d && <DaySheet date={dayOpen} data={d.calendar} today={today} onClose={closeDay} />}
 
     </div>
   )

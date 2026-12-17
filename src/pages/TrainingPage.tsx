@@ -21,7 +21,7 @@ export default function TrainingPage() {
   const { params } = useRoute()
   const tab: TabKey = isTab(params[0]) ? params[0] : 'plan'
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader eyebrow="Road To 40" title="Latihan" />
       <Tabs items={TABS} value={tab} onChange={(k) => navigate('training', k)} label="Bagian latihan" />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>

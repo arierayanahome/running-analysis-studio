@@ -1,5 +1,5 @@
-import { ArrowRight, CalendarDays, CalendarRange, Dumbbell, Flag, Gauge, Lightbulb, Rocket, TrendingUp } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { ArrowRight, CalendarDays, CalendarRange, Dumbbell, Flag, Gauge, Rocket, TrendingUp } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { hrefFor, type RouteName } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
@@ -24,7 +24,7 @@ const more = (to: string[], label = 'Detail') => (
 /** Lomba yang baru selesai (≤ 7 hari): ajakan melihat hasil. */
 export function RaceDoneChip({ race }: { race: { id: string; name: string; date: string } }) {
   return (
-    <a href={hrefFor('training', 'plan', 'race', race.id)} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3" data-home-race-done>
+    <a href={hrefFor('training', 'plan', 'race', race.id)} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2" data-home-race-done>
       <Flag size={18} className="shrink-0 text-ok" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">{race.name} selesai</p>
@@ -38,7 +38,7 @@ export function RaceDoneChip({ race }: { race: { id: string; name: string; date:
 export function RaceChip({ race }: { race: HomeRace }) {
   const weeks = Math.floor(race.daysLeft / 7)
   return (
-    <a href={race.daysLeft <= 14 ? hrefFor('training', 'plan', 'race', race.id) : hrefFor('training', 'plan')} className="flex items-center gap-3 rounded-2xl border border-volt/30 bg-volt/10 px-4 py-3" data-home-race>
+    <a href={race.daysLeft <= 14 ? hrefFor('training', 'plan', 'race', race.id) : hrefFor('training', 'plan')} className="flex items-center gap-3 rounded-2xl border border-volt/30 bg-volt/10 px-3 py-2" data-home-race>
       <Flag size={18} className="shrink-0 text-volt" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">
@@ -111,11 +111,11 @@ function Mini({ label, value }: { label: string; value: string }) {
 const TONE_DOT: Record<Insight['tone'], string> = { ok: 'bg-ok', warn: 'bg-warn', info: 'bg-line-strong' }
 const CONF_TONE: Record<Confidence, string> = { high: 'border-ok/40 text-ok', medium: 'border-warn/40 text-warn', low: 'border-line text-ink-3' }
 
-export function InsightsCard({ insights, hasRuns }: { insights: Insight[]; hasRuns: boolean }) {
-  const [all, setAll] = useState(false)
-  const shown = all ? insights : insights.slice(0, 4)
+/** Daftar insight (popup 💡 di header Beranda). */
+export function InsightList({ insights, hasRuns }: { insights: Insight[]; hasRuns: boolean }) {
+  const shown = insights
   return (
-    <Card title="Insight utama" icon={<Lightbulb size={14} aria-hidden />}>
+    <>
       {insights.length === 0 ? (
         <p className="text-sm text-ink-2" data-home-insights-empty>
           {hasRuns ? 'Tidak ada catatan penting saat ini — volume & program terlihat wajar.' : 'Insight muncul setelah ada riwayat lari.'}
@@ -156,15 +156,10 @@ export function InsightsCard({ insights, hasRuns }: { insights: Insight[]; hasRu
               )
             })}
           </ul>
-          {insights.length > 4 && (
-            <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 w-full rounded-lg border border-line py-2 text-xs text-ink-2">
-              {all ? 'Tampilkan lebih sedikit' : `Lihat semua (${insights.length})`}
-            </button>
-          )}
           <p className="mt-2 text-[11px] text-ink-3">Hanya temuan berkeyakinan sedang/tinggi. Patokan umum, bukan diagnosis.</p>
         </>
       )}
-    </Card>
+    </>
   )
 }
 

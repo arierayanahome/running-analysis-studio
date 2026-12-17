@@ -51,7 +51,7 @@ export function SessionRunner({ initial, history }: { initial: StrengthSession; 
 
   const total = doneSets(s)
   return (
-    <div className="space-y-4" data-session-runner>
+    <div className="space-y-3" data-session-runner>
       <div className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
         <div className="min-w-0">
           <p className="truncate font-semibold text-ink">{s.name}</p>

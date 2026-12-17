@@ -148,7 +148,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
   const chip = (on: boolean) => `rounded-lg border px-2.5 py-1.5 text-sm ${on ? 'border-volt bg-volt/15 text-ink' : 'border-line text-ink-2'}`
 
   return (
-    <div className="space-y-4" data-plan-form>
+    <div className="space-y-3" data-plan-form>
       <Card title="Lomba / target" icon={<CalendarPlus size={14} aria-hidden />}>
         <ul className="space-y-3">
           {races.map((r, i) => (

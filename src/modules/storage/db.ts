@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Activity, ActivityStream, AnalysisResult, Checkin, Shoe, LandmarkFrame, PerformanceJournalEntry, Session, PlanWorkout, SettingEntry, StrengthSession, TrainingPlan } from './types'
+import type { Activity, ActivityStream, AnalysisResult, Checkin, CrossSession, Shoe, LandmarkFrame, PerformanceJournalEntry, Session, PlanWorkout, SettingEntry, StrengthSession, TrainingPlan } from './types'
 
 export const DB_NAME = 'running-analysis-studio'
 
@@ -25,6 +25,7 @@ export class StudioDB extends Dexie {
   activityStreams!: EntityTable<ActivityStream, 'activityId'>
   checkins!: EntityTable<Checkin, 'id'>
   shoes!: EntityTable<Shoe, 'id'>
+  crossSessions!: EntityTable<CrossSession, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -79,6 +80,11 @@ export class StudioDB extends Dexie {
     // v8 (Phase 9 tahap 7C): sepatu & km pemakaian. Pilihan per lari disimpan di activities.shoeId (tanpa index).
     this.version(8).stores({
       shoes: 'id, createdAt',
+    })
+
+    // v9 (Phase 9A): olahraga lain (badminton) untuk kalender. Kolom Zepp di check-in tanpa index (tidak perlu versi).
+    this.version(9).stores({
+      crossSessions: 'id, &dedupeKey, date',
     })
   }
 }

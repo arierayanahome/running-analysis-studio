@@ -60,7 +60,7 @@ export default function RunDetail({ id }: { id: string }) {
     )
 
   return (
-    <div className="space-y-4" data-run-detail>
+    <div className="space-y-3" data-run-detail>
       {back}
       <div>
         <p className="text-xs text-ink-3">

@@ -96,7 +96,7 @@ export function SeasonView() {
   const last = d.races.at(-1)?.race.date ?? first
 
   return (
-    <div className="space-y-4" data-season>
+    <div className="space-y-3" data-season>
       {back}
       <div>
         <p className="text-xs uppercase tracking-wide text-volt">Road to 40</p>

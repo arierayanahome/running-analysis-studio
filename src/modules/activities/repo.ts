@@ -2,6 +2,7 @@ import { newId, type StudioDB } from '../storage/db'
 import type { Activity, ActivityStream, RunType } from '../storage/types'
 import { ActivityFormatError, parseGpx, parseStravaCsv, type ActivityInput, type ParseIssue, type ParseResult } from './parse'
 import { listZip, readZipText, ZipError } from './zip'
+import { saveCrossInputs, type CrossInput } from '../cross/cross'
 
 export interface ImportReport {
   files: number
@@ -13,6 +14,8 @@ export interface ImportReport {
   distanceUnitAssumed: boolean
   /** Rekaman detail (GPX) yang baru ditautkan ke lari */
   streamsAdded: number
+  /** Olahraga lain (badminton) yang baru disimpan untuk kalender */
+  crossAdded: number
 }
 
 /** Lari yang sama dari sumber berbeda (mis. GPX Zepp & Strava): mulai ≤ 2 menit & jarak selisih ≤ 5 %. */
@@ -90,14 +93,16 @@ export async function parseActivityFile(file: File): Promise<ParseResult> {
 }
 
 export async function importActivityFiles(db: StudioDB, files: readonly File[]): Promise<ImportReport> {
-  const report: ImportReport = { files: files.length, added: 0, duplicates: 0, nonRun: 0, issues: [], distanceUnitAssumed: false, streamsAdded: 0 }
+  const report: ImportReport = { files: files.length, added: 0, duplicates: 0, nonRun: 0, issues: [], distanceUnitAssumed: false, streamsAdded: 0, crossAdded: 0 }
   const all: ActivityInput[] = []
+  const cross: CrossInput[] = []
   const streams: { dedupeKey: string; stream: ActivityStream }[] = []
   for (const f of files) {
     try {
       const r = await parseActivityFile(f)
       all.push(...r.activities)
       streams.push(...(r.streams ?? []))
+      cross.push(...(r.cross ?? []))
       report.nonRun += r.nonRun
       report.issues.push(...r.issues)
       report.distanceUnitAssumed ||= r.distanceUnitAssumed
@@ -110,6 +115,7 @@ export async function importActivityFiles(db: StudioDB, files: readonly File[]):
   report.added = saved.added
   report.duplicates = saved.duplicates
   report.streamsAdded = saved.streamsAdded
+  if (cross.length) report.crossAdded = (await saveCrossInputs(db, cross)).added
   return report
 }
 

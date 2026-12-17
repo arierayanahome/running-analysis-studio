@@ -1,5 +1,3 @@
-import { Activity as Pulse } from 'lucide-react'
-import { Card } from '../../components/ui/Card'
 import { painLabel } from '../../modules/checkin'
 import type { Checkin } from '../../modules/storage/types'
 
@@ -28,35 +26,5 @@ export function CheckinSummary({ c }: { c: Checkin }) {
       )}
       {c.notes && <p className="text-xs text-ink-3">“{c.notes}”</p>}
     </div>
-  )
-}
-
-/** Kartu Beranda: ajakan check-in pagi, atau ringkasan hari ini. */
-export function CheckinCard({ today, onOpen }: { today: Checkin | null; onOpen: () => void }) {
-  return (
-    <Card
-      title="Check-in pemulihan"
-      icon={<Pulse size={14} aria-hidden />}
-      action={
-        today && (
-          <button type="button" onClick={onOpen} className="text-xs font-medium text-volt">
-            Ubah
-          </button>
-        )
-      }
-    >
-      <div data-home-checkin={today ? 'done' : 'todo'}>
-        {today ? (
-          <CheckinSummary c={today} />
-        ) : (
-          <div className="flex items-center gap-3">
-            <p className="flex-1 text-sm text-ink-2">Belum check-in hari ini. Tidur, lelah, pegal & nyeri — ±30 detik.</p>
-            <button type="button" onClick={onOpen} className="h-10 shrink-0 rounded-xl bg-volt px-3 text-sm font-semibold text-volt-ink" data-checkin-open>
-              Check-in
-            </button>
-          </div>
-        )}
-      </div>
-    </Card>
   )
 }

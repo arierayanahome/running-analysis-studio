@@ -56,12 +56,16 @@ await page.reload()
 await page.locator('[data-home-prediction]').waitFor()
 const sec = await page.locator('[data-home-prediction]').locator('xpath=ancestor::section').innerText()
 check('judul kartu memakai nama lomba', /Prediksi 10K April/i.test(sec))
+await page.locator('[data-insight-icon]').click()
+await page.locator('[data-insight-sheet]').waitFor()
+const insPred = await page.locator('[data-insight="prediction"]').count()
+await page.keyboard.press('Escape')
 if (conf === 'low') {
   check('keyakinan rendah → target tidak dibandingkan', /Keyakinan rendah/.test(sec) && (await page.locator('[data-prediction-target]').count()) === 0)
-  check('keyakinan rendah → tidak ada insight prediksi', (await page.locator('[data-insight="prediction"]').count()) === 0)
+  check('keyakinan rendah → tidak ada insight prediksi', insPred === 0)
 } else {
   check('target dibandingkan', (await page.locator('[data-home-prediction] [data-prediction-target]').count()) === 1)
-  check('insight prediksi muncul', (await page.locator('[data-insight="prediction"]').count()) === 1)
+  check('insight prediksi muncul', insPred === 1)
 }
 await page.screenshot({ path: `${outDir}/beranda-prediksi.png`, fullPage: false })
 

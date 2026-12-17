@@ -63,7 +63,7 @@ export function SessionHistory() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader
         eyebrow="Analisa video"
         title="Riwayat"
