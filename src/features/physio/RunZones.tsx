@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { localDate } from '../../modules/activities'
+import { runLoad } from '../../modules/load'
 import { timeInZones, ZONE_METHOD_LABEL } from '../../modules/physio'
 import type { ActivityStream } from '../../modules/storage/types'
 import { useLiveQuery } from '../../modules/storage'
@@ -15,6 +16,10 @@ export function RunZones({ stream }: { stream: ActivityStream }) {
   const q = useLiveQuery(() => loadPhysioBase(today), [today])
   const d = q.status === 'ready' ? q.data : null
   const t = useMemo(() => (d?.zones ? timeInZones(stream, d.zones, d.maxHr.value) : null), [d, stream])
+  const load = useMemo(() => {
+    const a = d?.activities.find((x) => x.id === stream.activityId)
+    return a && d ? runLoad(a, { zones: d.zones, maxHr: d.maxHr.value, streams: d.streamById, types: d.types, rpeByDate: new Map() }) : null
+  }, [d, stream])
   if (!stream.hr || !d) return null
   return (
     <Card title="Waktu per zona HR" icon={<HeartPulse size={14} aria-hidden />}>
@@ -30,6 +35,11 @@ export function RunZones({ stream }: { stream: ActivityStream }) {
         ) : (
           <>
             <ZoneTable zones={d.zones} maxHr={d.maxHr.value} sec={t.sec} />
+            {load && load.method === 'hr' && (
+              <p className="text-sm text-ink" data-run-load={load.load}>
+                Beban latihan <b className="tabular-nums">{load.load}</b> <span className="text-xs text-ink-3">(menit × bobot zona)</span>
+              </p>
+            )}
             <p className="text-[11px] text-ink-3" data-zone-coverage={t.coveragePct}>
               HR terisi {t.coveragePct}% dari waktu bergerak · zona {ZONE_METHOD_LABEL[d.zones.method]}
               {d.maxHr.source === 'observed' ? ' (HR maks dari nilai tertinggi tercatat)' : ''}.

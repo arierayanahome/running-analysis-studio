@@ -192,13 +192,15 @@ export function buildHome(input: HomeInput): HomeReport {
       to: ['runs', 'progress'],
     })
 
+  // insight modul lain (7E/8A); lonjakan beban tidak diulang bila lonjakan volume km sudah tampil
+  const hasWeekSpike = out.some((i) => i.id === 'recent-week')
+  for (const e of input.extra ?? []) if (!(e.id === 'load-spike' && hasWeekSpike)) out.push(e)
+
   // pemulihan & cadangan
-  const loadSpike = out.some((i) => i.tone === 'warn' && ['recent-long', 'recent-week', 'month-load'].includes(i.id))
+  const loadSpike = out.some((i) => i.tone === 'warn' && ['recent-long', 'recent-week', 'month-load', 'load-spike'].includes(i.id))
   out.push(...recoveryInsights({ today, checkins: input.checkins ?? [], loadSpike, lastBackupDate: input.lastBackupDate, hasData: runs.length > 0 || !!input.hasOtherData || (input.checkins?.length ?? 0) > 0 }))
 
   if (input.shoes?.length) out.push(...shoeInsights(shoeTotals(input.shoes, input.activities)))
-
-  if (input.extra?.length) out.push(...input.extra)
 
   // status data
   if (input.pending > 0)

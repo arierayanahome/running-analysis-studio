@@ -16,6 +16,7 @@ import { WeeklyChart } from './WeeklyChart'
 import { MonthlyCard } from './MonthlyCard'
 import { PredictionPanel } from './PredictionPanel'
 import { IntensityPanel, PhysioPanel } from '../physio/PhysioPanel'
+import { LoadPanel } from '../load/LoadPanel'
 import { ShoesCard } from '../shoes/ShoesCard'
 import { WeeklyPanel } from '../home/WeeklySummary'
 
@@ -119,6 +120,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
       {q.status === 'ready' && hasData && view === 'progress' && (
         <>
           <MonthlyCard />
+          <LoadPanel />
           <PhysioPanel />
           <PredictionPanel />
           <IntensityPanel />

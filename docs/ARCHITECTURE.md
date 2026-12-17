@@ -288,3 +288,30 @@ Data kosong → kartu "Mulai di sini" (import lari, buat program, analisa video)
   - detail lari: Waktu per zona HR;
   - ringkasan mingguan: baris zona HR;
   - Beranda: insight `hr-low`.
+
+## Beban latihan (Phase 9 tahap 8A)
+
+`modules/load/load.ts` menghitung beban dengan satu satuan: TRIMP Edwards, yaitu menit waktu bergerak di tiap zona × bobot zona (Z1 = 1 … Z5 = 5). Zonanya memakai `zoneContext` dari 7E. Tidak ada skor kesiapan.
+
+- **Beban per lari** (`runLoad`) diambil dari sumber pertama yang tersedia:
+  1. rekaman HR (cakupan ≥ 60%; waktu tanpa HR diskalakan);
+  2. HR rata-rata ringkasan × durasi;
+  3. RPE jurnal (hanya bila hari itu tepat satu lari; RPE 1–10 → bobot 1–5);
+  4. jenis lari (bobot perkiraan per jenis);
+  5. asumsi santai.
+
+  Sumber 1–2 dihitung "terukur". Sumber yang dipakai selalu ditampilkan.
+- **Strength**: sRPE (menit × RPE), ditampilkan terpisah dan tidak masuk rasio. Sesi tanpa RPE ditandai "?".
+- **Rasio akut:kronis** (`acwr`) = beban 7 hari / (beban 28 hari ÷ 4).
+  - Butuh riwayat ≥ 4 minggu dan rata-rata mingguan ≥ 60; bila tidak, ditampilkan "—" dengan alasannya.
+  - Keyakinan paling tinggi "sedang" (≥ 70% beban terukur); selain itu rendah, tanpa saran.
+- **Insight** (`loadInsight`):
+  - `load-spike` (warn) bila rasio > 1,5×. Insight ini tidak ditampilkan bila lonjakan km `recent-week` sudah muncul, dan ikut memicu saran tambahan di insight pemulihan.
+  - `load-taper` (ok) bila rasio < 0,8× dan lomba ≤ 14 hari lagi.
+  - Teksnya menyebut bahwa ini pola umum, bukan prediksi cedera.
+- **Per minggu** (`loadWeeks`, 12 minggu): beban lari, strength, % terukur, dan tanda minggu ringan (taper/pemulihan, atau km rencana < 85% minggu sebelumnya).
+- **Tampilan**:
+  - kartu Beban latihan di Lari › Progres;
+  - beban per lari di kartu zona pada detail lari;
+  - baris beban di ringkasan mingguan (`weekLoad`: vs rata-rata 4 minggu sebelumnya);
+  - insight Beranda.
