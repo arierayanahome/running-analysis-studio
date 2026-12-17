@@ -1,0 +1,171 @@
+/**
+ * Insight Beranda (Phase 8 tahap 6B): merangkum program, minggu ini, perkembangan bulanan,
+ * strength, dan status data menjadi beberapa poin terpenting.
+ *
+ * Aturan:
+ * - Hanya temuan berkeyakinan sedang/tinggi yang tampil di Beranda (yang rendah tetap ada di halaman detailnya).
+ * - Urutan: peringatan → info → kabar baik; dalam kelompok, keyakinan tinggi dulu.
+ * - Tidak ada skor keseluruhan; tidak ada diagnosis.
+ */
+import type { Activity, PlanRace, PlanSettings, PlanWorkout, RunType, StrengthSession } from '../storage/types'
+import { buildMonthly, dayLabel, shiftMonth, type Confidence, type MonthlyReport } from '../streams/monthly'
+import { buildRecap, type Recap, type TypeSource } from '../streams/recap'
+
+export type InsightTone = 'warn' | 'info' | 'ok'
+export interface Insight {
+  id: string
+  tone: InsightTone
+  title: string
+  text: string
+  confidence: Confidence
+  advice: string | null
+  /** tujuan tautan: [rute, ...param] */
+  to: string[] | null
+}
+
+export interface HomeInput {
+  /** yyyy-mm-dd */
+  today: string
+  activities: readonly Activity[]
+  /** jenis lari dikonfirmasi atau saran (dari rekaman) */
+  types: ReadonlyMap<string, { type: RunType; source: TypeSource }>
+  /** lari ber-rekaman yang jenisnya belum dikonfirmasi */
+  pending: number
+  strength: readonly StrengthSession[]
+  plan: { races: readonly PlanRace[]; settings: PlanSettings; workouts: PlanWorkout[] } | null
+}
+
+export interface HomeWeek {
+  from: string
+  /** eksklusif */
+  to: string
+  recap: Recap
+  strengthDone: number
+  strengthTarget: number | null
+}
+
+export interface HomeRace {
+  name: string
+  date: string
+  distanceKm: number
+  daysLeft: number
+}
+
+export interface HomeReport {
+  race: HomeRace | null
+  week: HomeWeek
+  /** bulan lalu (lengkap) — untuk kartu progres */
+  lastMonth: MonthlyReport | null
+  insights: Insight[]
+  lastRunDate: string | null
+  daysSinceRun: number | null
+}
+
+const DAY = 86_400_000
+const dms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
+const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+export function mondayOf(d: string): string {
+  const t = dms(d)
+  return iso(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY)
+}
+const TONE_RANK: Record<InsightTone, number> = { warn: 0, info: 1, ok: 2 }
+const CONF_RANK: Record<Confidence, number> = { high: 0, medium: 1, low: 2 }
+
+export function sortInsights(list: readonly Insight[]): Insight[] {
+  return [...list].sort((a, b) => TONE_RANK[a.tone] - TONE_RANK[b.tone] || CONF_RANK[a.confidence] - CONF_RANK[b.confidence])
+}
+
+export function buildHome(input: HomeInput): HomeReport {
+  const { today, activities, types, plan } = input
+  const runs = activities.filter((a) => a.date <= today)
+
+  // ---- lomba berikutnya
+  const next = plan?.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
+  const race: HomeRace | null = next ? { name: next.name, date: next.date, distanceKm: next.distanceKm, daysLeft: Math.round((dms(next.date) - dms(today)) / DAY) } : null
+
+  // ---- minggu ini
+  const from = mondayOf(today)
+  const to = iso(dms(from) + 7 * DAY)
+  const inWeek = runs.filter((a) => a.date >= from && a.date < to)
+  const recap = buildRecap({ from, to, today, activities: inWeek, types: new Map([...types].filter(([id]) => inWeek.some((a) => a.id === id))), workouts: plan?.workouts ?? null })
+  const strengthDone = input.strength.filter((s) => s.finishedAt !== null && s.date >= from && s.date < to).length
+  const strengthTarget = plan ? plan.settings.strengthPerWeek : null
+  const week: HomeWeek = { from, to, recap, strengthDone, strengthTarget }
+
+  // ---- bulanan
+  const plainTypes = new Map([...types].map(([id, t]) => [id, t.type]))
+  const ym = today.slice(0, 7)
+  const prevYm = shiftMonth(ym, -1)
+  const hasRuns = runs.length > 0
+  const cur = hasRuns ? buildMonthly({ activities: runs, types: plainTypes, ym, today, workouts: plan?.workouts ?? null }) : null
+  const lastMonth = hasRuns && runs.some((a) => a.date.slice(0, 7) === prevYm) ? buildMonthly({ activities: runs, types: plainTypes, ym: prevYm, today, workouts: plan?.workouts ?? null }) : null
+
+  const out: Insight[] = []
+
+  // lonjakan baru-baru ini (≤ 14 hari): satu lari & minggu
+  const recentFrom = iso(dms(today) - 14 * DAY)
+  const spikes = [...(lastMonth?.longRunSpikes ?? []), ...(cur?.longRunSpikes ?? [])].filter((s) => s.date >= recentFrom)
+  const lastSpike = spikes.at(-1)
+  if (lastSpike)
+    out.push({
+      id: 'recent-long',
+      tone: 'warn',
+      title: `Lonjakan jarak ${dayLabel(lastSpike.date)}: ${lastSpike.km.toLocaleString('id-ID')} km`,
+      text: `Lebih jauh > 10% dari lari terjauh 30 hari sebelumnya (${lastSpike.prevLongestKm.toLocaleString('id-ID')} km). Lonjakan satu sesi seperti ini dikaitkan dengan risiko cedera berlebih yang lebih tinggi.`,
+      confidence: 'medium',
+      advice: 'Long run berikutnya jangan lebih jauh dari ±10% lari terjauh sebulan terakhir.',
+      to: ['runs', lastSpike.activityId],
+    })
+  const weekSpikes = [...(lastMonth?.weekSpikes ?? []), ...(cur?.weekSpikes ?? [])].filter((w) => w.week >= iso(dms(today) - 21 * DAY))
+  const lastWeek = weekSpikes.at(-1)
+  if (lastWeek)
+    out.push({
+      id: 'recent-week',
+      tone: 'warn',
+      title: `Volume minggu ${dayLabel(lastWeek.week)} melonjak (×${lastWeek.ratio.toLocaleString('id-ID')})`,
+      text: `${lastWeek.km.toLocaleString('id-ID')} km vs rata-rata 4 minggu sebelumnya ${lastWeek.baseKm.toLocaleString('id-ID')} km.`,
+      confidence: 'medium',
+      advice: 'Selingi dengan minggu yang lebih ringan sebelum menambah lagi.',
+      to: ['runs', 'progress'],
+    })
+
+  // bulan lalu: volume & aerobic (hanya keyakinan sedang/tinggi)
+  if (lastMonth) {
+    const lbl = lastMonth.label.split(' ')[0]
+    lastMonth.findings
+      .filter((f) => (f.id === 'load' || f.id === 'aerobic') && f.confidence !== 'low')
+      .forEach((f) => out.push({ id: `month-${f.id}`, tone: f.tone, title: `${lbl}: ${f.title}`, text: f.text, confidence: f.confidence, advice: f.advice, to: ['runs', 'progress'] }))
+  }
+
+  // program minggu ini
+  const c = recap.counts
+  if (plan && c.missed > 0)
+    out.push({ id: 'plan-missed', tone: 'info', title: `${c.missed} sesi terlewat minggu ini`, text: 'Sesi terencana yang sudah lewat tanpa lari tercatat.', confidence: 'high', advice: null, to: ['training', 'plan'] })
+  if (plan && c.harder > 0)
+    out.push({
+      id: 'plan-harder',
+      tone: 'info',
+      title: `${c.harder} sesi lebih berat dari rencana`,
+      text: 'Jenis lari yang dijalani lebih berat dari jadwal (mis. easy jadi progresif). Sesekali wajar; bila sering, pemulihan bisa terganggu.',
+      confidence: 'medium',
+      advice: null,
+      to: ['runs'],
+    })
+
+  // strength
+  if (strengthTarget && strengthDone < strengthTarget) {
+    const dow = (new Date(dms(today)).getUTCDay() + 6) % 7 // 0 = Senin
+    if (dow >= 3) // Kamis ke atas: sisa hari mulai sempit
+      out.push({ id: 'strength', tone: 'info', title: `Strength minggu ini ${strengthDone} dari ${strengthTarget}`, text: 'Target strength mingguan dari program belum tercapai.', confidence: 'high', advice: null, to: ['training', 'strength'] })
+  }
+
+  // status data
+  if (input.pending > 0)
+    out.push({ id: 'pending', tone: 'info', title: `${input.pending} lari menunggu konfirmasi jenis`, text: 'Konfirmasi agar rekap & porsi intensitas akurat.', confidence: 'high', advice: null, to: ['runs', 'history', 'pending'] })
+  const lastRunDate = runs.length ? runs.reduce((m, a) => (a.date > m ? a.date : m), runs[0]!.date) : null
+  const daysSinceRun = lastRunDate ? Math.round((dms(today) - dms(lastRunDate)) / DAY) : null
+  if (daysSinceRun !== null && daysSinceRun > 7)
+    out.push({ id: 'stale', tone: 'info', title: `Lari terakhir tercatat ${daysSinceRun} hari lalu`, text: 'Bila sudah lari sejak itu, import GPX/Strava terbaru agar insight akurat.', confidence: 'high', advice: null, to: ['runs', 'import'] })
+
+  return { race, week, lastMonth, insights: sortInsights(out), lastRunDate, daysSinceRun }
+}

@@ -111,7 +111,7 @@ check('tabel semua minggu', (await page.locator('[data-weeks-table] tbody tr').c
 // Dashboard
 await page.goto(`${BASE}/#dashboard`)
 await page.locator('[data-today-card]').waitFor()
-check('Dashboard: kartu latihan hari ini/berikutnya', /hari lagi/.test(await page.locator('[data-today-card]').innerText()))
+check('Beranda: kartu latihan + hitung mundur lomba', (await page.locator('[data-today-card]').count()) === 1 && /hari lagi/.test(await page.locator('[data-home-race]').innerText()))
 
 await page.goto(`${BASE}/#training/plan`)
 await page.locator('[data-plan-view]').waitFor()

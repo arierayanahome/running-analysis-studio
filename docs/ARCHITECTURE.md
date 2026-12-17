@@ -175,3 +175,17 @@ Menu bawah: **Beranda** (`#dashboard`) · **Lari** (`#runs`) · **＋ Aksi cepat
 - Aksi cepat: Import lari (`#runs/import` membuka panduan import), Catat strength, Tulis jurnal, Analisa video.
 - Tautan lama tetap jalan: `#training/runs/...` → `#runs/...`, `#journal` → `#training/journal`.
 - Geser kiri/kanan berpindah antar Beranda → Lari → Latihan → Video (Analisa & Setelan tidak ikut).
+
+## Beranda insight (Phase 8 tahap 6B)
+`src/modules/insights/home.ts` (`buildHome`) merangkum: lomba berikutnya, minggu ini (rekap rencana vs aktual,
+strength vs target), bulan lalu (`buildMonthly`), dan menyusun **insight utama**:
+- lonjakan jarak satu sesi (≤ 14 hari terakhir) & lonjakan minggu (≤ 21 hari) — peringatan + saran;
+- bulan lalu: volume & aerobic base (hanya keyakinan sedang/tinggi);
+- program: sesi terlewat, sesi lebih berat dari rencana; strength di bawah target (mulai Kamis);
+- status data: lari menunggu konfirmasi jenis, data terakhir > 7 hari.
+Urutan: peringatan → info → kabar baik, keyakinan tinggi dulu; 4 teratas tampil, sisanya "Lihat semua".
+Temuan berkeyakinan rendah tidak tampil di Beranda. Tanpa skor keseluruhan, tanpa diagnosis.
+
+Kartu Beranda (`src/features/home`): hitung mundur lomba · latihan hari ini · minggu ini · insight utama ·
+kondisi lari (+ volume 12 minggu) · progres bulan lalu · strength · teknik lari (video) · kesiapan offline.
+Data kosong → kartu "Mulai di sini" (import lari, buat program, analisa video).

@@ -1,0 +1,89 @@
+/**
+ * Uji end-to-end Phase 8 tahap 6B (Beranda insight) — Pixel 7, jam dipatok 16 Des 2026.
+ * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`; fixture: python3 -I scripts/make-monthly-fixture.py
+ * Jalankan:  NODE_PATH=$(npm root -g) node scripts/home-test.mjs [outDir]
+ */
+import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
+const outDir = process.argv[2] ?? 'test-results/home'
+mkdirSync(outDir, { recursive: true })
+const results = []
+const check = (name, ok, detail = '') => {
+  results.push(ok)
+  console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`)
+}
+
+const browser = await chromium.launch()
+const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+const page = await context.newPage()
+await page.clock.setFixedTime(new Date('2026-12-16T07:00:00+07:00'))
+const errors = []
+page.on('pageerror', (e) => errors.push(String(e)))
+page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
+
+// 1) Beranda kosong → langkah awal
+await page.goto(`${BASE}/`)
+await page.locator('[data-home-start]').waitFor()
+check('data kosong: kartu "Mulai di sini" 3 langkah', (await page.locator('[data-home-start] li').count()) === 3)
+check('data kosong: tanpa insight karangan', (await page.locator('[data-home-insights-empty]').count()) === 1 && (await page.locator('[data-home-week]').count()) === 0)
+check('data kosong: kartu video dengan ajakan analisa', (await page.locator('[data-home-video-empty]').count()) === 1)
+await page.locator('[data-home-start] a').first().click()
+await page.getByRole('heading', { level: 1, name: 'Lari' }).waitFor()
+check('langkah 1 → halaman Lari + panduan import terbuka', page.url().endsWith('#runs/import') && (await page.getByRole('dialog').count()) === 1)
+
+// 2) Import 6 bulan sintetis
+await page.getByTestId('activity-input').setInputFiles([resolve('tests/fixtures/strava/monthly-6m.csv')])
+await page.locator('[data-import-report]').waitFor()
+await page.goto(`${BASE}/#dashboard`)
+await page.locator('[data-home-insights]').waitFor()
+const ids = await page.locator('[data-insight]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-insight')}:${e.getAttribute('data-tone')}`))
+check('insight: volume November naik tajam (peringatan) paling atas', ids[0] === 'month-load:warn', ids.join(', '))
+check('insight: aerobic base November meningkat', ids.includes('month-aerobic:ok'))
+check('insight: data terakhir > 7 hari → ajakan import', ids.includes('stale:info'))
+check('insight peringatan punya saran', (await page.locator('[data-insight="month-load"] [data-advice]').count()) === 1)
+check('tidak ada insight keyakinan rendah', (await page.locator('[data-insight][data-confidence="low"]').count()) === 0)
+check('kartu minggu ini & kondisi lari', (await page.locator('[data-home-week]').count()) === 1 && /km/.test(await page.locator('[data-home-fitness]').innerText()) && (await page.locator('[data-home-volume] > span').count()) === 12)
+check('kartu progres November: naik tajam', /November 2026/i.test(await page.locator('[data-home-month]').locator('xpath=ancestor::section').innerText()) && /Naik tajam/.test(await page.locator('[data-home-month]').innerText()))
+check('tanpa program: tidak ada hitung mundur', (await page.locator('[data-home-race]').count()) === 0 && (await page.locator('[data-home-start]').count()) === 0)
+await page.screenshot({ path: `${outDir}/beranda-data.png`, fullPage: true })
+
+// 3) Program aktif (disuntik ke IndexedDB): lomba, sesi terlewat
+await page.evaluate(() => new Promise((res) => {
+  const r = indexedDB.open('running-analysis-studio')
+  r.onsuccess = () => {
+    const tx = r.result.transaction(['trainingPlans', 'planWorkouts'], 'readwrite')
+    tx.objectStore('trainingPlans').put({ id: 'p-home', status: 'active', createdAt: 1, updatedAt: 1, startDate: '2026-12-14', races: [{ id: 'r1', name: '10K April', date: '2027-04-04', distanceKm: 10, targetSec: null }], settings: { runDays: [0, 2, 5], longRunDay: 5, strengthPerWeek: 2, recoveryEvery: 4, strengthTemplates: [] }, start: { weeklyKm: 22, longestKm: 10, runsPerWeek: 3, ref: null, source: 'manual' }, evaluatedWeeks: [], holds: [] })
+    const w = (id, date, kind, title, km) => tx.objectStore('planWorkouts').put({ id, planId: 'p-home', date, week: '2026-12-14', phase: 'base', kind, title, distanceKm: km, durationMin: null, paceSec: null, effort: 'santai', description: '', key: kind !== 'easy', strengthTemplateId: null, status: 'planned' })
+    w('h-1', '2026-12-14', 'easy', 'Easy run', 6)
+    w('h-2', '2026-12-16', 'easy', 'Easy run', 6)
+    w('h-3', '2026-12-19', 'long', 'Long run', 12)
+    tx.oncomplete = () => { r.result.close(); res() }
+  }
+}))
+await page.reload()
+await page.locator('[data-home-race]').waitFor()
+check('hitung mundur lomba: 10K April 109 hari lagi', /10K April/.test(await page.locator('[data-home-race]').innerText()) && /109 hari lagi/.test(await page.locator('[data-home-race]').innerText()))
+check('minggu ini: 0 / 24 km rencana', /0 \/ 24 km/.test(await page.locator('[data-home-week]').innerText()))
+check('insight: 1 sesi terlewat', /1 sesi terlewat/.test(await page.locator('[data-insight="plan-missed"]').innerText()))
+check('latihan hari ini dari program', /Easy run/.test(await page.locator('[data-today-card]').innerText()))
+check('strength: 0 dari 2 sesi', /0 dari 2 sesi/.test(await page.locator('[data-home-strength]').innerText()))
+await page.screenshot({ path: `${outDir}/beranda-program.png`, fullPage: true })
+
+// 4) Insight dapat diketuk → halaman detail
+await page.locator('[data-insight="month-load"] a').click()
+await page.locator('[data-monthly]').waitFor()
+check('ketuk insight volume → Lari › Progres (perkembangan bulanan)', page.url().endsWith('#runs/progress'))
+
+await page.goto(`${BASE}/#dashboard`)
+await page.locator('[data-home-insights]').waitFor()
+await page.setViewportSize({ width: 360, height: 780 })
+check('tanpa overflow horizontal di 360 px', await page.evaluate(() => document.documentElement.scrollWidth <= 360))
+check('tanpa error konsol', errors.length === 0, errors.slice(0, 3).join(' | '))
+await browser.close()
+const failed = results.filter((r) => !r).length
+console.log(`\n${results.length - failed}/${results.length} lulus`)
+process.exit(failed ? 1 : 0)
