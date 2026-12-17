@@ -109,7 +109,6 @@ export function analyzeStream(s: ActivityStream): StreamAnalysis {
   const movingSec = Math.round(mt.at(-1) ?? 0)
   const elapsedSec = Math.round(s.t.at(-1) ?? 0)
   const movingAt = (x: number) => atDist(s.d, mt, x)
-  const timeAt = (x: number) => atDist(s.d, s.t, x)
   const elev = s.ele ? elevationGainLoss(s.ele) : null
 
   // ---- split per km ----
@@ -186,7 +185,7 @@ export function analyzeStream(s: ActivityStream): StreamAnalysis {
     } else decouplingReason = 'Data HR/pace paruh lari tidak lengkap.'
   }
 
-  // ---- usaha terbaik di dalam lari (waktu total, termasuk berhenti) ----
+  // ---- usaha terbaik di dalam lari (waktu bergerak — konsisten dengan split & pace rata-rata) ----
   const best: BestEffort[] = []
   for (const b of BEST) {
     if (distanceM < b.m) continue
@@ -195,7 +194,7 @@ export function analyzeStream(s: ActivityStream): StreamAnalysis {
     for (let j = 0; j < n; j++) {
       if (s.d[j]! < b.m) continue
       const startD = s.d[j]! - b.m
-      const tt = s.t[j]! - timeAt(startD)
+      const tt = mt[j]! - movingAt(startD)
       if (tt < bestT) {
         bestT = tt
         bestStart = startD
