@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, Dumbbell, FileUp, Footprints, House, Plus, Video, type LucideIcon } from 'lucide-react'
+import { BookOpen, ChevronRight, Dumbbell, FileUp, Footprints, HeartPulse, House, Plus, Video, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { BottomSheet } from '../components/ui/BottomSheet'
 import { cn } from '../lib/cn'
@@ -23,6 +23,7 @@ const RIGHT: NavItem[] = [
 
 const ACTIONS: { label: string; hint: string; icon: LucideIcon; go: () => void }[] = [
   { label: 'Import lari', hint: 'GPX Zepp atau arsip Strava', icon: FileUp, go: () => navigate('runs', 'import') },
+  { label: 'Check-in pemulihan', hint: 'Tidur, lelah, pegal, nyeri', icon: HeartPulse, go: () => navigate('dashboard', 'checkin') },
   { label: 'Catat strength', hint: 'Mulai sesi latihan beban', icon: Dumbbell, go: () => navigate('training', 'strength') },
   { label: 'Tulis jurnal', hint: 'Catatan latihan, rasa badan', icon: BookOpen, go: () => navigate('training', 'journal') },
   { label: 'Analisa video', hint: 'Teknik lari dari video', icon: Video, go: () => navigate('analysis') },

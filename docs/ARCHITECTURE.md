@@ -202,3 +202,14 @@ Data kosong → kartu "Mulai di sini" (import lari, buat program, analisa video)
 - **Tampilan**: kartu di Beranda (setelah hitung mundur lomba); panel di Lari › Progres dengan tabel 5K/10K/21,1K dan arah 6 bulan (usaha tercepat 6 minggu sampai akhir tiap bulan); insight `prediction` hanya bila ada target dan keyakinan cukup.
 - **Bukan janji hasil lomba**: catatan ini selalu tampil.
 
+## Check-in pemulihan (Phase 9 tahap 7B)
+
+- **DB v7**: tabel `checkins` (`id, &date`). Satu baris per hari dengan id `checkin-yyyy-mm-dd`, jadi menyimpan ulang berarti memperbarui. Kolom: jam tidur, kualitas tidur 1–5, lelah 1–5, pegal 1–5, nyeri per area + sisi (0–10), catatan. Kolom yang tidak diisi = null ("—"); nyeri 0 tidak disimpan.
+- **Isi**: kartu di Beranda, aksi cepat ＋ → "Check-in pemulihan" (`#dashboard/checkin`), atau Latihan › Jurnal (riwayat 14 hari: strip warna, ubah, hapus).
+- **Insight** (`insights/recovery.ts`), semuanya dari nilai yang diisi pengguna, tanpa diagnosis:
+  - **nyeri**: area + sisi yang sama ≥ 3 dari 5 hari terakhir, atau ≥ 5/10 dalam 3 hari terakhir → peringatan. Saran: kurangi beban, jangan lari menahan nyeri, dan ke dokter/fisioterapis bila ≥ 5/10, bengkak, mengubah cara lari, atau tidak membaik 1–2 minggu. Bila volume/long run baru naik tajam, saran ditambah "tahan kenaikan".
+  - **lelah/pegal**: ≥ 4 dari 5 tiga hari berturut-turut (berakhir hari ini atau kemarin) → peringatan.
+  - **tidur**: rata-rata < 6 jam dari ≥ 2 malam dalam 3 hari terakhir → info (keyakinan sedang untuk 2 malam, tinggi untuk 3).
+  - **cadangan**: ada data dan belum pernah export, atau export terakhir > 14 hari → info ke Setelan. Waktu export disimpan di setelan `lastBackupAt`.
+- Check-in ikut export/import JSON (merge per tanggal) dan ikut terhapus oleh "Hapus semua data".
+

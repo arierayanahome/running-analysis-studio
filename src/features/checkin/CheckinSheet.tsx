@@ -1,0 +1,185 @@
+import { Plus, X } from 'lucide-react'
+import { useState } from 'react'
+import { BottomSheet } from '../../components/ui/BottomSheet'
+import { cn } from '../../lib/cn'
+import { CENTER_AREAS, emptyCheckin, PAIN_AREAS, PAIN_LABEL, painKey, SIDE_LABEL, saveCheckin, toCheckinForm, validateCheckin, type CheckinForm } from '../../modules/checkin'
+import { getDb } from '../../modules/storage'
+import type { Checkin, PainArea, Side } from '../../modules/storage/types'
+
+const SCALES = {
+  sleepQuality: { label: 'Kualitas tidur', lo: 'buruk', hi: 'nyenyak' },
+  fatigue: { label: 'Rasa lelah', lo: 'segar', hi: 'sangat lelah' },
+  soreness: { label: 'Pegal otot', lo: 'tidak pegal', hi: 'sangat pegal' },
+} as const
+type ScaleKey = keyof typeof SCALES
+
+function Scale({ k, value, onChange }: { k: ScaleKey; value: number | null; onChange: (v: number | null) => void }) {
+  const s = SCALES[k]
+  return (
+    <fieldset data-scale={k}>
+      <legend className="text-sm font-medium text-ink">{s.label}</legend>
+      <div className="mt-1.5 grid grid-cols-5 gap-1.5">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={value === n}
+            data-value={n}
+            onClick={() => onChange(value === n ? null : n)}
+            className={cn('h-10 rounded-lg border text-sm font-medium', value === n ? 'border-volt bg-volt text-volt-ink' : 'border-line text-ink-2')}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <div className="mt-1 flex justify-between text-[11px] text-ink-3">
+        <span>1 = {s.lo}</span>
+        <span>5 = {s.hi}</span>
+      </div>
+    </fieldset>
+  )
+}
+
+/** Form check-in pemulihan (satu per hari). */
+export function CheckinSheet({ open, date, existing, onClose }: { open: boolean; date: string; existing: Checkin | null; onClose: () => void }) {
+  return (
+    <BottomSheet open={open} title={existing ? 'Ubah check-in hari ini' : 'Check-in pemulihan'} onClose={onClose}>
+      {/* key: form diisi ulang setiap kali dibuka */}
+      {open && <CheckinFormView key={existing?.updatedAt ?? 'new'} date={date} existing={existing} onDone={onClose} />}
+    </BottomSheet>
+  )
+}
+
+function CheckinFormView({ date, existing, onDone }: { date: string; existing: Checkin | null; onDone: () => void }) {
+  const [f, setF] = useState<CheckinForm>(() => (existing ? toCheckinForm(existing) : emptyCheckin()))
+  const [picking, setPicking] = useState(false)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const set = <K extends keyof CheckinForm>(k: K, v: CheckinForm[K]) => setF((x) => ({ ...x, [k]: v }))
+
+  const addPain = (area: PainArea) => {
+    const side: Side | null = CENTER_AREAS.includes(area) ? null : 'L'
+    const taken = new Set(f.pain.map(painKey))
+    const pick = taken.has(painKey({ area, side })) && side ? 'R' : side
+    if (taken.has(painKey({ area, side: pick }))) return setPicking(false)
+    set('pain', [...f.pain, { area, side: pick, score: 3 }])
+    setPicking(false)
+  }
+
+  const submit = async () => {
+    const r = validateCheckin(f)
+    if ('errors' in r) return setErrors(r.errors as Record<string, string>)
+    setBusy(true)
+    try {
+      await saveCheckin(getDb(), date, r.value)
+      onDone()
+    } catch (e) {
+      setErrors({ empty: e instanceof Error ? e.message : 'Gagal menyimpan.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form
+      className="space-y-4 pb-2"
+      data-checkin-form
+      onSubmit={(e) => {
+        e.preventDefault()
+        void submit()
+      }}
+    >
+      <p className="text-xs text-ink-3">Isi yang perlu saja (±30 detik). Semua tersimpan di HP ini.</p>
+      <label className="block">
+        <span className="text-sm font-medium text-ink">Tidur semalam</span>
+        <div className="mt-1.5 flex items-center gap-2">
+          <input
+            inputMode="decimal"
+            value={f.sleepHours}
+            onChange={(e) => set('sleepHours', e.target.value)}
+            placeholder="mis. 6,5"
+            className="h-10 w-24 rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
+            data-checkin-sleep
+            aria-invalid={!!errors.sleepHours}
+          />
+          <span className="text-sm text-ink-3">jam</span>
+        </div>
+        {errors.sleepHours && <p className="mt-1 text-xs text-bad">{errors.sleepHours}</p>}
+      </label>
+      <Scale k="sleepQuality" value={f.sleepQuality} onChange={(v) => set('sleepQuality', v)} />
+      <Scale k="fatigue" value={f.fatigue} onChange={(v) => set('fatigue', v)} />
+      <Scale k="soreness" value={f.soreness} onChange={(v) => set('soreness', v)} />
+
+      <fieldset data-checkin-pain>
+        <legend className="text-sm font-medium text-ink">Nyeri (bukan sekadar pegal)</legend>
+        {f.pain.length > 0 && (
+          <ul className="mt-2 space-y-2">
+            {f.pain.map((p, i) => (
+              <li key={painKey(p)} className="rounded-xl border border-line p-2.5" data-pain-entry={painKey(p)}>
+                <div className="flex items-center gap-2">
+                  <span className="flex-1 text-sm text-ink">{PAIN_LABEL[p.area]}</span>
+                  {p.side && (
+                    <div className="flex overflow-hidden rounded-lg border border-line text-xs">
+                      {(['L', 'R'] as const).map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          aria-pressed={p.side === s}
+                          onClick={() => set('pain', f.pain.map((x, j) => (j === i ? { ...x, side: s } : x)))}
+                          className={cn('px-2.5 py-1', p.side === s ? 'bg-volt text-volt-ink' : 'text-ink-2')}
+                        >
+                          {SIDE_LABEL[s]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <button type="button" aria-label={`Hapus ${PAIN_LABEL[p.area]}`} onClick={() => set('pain', f.pain.filter((_, j) => j !== i))} className="grid size-8 place-items-center text-ink-3">
+                    <X size={16} aria-hidden />
+                  </button>
+                </div>
+                <label className="mt-2 flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={10}
+                    value={p.score}
+                    onChange={(e) => set('pain', f.pain.map((x, j) => (j === i ? { ...x, score: Number(e.target.value) } : x)))}
+                    className="flex-1 accent-[var(--color-volt)]"
+                    aria-label={`Skala nyeri ${PAIN_LABEL[p.area]}`}
+                    data-pain-score
+                  />
+                  <span className={cn('w-12 text-right text-sm tabular-nums', p.score >= 5 ? 'text-bad' : 'text-ink')}>{p.score}/10</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        {picking ? (
+          <div className="mt-2 flex flex-wrap gap-1.5" data-pain-areas>
+            {PAIN_AREAS.map((a) => (
+              <button key={a} type="button" onClick={() => addPain(a)} data-area={a} className="rounded-full border border-line px-3 py-1.5 text-xs text-ink-2">
+                {PAIN_LABEL[a]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <button type="button" onClick={() => setPicking(true)} className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-volt" data-add-pain>
+            <Plus size={14} aria-hidden /> Tambah area nyeri
+          </button>
+        )}
+        {errors.pain && <p className="mt-1 text-xs text-bad">{errors.pain}</p>}
+      </fieldset>
+
+      <label className="block">
+        <span className="text-sm font-medium text-ink">Catatan</span>
+        <textarea value={f.notes} onChange={(e) => set('notes', e.target.value)} rows={2} maxLength={1000} className="mt-1.5 w-full rounded-lg border border-line bg-surface-2 p-2.5 text-sm text-ink" />
+      </label>
+
+      <p className="text-[11px] text-ink-3">Aplikasi tidak mendiagnosis cedera. Nyeri yang tajam, bengkak, atau tidak membaik sebaiknya diperiksakan ke dokter/fisioterapis.</p>
+      {errors.empty && <p className="text-sm text-bad">{errors.empty}</p>}
+      <button type="submit" disabled={busy} className="h-11 w-full rounded-xl bg-volt text-sm font-semibold text-volt-ink disabled:opacity-60">
+        Simpan check-in
+      </button>
+    </form>
+  )
+}

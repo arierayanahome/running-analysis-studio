@@ -1,6 +1,10 @@
 import { Settings, WifiOff } from 'lucide-react'
-import { useState } from 'react'
-import { hrefFor } from '../app/router'
+import { useCallback, useState } from 'react'
+import { hrefFor, navigate, useRoute } from '../app/router'
+import { CheckinCard } from '../features/checkin/CheckinCard'
+import { CheckinSheet } from '../features/checkin/CheckinSheet'
+import { LAST_BACKUP_KEY } from '../modules/backup'
+import { listCheckins } from '../modules/checkin'
 import { BrandMark } from '../components/BrandMark'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { StatusBadge } from '../components/ui/StatusBadge'
@@ -14,7 +18,7 @@ import { bestSegments, buildHome } from '../modules/insights'
 import { getActivePlan, pacesFrom } from '../modules/plan'
 import { useOnlineStatus } from '../modules/pwa/useOnlineStatus'
 import { useReadiness } from '../modules/pwa/useReadiness'
-import { getDb, useLiveQuery } from '../modules/storage'
+import { getDb, getSetting, useLiveQuery } from '../modules/storage'
 import type { RunType } from '../modules/storage/types'
 import { classifyRun, paceReference, type TypeSource } from '../modules/streams'
 import { listStrength } from '../modules/strength'
@@ -22,7 +26,16 @@ import { summarizeFitness } from '../modules/training'
 
 async function load(today: string) {
   const db = getDb()
-  const [activities, streams, active, strength] = await Promise.all([db.activities.toArray(), db.activityStreams.toArray(), getActivePlan(db), listStrength(db)])
+  const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
+  const [activities, streams, active, strength, checkins, lastBackupAt, otherData] = await Promise.all([
+    db.activities.toArray(),
+    db.activityStreams.toArray(),
+    getActivePlan(db),
+    listStrength(db),
+    listCheckins(db, since),
+    getSetting<number | null>(db, LAST_BACKUP_KEY, null),
+    Promise.all([db.sessions.count(), db.performanceJournal.count()]).then(([a, b]) => a + b > 0),
+  ])
   const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
   const byId = new Map(activities.map((a) => [a.id, a]))
   const types = new Map<string, { type: RunType; source: TypeSource }>()
@@ -36,10 +49,11 @@ async function load(today: string) {
   })
   const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
-  const home = buildHome({ today, activities, types, pending, strength, plan, segments })
+  const lastBackupDate = lastBackupAt ? localDate(lastBackupAt) : null
+  const home = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0 })
   const nextRace = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
-  return { home, fitness: summarizeFitness(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec }
+  return { home, fitness: summarizeFitness(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null }
 }
 
 /** Beranda: pusat insight semua latihan — program, minggu ini, insight, kondisi, progres, strength, teknik video. */
@@ -49,6 +63,14 @@ export default function DashboardPage() {
   const [today] = useState(() => localDate(Date.now()))
   const q = useLiveQuery(() => load(today), [today])
   const d = q.status === 'ready' ? q.data : null
+  // #dashboard/checkin membuka form (dari aksi cepat ＋)
+  const { params } = useRoute()
+  const [sheet, setSheet] = useState(false)
+  const open = sheet || params[0] === 'checkin'
+  const close = useCallback(() => {
+    setSheet(false)
+    if (window.location.hash.startsWith('#dashboard/checkin')) navigate('dashboard')
+  }, [])
 
   return (
     <div className="space-y-4">
@@ -81,6 +103,7 @@ export default function DashboardPage() {
           {d.home.race && <RaceChip race={d.home.race} />}
           {!d.hasRuns && !d.hasPlan && <StartCard />}
           {d.hasRuns && <PredictionCard p={d.home.prediction} target={d.home.target} raceName={d.home.race?.name ?? null} hasTarget={d.hasTarget} />}
+          <CheckinCard today={d.checkinToday} onOpen={() => setSheet(true)} />
           <TodayCard />
           {(d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />}
           <InsightsCard insights={d.home.insights} hasRuns={d.hasRuns} />
@@ -98,6 +121,8 @@ export default function DashboardPage() {
           Lari terakhir tercatat {formatDate(d.home.lastRunDate)} · data tersimpan di perangkat ini
         </p>
       )}
+
+      {d && <CheckinSheet open={open} date={today} existing={d.checkinToday} onClose={close} />}
 
       <OfflineReadinessCard
         report={report}

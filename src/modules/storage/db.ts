@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Activity, ActivityStream, AnalysisResult, LandmarkFrame, PerformanceJournalEntry, Session, PlanWorkout, SettingEntry, StrengthSession, TrainingPlan } from './types'
+import type { Activity, ActivityStream, AnalysisResult, Checkin, LandmarkFrame, PerformanceJournalEntry, Session, PlanWorkout, SettingEntry, StrengthSession, TrainingPlan } from './types'
 
 export const DB_NAME = 'running-analysis-studio'
 
@@ -23,6 +23,7 @@ export class StudioDB extends Dexie {
   trainingPlans!: EntityTable<TrainingPlan, 'id'>
   planWorkouts!: EntityTable<PlanWorkout, 'id'>
   activityStreams!: EntityTable<ActivityStream, 'activityId'>
+  checkins!: EntityTable<Checkin, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -67,6 +68,11 @@ export class StudioDB extends Dexie {
     // v6 (Phase 7 tahap 4): rekaman detail per lari dari GPX (tanpa koordinat).
     this.version(6).stores({
       activityStreams: 'activityId, startTime',
+    })
+
+    // v7 (Phase 9 tahap 7B): check-in pemulihan harian (tidur, lelah, pegal, nyeri).
+    this.version(7).stores({
+      checkins: 'id, &date',
     })
   }
 }
