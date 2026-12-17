@@ -30,6 +30,7 @@ export interface SeriesPoint {
   km: number
   pace: number | null
   hr: number | null
+  cad: number | null
   ele: number | null
 }
 
@@ -100,6 +101,29 @@ const BEST: { label: string; m: number }[] = [
   { label: '10 km', m: 10000 },
   { label: 'Half', m: 21097.5 },
 ]
+
+/** Deret per potongan jarak `bin` meter (pace dari waktu bergerak; HR/cadence rata-rata berbobot waktu). */
+export function seriesAt(s: ActivityStream, bin: number): SeriesPoint[] {
+  const n = s.t.length
+  const mt: number[] = [0]
+  for (let i = 1; i < n; i++) mt.push(mt[i - 1]! + (s.moving[i] ? s.t[i]! - s.t[i - 1]! : 0))
+  const distanceM = s.d.at(-1) ?? 0
+  const movingAt = (x: number) => atDist(s.d, mt, x)
+  const series: SeriesPoint[] = []
+  for (let a = 0; a + bin / 2 < distanceM; a += bin) {
+    const b = Math.min(distanceM, a + bin)
+    const mv = movingAt(b) - movingAt(a)
+    const pace = mv > 0 && b - a > 0 ? mv / ((b - a) / 1000) : null
+    series.push({
+      km: r1(b / 1000),
+      pace: pace !== null && pace >= 150 && pace <= 1200 ? Math.round(pace) : null,
+      hr: round0(channelAvg(s, s.hr, a, b)),
+      cad: round0(channelAvg(s, s.cad, a, b)),
+      ele: s.ele ? (s.ele[lowerIdx(s.d, b)] ?? null) : null,
+    })
+  }
+  return series
+}
 
 export function analyzeStream(s: ActivityStream): StreamAnalysis {
   const n = s.t.length
@@ -204,19 +228,7 @@ export function analyzeStream(s: ActivityStream): StreamAnalysis {
   }
 
   // ---- deret untuk grafik ----
-  const bin = distanceM <= 5000 ? 100 : distanceM <= 15000 ? 250 : 500
-  const series: SeriesPoint[] = []
-  for (let a = 0; a + bin / 2 < distanceM; a += bin) {
-    const b = Math.min(distanceM, a + bin)
-    const mv = movingAt(b) - movingAt(a)
-    const pace = mv > 0 && b - a > 0 ? mv / ((b - a) / 1000) : null
-    series.push({
-      km: r1(b / 1000) ,
-      pace: pace !== null && pace >= 150 && pace <= 1200 ? Math.round(pace) : null,
-      hr: round0(channelAvg(s, s.hr, a, b)),
-      ele: s.ele ? (s.ele[lowerIdx(s.d, b)] ?? null) : null,
-    })
-  }
+  const series = seriesAt(s, distanceM <= 5000 ? 100 : distanceM <= 15000 ? 250 : 500)
 
   // ---- confidence ----
   const q = s.quality

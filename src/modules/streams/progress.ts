@@ -86,14 +86,14 @@ function atPace(runs: readonly ProgressRun[], band: readonly [number, number], c
     if (steadyOnly && !STEADY_TYPES.has(r.type)) return []
     const sel = r.bins.filter((b) => {
       const p = 1000 / b.speed
-      return p >= band[0] && p <= band[1] && b[ch] !== null
+      return p >= band[0] && p < band[1] && b[ch] !== null
     })
     const dt = sel.reduce((t, b) => t + b.dt, 0)
     if (dt / 60 < MIN_MINUTES) return []
     return [point(r, Math.round(sel.reduce((t, b) => t + b[ch]! * b.dt, 0) / dt), dt)]
   })
 }
-/** HR rata-rata saat pace di [cepat, lambat] (detik/km). Hanya lari rata. */
+/** HR rata-rata saat pace di [cepat, lambat) (detik/km). Hanya lari rata. */
 export const hrAtPace = (runs: readonly ProgressRun[], band: readonly [number, number]) => atPace(runs, band, 'hr', true)
 /** Cadence rata-rata saat pace di [cepat, lambat]. Semua jenis (cadence tidak tertinggal seperti HR). */
 export const cadAtPace = (runs: readonly ProgressRun[], band: readonly [number, number]) => atPace(runs, band, 'cad', false)
