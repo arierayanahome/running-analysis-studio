@@ -375,3 +375,16 @@ Beranda khusus latihan lari pemilik aplikasi, urut dari yang paling mendesak ke 
 **Mileage bulanan** (`training/monthlyVolume`): km & jumlah lari bulan berjalan, pembanding adil = bulan lalu sampai tanggal yang sama, bulan lalu penuh, rata-rata 3 bulan penuh (kosong bila riwayat < 3 bulan), batang 12 bulan.
 
 Kartu teknik lari dari video, perkembangan teknik, dan kesiapan offline (model AI) dipindah ke tab **Video** (Riwayat analisa), karena analisa video bisa dipakai untuk pelari lain.
+
+## Pemulihan setelah lomba (Phase 9 tahap 8F)
+
+Modul `recovery/` — semuanya turunan dari program, check-in, dan lari (tanpa data baru, tanpa versi DB baru). Patokan umum, bukan saran medis.
+
+- `recoveryDays`: lama tanpa sesi berat. Kejar PB 5K 4 · 10K 7 · HM 12 · FM 24 hari; Santai 1 · 3 · 7 · 14 hari.
+- `currentRecovery`: lomba terakhir yang sudah lewat (≤ 28 hari) → H+n, masa pemulihan, hari pertama sesi berat boleh kembali.
+- `recoveryStage`: H+0–1 istirahat/jalan kaki, H+2–3 easy pendek bila badan enak, sampai akhir masa pemulihan easy saja; lomba santai cukup "santai dulu".
+- `postRaceDays`: status check-in H+1..H+3 (nyeri dengan label area).
+- `returnReadiness`: 4 syarat transparan — masa pemulihan lewat, tanpa nyeri 3 hari terakhir, lelah & pegal ≤ 3/5 di 2 check-in terakhir, ≥ 1 lari setelah lomba. Ada yang belum → "belum"; data kurang → "belum bisa dinilai" (tidak pernah dinyatakan aman tanpa check-in). Tanpa skor.
+- `hardInWindow` + `recoveryInsights`: insight `recovery-hard` (sesi quality/long terencana di dalam masa pemulihan, lomba PB) dan `recovery-pain` (nyeri H+1..H+3; dilewati bila insight nyeri check-in sudah ada).
+- `suggestAdjustment` menerima konteks pemulihan: quality/long di masa pemulihan → saran easy 60% tanpa perlu check-in. Nyeri hari ini (aturan 7C) tetap diutamakan. Memakai "Pakai saran / Tetap sesuai rencana" yang sudah ada — rencana awal tidak ditimpa.
+- UI: `RecoveryCard` di Beranda (menggantikan "lomba selesai"; tampil selama masa pemulihan, lalu sampai syarat terpenuhi, maks 7 hari setelahnya), `RecoveryDetail` di halaman lomba (≤ 28 hari setelah lomba itu).

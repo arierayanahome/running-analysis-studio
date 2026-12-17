@@ -199,7 +199,8 @@ export function buildHome(input: HomeInput): HomeReport {
 
   // insight modul lain (7E/8A); lonjakan beban tidak diulang bila lonjakan volume km sudah tampil
   const hasWeekSpike = out.some((i) => i.id === 'recent-week')
-  for (const e of input.extra ?? []) if (!(e.id === 'load-spike' && hasWeekSpike)) out.push(e)
+  const hasPain = out.some((i) => i.id.startsWith('pain-'))
+  for (const e of input.extra ?? []) if (!(e.id === 'load-spike' && hasWeekSpike) && !(e.id === 'recovery-pain' && hasPain)) out.push(e)
 
   // pemulihan & cadangan
   const loadSpike = out.some((i) => i.tone === 'warn' && ['recent-long', 'recent-week', 'month-load', 'load-spike'].includes(i.id))

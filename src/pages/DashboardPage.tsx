@@ -20,6 +20,8 @@ import { getActivePlan, pacesFrom } from '../modules/plan'
 import { useOnlineStatus } from '../modules/pwa/useOnlineStatus'
 import { getDb, getSetting, setSetting, useLiveQuery } from '../modules/storage'
 import { WeeklyCard } from '../features/home/WeeklySummary'
+import { RecoveryCard } from '../features/recovery/RecoveryCard'
+import { currentRecovery, hardInWindow, postRaceDays, recoveryInsights, returnReadiness, showRecovery } from '../modules/recovery'
 import type { RunType } from '../modules/storage/types'
 import { classifyRun, paceReference, type TypeSource } from '../modules/streams'
 import { listStrength } from '../modules/strength'
@@ -65,7 +67,11 @@ async function load(today: string) {
   const firstRun = activities.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)
   const raceNext = active?.plan.races.filter((r) => r.date >= today && r.goal !== 'fun').sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const loadIns = loadInsight(acwr(loads, firstRun, today), raceNext ? Math.round((Date.parse(`${raceNext.date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null)
-  const extra = [hrLow, loadIns].filter((x): x is NonNullable<typeof x> => x !== null)
+  const rec = active ? currentRecovery(active.plan.races, today) : null
+  const readiness = rec ? returnReadiness(rec, checkins, activities, today) : null
+  const recIns = rec ? recoveryInsights(rec, postRaceDays(rec.race.date, checkins, today), hardInWindow(rec, active!.workouts, today)) : []
+  const recovery = rec && readiness && showRecovery(rec, readiness.ready) ? { r: rec, readiness } : null
+  const extra = [hrLow, loadIns, ...recIns].filter((x): x is NonNullable<typeof x> => x !== null)
   const home = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra })
   const lastWeek = lastWeekOf(today)
   const weekly =
@@ -77,7 +83,7 @@ async function load(today: string) {
   const nextRace = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const raceDone = active?.plan.races.filter((r) => r.date < today && r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
-  return { home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone }
+  return { home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery }
 }
 
 /** Beranda: pusat insight semua latihan — program, minggu ini, insight, kondisi, progres, strength. Teknik lari video ada di tab Video. */
@@ -125,7 +131,7 @@ export default function DashboardPage() {
         <>
           {/* 1. Arah: lomba */}
           {!d.hasRuns && !d.hasPlan && <StartCard />}
-          {d.raceDone && <RaceDoneChip race={d.raceDone} />}
+          {d.recovery ? <RecoveryCard r={d.recovery.r} readiness={d.recovery.readiness} checkedInToday={!!d.checkinToday} onCheckin={() => setSheet(true)} /> : d.raceDone && <RaceDoneChip race={d.raceDone} />}
           {d.home.race && <RaceChip race={d.home.race} />}
           {/* 2. Hari ini: kondisi badan → latihan → hal penting */}
           <CheckinCard today={d.checkinToday} onOpen={() => setSheet(true)} />

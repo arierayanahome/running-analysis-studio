@@ -5,7 +5,8 @@
  * - Nyeri ≥ 5/10 (3 hari terakhir) atau area sama berulang ≥ 3 dari 5 hari, dan hari ini masih terasa → sesi lari jadi istirahat
  *   / latihan tanpa benturan.
  * - Lelah ≥ 4, pegal ≥ 4, atau tidur < 6 jam hari ini, dan sesinya berat → quality jadi easy pendek (60%), long run dipotong 30%.
- * - Easy run / strides / strength / lomba tidak diubah; tanpa check-in hari ini tidak ada saran.
+ * - Masa pemulihan setelah lomba (8F): quality/long run jadi easy pendek, tanpa perlu check-in.
+ * - Easy run / strides / strength / lomba tidak diubah; di luar pemulihan, tanpa check-in hari ini tidak ada saran.
  * Saran hanya saran: pengguna memilih "Pakai saran" atau "Tetap sesuai rencana". Rencana awal tidak ditimpa.
  */
 import { painFlags } from '../checkin/checkin'
@@ -26,12 +27,20 @@ export interface AdjustSuggestion {
 const RUN_KINDS = new Set<PlanWorkout['kind']>(['easy', 'long', 'quality', 'strides'])
 const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 
-export function suggestAdjustment(w: PlanWorkout, checkins: readonly Checkin[], today: string): AdjustSuggestion | null {
+/** Konteks pemulihan setelah lomba (8F): sesi berat di dalam masa pemulihan disarankan jadi easy, tanpa perlu check-in. */
+export interface RecoveryContext {
+  raceName: string
+  day: number
+  windowDays: number
+}
+
+export function suggestAdjustment(w: PlanWorkout, checkins: readonly Checkin[], today: string, recovery?: RecoveryContext | null): AdjustSuggestion | null {
   if (w.date !== today || !RUN_KINDS.has(w.kind) || w.status !== 'planned') return null
   const c = checkins.find((x) => x.date === today)
-  if (!c) return null
+  const inRecovery = recovery && recovery.day <= recovery.windowDays && (w.kind === 'quality' || w.kind === 'long')
+  if (!c && !inRecovery) return null
 
-  const pains = painFlags(checkins, today).filter((p) => p.today > 0)
+  const pains = c ? painFlags(checkins, today).filter((p) => p.today > 0) : []
   if (pains.length) {
     const p = pains[0]!
     return {
@@ -43,6 +52,19 @@ export function suggestAdjustment(w: PlanWorkout, checkins: readonly Checkin[], 
       note: 'Bila nyeri ≥ 5/10, bengkak, mengubah cara lari, atau tidak membaik dalam 1–2 minggu, periksakan ke dokter atau fisioterapis.',
     }
   }
+
+  if (inRecovery) {
+    const km = Math.max(3, round05((w.distanceKm ?? 6) * 0.6))
+    return {
+      to: 'easy',
+      km,
+      title: `Easy run · ${fmt(km)} km`,
+      reason: `Pemulihan ${recovery.raceName} (H+${recovery.day} dari ±${recovery.windowDays} hari)`,
+      text: `Ganti ${w.title.toLowerCase()} dengan easy run santai. Sesi berat kembali setelah masa pemulihan dan tanpa nyeri.`,
+      note: null,
+    }
+  }
+  if (!c) return null
 
   const tired: string[] = []
   if ((c.fatigue ?? 0) >= 4) tired.push(`Lelah ${c.fatigue}/5`)
