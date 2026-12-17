@@ -1,0 +1,187 @@
+/**
+ * Prediksi waktu lomba (Phase 9 tahap 7A).
+ *
+ * Dasar: usaha TERCEPAT (bukan rata-rata) dalam 6 minggu terakhir, dikonversi ke jarak lomba dengan
+ * rumus Riegel (T2 = T1 × (D2/D1)^1,06). Sumber usaha: ringkasan lari ≥ 3 km (Strava/GPX) dan segmen
+ * 5/10 km tercepat dari rekaman GPX.
+ *
+ * Kejujuran data:
+ * - Usaha diberi tingkat: keras (lomba/tempo/interval atau HR rata-rata ≥ 88% HR maks tercatat),
+ *   sedang (≥ 82%), santai/tidak diketahui. Prediksi dari lari santai hampir pasti TERLALU LAMBAT
+ *   → keyakinan rendah + catatan.
+ * - Tanpa lari ≥ 3 km dalam 6 minggu → tidak ada angka.
+ * - Hasil berupa rentang; makin rendah keyakinan, makin lebar.
+ * - Bukan janji hasil lomba: cuaca, rute, taper & strategi pacing ikut menentukan.
+ */
+import type { Activity, ActivityStream, RunType } from '../storage/types'
+import { analyzeStream, type BestEffort } from '../streams/analyze'
+import type { Confidence } from '../streams/monthly'
+
+export const RIEGEL_EXP = 1.06
+export const riegelTime = (timeSec: number, fromKm: number, toKm: number) => timeSec * (toKm / fromKm) ** RIEGEL_EXP
+
+export type EffortLevel = 'hard' | 'moderate' | 'easy'
+export const EFFORT_LABEL: Record<EffortLevel, string> = { hard: 'usaha keras', moderate: 'usaha sedang', easy: 'santai / tidak diketahui' }
+const HARD_TYPES: ReadonlySet<RunType> = new Set<RunType>(['race', 'tempo', 'interval'])
+
+export interface Effort {
+  activityId: string
+  date: string
+  name: string
+  kind: 'run' | 'segment'
+  km: number
+  timeSec: number
+  avgHr: number | null
+  level: EffortLevel
+  /** waktu setara di jarak target (detik) */
+  equivSec: number
+}
+
+export interface Prediction {
+  distanceKm: number
+  /** null = belum bisa diprediksi */
+  timeSec: number | null
+  range: [number, number] | null
+  confidence: Confidence
+  basis: Effort | null
+  /** jumlah usaha yang dipertimbangkan */
+  considered: number
+  notes: string[]
+}
+
+export type TargetStatus = 'within' | 'ahead' | 'behind'
+export interface TargetCheck {
+  targetSec: number
+  status: TargetStatus
+  /** detik/km lebih cepat yang dibutuhkan (hanya 'behind') */
+  needSecPerKm: number | null
+  text: string
+}
+
+export interface PredictInput {
+  activities: readonly Activity[]
+  /** jenis lari dikonfirmasi atau saran */
+  types: ReadonlyMap<string, RunType>
+  /** segmen tercepat dari rekaman GPX per lari */
+  segments: ReadonlyMap<string, readonly BestEffort[]>
+  /** yyyy-mm-dd — prediksi memakai 6 minggu sampai tanggal ini */
+  asOf: string
+  distanceKm: number
+  /** lebar jendela (hari), bawaan 42 */
+  windowDays?: number
+}
+
+const DAY = 86_400_000
+const dms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
+
+/** HR maks tercatat (12 bulan) — dari HR maks per lari; null bila tidak ada. */
+export function observedMaxHr(activities: readonly Activity[], asOf: string): number | null {
+  const from = dms(asOf) - 365 * DAY
+  const vals = activities.filter((a) => dms(a.date) >= from && dms(a.date) <= dms(asOf) && a.maxHr && a.maxHr >= 120 && a.maxHr <= 230).map((a) => a.maxHr!)
+  return vals.length ? Math.max(...vals) : null
+}
+
+function levelOf(a: Activity, type: RunType | undefined, maxHr: number | null): EffortLevel {
+  if (type && HARD_TYPES.has(type)) return 'hard'
+  if (a.avgHr && maxHr) {
+    const p = a.avgHr / maxHr
+    if (p >= 0.88) return 'hard'
+    if (p >= 0.82) return 'moderate'
+  }
+  return 'easy'
+}
+
+/** Semua usaha dalam jendela, dikonversi ke jarak target. */
+export function effortsFor(input: PredictInput): Effort[] {
+  const { activities, types, segments, asOf, distanceKm } = input
+  const to = dms(asOf)
+  const from = to - (input.windowDays ?? 42) * DAY
+  const maxHr = observedMaxHr(activities, asOf)
+  const out: Effort[] = []
+  activities.forEach((a) => {
+    const t = dms(a.date)
+    if (t < from || t > to || a.sport === 'trail-run') return
+    const level = levelOf(a, types.get(a.id), maxHr)
+    if (a.distanceKm && a.distanceKm >= 3 && a.movingSec && a.movingSec / a.distanceKm >= 150) {
+      out.push({ activityId: a.id, date: a.date, name: a.name, kind: 'run', km: a.distanceKm, timeSec: a.movingSec, avgHr: a.avgHr, level, equivSec: riegelTime(a.movingSec, a.distanceKm, distanceKm) })
+    }
+    // segmen 5/10 km di dalam lari: tingkat usaha mengikuti larinya (segmen dari lari santai tetap "santai")
+    for (const b of segments.get(a.id) ?? []) {
+      const km = b.distM / 1000
+      if (km < 3 || (a.distanceKm !== null && km >= a.distanceKm - 0.05)) continue
+      out.push({ activityId: a.id, date: a.date, name: a.name, kind: 'segment', km, timeSec: b.timeSec, avgHr: null, level, equivSec: riegelTime(b.timeSec, km, distanceKm) })
+    }
+  })
+  return out
+}
+
+const fmt = (sec: number) => {
+  const s = Math.round(sec)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const ss = String(s % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
+}
+export const formatRaceTime = fmt
+
+export function predict(input: PredictInput): Prediction {
+  const efforts = effortsFor(input)
+  const D = input.distanceKm
+  if (!efforts.length)
+    return { distanceKm: D, timeSec: null, range: null, confidence: 'low', basis: null, considered: 0, notes: [`Belum ada lari ≥ 3 km dalam ${(input.windowDays ?? 42) / 7} minggu terakhir — belum bisa diprediksi.`] }
+  const pick = (lvl: EffortLevel) => efforts.filter((e) => e.level === lvl).sort((a, b) => a.equivSec - b.equivSec || b.date.localeCompare(a.date))[0]
+  const basis = pick('hard') ?? pick('moderate') ?? pick('easy')!
+  const ratio = D / basis.km
+  const near = ratio >= 0.5 && ratio <= 2.1
+  const confidence: Confidence = basis.level === 'hard' ? (near ? 'high' : 'medium') : basis.level === 'moderate' && near ? 'medium' : 'low'
+  const t = basis.equivSec
+  // santai → kemampuan sebenarnya kemungkinan lebih cepat: rentang condong ke cepat
+  const range: [number, number] =
+    confidence === 'high' ? [t * 0.98, t * 1.02] : confidence === 'medium' ? [t * 0.96, t * 1.04] : basis.level === 'easy' ? [t * 0.9, t * 1.01] : [t * 0.94, t * 1.05]
+  const notes: string[] = []
+  if (basis.level === 'easy') notes.push('Dasarnya lari santai / tanpa data usaha — kemampuan lomba kemungkinan lebih cepat dari ini. Lari tempo atau lomba tes akan mempertajam prediksi.')
+  if (!near) notes.push(`Dikonversi dari ${basis.km.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km ke ${D.toLocaleString('id-ID')} km — makin jauh jaraknya, makin kasar perkiraannya.`)
+  if (D >= 21 && basis.km < 15) notes.push('Untuk half/full marathon, daya tahan (long run) sangat menentukan — rumus dari jarak pendek cenderung terlalu optimis.')
+  notes.push('Perkiraan, bukan janji hasil lomba: cuaca, rute, taper & strategi pacing ikut menentukan.')
+  return { distanceKm: D, timeSec: Math.round(t), range: [Math.round(range[0]), Math.round(range[1])], confidence, basis, considered: efforts.length, notes }
+}
+
+/** Target vs prediksi — hanya bermakna bila keyakinan bukan rendah (pemanggil yang memutuskan menampilkan). */
+export function checkTarget(p: Prediction, targetSec: number): TargetCheck | null {
+  if (!p.range || p.timeSec === null) return null
+  const [lo, hi] = p.range
+  if (targetSec >= lo && targetSec <= hi) return { targetSec, status: 'within', needSecPerKm: null, text: `Target ${fmt(targetSec)} ada di dalam rentang prediksi — sesuai jalur.` }
+  if (targetSec > hi) return { targetSec, status: 'ahead', needSecPerKm: null, text: `Prediksi sudah lebih cepat dari target ${fmt(targetSec)}.` }
+  const need = Math.round((p.timeSec - targetSec) / p.distanceKm)
+  return { targetSec, status: 'behind', needSecPerKm: need, text: `Target ${fmt(targetSec)} butuh ±${need} dtk/km lebih cepat dari prediksi saat ini.` }
+}
+
+export interface PredictionPoint {
+  /** yyyy-mm */
+  ym: string
+  timeSec: number | null
+  confidence: Confidence
+  level: EffortLevel | null
+}
+
+/** Prediksi per akhir bulan (jendela 6 minggu ke belakang) — untuk melihat arah. */
+export function predictionSeries(input: Omit<PredictInput, 'asOf'>, months: readonly string[], today: string): PredictionPoint[] {
+  return months.map((ym) => {
+    const [y, m] = ym.split('-').map(Number) as [number, number]
+    const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+    const asOf = end < today ? end : today
+    const p = predict({ ...input, asOf })
+    return { ym, timeSec: p.timeSec, confidence: p.confidence, level: p.basis?.level ?? null }
+  })
+}
+
+/** Segmen 5/10 km tercepat per lari dari rekaman GPX (hanya rekaman sejak `fromMs`). */
+export function bestSegments(streams: readonly ActivityStream[], fromMs: number): Map<string, BestEffort[]> {
+  const out = new Map<string, BestEffort[]>()
+  streams.forEach((s) => {
+    if (s.startTime < fromMs) return
+    const best = analyzeStream(s).best.filter((b) => b.distM >= 3000)
+    if (best.length) out.set(s.activityId, best)
+  })
+  return out
+}

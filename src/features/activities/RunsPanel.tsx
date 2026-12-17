@@ -14,6 +14,7 @@ import { summarizeFitness, type FitnessSummary } from '../../modules/training'
 import { RecapCard } from './RecapCard'
 import { WeeklyChart } from './WeeklyChart'
 import { MonthlyCard } from './MonthlyCard'
+import { PredictionPanel } from './PredictionPanel'
 
 const ProgressCard = lazy(() => import('./ProgressCard'))
 
@@ -113,6 +114,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
       {q.status === 'ready' && hasData && view === 'progress' && (
         <>
           <MonthlyCard />
+          <PredictionPanel />
           {streams.size > 0 ? (
             <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
               <ProgressCard />
