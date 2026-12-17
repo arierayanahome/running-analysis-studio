@@ -308,3 +308,40 @@ export interface PlanWorkout {
   /** Status manual; 'planned' bisa tetap terdeteksi selesai lewat pencocokan Strava/strength */
   status: 'planned' | 'done' | 'skipped'
 }
+
+// ---------- Rekaman detail per lari (Phase 7 tahap 4) ----------
+
+/**
+ * Deret per titik dari file GPX. Koordinat/rute TIDAK disimpan (privasi) — hanya turunan:
+ * waktu, jarak kumulatif, elevasi, HR, cadence. Nilai tak ada = null; seluruh kanal tak ada = null.
+ */
+export interface ActivityStream {
+  /** = Activity.id (satu rekaman per lari) */
+  activityId: string
+  version: 1
+  source: 'gpx'
+  fileName: string
+  /** epoch ms titik pertama */
+  startTime: number
+  /** detik sejak titik pertama */
+  t: number[]
+  /** jarak kumulatif (m), lompatan GPS tidak dihitung */
+  d: number[]
+  /** true = titik bergerak (interval ≤ 30 dtk & ≥ 0,5 m/dtk) */
+  moving: boolean[]
+  ele: (number | null)[] | null
+  hr: (number | null)[] | null
+  /** langkah/menit (sudah dinormalisasi) */
+  cad: (number | null)[] | null
+  quality: {
+    points: number
+    medianSampleSec: number
+    /** jeda > 30 dtk tanpa titik */
+    gaps: number
+    /** lompatan GPS (> 8 m/dtk) yang dibuang */
+    jumps: number
+    /** cadence file per kaki → dikali 2 */
+    cadDoubled: boolean
+  }
+  importedAt: number
+}

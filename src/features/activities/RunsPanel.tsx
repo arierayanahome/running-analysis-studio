@@ -1,4 +1,7 @@
-import { Activity as ActivityIcon, FileUp, Gauge, ListOrdered, Trash2, TriangleAlert } from 'lucide-react'
+import { Activity as ActivityIcon, ChevronRight, FileUp, Gauge, ListOrdered, Trash2, TriangleAlert } from 'lucide-react'
+import { hrefFor } from '../../app/router'
+import { streamIds } from '../../modules/streams'
+import { StreamTrendsCard } from './StreamTrendsCard'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
@@ -21,8 +24,9 @@ const SPORT_LABEL: Record<Activity['sport'], string> = { run: 'Lari', 'trail-run
 
 /** Tab "Lari" di halaman Latihan: import arsip Strava/GPX, kondisi saat ini, daftar lari. */
 export function RunsPanel() {
-  const q = useLiveQuery(() => listActivities(getDb()), [])
-  const list = useMemo(() => (q.status === 'ready' ? q.data : []), [q])
+  const q = useLiveQuery(async () => ({ list: await listActivities(getDb()), streams: await streamIds(getDb()) }), [])
+  const list = useMemo(() => (q.status === 'ready' ? q.data.list : []), [q])
+  const streams = useMemo(() => (q.status === 'ready' ? q.data.streams : new Set<string>()), [q])
   const [today] = useState(() => localDate(Date.now()))
   const summary = useMemo(() => summarizeFitness(list, today), [list, today])
 
@@ -38,7 +42,8 @@ export function RunsPanel() {
         <>
           <FitnessCard s={summary} />
           <BestCard s={summary} />
-          <ActivityList list={list} />
+          {streams.size > 0 && <StreamTrendsCard />}
+          <ActivityList list={list} streams={streams} />
         </>
       )}
     </div>
@@ -69,8 +74,9 @@ function ImportCard({ hasData }: { hasData: boolean }) {
   return (
     <Card title={hasData ? 'Perbarui riwayat lari' : 'Import riwayat lari'} icon={<FileUp size={14} aria-hidden />}>
       <p className="text-sm text-ink-2">
-        Pilih <b>ZIP arsip Strava</b> (atau <code>activities.csv</code> di dalamnya). File GPX per aktivitas, mis. dari Zepp, juga bisa. Diproses di HP ini — tidak
-        diunggah ke mana pun; hanya ringkasan lari yang disimpan (tanpa rute, foto, atau media).
+        Pilih <b>ZIP arsip Strava</b> (atau <code>activities.csv</code> di dalamnya) untuk ringkasan semua lari, dan/atau <b>file GPX</b> per lari (mis. export dari Zepp) untuk
+        <b> rekaman detail</b>: split per km, grafik pace/HR/elevasi, usaha terbaik. GPX untuk lari yang sudah ada otomatis ditautkan. Diproses di HP ini — tidak diunggah ke mana
+        pun; rute/koordinat, foto, dan media tidak disimpan.
       </p>
       <details className="mt-3 rounded-lg bg-surface-2 p-3 text-sm text-ink-2">
         <summary className="cursor-pointer font-medium text-ink">Cara mengambil arsip Strava</summary>
@@ -110,12 +116,17 @@ function ImportCard({ hasData }: { hasData: boolean }) {
 }
 
 function ImportResult({ r }: { r: ImportReport }) {
-  const ok = r.added > 0 || r.duplicates > 0
+  const ok = r.added > 0 || r.duplicates > 0 || r.streamsAdded > 0
   return (
     <div role="status" data-import-report className={`mt-3 rounded-lg p-3 text-sm ${ok ? 'bg-ok/10 text-ink' : 'bg-warn/10 text-ink'}`}>
       <p>
         <b>{r.added}</b> lari baru ditambahkan · {r.duplicates} sudah ada · {r.nonRun} aktivitas non-lari dilewati
       </p>
+      {r.streamsAdded > 0 && (
+        <p className="mt-1" data-streams-added>
+          <b>{r.streamsAdded}</b> rekaman detail (GPX) ditautkan — ketuk lari di daftar untuk melihat analisisnya.
+        </p>
+      )}
       {r.distanceUnitAssumed && (
         <p className="mt-1 text-xs text-warn">File hanya punya satu kolom jarak — dianggap kilometer. Bila akun Strava memakai mil, jarak akan keliru.</p>
       )}
@@ -201,7 +212,7 @@ function BestCard({ s }: { s: FitnessSummary }) {
   )
 }
 
-function ActivityList({ list }: { list: Activity[] }) {
+function ActivityList({ list, streams }: { list: Activity[]; streams: Set<string> }) {
   const [all, setAll] = useState(false)
   const [clearing, setClearing] = useState(false)
   const close = useCallback(() => setClearing(false), [])
@@ -218,8 +229,8 @@ function ActivityList({ list }: { list: Activity[] }) {
     >
       <ul className="-mx-1 divide-y divide-line">
         {shown.map((a) => (
-          <li key={a.id} data-activity className="flex items-center gap-3 px-1 py-2.5">
-            <div className="min-w-0 flex-1">
+          <li key={a.id} data-activity data-has-stream={streams.has(a.id) || undefined} className="flex items-center gap-3 px-1 py-2.5">
+            <a href={hrefFor('training', 'runs', a.id)} className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-ink">{a.name}</p>
               <p className="truncate text-xs tabular-nums text-ink-2">
                 {formatDate(a.date)} · {km(a.distanceKm, 2)} · {formatPace(activityPace(a))} /km
@@ -227,7 +238,9 @@ function ActivityList({ list }: { list: Activity[] }) {
                 {a.sport !== 'run' ? ` · ${SPORT_LABEL[a.sport]}` : ''}
                 {a.source === 'gpx' ? ' · GPX' : ''}
               </p>
-            </div>
+              {streams.has(a.id) && <p className="text-[11px] font-medium text-volt">Rekaman detail ✓</p>}
+            </a>
+            <ChevronRight size={15} className="shrink-0 text-ink-3" aria-hidden />
             <button type="button" aria-label={`Hapus ${a.name}`} onClick={() => void deleteActivity(getDb(), a.id)} className="grid size-9 place-items-center rounded-lg text-ink-3">
               <Trash2 size={15} aria-hidden />
             </button>

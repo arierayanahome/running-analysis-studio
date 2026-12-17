@@ -1,0 +1,112 @@
+/**
+ * Uji end-to-end Phase 7 tahap 4 (rekaman detail GPX per lari) — Pixel 7.
+ * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`; fixture: node scripts/make-gpx-fixtures.mjs
+ * Jalankan:  NODE_PATH=$(npm root -g) node scripts/streams-test.mjs [outDir]
+ */
+import { createRequire } from 'node:module'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
+const outDir = process.argv[2] ?? 'test-results/streams'
+mkdirSync(outDir, { recursive: true })
+const results = []
+const check = (name, ok, detail = '') => {
+  results.push(ok)
+  console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`)
+}
+const fx = (f) => resolve(f)
+
+const browser = await chromium.launch()
+const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta', acceptDownloads: true })
+const page = await context.newPage()
+await page.clock.setFixedTime(new Date('2026-12-16T07:00:00+07:00'))
+const errors = []
+page.on('pageerror', (e) => errors.push(String(e)))
+page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
+const table = (name) =>
+  page.evaluate(
+    (name) =>
+      new Promise((res) => {
+        const req = indexedDB.open('running-analysis-studio')
+        req.onsuccess = () => {
+          const r = req.result.transaction(name).objectStore(name).getAll()
+          r.onsuccess = () => {
+            req.result.close()
+            res(r.result)
+          }
+        }
+      }),
+    name,
+  )
+const importFiles = async (files) => {
+  await page.getByTestId('activity-input').setInputFiles(files)
+  await page.locator('[data-import-report]').waitFor()
+}
+
+await page.goto(`${BASE}/#training/runs`)
+await page.getByText('Import riwayat lari').waitFor()
+check('teks import menyebut rekaman detail GPX', /rekaman detail/.test(await page.locator('main').innerText()))
+
+// 1) Arsip Strava (ringkasan) + GPX duplikat lari Strava → rekaman ditautkan ke lari yang ada
+await importFiles([fx('tests/fixtures/strava/strava-export.zip'), fx('tests/fixtures/strava/dup-of-strava.gpx')])
+const rep1 = await page.locator('[data-import-report]').innerText()
+check('GPX lari yang sudah ada → ditautkan (bukan lari baru)', /1 rekaman detail/.test(rep1), rep1.split('\n')[0])
+const acts1 = (await table('activities')).length
+
+// 2) GPX baru dari Zepp
+await importFiles([fx('tests/fixtures/gpx/zepp-long-run.gpx'), fx('tests/fixtures/gpx/zepp-easy-run.gpx')])
+const streams = await table('activityStreams')
+check('2 lari baru + rekaman detail', (await table('activities')).length === acts1 + 2 && streams.length === 3)
+check('koordinat tidak disimpan', !JSON.stringify(streams).match(/-6\.2|106\.75|"lat"|"lon"/))
+check('daftar menandai lari ber-rekaman', (await page.locator('[data-activity][data-has-stream]').count()) === 3)
+check('kartu data per sesi', /Data per sesi \(3 lari\)/i.test(await page.locator('[data-stream-trends]').locator('..').locator('..').innerText()) && /Butuh ≥ 6 lari sebanding/.test(await page.locator('[data-ef-note]').innerText()))
+
+// 3) Detail lari panjang
+await page.locator('[data-activity][data-has-stream]').filter({ hasText: 'Long run Zepp' }).getByRole('link').click()
+await page.locator('[data-run-detail]').waitFor()
+const sum = await page.locator('[data-run-summary]').innerText()
+check('ringkasan: jarak ±10 km, HR, cadence ×2, elevasi', /(10|10[,.]0\d?|9[,.]9\d) km/.test(sum) && /172 spm/.test(sum) && /HR rata-rata/.test(sum), sum.replace(/\n/g, ' | ').slice(0, 160))
+check('berhenti terdeteksi', /berhenti 1:0\d/.test(sum))
+check('split per km: 10 baris', (await page.locator('[data-splits] tbody tr').count()) === 10)
+check('negative split', (await page.locator('[data-halves]').getAttribute('data-halves')) === 'negative')
+const best = await page.locator('[data-best-efforts]').innerText()
+check('usaha terbaik 1/5/10 km', /1 km/.test(best) && /5 km/.test(best) && /10 km/.test(best))
+check('decoupling dihitung (HR naik)', /Decoupling[\s\S]*%/.test(await page.locator('[data-decoupling]').innerText()))
+await page.locator('[data-run-chart]').waitFor()
+check('grafik pace tampil', (await page.locator('[data-run-chart="pace"] .recharts-line').count()) === 1)
+await page.getByRole('group', { name: 'Pilih grafik' }).getByRole('button', { name: 'HR' }).click()
+check('grafik HR', (await page.locator('[data-run-chart="hr"]').count()) === 1)
+check('kualitas data & catatan cadence', /per kaki/.test(await page.locator('[data-quality-notes]').innerText()))
+await page.screenshot({ path: `${outDir}/01-detail.png`, fullPage: true })
+
+// 4) Lari tanpa rekaman
+await page.getByRole('link', { name: /Riwayat lari/ }).click()
+await page.locator('[data-activity]:not([data-has-stream])').first().getByRole('link').click()
+await page.getByText('Belum ada rekaman detail').waitFor()
+check('lari tanpa rekaman → penjelasan cara menambah', true)
+
+// 5) Backup memuat rekaman
+await page.goto(`${BASE}/#settings`)
+const dl = page.waitForEvent('download')
+await page.getByRole('button', { name: 'Export JSON' }).click()
+const download = await dl
+const bpath = `${outDir}/${download.suggestedFilename()}`
+await download.saveAs(bpath)
+const json = JSON.parse(readFileSync(bpath, 'utf8'))
+check('cadangan memuat rekaman detail', json.counts.activityStreams === 3)
+
+// 6) Hapus lari → rekaman ikut terhapus
+await page.goto(`${BASE}/#training/runs`)
+await page.locator('[data-activity]').first().waitFor()
+const before = (await table('activityStreams')).length
+await page.locator('[data-activity][data-has-stream]').filter({ hasText: 'Easy run Zepp' }).getByRole('button', { name: /Hapus/ }).click()
+await page.waitForTimeout(300)
+check('hapus lari ikut menghapus rekaman', (await table('activityStreams')).length === before - 1)
+
+check('tanpa error konsol', errors.length === 0, errors.slice(0, 3).join(' | '))
+await browser.close()
+const failed = results.filter((r) => !r).length
+console.log(`\n${results.length - failed}/${results.length} lulus`)
+process.exit(failed ? 1 : 0)
