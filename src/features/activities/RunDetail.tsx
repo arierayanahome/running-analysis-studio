@@ -34,7 +34,7 @@ export default function RunDetail({ id }: { id: string }) {
   const q = useLiveQuery(() => load(id), [id])
   const an = useMemo(() => (q.status === 'ready' && q.data.stream ? analyzeStream(q.data.stream) : null), [q])
   const back = (
-    <a href={hrefFor('training', 'runs', 'history')} className="inline-flex items-center gap-1 text-sm text-ink-2">
+    <a href={hrefFor('runs', 'history')} className="inline-flex items-center gap-1 text-sm text-ink-2">
       <ArrowLeft size={15} aria-hidden /> Riwayat lari
     </a>
   )

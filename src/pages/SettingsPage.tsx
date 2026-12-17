@@ -1,3 +1,4 @@
+import { hrefFor } from '../app/router'
 import { Database, Info, RefreshCw, ShieldAlert } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
@@ -44,7 +45,15 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Aplikasi" title="Setelan" />
+      <PageHeader
+        eyebrow="Aplikasi"
+        title="Setelan"
+        action={
+          <a href={hrefFor('dashboard')} className="text-sm text-ink-2">
+            ← Beranda
+          </a>
+        }
+      />
 
       <OfflineReadinessCard
         report={report}

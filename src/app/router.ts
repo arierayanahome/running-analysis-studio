@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
  * setiap rute tetap memuat index.html yang sama dari cache.
  */
 
-export const ROUTES = ['dashboard', 'analysis', 'history', 'training', 'settings'] as const
+export const ROUTES = ['dashboard', 'runs', 'training', 'history', 'analysis', 'settings'] as const
 export type RouteName = (typeof ROUTES)[number]
 
 export interface Route {
@@ -20,6 +20,8 @@ export function parseHash(hash: string): Route {
   const [head, ...params] = parts
   // Tautan lama (sebelum Phase 7): #journal → tab Jurnal di halaman Latihan.
   if (head === 'journal') return { name: 'training', params: ['journal', ...params] }
+  // Tautan lama (sebelum Phase 8): #training/runs/... → tab Lari sendiri.
+  if (head === 'training' && params[0] === 'runs') return { name: 'runs', params: params.slice(1) }
   if (head && (ROUTES as readonly string[]).includes(head)) {
     return { name: head as RouteName, params }
   }
@@ -39,6 +41,9 @@ function subscribe(cb: () => void) {
   window.addEventListener('hashchange', cb)
   return () => window.removeEventListener('hashchange', cb)
 }
+
+/** Urutan tab di navigasi bawah — dipakai geser antar-tab. Analisis & Setelan tidak ikut digeser. */
+export const NAV_ORDER: readonly RouteName[] = ['dashboard', 'runs', 'training', 'history']
 
 const getHash = () => window.location.hash
 

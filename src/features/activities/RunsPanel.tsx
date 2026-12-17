@@ -25,7 +25,7 @@ const VIEWS: { id: RunsView; label: string; param: string | null }[] = [
 ]
 const viewHref = (v: RunsView, ...rest: string[]) => {
   const p = VIEWS.find((x) => x.id === v)!.param
-  return p ? hrefFor('training', 'runs', p, ...rest) : hrefFor('training', 'runs')
+  return p ? hrefFor('runs', p, ...rest) : hrefFor('runs')
 }
 
 const km = (v: number | null, d = 1) => (v === null ? '—' : `${v.toLocaleString('id-ID', { maximumFractionDigits: d })} km`)
@@ -42,14 +42,14 @@ const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'S
  * Tab "Lari": Ringkasan (rekap, kondisi, lari terakhir) · Riwayat (per bulan + filter) · Progres (tren, tercepat, volume).
  * Import lewat tombol "+ Import" (panel bawah); bila belum ada data, kartu import tampil penuh.
  */
-export function RunsPanel({ view = 'summary', filter }: { view?: RunsView; filter?: string }) {
+export function RunsPanel({ view = 'summary', filter, openImport = false }: { view?: RunsView; filter?: string; openImport?: boolean }) {
   const q = useLiveQuery(async () => ({ list: await listActivities(getDb()), streams: await streamIds(getDb()) }), [])
   const list = useMemo(() => (q.status === 'ready' ? q.data.list : []), [q])
   const streams = useMemo(() => (q.status === 'ready' ? q.data.streams : new Set<string>()), [q])
   const [today] = useState(() => localDate(Date.now()))
   const summary = useMemo(() => summarizeFitness(list, today), [list, today])
   const imp = useImport()
-  const [sheet, setSheet] = useState(false)
+  const [sheet, setSheet] = useState(openImport)
   const closeSheet = useCallback(() => setSheet(false), [])
   const pending = list.filter((a) => streams.has(a.id) && !a.runType).length
   const hasData = list.length > 0
@@ -242,7 +242,7 @@ function RunRow({ a, stream, dateStyle }: { a: Activity; stream: boolean; dateSt
   const pace = activityPace(a)
   return (
     <li data-activity data-has-stream={stream || undefined}>
-      <a href={hrefFor('training', 'runs', a.id)} className="flex items-center gap-3 px-1 py-2.5">
+      <a href={hrefFor('runs', a.id)} className="flex items-center gap-3 px-1 py-2.5">
         <span className="w-9 shrink-0 text-center leading-tight">
           <span className="block text-[10px] uppercase text-ink-3">{dateStyle === 'day' ? DAY_SHORT[dayOfWeek(a.date)] : MONTHS_SHORT[Number(a.date.slice(5, 7)) - 1]}</span>
           <span className="block text-base font-semibold tabular-nums text-ink">{Number(a.date.slice(8, 10))}</span>

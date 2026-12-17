@@ -8,6 +8,7 @@ describe('router', () => {
     ['#/analysis', 'analysis'],
     ['#/history', 'history'],
     ['#/training', 'training'],
+    ['#runs', 'runs'],
     ['#/journal', 'training'],
     ['#/settings', 'settings'],
     ['#/tidak-ada', 'dashboard'],
@@ -17,6 +18,12 @@ describe('router', () => {
 
   it('tautan lama #journal → tab Jurnal di Latihan', () => {
     expect(parseHash('#journal')).toEqual({ name: 'training', params: ['journal'] })
+  })
+
+  it('tautan lama #training/runs/... → tab Lari', () => {
+    expect(parseHash('#training/runs')).toEqual({ name: 'runs', params: [] })
+    expect(parseHash('#training/runs/history/pending')).toEqual({ name: 'runs', params: ['history', 'pending'] })
+    expect(parseHash('#training/strength')).toEqual({ name: 'training', params: ['strength'] })
   })
 
   it('membaca parameter tambahan', () => {

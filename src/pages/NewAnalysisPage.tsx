@@ -3,6 +3,7 @@ import { Card } from '../components/ui/Card'
 import { PageHeader } from '../components/ui/PageHeader'
 import { useStudio } from '../features/studio/studioStore'
 import { VideoStudio } from '../features/studio/VideoStudio'
+import { VideoNav } from '../features/studio/VideoNav'
 
 const TIPS = [
   'Side view untuk sudut sendi (bidang sagital). Front/rear view untuk alignment & simetri.',
@@ -17,7 +18,8 @@ export default function NewAnalysisPage() {
   const { phase } = useStudio()
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Video Analysis Studio" title="Analisis Baru" />
+      <PageHeader eyebrow="Analisa video" title="Analisis Baru" />
+      <VideoNav active="analysis" />
 
       <VideoStudio />
 

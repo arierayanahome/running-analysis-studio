@@ -31,12 +31,14 @@ describe('swipeDirection', () => {
 
 describe('neighborRoute', () => {
   it('mengikuti urutan navigasi bawah', () => {
-    expect(neighborRoute('dashboard', 1)).toBe('analysis')
-    expect(neighborRoute('training', 1)).toBe('settings')
-    expect(neighborRoute('history', -1)).toBe('analysis')
+    expect(neighborRoute('dashboard', 1)).toBe('runs')
+    expect(neighborRoute('runs', 1)).toBe('training')
+    expect(neighborRoute('history', -1)).toBe('training')
   })
-  it('tidak berputar di ujung', () => {
+  it('tidak berputar di ujung; Analisis & Setelan tidak ikut digeser', () => {
     expect(neighborRoute('dashboard', -1)).toBeNull()
-    expect(neighborRoute('settings', 1)).toBeNull()
+    expect(neighborRoute('history', 1)).toBeNull()
+    expect(neighborRoute('analysis', 1)).toBeNull()
+    expect(neighborRoute('settings', -1)).toBeNull()
   })
 })

@@ -8,6 +8,7 @@ import DashboardPage from '../pages/DashboardPage'
 // Dashboard dimuat langsung (halaman awal); halaman lain di-lazy-load.
 const PAGES: Record<RouteName, ComponentType | LazyExoticComponent<ComponentType>> = {
   dashboard: DashboardPage,
+  runs: lazy(() => import('../pages/RunsPage')),
   analysis: lazy(() => import('../pages/NewAnalysisPage')),
   history: lazy(() => import('../pages/HistoryPage')),
   training: lazy(() => import('../pages/TrainingPage')),
@@ -15,9 +16,10 @@ const PAGES: Record<RouteName, ComponentType | LazyExoticComponent<ComponentType
 }
 
 const TITLES: Record<RouteName, string> = {
-  dashboard: 'Dashboard',
-  analysis: 'Analisis Baru',
-  history: 'Riwayat',
+  dashboard: 'Beranda',
+  runs: 'Lari',
+  analysis: 'Analisa video',
+  history: 'Riwayat video',
   training: 'Latihan',
   settings: 'Setelan',
 }
@@ -52,7 +54,7 @@ export function App() {
         </div>
       </main>
       <UpdatePrompt />
-      <BottomNav active={route.name} />
+      <BottomNav active={route.name} routeKey={routeKey} />
     </div>
   )
 }
