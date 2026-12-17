@@ -12,6 +12,7 @@ import { getDb, useLiveQuery } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
 import { analyzeStream, classifyRun, getStream, paceReference, RUN_TYPE_LABEL, STEADY_TYPES, type StreamAnalysis } from '../../modules/streams'
 import { ComparePicker } from './ComparePicker'
+import { DeleteRun } from './DeleteRun'
 import { RunTypeCard } from './RunTypeCard'
 
 const C = { line: '#d7ff3a', hr: '#ff6b6b', ele: '#7dd3fc', grid: '#232c38', axis: '#6f7c8c', surface: '#171e27' }
@@ -33,7 +34,7 @@ export default function RunDetail({ id }: { id: string }) {
   const q = useLiveQuery(() => load(id), [id])
   const an = useMemo(() => (q.status === 'ready' && q.data.stream ? analyzeStream(q.data.stream) : null), [q])
   const back = (
-    <a href={hrefFor('training', 'runs')} className="inline-flex items-center gap-1 text-sm text-ink-2">
+    <a href={hrefFor('training', 'runs', 'history')} className="inline-flex items-center gap-1 text-sm text-ink-2">
       <ArrowLeft size={15} aria-hidden /> Riwayat lari
     </a>
   )
@@ -104,6 +105,7 @@ export default function RunDetail({ id }: { id: string }) {
           <ComparePicker id={activity.id} type={effType} />
         </>
       )}
+      <DeleteRun activity={activity} hasStream={!!an} />
     </div>
   )
 }

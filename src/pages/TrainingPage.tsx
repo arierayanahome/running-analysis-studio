@@ -29,12 +29,12 @@ export default function TrainingPage() {
       <Tabs items={TABS} value={tab} onChange={(k) => navigate('training', k)} label="Bagian latihan" />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'runs' &&
-          (params[1] ? (
+          (params[1] && params[1] !== 'history' && params[1] !== 'progress' ? (
             <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
               {params[1] === 'compare' ? <RunCompare a={params[2] ?? ''} b={params[3] ?? ''} /> : <RunDetail id={params[1]} />}
             </Suspense>
           ) : (
-            <RunsPanel />
+            <RunsPanel view={params[1] === 'history' ? 'history' : params[1] === 'progress' ? 'progress' : 'summary'} filter={params[2]} />
           ))}
         {tab === 'journal' && <JournalPanel />}
         {tab === 'strength' && <StrengthPanel />}

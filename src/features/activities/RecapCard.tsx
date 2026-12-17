@@ -59,9 +59,11 @@ const STATUS_TONE: Record<SessionStatus, string> = {
 const MIX_COLOR = { easy: 'bg-ok', moderate: 'bg-warn', hard: 'bg-bad', unknown: 'bg-line-strong' } as const
 
 /** Rekap mingguan/bulanan: rencana vs aktual, lari tambahan, volume, porsi intensitas. */
-export function RecapCard() {
+export function RecapCard({ compact = false }: { compact?: boolean }) {
   const [mode, setMode] = useState<Mode>('week')
   const [offset, setOffset] = useState(0)
+  // detail tetap terbuka saat pindah periode
+  const [more, setMore] = useState(!compact)
   const [today] = useState(todayIso)
   const rg = useMemo(() => range(mode, offset, today), [mode, offset, today])
   const q = useLiveQuery(() => load(rg.from, rg.to, today), [rg.from, rg.to, today])
@@ -103,14 +105,14 @@ export function RecapCard() {
         ) : r.runs.length === 0 && r.sessions.length === 0 ? (
           <p className="py-4 text-center text-sm text-ink-3">Belum ada lari atau sesi terencana di periode ini.</p>
         ) : (
-          <RecapBody r={r} />
+          <RecapBody r={r} compact={compact} more={more} onToggle={() => setMore((v) => !v)} />
         )}
       </div>
     </Card>
   )
 }
 
-function RecapBody({ r }: { r: Recap }) {
+function RecapBody({ r, compact, more, onToggle }: { r: Recap; compact: boolean; more: boolean; onToggle: () => void }) {
   const total = r.mix.easyKm + r.mix.moderateKm + r.mix.hardKm + r.mix.unknownKm
   const seg = (k: keyof typeof MIX_COLOR, km: number) => (km > 0 ? <span key={k} className={`${MIX_COLOR[k]} h-full`} style={{ width: `${(km / total) * 100}%` }} /> : null)
   return (
@@ -164,11 +166,16 @@ function RecapBody({ r }: { r: Recap }) {
               </span>
             )}
           </p>
-          <p className="mt-0.5 text-[11px] text-ink-3">Santai = easy/recovery/long/lari-jalan · Sedang = moderate/progresif · Keras = tempo/fartlek/interval/lomba. Dihitung dari jenis lari, bukan zona HR.</p>
+          {more && <p className="mt-0.5 text-[11px] text-ink-3">Santai = easy/recovery/long/lari-jalan · Sedang = moderate/progresif · Keras = tempo/fartlek/interval/lomba. Dihitung dari jenis lari, bukan zona HR.</p>}
         </div>
       )}
 
-      {r.sessions.length > 0 && (
+      {compact && (
+        <button type="button" onClick={onToggle} aria-expanded={more} className="w-full rounded-lg border border-line py-2 text-xs text-ink-2" data-recap-more>
+          {more ? 'Sembunyikan detail' : r.sessions.length ? `Lihat detail · ${r.sessions.length} sesi${r.extras.length ? ` + ${r.extras.length} tambahan` : ''}` : `Lihat detail · ${r.runs.length} lari`}
+        </button>
+      )}
+      {more && r.sessions.length > 0 && (
         <div>
           <p className="text-xs font-medium text-ink-3">Rencana vs aktual</p>
           <ul className="mt-1 divide-y divide-line text-sm" data-recap-sessions>
@@ -196,16 +203,16 @@ function RecapBody({ r }: { r: Recap }) {
         </div>
       )}
 
-      {r.extras.length > 0 && <RunList title="Lari tambahan (tidak ada di jadwal)" runs={r.extras} attr="data-recap-extras" />}
-      {r.sessions.length === 0 && r.runs.length > 0 && <RunList title="Lari di periode ini" runs={r.runs} attr="data-recap-runs" />}
+      {more && r.extras.length > 0 && <RunList title="Lari tambahan (tidak ada di jadwal)" runs={r.extras} attr="data-recap-extras" />}
+      {more && r.sessions.length === 0 && r.runs.length > 0 && <RunList title="Lari di periode ini" runs={r.runs} attr="data-recap-runs" />}
 
-      {(r.suggestedOnly > 0 || r.untyped > 0) && (
+      {more && (r.suggestedOnly > 0 || r.untyped > 0) && (
         <p className="rounded-lg bg-warn/10 p-2 text-xs text-ink-2" data-recap-pending>
           {r.suggestedOnly > 0 && `${r.suggestedOnly} lari masih memakai saran jenis — konfirmasi di detail lari agar rekap akurat. `}
           {r.untyped > 0 && `${r.untyped} lari tanpa jenis (tanpa rekaman GPX) — pilih jenisnya di detail lari.`}
         </p>
       )}
-      <p className="text-[11px] text-ink-3">Rekap ini catatan, bukan penilaian. Mengganti jenis sesi kadang memang perlu (badan, cuaca, jadwal).</p>
+      {more && <p className="text-[11px] text-ink-3">Rekap ini catatan, bukan penilaian. Mengganti jenis sesi kadang memang perlu (badan, cuaca, jadwal).</p>}
     </div>
   )
 }

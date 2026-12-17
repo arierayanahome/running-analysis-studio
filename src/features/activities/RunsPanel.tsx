@@ -1,20 +1,31 @@
-import { Activity as ActivityIcon, ChevronRight, FileUp, Gauge, ListOrdered, Trash2, TriangleAlert } from 'lucide-react'
-import { hrefFor } from '../../app/router'
-import { RUN_TYPE_LABEL, streamIds } from '../../modules/streams'
-import { RecapCard } from './RecapCard'
-import { StreamTrendsCard } from './StreamTrendsCard'
+import { ChevronRight, FileUp, Gauge, ListOrdered, Plus, TriangleAlert, X } from 'lucide-react'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
+import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
-import { activityPace, clearActivities, deleteActivity, importActivityFiles, listActivities, localDate, type ImportReport } from '../../modules/activities'
+import { activityPace, clearActivities, importActivityFiles, listActivities, localDate, type ImportReport } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
+import { DAY_SHORT, dayOfWeek } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
-import type { Activity } from '../../modules/storage/types'
+import type { Activity, RunType } from '../../modules/storage/types'
+import { RUN_TYPE_LABEL, RUN_TYPES, streamIds } from '../../modules/streams'
 import { summarizeFitness, type FitnessSummary } from '../../modules/training'
+import { RecapCard } from './RecapCard'
 import { WeeklyChart } from './WeeklyChart'
 
 const ProgressCard = lazy(() => import('./ProgressCard'))
+
+export type RunsView = 'summary' | 'history' | 'progress'
+const VIEWS: { id: RunsView; label: string; param: string | null }[] = [
+  { id: 'summary', label: 'Ringkasan', param: null },
+  { id: 'history', label: 'Riwayat', param: 'history' },
+  { id: 'progress', label: 'Progres', param: 'progress' },
+]
+const viewHref = (v: RunsView, ...rest: string[]) => {
+  const p = VIEWS.find((x) => x.id === v)!.param
+  return p ? hrefFor('training', 'runs', p, ...rest) : hrefFor('training', 'runs')
+}
 
 const km = (v: number | null, d = 1) => (v === null ? '—' : `${v.toLocaleString('id-ID', { maximumFractionDigits: d })} km`)
 const dur = (sec: number) => {
@@ -23,48 +34,117 @@ const dur = (sec: number) => {
   const s = Math.round(sec % 60)
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`
 }
-const SPORT_LABEL: Record<Activity['sport'], string> = { run: 'Lari', 'trail-run': 'Trail', 'virtual-run': 'Virtual/treadmill' }
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
-/** Tab "Lari" di halaman Latihan: import arsip Strava/GPX, kondisi saat ini, daftar lari. */
-export function RunsPanel() {
+/**
+ * Tab "Lari": Ringkasan (rekap, kondisi, lari terakhir) · Riwayat (per bulan + filter) · Progres (tren, tercepat, volume).
+ * Import lewat tombol "+ Import" (panel bawah); bila belum ada data, kartu import tampil penuh.
+ */
+export function RunsPanel({ view = 'summary', filter }: { view?: RunsView; filter?: string }) {
   const q = useLiveQuery(async () => ({ list: await listActivities(getDb()), streams: await streamIds(getDb()) }), [])
   const list = useMemo(() => (q.status === 'ready' ? q.data.list : []), [q])
   const streams = useMemo(() => (q.status === 'ready' ? q.data.streams : new Set<string>()), [q])
   const [today] = useState(() => localDate(Date.now()))
   const summary = useMemo(() => summarizeFitness(list, today), [list, today])
+  const imp = useImport()
+  const [sheet, setSheet] = useState(false)
+  const closeSheet = useCallback(() => setSheet(false), [])
+  const pending = list.filter((a) => streams.has(a.id) && !a.runType).length
+  const hasData = list.length > 0
 
   return (
     <div className="space-y-4">
-      <ImportCard hasData={list.length > 0} />
+      {imp.input}
       {q.status === 'error' && (
         <p role="alert" className="text-sm text-bad">
           Gagal membaca database: {q.error.message}
         </p>
       )}
-      {q.status === 'ready' && list.length > 0 && (
+      {q.status === 'ready' && !hasData && (
+        <Card title="Import riwayat lari" icon={<FileUp size={14} aria-hidden />}>
+          <ImportHelp busy={imp.busy} onPick={imp.pick} />
+        </Card>
+      )}
+      {hasData && (
+        <div className="flex items-center gap-2">
+          <nav aria-label="Bagian lari" className="flex flex-1 rounded-full border border-line p-0.5 text-sm">
+            {VIEWS.map((v) => (
+              <a key={v.id} href={viewHref(v.id)} aria-current={view === v.id ? 'page' : undefined} className={`flex-1 rounded-full py-1.5 text-center ${view === v.id ? 'bg-surface-2 font-medium text-ink' : 'text-ink-3'}`}>
+                {v.label}
+              </a>
+            ))}
+          </nav>
+          <button type="button" onClick={() => setSheet(true)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-volt px-3 py-1.5 text-sm font-semibold text-volt-ink" data-import-open>
+            <Plus size={15} aria-hidden /> Import
+          </button>
+        </div>
+      )}
+      {imp.error && (
+        <p role="alert" className="rounded-lg bg-bad/10 p-3 text-sm text-bad">
+          {imp.error}
+        </p>
+      )}
+      {imp.report && <ImportResult r={imp.report} onClose={imp.clear} />}
+
+      {q.status === 'ready' && hasData && view === 'summary' && (
         <>
-          <RecapCard />
-          <FitnessCard s={summary} />
-          <BestCard s={summary} />
-          {streams.size > 0 && <StreamTrendsCard />}
-          {streams.size > 0 && (
-            <Suspense fallback={null}>
-              <ProgressCard />
-            </Suspense>
+          <RecapCard compact />
+          {pending > 0 && (
+            <a href={viewHref('history', 'pending')} className="flex items-center justify-between rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-ink" data-pending-confirm>
+              <span>
+                <b>{pending} lari</b> menunggu konfirmasi jenis
+              </span>
+              <ChevronRight size={16} className="text-ink-3" aria-hidden />
+            </a>
           )}
-          <ActivityList list={list} streams={streams} />
+          <FitnessCard s={summary} />
+          <Card title="Lari terakhir" action={<a href={viewHref('history')} className="text-xs font-medium text-ink-2">Lihat semua ({list.length}) →</a>}>
+            <ul className="-mx-1 divide-y divide-line" data-recent>
+              {list.slice(0, 5).map((a) => (
+                <RunRow key={a.id} a={a} stream={streams.has(a.id)} dateStyle="short" />
+              ))}
+            </ul>
+          </Card>
         </>
       )}
+      {q.status === 'ready' && hasData && view === 'history' && <History list={list} streams={streams} filter={filter ?? 'all'} />}
+      {q.status === 'ready' && hasData && view === 'progress' && (
+        <>
+          {streams.size > 0 ? (
+            <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
+              <ProgressCard />
+            </Suspense>
+          ) : (
+            <Card title="Tren progres">
+              <p className="text-sm text-ink-2">Import file GPX per lari (mis. dari Zepp) untuk melihat pace di HR yang sama, HR di pace yang sama, decoupling, cadence, dan segmen tercepat.</p>
+            </Card>
+          )}
+          <BestCard s={summary} />
+          <VolumeCard s={summary} />
+        </>
+      )}
+
+      <BottomSheet open={sheet} title="Import lari" onClose={closeSheet}>
+        <ImportHelp
+          busy={imp.busy}
+          onPick={() => {
+            setSheet(false)
+            imp.pick()
+          }}
+        />
+      </BottomSheet>
     </div>
   )
 }
 
-function ImportCard({ hasData }: { hasData: boolean }) {
+// ---------- import ----------
+
+function useImport() {
   const ref = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [report, setReport] = useState<ImportReport | null>(null)
   const [error, setError] = useState<string | null>(null)
-
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return
     setBusy(true)
@@ -79,13 +159,26 @@ function ImportCard({ hasData }: { hasData: boolean }) {
       if (ref.current) ref.current.value = ''
     }
   }
+  const input = (
+    <input
+      ref={ref}
+      data-testid="activity-input"
+      type="file"
+      multiple
+      accept=".zip,.csv,.gpx,application/zip,text/csv,application/gpx+xml,application/octet-stream"
+      className="hidden"
+      onChange={(e) => void onFiles(e.target.files)}
+    />
+  )
+  return { input, busy, report, error, pick: () => ref.current?.click(), clear: () => setReport(null) }
+}
 
+function ImportHelp({ busy, onPick }: { busy: boolean; onPick: () => void }) {
   return (
-    <Card title={hasData ? 'Perbarui riwayat lari' : 'Import riwayat lari'} icon={<FileUp size={14} aria-hidden />}>
+    <div>
       <p className="text-sm text-ink-2">
-        Pilih <b>ZIP arsip Strava</b> (atau <code>activities.csv</code> di dalamnya) untuk ringkasan semua lari, dan/atau <b>file GPX</b> per lari (mis. export dari Zepp) untuk
-        <b> rekaman detail</b>: split per km, grafik pace/HR/elevasi, usaha terbaik. GPX untuk lari yang sudah ada otomatis ditautkan. Diproses di HP ini — tidak diunggah ke mana
-        pun; rute/koordinat, foto, dan media tidak disimpan.
+        <b>File GPX</b> per lari (mis. export dari Zepp) → rekaman detail: split, grafik, jenis lari, tren. <b>ZIP arsip Strava</b> (atau <code>activities.csv</code>) → ringkasan semua
+        lari. Bisa pilih beberapa file sekaligus; lari yang sudah ada tidak diduplikasi. Diproses di HP ini — tidak diunggah; rute/koordinat tidak disimpan.
       </p>
       <details className="mt-3 rounded-lg bg-surface-2 p-3 text-sm text-ink-2">
         <summary className="cursor-pointer font-medium text-ink">Cara mengambil arsip Strava</summary>
@@ -94,51 +187,37 @@ function ImportCard({ hasData }: { hasData: boolean }) {
           <li>Settings → My Account → <b>Download or Delete Your Account</b> → Get Started.</li>
           <li>Bagian "Download Request" → <b>Request Your Archive</b>.</li>
           <li>Tunggu email dari Strava (bisa beberapa jam), unduh ZIP-nya ke HP.</li>
-          <li>Kembali ke sini → pilih file ZIP tersebut. Import ulang kapan saja; lari yang sudah ada tidak diduplikasi.</li>
+          <li>Kembali ke sini → pilih file ZIP tersebut.</li>
         </ol>
       </details>
-      <input
-        ref={ref}
-        data-testid="activity-input"
-        type="file"
-        multiple
-        accept=".zip,.csv,.gpx,application/zip,text/csv,application/gpx+xml,application/octet-stream"
-        className="hidden"
-        onChange={(e) => void onFiles(e.target.files)}
-      />
       <button
         type="button"
         disabled={busy}
-        onClick={() => ref.current?.click()}
+        onClick={onPick}
         className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-volt px-3 py-2.5 text-sm font-semibold text-volt-ink disabled:opacity-50"
       >
         <FileUp size={15} aria-hidden /> {busy ? 'Membaca file…' : 'Pilih file'}
       </button>
-      {error && (
-        <p role="alert" className="mt-3 rounded-lg bg-bad/10 p-3 text-sm text-bad">
-          {error}
-        </p>
-      )}
-      {report && <ImportResult r={report} />}
-    </Card>
+    </div>
   )
 }
 
-function ImportResult({ r }: { r: ImportReport }) {
+function ImportResult({ r, onClose }: { r: ImportReport; onClose: () => void }) {
   const ok = r.added > 0 || r.duplicates > 0 || r.streamsAdded > 0
   return (
-    <div role="status" data-import-report className={`mt-3 rounded-lg p-3 text-sm ${ok ? 'bg-ok/10 text-ink' : 'bg-warn/10 text-ink'}`}>
+    <div role="status" data-import-report className={`relative rounded-2xl p-3 pr-10 text-sm ${ok ? 'bg-ok/10 text-ink' : 'bg-warn/10 text-ink'}`}>
+      <button type="button" aria-label="Tutup hasil import" onClick={onClose} className="absolute right-2 top-2 grid size-7 place-items-center rounded-lg text-ink-3">
+        <X size={15} aria-hidden />
+      </button>
       <p>
         <b>{r.added}</b> lari baru ditambahkan · {r.duplicates} sudah ada · {r.nonRun} aktivitas non-lari dilewati
       </p>
       {r.streamsAdded > 0 && (
         <p className="mt-1" data-streams-added>
-          <b>{r.streamsAdded}</b> rekaman detail (GPX) ditautkan — ketuk lari di daftar untuk melihat analisisnya & mengonfirmasi jenis larinya (app memberi saran).
+          <b>{r.streamsAdded}</b> rekaman detail (GPX) ditautkan — buka larinya untuk melihat analisis & mengonfirmasi jenis lari (app memberi saran).
         </p>
       )}
-      {r.distanceUnitAssumed && (
-        <p className="mt-1 text-xs text-warn">File hanya punya satu kolom jarak — dianggap kilometer. Bila akun Strava memakai mil, jarak akan keliru.</p>
-      )}
+      {r.distanceUnitAssumed && <p className="mt-1 text-xs text-warn">File hanya punya satu kolom jarak — dianggap kilometer. Bila akun Strava memakai mil, jarak akan keliru.</p>}
       {r.issues.length > 0 && (
         <details open={!ok} className="mt-2 text-xs text-ink-2">
           <summary className="cursor-pointer">{r.issues.length} baris/file tidak dapat dibaca</summary>
@@ -154,6 +233,108 @@ function ImportResult({ r }: { r: ImportReport }) {
     </div>
   )
 }
+
+// ---------- baris lari ----------
+
+function RunRow({ a, stream, dateStyle }: { a: Activity; stream: boolean; dateStyle: 'short' | 'day' }) {
+  const pace = activityPace(a)
+  return (
+    <li data-activity data-has-stream={stream || undefined}>
+      <a href={hrefFor('training', 'runs', a.id)} className="flex items-center gap-3 px-1 py-2.5">
+        <span className="w-9 shrink-0 text-center leading-tight">
+          <span className="block text-[10px] uppercase text-ink-3">{dateStyle === 'day' ? DAY_SHORT[dayOfWeek(a.date)] : MONTHS_SHORT[Number(a.date.slice(5, 7)) - 1]}</span>
+          <span className="block text-base font-semibold tabular-nums text-ink">{Number(a.date.slice(8, 10))}</span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm text-ink">{a.name}</span>
+          <span className="block truncate text-xs tabular-nums text-ink-2">
+            {km(a.distanceKm, 2)} · {pace ? `${formatPace(pace)} /km` : '—'}
+            {a.avgHr !== null ? ` · HR ${a.avgHr}` : ''}
+          </span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-0.5">
+          {a.runType ? (
+            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-ink" data-run-type-badge={a.runType.type}>
+              {RUN_TYPE_LABEL[a.runType.type]}
+            </span>
+          ) : stream ? (
+            <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[11px] text-warn" data-run-type-pending>
+              Cek jenis
+            </span>
+          ) : null}
+          {stream && <span className="text-[10px] font-medium text-volt">GPX</span>}
+        </span>
+        <ChevronRight size={15} className="shrink-0 text-ink-3" aria-hidden />
+      </a>
+    </li>
+  )
+}
+
+// ---------- riwayat ----------
+
+function History({ list, streams, filter }: { list: Activity[]; streams: Set<string>; filter: string }) {
+  const [clearing, setClearing] = useState(false)
+  const close = useCallback(() => setClearing(false), [])
+  const pending = list.filter((a) => streams.has(a.id) && !a.runType)
+  const typesPresent = RUN_TYPES.filter((t) => list.some((a) => a.runType?.type === t))
+  const shown = filter === 'pending' ? pending : (RUN_TYPES as string[]).includes(filter) ? list.filter((a) => a.runType?.type === (filter as RunType)) : list
+  const months = useMemo(() => {
+    const m = new Map<string, Activity[]>()
+    for (const a of shown) m.set(a.date.slice(0, 7), [...(m.get(a.date.slice(0, 7)) ?? []), a])
+    return [...m.entries()]
+  }, [shown])
+  const chip = (id: string, label: string) => (
+    <a key={id} href={id === 'all' ? viewHref('history') : viewHref('history', id)} aria-current={filter === id ? 'true' : undefined} className={`shrink-0 rounded-full border px-3 py-1 text-xs ${filter === id ? 'border-volt text-ink' : 'border-line text-ink-3'}`}>
+      {label}
+    </a>
+  )
+
+  return (
+    <>
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" data-history-filters>
+        {chip('all', `Semua ${list.length}`)}
+        {pending.length > 0 && chip('pending', `Perlu konfirmasi ${pending.length}`)}
+        {typesPresent.map((t) => chip(t, RUN_TYPE_LABEL[t]))}
+      </div>
+      {shown.length === 0 ? (
+        <Card>
+          <p className="text-sm text-ink-2">Tidak ada lari untuk filter ini.</p>
+        </Card>
+      ) : (
+        <div className="space-y-2" data-history>
+          {months.map(([ym, runs], i) => (
+            <details key={`${filter}-${ym}`} open={i === 0 || filter !== 'all'} className="rounded-2xl border border-line bg-surface px-3 py-2" data-month={ym}>
+              <summary className="flex cursor-pointer list-none items-center justify-between py-1">
+                <span className="text-sm font-medium text-ink">
+                  {MONTHS[Number(ym.slice(5, 7)) - 1]} {ym.slice(0, 4)}
+                </span>
+                <span className="text-xs tabular-nums text-ink-2">
+                  {runs.length} lari · {km(Math.round(runs.reduce((t, a) => t + (a.distanceKm ?? 0), 0) * 10) / 10)}
+                </span>
+              </summary>
+              <ul className="-mx-1 mt-1 divide-y divide-line">
+                {runs.map((a) => (
+                  <RunRow key={a.id} a={a} stream={streams.has(a.id)} dateStyle="day" />
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
+      )}
+      <button type="button" onClick={() => setClearing(true)} className="w-full py-2 text-xs text-ink-3">
+        Hapus semua
+      </button>
+      <BottomSheet open={clearing} title="Hapus semua riwayat lari?" onClose={close}>
+        <p className="text-sm text-ink-2">Semua lari hasil import (termasuk rekaman detail) dihapus dari HP ini. Jurnal, sesi analisis video, dan file asli tidak tersentuh. Bisa import ulang kapan saja.</p>
+        <button type="button" onClick={() => void clearActivities(getDb()).then(close)} className="mt-4 w-full rounded-lg bg-bad px-3 py-2.5 text-sm font-semibold text-white">
+          Hapus {list.length} lari
+        </button>
+      </BottomSheet>
+    </>
+  )
+}
+
+// ---------- kondisi, tercepat, volume ----------
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -174,14 +355,6 @@ function FitnessCard({ s }: { s: FitnessSummary }) {
         <Stat label="Terpanjang (8 mg)" value={km(s.longest8?.km ?? null)} hint={s.longest8 ? formatDate(s.longest8.date) : undefined} />
         <Stat label="Pace tipikal (8 mg)" value={s.typicalPaceSec === null ? '—' : `${formatPace(s.typicalPaceSec)} /km`} hint={s.typicalPaceSec !== null ? `median ${s.typicalPaceRuns} lari ≥ 3 km` : undefined} />
       </div>
-      {s.change4Pct !== null && (
-        <p className="mt-3 text-xs text-ink-2">
-          Volume 4 minggu terakhir {s.change4Pct === 0 ? 'sama dengan' : `${Math.abs(s.change4Pct)}% ${s.change4Pct > 0 ? 'lebih tinggi' : 'lebih rendah'} dari`} 4 minggu sebelumnya.
-        </p>
-      )}
-      <div className="mt-4">
-        <WeeklyChart weeks={s.weeks} current={s.thisWeek} />
-      </div>
       {s.notes.length > 0 && (
         <ul className="mt-3 space-y-1.5">
           {s.notes.map((n) => (
@@ -191,10 +364,21 @@ function FitnessCard({ s }: { s: FitnessSummary }) {
           ))}
         </ul>
       )}
-      <p className="mt-3 text-xs text-ink-3">
-        Dihitung dari ringkasan aktivitas Strava/GPX terhadap tanggal hari ini. HR tersedia di {s.hrCoveragePct ?? 0}% lari 8 minggu terakhir. Gambaran volume &
-        kebiasaan — bukan penilaian kebugaran.
-      </p>
+      <p className="mt-2 text-xs text-ink-3">Gambaran volume & kebiasaan dari ringkasan aktivitas — bukan penilaian kebugaran. Grafik volume ada di Progres.</p>
+    </Card>
+  )
+}
+
+function VolumeCard({ s }: { s: FitnessSummary }) {
+  return (
+    <Card title="Volume mingguan" icon={<Gauge size={14} aria-hidden />}>
+      {s.change4Pct !== null && (
+        <p className="mb-3 text-xs text-ink-2">
+          Volume 4 minggu terakhir {s.change4Pct === 0 ? 'sama dengan' : `${Math.abs(s.change4Pct)}% ${s.change4Pct > 0 ? 'lebih tinggi' : 'lebih rendah'} dari`} 4 minggu sebelumnya.
+        </p>
+      )}
+      <WeeklyChart weeks={s.weeks} current={s.thisWeek} />
+      <p className="mt-3 text-xs text-ink-3">HR tersedia di {s.hrCoveragePct ?? 0}% lari 8 minggu terakhir.</p>
     </Card>
   )
 }
@@ -220,69 +404,3 @@ function BestCard({ s }: { s: FitnessSummary }) {
     </Card>
   )
 }
-
-function ActivityList({ list, streams }: { list: Activity[]; streams: Set<string> }) {
-  const [all, setAll] = useState(false)
-  const [clearing, setClearing] = useState(false)
-  const close = useCallback(() => setClearing(false), [])
-  const shown = all ? list : list.slice(0, 20)
-  return (
-    <Card
-      title={`Riwayat lari (${list.length})`}
-      icon={<ActivityIcon size={14} aria-hidden />}
-      action={
-        <button type="button" onClick={() => setClearing(true)} className="text-xs font-medium text-ink-3">
-          Hapus semua
-        </button>
-      }
-    >
-      <ul className="-mx-1 divide-y divide-line">
-        {shown.map((a) => (
-          <li key={a.id} data-activity data-has-stream={streams.has(a.id) || undefined} className="flex items-center gap-3 px-1 py-2.5">
-            <a href={hrefFor('training', 'runs', a.id)} className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-ink">{a.name}</p>
-              <p className="truncate text-xs tabular-nums text-ink-2">
-                {formatDate(a.date)} · {km(a.distanceKm, 2)} · {formatPace(activityPace(a))} /km
-                {a.avgHr !== null ? ` · HR ${a.avgHr}` : ''}
-                {a.sport !== 'run' ? ` · ${SPORT_LABEL[a.sport]}` : ''}
-                {a.source === 'gpx' ? ' · GPX' : ''}
-              </p>
-              <p className="flex flex-wrap gap-x-2 text-[11px] font-medium">
-                {a.runType ? (
-                  <span className="text-ink" data-run-type-badge={a.runType.type}>
-                    {RUN_TYPE_LABEL[a.runType.type]}
-                  </span>
-                ) : streams.has(a.id) ? (
-                  <span className="text-warn" data-run-type-pending>
-                    Konfirmasi jenis lari →
-                  </span>
-                ) : null}
-                {streams.has(a.id) && <span className="text-volt">Rekaman detail ✓</span>}
-              </p>
-            </a>
-            <ChevronRight size={15} className="shrink-0 text-ink-3" aria-hidden />
-            <button type="button" aria-label={`Hapus ${a.name}`} onClick={() => void deleteActivity(getDb(), a.id)} className="grid size-9 place-items-center rounded-lg text-ink-3">
-              <Trash2 size={15} aria-hidden />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {list.length > 20 && (
-        <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 w-full rounded-lg border border-line py-2 text-sm text-ink-2">
-          {all ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${list.length})`}
-        </button>
-      )}
-      <BottomSheet open={clearing} title="Hapus semua riwayat lari?" onClose={close}>
-        <p className="text-sm text-ink-2">Semua lari hasil import dihapus dari HP ini. Jurnal, sesi analisis video, dan file Strava asli tidak tersentuh. Bisa import ulang kapan saja.</p>
-        <button
-          type="button"
-          onClick={() => void clearActivities(getDb()).then(close)}
-          className="mt-4 w-full rounded-lg bg-bad px-3 py-2.5 text-sm font-semibold text-white"
-        >
-          Hapus {list.length} lari
-        </button>
-      </BottomSheet>
-    </Card>
-  )
-}
-

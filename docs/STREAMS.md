@@ -2,7 +2,7 @@
 
 Tab **Latihan → Lari**. Import file **GPX** per lari (mis. export dari Zepp) bersama atau sesudah arsip Strava.
 Semua diproses di HP; tidak ada unggahan. Kode: `src/modules/streams`, UI: `src/features/activities/RunDetail.tsx`,
-`StreamTrendsCard.tsx`. Tabel `activityStreams` (IndexedDB v6), ikut Export/Import JSON & "Hapus semua data".
+`RunsPanel.tsx`. Tabel `activityStreams` (IndexedDB v6), ikut Export/Import JSON & "Hapus semua data".
 
 ## Import & penautan
 - GPX dibaca titik per titik: waktu, elevasi, HR (`<hr>`/`<heartrate>`), cadence (`<cad>`/`<cadence>`/`<runcadence>`),
@@ -89,7 +89,14 @@ Dari detail lari → **Bandingkan dengan lari lain** (yang sejenis & dikonfirmas
 - Grafik pace/HR/cadence ditumpuk pada potongan jarak yang sama; split per km berdampingan.
 - Catatan otomatis bila jenis berbeda, jarak berbeda > 20%, tanjakan berbeda > 30 m, tanpa HR, atau kualitas rendah.
 
-## Data per sesi / tren (`trends.ts`)
+## Tata letak tab Lari
+- **Ringkasan** (`#training/runs`): rekap ringkas (detail dibuka dengan "Lihat detail"), ajakan konfirmasi jenis,
+  kondisi saat ini (4 angka), 5 lari terakhir. Tombol **+ Import** di atas membuka panduan & pemilih file.
+- **Riwayat** (`#training/runs/history[/<filter>]`): filter Semua / Perlu konfirmasi / per jenis, dikelompokkan per bulan
+  (bulan terbaru terbuka). "Hapus semua" di bawah. Hapus satu lari ada di halaman detail lari.
+- **Progres** (`#training/runs/progress`): tren progres, lari tercepat per jarak, volume mingguan.
+
+## Efisiensi aerobik (`trends.ts`, modul saja — kartu UI-nya digantikan tab Progres)
 - Segmen 1 km & 5 km tercepat dari semua rekaman.
 - **Efisiensi aerobik** hanya dari lari *sebanding*: jenis lari rata (dikonfirmasi, atau saran), ≥ 3 km, HR ≥ 80%, variasi pace ≤ 10%, confidence high/medium.
 - Arah tren hanya ditampilkan bila ≥ 6 lari sebanding dalam ≥ 4 minggu (median 3 terakhir vs 3 pertama),

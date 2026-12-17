@@ -54,7 +54,7 @@ Dihitung terhadap **tanggal hari ini**, minggu dimulai Senin.
 ## Pengujian
 - Unit: `src/modules/activities/activities.test.ts` (CSV, tanggal, kolom duplikat, ZIP deflate/stored/ZIP64,
   GPX, duplikat lintas sumber), `src/modules/training/fitness.test.ts`, backup.
-- E2E: `scripts/strava-test.mjs` (19 cek) dengan fixture sintetis `tests/fixtures/strava`
+- E2E: `scripts/strava-test.mjs` (20 cek) dengan fixture sintetis `tests/fixtures/strava`
   (`python3 -I scripts/make-strava-fixtures.py`).
 - **Belum diuji dengan arsip Strava asli.** Format kolom diambil dari pola export Strava yang umum;
   bila arsip asli berbeda, laporan import akan menampilkan baris yang gagal.
