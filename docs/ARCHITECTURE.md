@@ -315,3 +315,30 @@ Data kosong → kartu "Mulai di sini" (import lari, buat program, analisa video)
   - beban per lari di kartu zona pada detail lari;
   - baris beban di ringkasan mingguan (`weekLoad`: vs rata-rata 4 minggu sebelumnya);
   - insight Beranda.
+
+## Rencana hari lomba (Phase 9 tahap 8B)
+
+`modules/race/race.ts` dan halaman `#training/plan/race/<raceId>` (`features/race/RacePlanView.tsx`). Tidak ada migrasi database. Setelan per lomba (`racePlans`: strategi, item checklist yang dicentang, lari hasil lomba) ikut cadangan JSON; saat import digabung per lomba tanpa menimpa yang sudah ada.
+
+- **Waktu acuan** (`goalTime`):
+  - pakai target dari program bila ada, ditandai bila lebih cepat dari ujung tercepat prediksi;
+  - bila tidak ada target, pakai tengah rentang prediksi (hanya bila keyakinan bukan rendah);
+  - selain itu "—", disertai ajakan time trial.
+- **Pacing** (`pacePlan`): strategi rata, start konservatif (2 km awal +3%, 2 km akhir −2%), atau negative split (±2%).
+  - Total waktu selalu tepat sama dengan waktu acuan; untuk 21,1 km baris terakhir parsial.
+  - Panduan HR (`hrBand`, fraksi LTHR per jarak) hanya tampil bila zona berbasis LTHR. 15% terakhir lomba ditandai "bebas".
+- **Checklist race week** (`raceChecklist`) tampil H-14 sampai hari H. Item yang memakai data aplikasi:
+  - taper (sesi program 7 hari terakhir);
+  - tidur (rata-rata check-in ≥ 3 hari; warn < 6,5 jam);
+  - sepatu default (warn bila < 30 km atau ≥ 85% batas);
+  - nyeri apa pun dalam 3 hari terakhir (`recentPain`, tanpa diagnosis).
+
+  Item manual: H-1, perlengkapan, pemanasan, asupan (gel hanya untuk ≥ 15 km). Item yang belum waktunya ditandai "mulai H-n".
+- **Setelah lomba**:
+  - `findRaceActivity` mencari lari di tanggal lomba dengan jarak ±15%; lari bisa juga dipilih manual dari H-1 sampai H+1.
+  - `raceResult` membandingkan waktu total (elapsed) dengan acuan dan dengan prediksi sebelum lomba (dihitung per H-1, sehingga lari lomba tidak ikut). Juga dihitung selisih paruh kedua vs pertama.
+  - `compareSplits` menyandingkan rencana dan aktual per km dari GPX.
+  - Tombol "Tandai sebagai lomba" mengubah jenis lari menjadi `race`.
+- **Tampilan**:
+  - Jadwal: tiap lomba bertautan ke halaman ini; lomba yang selesai ≤ 30 hari punya tautan "Hasil".
+  - Beranda: kartu lomba mengajak ke rencana mulai H-14, dan muncul kartu "… selesai" sampai H+7.

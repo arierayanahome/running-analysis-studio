@@ -59,6 +59,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit }
   const days = workouts.filter((w) => w.week === sum?.week)
   const upcoming = plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))
   const holds = plan.holds.filter((h) => h.week === curWeek)
+  const recentDone = plan.races.filter((r) => r.date < today && daysBetween(r.date, today) <= 30).sort((a, b) => b.date.localeCompare(a.date))
   const finished = !upcoming.length
 
   return (
@@ -80,7 +81,8 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit }
               const d = daysBetween(today, r.date)
               const rp = racePace(r, plan.start.ref)
               return (
-                <li key={r.id} className="flex items-center gap-3 rounded-xl bg-surface-2 p-3">
+                <li key={r.id}>
+                  <a href={hrefFor('training', 'plan', 'race', r.id)} className="flex items-center gap-3 rounded-xl bg-surface-2 p-3" data-race-link={r.id}>
                   <div className="grid w-14 shrink-0 place-items-center">
                     <span className="text-xl font-semibold tabular-nums text-ink">{d === 0 ? 'Hari ini' : d}</span>
                     {d > 0 && <span className="text-[10px] uppercase tracking-wide text-ink-3">hari lagi</span>}
@@ -92,10 +94,26 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit }
                       {r.targetSec ? ` · target ${formatDuration(r.targetSec)}` : ''}
                       {rp ? ` · ${r.targetSec ? '' : 'perkiraan '}${formatPaceRange([rp, rp])}` : ''}
                     </p>
+                    <p className="text-xs font-medium text-volt">Rencana hari lomba →</p>
                   </div>
+                  </a>
                 </li>
               )
             })}
+          </ul>
+        )}
+        {recentDone.length > 0 && (
+          <ul className="mt-2 space-y-1" data-races-done>
+            {recentDone.map((r) => (
+              <li key={r.id}>
+                <a href={hrefFor('training', 'plan', 'race', r.id)} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 text-xs" data-race-link={r.id}>
+                  <span className="text-ink-2">
+                    {r.name} · {formatDate(r.date)} · selesai
+                  </span>
+                  <span className="font-medium text-volt">Hasil →</span>
+                </a>
+              </li>
+            ))}
           </ul>
         )}
         <p className="mt-2 text-xs text-ink-3">
