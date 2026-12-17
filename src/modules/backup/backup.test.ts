@@ -163,3 +163,29 @@ describe('hapus semua', () => {
     for (const t of db.tables) expect(await t.count()).toBe(0)
   })
 })
+
+describe('profil HR (7E)', () => {
+  it('ikut export; dipulihkan ke perangkat kosong; tidak menimpa profil yang sudah ada', async () => {
+    const physio = { maxHr: 188, restHr: 50, lthr: 170, lthrFrom: null, zeppVo2: 47.5 }
+    await db.settings.put({ id: 'physio', key: 'physio', value: physio })
+    const file = await buildBackup(db, { landmarks: false })
+    expect(file.data.physio).toEqual(physio)
+    const text = JSON.stringify(file)
+    const other = new StudioDB(`b-${newId()}`)
+    await other.open()
+    try {
+      expect((await importBackup(other, text)).physio).toBe('added')
+      expect((await other.settings.get('physio'))?.value).toEqual(physio)
+      await other.settings.put({ id: 'physio', key: 'physio', value: { ...physio, maxHr: 190 } })
+      expect((await importBackup(other, text)).physio).toBe('kept')
+      expect(((await other.settings.get('physio'))?.value as typeof physio).maxHr).toBe(190)
+    } finally {
+      other.close()
+      await other.delete()
+    }
+    // profil rusak diabaikan
+    const bad = JSON.parse(text)
+    bad.data.physio = { maxHr: 999 }
+    expect(parseBackup(JSON.stringify(bad)).file.data.physio).toBeUndefined()
+  })
+})

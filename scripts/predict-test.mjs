@@ -75,7 +75,7 @@ check('tabel 5K/10K/21,1K', rows.length === 3 && /^5 km/.test(rows[0]) && /21,1 
 const t = rows.map((r) => r.match(/(\d+):(\d\d)(?::(\d\d))?/)).map((m) => (m ? (m[3] ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2]) : null))
 check('waktu naik sesuai jarak', t.every((x) => x !== null) && t[0] < t[1] && t[1] < t[2])
 await page.locator('[data-prediction-series] summary').click()
-const months = await page.locator('[data-series-month]').evaluateAll((els) => els.map((e) => e.getAttribute('data-series-month')))
+const months = await page.locator('[data-prediction-series] [data-series-month]').evaluateAll((els) => els.map((e) => e.getAttribute('data-series-month')))
 check('arah 6 bulan: Jul–Des 2026', months.join(',') === '2026-07,2026-08,2026-09,2026-10,2026-11,2026-12', months.join(','))
 check('catatan: bukan janji hasil lomba', /bukan janji hasil lomba/.test(await page.locator('[data-prediction-panel]').innerText()))
 await page.locator('[data-prediction-panel]').evaluate((el) => window.scrollTo(0, el.closest('section').getBoundingClientRect().top + window.scrollY - 12))

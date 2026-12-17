@@ -1,0 +1,471 @@
+/**
+ * Profil fisiologis (Phase 9 tahap 7E): VO2max (VDOT & dari HR), threshold pace, LTHR, zona HR, waktu per zona.
+ *
+ * Semua ESTIMASI dengan rentang & keyakinan — bukan hasil lab.
+ * - VDOT: rumus Jack Daniels dari usaha keras tercepat (6 minggu).
+ * - VO2max dari HR: biaya oksigen lari (ACSM, dikoreksi tanjakan) per split stabil dibanding %HR cadangan (Swain: %HRR ≈ %VO2R).
+ *   Panas & lembap menaikkan HR → cenderung meremehkan.
+ * - LTHR: tes 30 menit (Friel: rata-rata HR 20 menit terakhir) atau otomatis dari usaha keras stabil ≥ 20 menit.
+ */
+import { effortsFor, observedMaxHr, type EffortLevel } from '../insights/predict'
+import type { Activity, ActivityStream, RunType } from '../storage/types'
+import type { BestEffort, StreamAnalysis } from '../streams/analyze'
+import type { Insight } from '../insights/home'
+
+export type Conf = 'high' | 'medium' | 'low'
+const DAY = 86_400_000
+const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
+const r1 = (v: number) => Math.round(v * 10) / 10
+
+// ---------- Setelan ----------
+
+export const PHYSIO_KEY = 'physio'
+export interface PhysioSettings {
+  maxHr: number | null
+  restHr: number | null
+  /** LTHR diisi manual / dari tes 30 menit */
+  lthr: number | null
+  lthrFrom: { activityId: string; date: string } | null
+  /** VO2max versi Zepp (pembanding) */
+  zeppVo2: number | null
+}
+export const EMPTY_PHYSIO: PhysioSettings = { maxHr: null, restHr: null, lthr: null, lthrFrom: null, zeppVo2: null }
+
+export function validPhysio(v: unknown): v is PhysioSettings {
+  if (typeof v !== 'object' || v === null) return false
+  const s = v as Record<string, unknown>
+  const n = (x: unknown, lo: number, hi: number) => x === null || (typeof x === 'number' && x >= lo && x <= hi)
+  return n(s.maxHr, 120, 230) && n(s.restHr, 30, 100) && n(s.lthr, 100, 220) && n(s.zeppVo2, 20, 90) && (s.lthrFrom === null || (typeof s.lthrFrom === 'object' && s.lthrFrom !== null))
+}
+
+export interface PhysioForm {
+  maxHr: string
+  restHr: string
+  lthr: string
+  zeppVo2: string
+}
+export const toPhysioForm = (s: PhysioSettings): PhysioForm => ({
+  maxHr: s.maxHr?.toString() ?? '',
+  restHr: s.restHr?.toString() ?? '',
+  lthr: s.lthr?.toString() ?? '',
+  zeppVo2: s.zeppVo2?.toString().replace('.', ',') ?? '',
+})
+
+/** Validasi isian. `lthrFrom` = sumber tes 30 menit (null bila LTHR diketik manual); diabaikan bila LTHR kosong. */
+export function validatePhysioForm(f: PhysioForm, lthrFrom: PhysioSettings['lthrFrom']): { value: PhysioSettings | null; errors: Partial<Record<keyof PhysioForm, string>> } {
+  const errors: Partial<Record<keyof PhysioForm, string>> = {}
+  const num = (k: keyof PhysioForm, lo: number, hi: number, int = true): number | null => {
+    const raw = f[k].trim().replace(',', '.')
+    if (!raw) return null
+    const v = Number(raw)
+    if (!Number.isFinite(v) || v < lo || v > hi || (int && !Number.isInteger(v))) {
+      errors[k] = `Isi angka ${lo}–${hi}.`
+      return null
+    }
+    return int ? v : Math.round(v * 10) / 10
+  }
+  const maxHr = num('maxHr', 120, 230)
+  const restHr = num('restHr', 30, 100)
+  const lthr = num('lthr', 100, 220)
+  const zeppVo2 = num('zeppVo2', 20, 90, false)
+  if (maxHr && restHr && restHr > maxHr - 40) errors.restHr = 'HR istirahat terlalu dekat dengan HR maks.'
+  if (maxHr && lthr && lthr >= maxHr) errors.lthr = 'LTHR harus di bawah HR maks.'
+  if (Object.keys(errors).length) return { value: null, errors }
+  return { value: { maxHr, restHr, lthr, lthrFrom: lthr !== null ? lthrFrom : null, zeppVo2 }, errors }
+}
+
+// ---------- VDOT (Daniels) ----------
+
+/** VO2 (ml/kg/mnt) untuk kecepatan v (m/mnt). */
+export const vo2Cost = (v: number) => -4.6 + 0.182258 * v + 0.000104 * v * v
+/** Fraksi VO2max yang bisa dipertahankan selama t menit. */
+export const pctMax = (t: number) => 0.8 + 0.1894393 * Math.exp(-0.012778 * t) + 0.2989558 * Math.exp(-0.1932605 * t)
+export const vdotOf = (distM: number, timeSec: number) => {
+  const t = timeSec / 60
+  return vo2Cost(distM / t) / pctMax(t)
+}
+/** Kecepatan (m/mnt) pada VO2 tertentu. */
+export const velocityAt = (vo2: number) => (-0.182258 + Math.sqrt(0.182258 ** 2 + 4 * 0.000104 * (4.6 + vo2))) / (2 * 0.000104)
+/** Pace (dtk/km) pada fraksi VDOT. */
+export const paceAt = (vdot: number, frac: number) => Math.round(60000 / velocityAt(vdot * frac))
+
+export interface VdotEstimate {
+  value: number
+  range: [number, number]
+  confidence: Conf
+  basis: { activityId: string; name: string; date: string; km: number; timeSec: number; kind: 'run' | 'segment'; level: EffortLevel }
+  /** threshold pace (dtk/km) cepat–lambat, 89%–86% VDOT */
+  thresholdPace: [number, number]
+  notes: string[]
+}
+
+export interface PhysioInput {
+  activities: readonly Activity[]
+  types: ReadonlyMap<string, RunType>
+  segments: ReadonlyMap<string, readonly BestEffort[]>
+  asOf: string
+}
+
+const ORDER: EffortLevel[] = ['hard', 'moderate', 'easy']
+
+export function estimateVdot(input: PhysioInput): VdotEstimate | null {
+  const efforts = effortsFor({ ...input, distanceKm: 10 }).filter((e) => e.timeSec >= 720 && e.timeSec <= 150 * 60)
+  for (const lvl of ORDER) {
+    const pool = efforts.filter((e) => e.level === lvl).map((e) => ({ e, v: vdotOf(e.km * 1000, e.timeSec) }))
+    if (!pool.length) continue
+    const { e, v } = pool.sort((a, b) => b.v - a.v || b.e.date.localeCompare(a.e.date))[0]!
+    const mins = e.timeSec / 60
+    const confidence: Conf = lvl === 'hard' ? (mins <= 60 ? 'high' : 'medium') : 'low'
+    const value = r1(v)
+    const range: [number, number] = confidence === 'high' ? [r1(v - 1.5), r1(v + 1.5)] : confidence === 'medium' ? [r1(v - 2.5), r1(v + 2.5)] : [value, r1(v * 1.12)]
+    const notes: string[] = []
+    if (lvl !== 'hard') notes.push('Dasarnya bukan usaha maksimal — VO2max sebenarnya kemungkinan lebih tinggi. Time trial 5K atau lomba memberi angka yang lebih tepat.')
+    if (lvl === 'hard' && mins > 60) notes.push('Dasarnya usaha > 60 menit; daya tahan ikut berpengaruh.')
+    return {
+      value,
+      range,
+      confidence,
+      basis: { activityId: e.activityId, name: e.name, date: e.date, km: e.km, timeSec: e.timeSec, kind: e.kind, level: e.level },
+      thresholdPace: [paceAt(v, 0.89), paceAt(v, 0.86)],
+      notes,
+    }
+  }
+  return null
+}
+
+/** VDOT terbaik per akhir bulan (6 minggu ke belakang dari tiap titik). */
+export function vdotSeries(input: Omit<PhysioInput, 'asOf'>, months: readonly string[], today: string): { ym: string; value: number | null; confidence: Conf | null }[] {
+  return months.map((ym) => {
+    const [y, m] = ym.split('-').map(Number) as [number, number]
+    const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+    const e = estimateVdot({ ...input, asOf: end < today ? end : today })
+    return { ym, value: e?.value ?? null, confidence: e?.confidence ?? null }
+  })
+}
+
+// ---------- HR maks ----------
+
+export interface HrMax {
+  value: number | null
+  source: 'manual' | 'observed' | null
+}
+export function effectiveMaxHr(s: PhysioSettings, activities: readonly Activity[], asOf: string): HrMax {
+  if (s.maxHr) return { value: s.maxHr, source: 'manual' }
+  const o = observedMaxHr(activities, asOf)
+  return o ? { value: o, source: 'observed' } : { value: null, source: null }
+}
+
+// ---------- VO2max dari HR ----------
+
+export interface HrVo2Estimate {
+  value: number | null
+  range: [number, number] | null
+  confidence: Conf | null
+  splits: number
+  runs: number
+  /** alasan bila tidak bisa dihitung */
+  missing: string | null
+  notes: string[]
+}
+
+const STEADY = new Set<RunType>(['recovery', 'easy', 'moderate', 'long'])
+
+export function estimateHrVo2(analyses: readonly { activity: Activity; type: RunType | null; an: StreamAnalysis }[], maxHr: HrMax, restHr: number | null, asOf: string): HrVo2Estimate {
+  const none = (missing: string): HrVo2Estimate => ({ value: null, range: null, confidence: null, splits: 0, runs: 0, missing, notes: [] })
+  if (!restHr) return none('Isi HR istirahat (pagi, sebelum bangun) di "Ubah" untuk estimasi ini.')
+  if (!maxHr.value) return none('HR maks belum diketahui.')
+  const max = maxHr.value
+  const from = dms(asOf) - 42 * DAY
+  const ests: number[] = []
+  const runs = new Set<string>()
+  for (const { activity, type, an } of analyses) {
+    const t = dms(activity.date)
+    if (t < from || t > dms(asOf) || (type && !STEADY.has(type))) continue
+    if (an.paceCvPct !== null && an.paceCvPct > 12) continue
+    for (const sp of an.splits) {
+      if (sp.index < 2 || sp.distM < 900 || !sp.hr || !sp.movingSec) continue
+      const v = sp.distM / (sp.movingSec / 60)
+      const grade = sp.gainM !== null && sp.lossM !== null ? (sp.gainM - sp.lossM) / sp.distM : 0
+      if (Math.abs(grade) > 0.04) continue
+      const cost = 3.5 + 0.2 * v + 0.9 * v * Math.max(0, grade)
+      const hrr = (sp.hr - restHr) / (max - restHr)
+      if (hrr < 0.5 || hrr > 0.9) continue
+      ests.push(3.5 + (cost - 3.5) / hrr)
+      runs.add(activity.id)
+    }
+  }
+  if (ests.length < 6 || runs.size < 2) return { ...none('Butuh minimal 2 lari stabil ber-HR (6 minggu terakhir) dengan rekaman GPX.'), splits: ests.length, runs: runs.size }
+  const s = [...ests].sort((a, b) => a - b)
+  const q = (p: number) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))]!
+  const value = r1(q(0.5))
+  const confidence: Conf = maxHr.source === 'manual' && ests.length >= 12 && runs.size >= 3 ? 'medium' : 'low'
+  const notes = ['Udara panas & lembap menaikkan HR di pace yang sama, sehingga angka ini cenderung lebih rendah dari sebenarnya.']
+  if (maxHr.source !== 'manual') notes.push('HR maks memakai nilai tertinggi yang tercatat — isi HR maks yang diketahui agar lebih tepat.')
+  return { value, range: [r1(q(0.25)), r1(q(0.75))], confidence, splits: ests.length, runs: runs.size, missing: null, notes }
+}
+
+// ---------- LTHR ----------
+
+interface Window {
+  avgHr: number
+  paceSec: number
+  cvPct: number
+}
+
+/** Rata-rata HR & pace pada jendela waktu-bergerak [fromSec, toSec). null bila HR < 80% terisi. */
+export function windowStats(s: ActivityStream, fromSec: number, toSec: number): Window | null {
+  if (!s.hr) return null
+  let mv = 0
+  let hrSum = 0
+  let hrSec = 0
+  let dist = 0
+  const minutePaces: number[] = []
+  let mStart = fromSec
+  let mDist = 0
+  for (let i = 1; i < s.t.length; i++) {
+    const dt = s.t[i]! - s.t[i - 1]!
+    if (!s.moving[i] || dt <= 0 || dt > 30) continue
+    const at = mv
+    mv += dt
+    if (at < fromSec) continue
+    if (at >= toSec) break
+    const dd = s.d[i]! - s.d[i - 1]!
+    dist += dd
+    mDist += dd
+    const h = s.hr[i]
+    if (h !== null && h !== undefined && h >= 40 && h <= 230) {
+      hrSum += h * dt
+      hrSec += dt
+    }
+    if (mv - mStart >= 60) {
+      if (mDist > 0) minutePaces.push((mv - mStart) / (mDist / 1000))
+      mStart = mv
+      mDist = 0
+    }
+  }
+  const span = Math.min(mv, toSec) - fromSec
+  if (span < (toSec - fromSec) * 0.95 || hrSec < span * 0.8 || dist <= 0) return null
+  const mean = minutePaces.reduce((a, b) => a + b, 0) / (minutePaces.length || 1)
+  const sd = Math.sqrt(minutePaces.reduce((a, b) => a + (b - mean) ** 2, 0) / (minutePaces.length || 1))
+  return { avgHr: Math.round(hrSum / hrSec), paceSec: Math.round(span / (dist / 1000)), cvPct: mean ? r1((sd / mean) * 100) : 0 }
+}
+
+export const movingSecOf = (s: ActivityStream) => {
+  let mv = 0
+  for (let i = 1; i < s.t.length; i++) {
+    const dt = s.t[i]! - s.t[i - 1]!
+    if (s.moving[i] && dt > 0 && dt <= 30) mv += dt
+  }
+  return mv
+}
+
+/** Tes 30 menit (Friel): rata-rata HR menit 10–30, pace 30 menit. */
+export function lthrFromTest(s: ActivityStream): { lthr: number; paceSec: number } | null {
+  if (movingSecOf(s) < 30 * 60) return null
+  const last20 = windowStats(s, 600, 1800)
+  const all = windowStats(s, 0, 1800)
+  return last20 && all ? { lthr: last20.avgHr, paceSec: all.paceSec } : null
+}
+
+export interface LthrEstimate {
+  value: number | null
+  range: [number, number] | null
+  confidence: Conf
+  source: 'manual' | 'test' | 'auto' | 'rough'
+  basis: { activityId: string; date: string; name: string; paceSec: number } | null
+  notes: string[]
+}
+
+const HARD = new Set<RunType>(['race', 'tempo'])
+
+/** LTHR: setelan (manual/tes) → otomatis dari usaha keras stabil 20 menit (12 minggu) → rentang kasar dari HR maks. */
+export function estimateLthr(s: PhysioSettings, streams: readonly { activity: Activity; type: RunType | null; stream: ActivityStream }[], maxHr: HrMax, asOf: string): LthrEstimate | null {
+  if (s.lthr) return { value: s.lthr, range: null, confidence: 'high', source: s.lthrFrom ? 'test' : 'manual', basis: null, notes: [] }
+  const from = dms(asOf) - 84 * DAY
+  let best: { w: Window; a: Activity; race: boolean } | null = null
+  for (const { activity, type, stream } of streams) {
+    const t = dms(activity.date)
+    if (t < from || t > dms(asOf) || !stream.hr || activity.sport === 'trail-run') continue
+    const mv = movingSecOf(stream)
+    if (mv < 25 * 60) continue
+    // jendela 20 menit terakhir dari 30 menit pertama usaha (atau seluruh lari bila 25–30 menit)
+    const end = Math.min(mv, 60 * 60)
+    for (let start = Math.max(0, end - 20 * 60 - 40 * 60); start + 20 * 60 <= end; start += 120) {
+      const w = windowStats(stream, start, start + 20 * 60)
+      if (!w || w.cvPct > 10) continue
+      const qualifies = (type && HARD.has(type)) || (maxHr.value !== null && w.avgHr >= 0.85 * maxHr.value)
+      if (!qualifies) continue
+      if (!best || w.avgHr > best.w.avgHr) best = { w, a: activity, race: type === 'race' }
+    }
+  }
+  if (best)
+    return {
+      value: best.w.avgHr,
+      range: [best.w.avgHr - 3, best.w.avgHr + (best.race ? 3 : 6)],
+      confidence: 'medium',
+      source: 'auto',
+      basis: { activityId: best.a.id, date: best.a.date, name: best.a.name, paceSec: best.w.paceSec },
+      notes: best.race ? [] : ['Dari usaha keras stabil 20 menit, bukan tes maksimal — LTHR sebenarnya bisa sedikit lebih tinggi.'],
+    }
+  if (!maxHr.value) return null
+  return {
+    value: null,
+    range: [Math.round(maxHr.value * 0.85), Math.round(maxHr.value * 0.92)],
+    confidence: 'low',
+    source: 'rough',
+    basis: null,
+    notes: ['Belum ada usaha keras stabil ≥ 20 menit. Rentang ini perkiraan kasar dari HR maks — lakukan tes 30 menit untuk angka yang bisa dipakai.'],
+  }
+}
+
+// ---------- Zona HR ----------
+
+export type ZoneMethod = 'lthr' | 'hrr' | 'hrmax'
+export interface Zones {
+  method: ZoneMethod
+  /** batas bawah Z2..Z5 (bpm) */
+  bounds: [number, number, number, number]
+}
+export const ZONE_LABEL = ['Z1 Pemulihan', 'Z2 Aerobik', 'Z3 Tempo', 'Z4 Ambang', 'Z5 VO2max'] as const
+export const ZONE_METHOD_LABEL: Record<ZoneMethod, string> = { lthr: 'berbasis LTHR (Friel)', hrr: 'HR cadangan / Karvonen', hrmax: '% HR maks' }
+
+export function buildZones(lthr: number | null, maxHr: number | null, restHr: number | null): Zones | null {
+  if (lthr) return { method: 'lthr', bounds: [0.85, 0.9, 0.95, 1.0].map((p) => Math.round(lthr * p)) as Zones['bounds'] }
+  if (maxHr && restHr) return { method: 'hrr', bounds: [0.6, 0.7, 0.8, 0.9].map((p) => Math.round(restHr + p * (maxHr - restHr))) as Zones['bounds'] }
+  if (maxHr) return { method: 'hrmax', bounds: [0.6, 0.7, 0.8, 0.9].map((p) => Math.round(maxHr * p)) as Zones['bounds'] }
+  return null
+}
+
+export const zoneOf = (hr: number, z: Zones) => z.bounds.filter((b) => hr >= b).length
+
+export interface ZoneTime {
+  sec: [number, number, number, number, number]
+  /** detik bergerak ber-HR valid */
+  countedSec: number
+  movingSec: number
+  coveragePct: number
+  /** detik dengan HR ≥ 95% HR maks */
+  highSec: number
+}
+
+export function timeInZones(s: ActivityStream, z: Zones, maxHr: number | null): ZoneTime | null {
+  if (!s.hr) return null
+  const sec: ZoneTime['sec'] = [0, 0, 0, 0, 0]
+  let counted = 0
+  let mv = 0
+  let high = 0
+  for (let i = 1; i < s.t.length; i++) {
+    const dt = s.t[i]! - s.t[i - 1]!
+    if (!s.moving[i] || dt <= 0 || dt > 30) continue
+    mv += dt
+    const h = s.hr[i]
+    if (h === null || h === undefined || h < 40 || h > 230 || dt > 10) continue
+    sec[zoneOf(h, z) as 0 | 1 | 2 | 3 | 4] += dt
+    counted += dt
+    if (maxHr && h >= 0.95 * maxHr) high += dt
+  }
+  if (!mv) return null
+  return { sec, countedSec: counted, movingSec: mv, coveragePct: Math.round((counted / mv) * 100), highSec: high }
+}
+
+export interface IntensityMix {
+  lowPct: number
+  midPct: number
+  highPct: number
+  /** lari yang dihitung (rekaman HR ≥ 60% terisi) */
+  runs: number
+  /** semua lari di periode */
+  totalRuns: number
+  sec: number
+}
+
+/** Distribusi rendah (Z1–2) / sedang (Z3) / tinggi (Z4–5) dari lari dalam [from, to). */
+export function intensityMix(activities: readonly Activity[], streams: ReadonlyMap<string, ActivityStream>, z: Zones, maxHr: number | null, from: string, to: string): IntensityMix | null {
+  const inRange = activities.filter((a) => a.date >= from && a.date < to)
+  const acc: [number, number, number] = [0, 0, 0]
+  let runs = 0
+  for (const a of inRange) {
+    const s = streams.get(a.id)
+    const t = s ? timeInZones(s, z, maxHr) : null
+    if (!t || t.coveragePct < 60) continue
+    runs++
+    acc[0] += t.sec[0] + t.sec[1]
+    acc[1] += t.sec[2]
+    acc[2] += t.sec[3] + t.sec[4]
+  }
+  const total = acc[0] + acc[1] + acc[2]
+  if (!runs || !total) return null
+  const pct = (x: number) => Math.round((x / total) * 100)
+  return { lowPct: pct(acc[0]), midPct: pct(acc[1]), highPct: pct(acc[2]), runs, totalRuns: inRange.length, sec: total }
+}
+
+/** Satu pintu: HR maks efektif, LTHR, dan zona yang dipakai (LTHR hanya bila keyakinan bukan rendah). */
+export function resolveZones(s: PhysioSettings, activities: readonly Activity[], withStreams: readonly { activity: Activity; type: RunType | null; stream: ActivityStream }[], asOf: string) {
+  const maxHr = effectiveMaxHr(s, activities, asOf)
+  const lthr = estimateLthr(s, withStreams, maxHr, asOf)
+  const useLthr = lthr && lthr.value && lthr.confidence !== 'low' ? lthr.value : null
+  return { maxHr, lthr, zones: buildZones(useLthr, maxHr.value, s.restHr) }
+}
+
+// ---------- Distribusi intensitas ----------
+
+const addD = (iso: string, n: number) => new Date(dms(iso) + n * DAY).toISOString().slice(0, 10)
+
+/** Distribusi per minggu (Senin) untuk `weeks` minggu terakhir s.d. minggu `lastMonday`. */
+export function mixByWeek(activities: readonly Activity[], streams: ReadonlyMap<string, ActivityStream>, z: Zones, maxHr: number | null, lastMonday: string, weeks: number) {
+  return Array.from({ length: weeks }, (_, i) => {
+    const week = addD(lastMonday, -7 * (weeks - 1 - i))
+    return { week, mix: intensityMix(activities, streams, z, maxHr, week, addD(week, 7)) }
+  })
+}
+
+export const MIX_MIN_RUNS = 4
+export const MIX_LOW_TARGET = 80
+export const MIX_LOW_WARN = 72
+
+/** Saran dari distribusi 4 minggu. null bila data HR belum cukup (< 4 lari). */
+export function mixAdvice(m: IntensityMix | null): { tone: 'warn' | 'ok'; text: string } | null {
+  if (!m || m.runs < MIX_MIN_RUNS) return null
+  if (m.lowPct < MIX_LOW_WARN)
+    return {
+      tone: 'warn',
+      text: `Waktu di intensitas rendah (Z1–2) ${m.lowPct}% — pola umum pelari jarak jauh ±${MIX_LOW_TARGET}%. Coba perlambat lari easy/long sampai HR masuk Z2; sesi kerasnya tetap.`,
+    }
+  return { tone: 'ok', text: `Waktu di intensitas rendah ${m.lowPct}% — sudah dekat pola ±${MIX_LOW_TARGET}/20.` }
+}
+
+/**
+ * Insight Beranda dari distribusi 4 minggu. Hanya bila ≥ 4 lari ber-HR dan porsi rendah < 72%.
+ * Saran hanya diberikan bila zona cukup dapat dipercaya (LTHR atau HR maks diisi manual).
+ */
+export function mixInsight(m: IntensityMix | null, reliableZones: boolean): Insight | null {
+  const adv = mixAdvice(m)
+  if (!m || !adv || adv.tone !== 'warn') return null
+  return {
+    id: 'hr-low',
+    tone: 'info',
+    title: `Intensitas rendah ${m.lowPct}% dalam 4 minggu`,
+    text: `Dari ${m.runs} dari ${m.totalRuns} lari yang punya rekaman HR. Pola umum pelari jarak jauh ±${MIX_LOW_TARGET}% waktu di Z1–2.${reliableZones ? '' : ' HR maks/LTHR belum diisi, jadi batas zona masih perkiraan.'}`,
+    confidence: reliableZones ? 'medium' : 'low',
+    advice: reliableZones ? 'Perlambat lari easy & long sampai HR masuk Z2; sesi keras tetap seperti program.' : null,
+    to: ['runs', 'progress'],
+  }
+}
+
+/** Konteks zona untuk halaman lain (Beranda/ringkasan): zona + peta rekaman + apakah zona bisa dipercaya. */
+export function zoneContext(s: PhysioSettings, activities: readonly Activity[], streams: readonly ActivityStream[], typeOf: (id: string) => RunType | null, asOf: string) {
+  const byId = new Map(activities.map((a) => [a.id, a]))
+  const withStreams = streams.flatMap((stream) => {
+    const activity = byId.get(stream.activityId)
+    return activity ? [{ activity, type: typeOf(activity.id), stream }] : []
+  })
+  const r = resolveZones(s, activities, withStreams, asOf)
+  return { ...r, streamMap: new Map(streams.map((x) => [x.activityId, x])), reliable: r.zones?.method === 'lthr' || r.maxHr.source === 'manual' }
+}
+
+/** Distribusi 4 minggu terakhir s.d. hari ini. */
+export function lastFourWeeksMix(ctx: ReturnType<typeof zoneContext>, activities: readonly Activity[], today: string) {
+  return ctx.zones ? intensityMix(activities, ctx.streamMap, ctx.zones, ctx.maxHr.value, addD(today, -27), addD(today, 1)) : null
+}
+export const weekMix = (ctx: ReturnType<typeof zoneContext>, activities: readonly Activity[], week: string) =>
+  ctx.zones ? intensityMix(activities, ctx.streamMap, ctx.zones, ctx.maxHr.value, week, addD(week, 7)) : null

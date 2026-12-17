@@ -1,0 +1,331 @@
+import { Activity as ActivityIcon, HeartPulse, Pencil } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { hrefFor } from '../../app/router'
+import { Card } from '../../components/ui/Card'
+import { localDate } from '../../modules/activities'
+import { bestSegments, mondayOf } from '../../modules/insights'
+import { formatPace } from '../../modules/journal'
+import {
+  estimateHrVo2,
+  estimateVdot,
+  intensityMix,
+  MIX_LOW_TARGET,
+  mixAdvice,
+  mixByWeek,
+  vdotSeries,
+  ZONE_LABEL,
+  ZONE_METHOD_LABEL,
+  type Conf,
+  type IntensityMix,
+  type Zones,
+} from '../../modules/physio'
+import { useLiveQuery } from '../../modules/storage'
+import { analyzeStream, CONFIDENCE_LABEL, shiftMonth } from '../../modules/streams'
+import { CONF_TONE, dd } from '../home/PredictionCard'
+import { loadPhysioBase } from './load'
+import { PhysioSheet } from './PhysioSheet'
+
+const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const DAY = 86_400_000
+const shiftDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
+const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
+
+export function ConfPill({ c }: { c: Conf }) {
+  return <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] ${CONF_TONE[c]}`}>{CONFIDENCE_LABEL[c]}</span>
+}
+
+async function load(today: string) {
+  const base = await loadPhysioBase(today)
+  const segFrom = Date.parse(`${shiftMonth(today.slice(0, 7), -6)}-01T00:00:00Z`) - 42 * DAY
+  const segments = bestSegments(base.streams, segFrom)
+  const hrFrom = shiftDay(today, -42)
+  const analyses = base.withStreams.filter((x) => x.activity.date >= hrFrom && x.stream.hr).map((x) => ({ activity: x.activity, type: x.type, an: analyzeStream(x.stream) }))
+  return { ...base, segments, analyses }
+}
+
+/** Kartu profil fisiologis di Lari › Progres: VO2max (VDOT & HR), threshold pace, LTHR, zona HR. */
+export function PhysioPanel() {
+  const [today] = useState(() => localDate(Date.now()))
+  const [edit, setEdit] = useState(false)
+  const q = useLiveQuery(() => load(today), [today])
+  const d = q.status === 'ready' ? q.data : null
+  const view = useMemo(() => {
+    if (!d) return null
+    const input = { activities: d.activities, types: d.types, segments: d.segments }
+    const vdot = estimateVdot({ ...input, asOf: today })
+    const months = [5, 4, 3, 2, 1, 0].map((i) => shiftMonth(today.slice(0, 7), -i))
+    const series = vdotSeries(input, months, today)
+    const hrVo2 = estimateHrVo2(d.analyses, d.maxHr, d.settings.restHr, today)
+    return { vdot, series, hrVo2 }
+  }, [d, today])
+  if (!d || !view) return null
+  const { vdot, series, hrVo2 } = view
+  const { settings, maxHr, lthr, zones } = d
+
+  return (
+    <Card
+      title="Profil fisiologis"
+      icon={<HeartPulse size={14} aria-hidden />}
+      action={
+        <button type="button" onClick={() => setEdit(true)} className="inline-flex items-center gap-1 text-xs font-medium text-ink-2" data-physio-edit>
+          <Pencil size={12} aria-hidden /> Ubah
+        </button>
+      }
+    >
+      <div className="space-y-4" data-physio-panel>
+        {/* VO2max */}
+        <section className="space-y-2" data-physio-vo2>
+          <h3 className="text-xs font-medium text-ink-3">VO2max (estimasi)</h3>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-surface-2 p-3" data-vdot data-confidence={vdot?.confidence ?? 'none'}>
+              <div className="flex items-start justify-between gap-1">
+                <p className="text-xs text-ink-3">Dari pace (VDOT)</p>
+                {vdot && <ConfPill c={vdot.confidence} />}
+              </div>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink" data-vdot-range>
+                {vdot ? `${n1(vdot.range[0])}–${n1(vdot.range[1])}` : '—'}
+              </p>
+              {vdot && (
+                <p className="text-[11px] text-ink-2">
+                  dari{' '}
+                  <a href={hrefFor('runs', vdot.basis.activityId)} className="underline decoration-line-strong">
+                    {vdot.basis.kind === 'segment' ? `segmen ${n1(vdot.basis.km)} km` : `${n1(vdot.basis.km)} km`} · {dd(vdot.basis.date)}
+                  </a>
+                </p>
+              )}
+            </div>
+            <div className="rounded-xl bg-surface-2 p-3" data-hr-vo2 data-confidence={hrVo2.confidence ?? 'none'}>
+              <div className="flex items-start justify-between gap-1">
+                <p className="text-xs text-ink-3">Dari HR</p>
+                {hrVo2.confidence && <ConfPill c={hrVo2.confidence} />}
+              </div>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink" data-hr-vo2-range>
+                {!hrVo2.range ? '—' : hrVo2.range[0] === hrVo2.range[1] ? n1(hrVo2.range[0]) : `${n1(hrVo2.range[0])}–${n1(hrVo2.range[1])}`}
+              </p>
+              <p className="text-[11px] text-ink-2">{hrVo2.missing ?? `${hrVo2.splits} split · ${hrVo2.runs} lari stabil`}</p>
+            </div>
+          </div>
+          {settings.zeppVo2 !== null && (
+            <p className="text-xs text-ink-2" data-zepp-vo2>
+              Angka jam (Zepp): <b className="tabular-nums text-ink">{settings.zeppVo2}</b> — algoritma berbeda, jadi wajar tidak sama persis.
+            </p>
+          )}
+          {!vdot && <p className="text-xs text-ink-2">Belum ada lari 12–150 menit dalam 6 minggu terakhir untuk menghitung VDOT.</p>}
+          <ul className="space-y-0.5 text-[11px] text-ink-3">
+            {vdot?.notes.map((n) => <li key={n}>• {n}</li>)}
+            {hrVo2.notes.map((n) => <li key={n}>• {n}</li>)}
+          </ul>
+        </section>
+
+        {/* Threshold */}
+        <section className="space-y-1.5" data-physio-threshold>
+          <h3 className="text-xs font-medium text-ink-3">Ambang laktat</h3>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-surface-2 p-3" data-threshold-pace>
+              <p className="text-xs text-ink-3">Threshold pace</p>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink">{vdot ? `${formatPace(vdot.thresholdPace[0])}–${formatPace(vdot.thresholdPace[1])}` : '—'}</p>
+              <p className="text-[11px] text-ink-2">{vdot ? `/km · dari VDOT (${CONFIDENCE_LABEL[vdot.confidence].toLowerCase()})` : 'butuh VDOT'}</p>
+            </div>
+            <div className="rounded-xl bg-surface-2 p-3" data-lthr data-lthr-source={lthr?.source ?? 'none'}>
+              <div className="flex items-start justify-between gap-1">
+                <p className="text-xs text-ink-3">LTHR</p>
+                {lthr && <ConfPill c={lthr.confidence} />}
+              </div>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink" data-lthr-value>
+                {lthr?.value ? `${lthr.value}` : lthr?.range ? `${lthr.range[0]}–${lthr.range[1]}` : '—'}
+                {lthr && <span className="text-xs font-normal text-ink-2"> bpm</span>}
+              </p>
+              <p className="text-[11px] text-ink-2">
+                {!lthr
+                  ? 'isi HR maks dulu'
+                  : lthr.source === 'manual'
+                    ? 'isian manual'
+                    : lthr.source === 'test'
+                      ? `tes 30 menit${settings.lthrFrom ? ` · ${dd(settings.lthrFrom.date)}` : ''}`
+                      : lthr.source === 'auto' && lthr.basis
+                        ? `usaha stabil 20 mnt · ${dd(lthr.basis.date)} · ${formatPace(lthr.basis.paceSec)}/km`
+                        : 'perkiraan kasar 85–92% HR maks'}
+              </p>
+            </div>
+          </div>
+          {lthr?.notes.map((n) => (
+            <p key={n} className="text-[11px] text-ink-3">
+              • {n}
+            </p>
+          ))}
+          {(!lthr || lthr.source === 'rough' || lthr.source === 'auto') && (
+            <details className="rounded-xl border border-line px-3 py-2" data-lthr-guide>
+              <summary className="cursor-pointer text-xs font-medium text-ink-2">Cara tes LTHR 30 menit</summary>
+              <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs text-ink-2">
+                <li>Pemanasan 10–15 menit jogging santai + 3–4 akselerasi singkat.</li>
+                <li>Lari 30 menit sendirian, secepat yang bisa dijaga rata sampai akhir (seperti lomba 30 menit). Jalur datar.</li>
+                <li>Rekam dengan jam ber-HR, export GPX (dari Zepp) dan import di Lari.</li>
+                <li>Di sini, tekan “Ubah” → “Dari tes 30 menit”, lalu pilih lari itu. LTHR = rata-rata HR 20 menit terakhir.</li>
+              </ol>
+              <p className="mt-2 text-[11px] text-ink-3">Jangan lakukan saat sedang nyeri, sakit, atau minggu lomba. Hindari siang hari yang panas.</p>
+            </details>
+          )}
+        </section>
+
+        {/* Zones */}
+        <section className="space-y-1.5" data-physio-zones>
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-xs font-medium text-ink-3">Zona HR</h3>
+            <p className="text-[11px] text-ink-3">
+              HR maks {maxHr.value ?? '—'}
+              {maxHr.source === 'observed' ? ' (tertinggi tercatat)' : ''} · istirahat {settings.restHr ?? '—'}
+            </p>
+          </div>
+          {zones ? (
+            <>
+              <ZoneTable zones={zones} maxHr={maxHr.value} />
+              <p className="text-[11px] text-ink-3" data-zone-method={zones.method}>
+                Metode: {ZONE_METHOD_LABEL[zones.method]}.{zones.method !== 'lthr' ? ' Zona berbasis LTHR dipakai otomatis begitu LTHR diketahui (tes / usaha stabil).' : ''}
+                {maxHr.source === 'observed' ? ' HR maks belum diisi — memakai nilai tertinggi yang tercatat, bisa lebih rendah dari sebenarnya.' : ''}
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-ink-2" data-zones-missing>
+              HR maks belum diketahui. Isi lewat “Ubah”, atau import lari dengan HR.
+            </p>
+          )}
+        </section>
+
+        {/* VDOT series */}
+        <details className="rounded-xl border border-line px-3 py-2" data-vdot-series>
+          <summary className="cursor-pointer text-xs font-medium text-ink-2">Arah VDOT 6 bulan</summary>
+          <ul className="mt-2 space-y-1 text-xs">
+            {series.map((s) => (
+              <li key={s.ym} className="flex justify-between gap-2" data-series-month={s.ym}>
+                <span className="text-ink-3">
+                  {SHORT[Number(s.ym.slice(5, 7)) - 1]} {s.ym.slice(2, 4)}
+                </span>
+                <span className="tabular-nums text-ink">{s.value !== null ? n1(s.value) : '—'}</span>
+                <span className="w-16 text-right">{s.confidence && <ConfPill c={s.confidence} />}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[11px] text-ink-3">Tiap bulan memakai usaha terbaik 6 minggu sampai akhir bulan itu. Angka turun di bulan tanpa lari keras bukan berarti kebugaran turun.</p>
+        </details>
+
+        <p className="text-[11px] text-ink-3">Semua angka ini estimasi dari data lari, bukan hasil tes lab. Bukan diagnosis medis.</p>
+      </div>
+      <PhysioSheet open={edit} onClose={() => setEdit(false)} settings={settings} runs={d.withStreams} />
+    </Card>
+  )
+}
+
+export function ZoneTable({ zones, maxHr, sec }: { zones: Zones; maxHr: number | null; sec?: readonly number[] }) {
+  const lo = [null, ...zones.bounds] as (number | null)[]
+  const hi = [...zones.bounds.map((b) => b - 1), maxHr] as (number | null)[]
+  const total = sec ? sec.reduce((a, b) => a + b, 0) : 0
+  return (
+    <table className="w-full text-xs" data-zone-table>
+      <tbody>
+        {ZONE_LABEL.map((label, i) => (
+          <tr key={label} className="border-t border-line first:border-0" data-zone={i + 1}>
+            <td className="py-1.5 text-ink-2">{label}</td>
+            <td className="py-1.5 text-right tabular-nums text-ink">{lo[i] === null ? `< ${zones.bounds[0]}` : hi[i] ? `${lo[i]}–${hi[i]}` : `≥ ${lo[i]}`}</td>
+            {sec && (
+              <td className="w-28 py-1.5 pl-2">
+                <div className="flex items-center gap-1.5">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+                    <div className="h-full rounded-full bg-volt" style={{ width: `${total ? (sec[i]! / total) * 100 : 0}%` }} />
+                  </div>
+                  <span className="w-9 text-right tabular-nums text-ink-2" data-zone-min>
+                    {Math.round(sec[i]! / 60)}m
+                  </span>
+                </div>
+              </td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+export function MixBar({ m }: { m: IntensityMix }) {
+  return (
+    <div className="flex h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+      <div className="bg-ok" style={{ width: `${m.lowPct}%` }} />
+      <div className="bg-warn" style={{ width: `${m.midPct}%` }} />
+      <div className="bg-bad" style={{ width: `${m.highPct}%` }} />
+    </div>
+  )
+}
+
+/** Distribusi intensitas 4 minggu + 8 minggu terakhir (hanya lari ber-HR). */
+export function IntensityPanel() {
+  const [today] = useState(() => localDate(Date.now()))
+  const q = useLiveQuery(() => loadPhysioBase(today), [today])
+  const d = q.status === 'ready' ? q.data : null
+  const view = useMemo(() => {
+    if (!d?.zones) return null
+    const four = intensityMix(d.activities, d.streamById, d.zones, d.maxHr.value, shiftDay(today, -27), shiftDay(today, 1))
+    const weeks = mixByWeek(d.activities, d.streamById, d.zones, d.maxHr.value, mondayOf(today), 8)
+    return { four, weeks }
+  }, [d, today])
+  if (!d) return null
+  return (
+    <Card title="Distribusi intensitas" icon={<ActivityIcon size={14} aria-hidden />}>
+      <div className="space-y-3" data-intensity-panel>
+        {!view ? (
+          <p className="text-sm text-ink-2">Butuh HR maks untuk menghitung zona.</p>
+        ) : !view.four ? (
+          <p className="text-sm text-ink-2" data-intensity-empty>
+            Belum ada lari dengan rekaman HR (GPX) dalam 4 minggu terakhir.
+          </p>
+        ) : (
+          <IntensitySummary m={view.four} />
+        )}
+        {view && (
+          <ul className="space-y-1.5 text-xs" data-intensity-weeks>
+            {view.weeks.map(({ week, mix }) => (
+              <li key={week} className="grid grid-cols-[5.5rem_1fr_3.5rem] items-center gap-2" data-week={week}>
+                <span className="text-ink-3">{dd(week)}</span>
+                {mix ? <MixBar m={mix} /> : <span className="text-ink-3">—</span>}
+                <span className="text-right tabular-nums text-ink-2">{mix ? `${mix.lowPct}%` : ''}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-[11px] text-ink-3">
+          Rendah = Z1–2, sedang = Z3, tinggi = Z4–5 (waktu bergerak). Hanya lari dengan HR terisi ≥ 60%. Saran muncul bila ada ≥ 4 lari ber-HR. HR naik karena panas bukan berarti kebugaran turun.
+        </p>
+      </div>
+    </Card>
+  )
+}
+
+export function IntensitySummary({ m, compact = false }: { m: IntensityMix; compact?: boolean }) {
+  const adv = mixAdvice(m)
+  return (
+    <div className="space-y-1.5" data-intensity-summary data-low-pct={m.lowPct}>
+      <MixBar m={m} />
+      <p className="flex flex-wrap gap-x-3 text-xs text-ink-2">
+        <span>
+          <i className="mr-1 inline-block size-2 rounded-full bg-ok" />
+          Rendah {m.lowPct}%
+        </span>
+        <span>
+          <i className="mr-1 inline-block size-2 rounded-full bg-warn" />
+          Sedang {m.midPct}%
+        </span>
+        <span>
+          <i className="mr-1 inline-block size-2 rounded-full bg-bad" />
+          Tinggi {m.highPct}%
+        </span>
+      </p>
+      <p className="text-[11px] text-ink-3" data-intensity-count>
+        {m.runs} dari {m.totalRuns} lari punya rekaman HR · patokan ±{MIX_LOW_TARGET}% rendah
+      </p>
+      {!compact && adv && (
+        <p className={`text-xs ${adv.tone === 'warn' ? 'text-warn' : 'text-ok'}`} data-intensity-advice={adv.tone}>
+          {adv.text}
+        </p>
+      )}
+      {!compact && !adv && <p className="text-xs text-ink-3">Data HR belum cukup (&lt; 4 lari) untuk memberi saran.</p>}
+    </div>
+  )
+}

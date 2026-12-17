@@ -254,3 +254,37 @@ Data kosong → kartu "Mulai di sini" (import lari, buat program, analisa video)
   - kartu Beranda Senin–Rabu untuk minggu lalu; bisa ditutup (setelan `weeklyDismissed` = Senin minggu itu);
   - panel di Lari › Ringkasan dengan navigasi mundur sampai 12 minggu.
 
+
+## Zona HR & profil fisiologis (Phase 9 tahap 7E)
+
+`modules/physio/physio.ts` menghitung estimasi dari data lari yang sudah ada. Semuanya punya rentang dan tingkat keyakinan, dan semuanya **bukan hasil tes lab**. Tidak ada skor keseluruhan.
+
+- **Setelan** `physio`: HR maks, HR istirahat, LTHR (beserta `lthrFrom` bila hasil tes 30 menit), dan VO2max dari jam (Zepp, sebagai pembanding). Semua opsional dan divalidasi (`validatePhysioForm`). Ikut cadangan JSON; saat import, profil tidak menimpa profil yang sudah ada.
+- **HR maks**: nilai isian. Bila kosong, dipakai HR tertinggi yang tercatat dalam 365 hari dan diberi label "tertinggi tercatat".
+- **VDOT (Jack Daniels)**: dari usaha terbaik 12–150 menit dalam 6 minggu (lari utuh atau segmen GPX), dipilih berurutan keras → sedang → santai.
+  - Keyakinan: usaha keras ≤ 60 menit = tinggi (±1,5); usaha keras > 60 menit = sedang (±2,5).
+  - Bila hanya ada usaha santai, keyakinan rendah dan rentangnya condong ke atas [v, v×1,12].
+  - Threshold pace = 89–86% VDOT.
+  - Arah 6 bulan dihitung per akhir bulan.
+- **VO2max dari HR**: split stabil (km ≥ 3, kemiringan ≤ 4%, lari santai/long, CV pace ≤ 12%) dalam 6 minggu.
+  - Biaya O₂ (ACSM) dibagi %HR cadangan (Swain), diambil median dengan rentang IQR.
+  - Butuh HR istirahat, ≥ 6 split, dan ≥ 2 lari.
+  - Keyakinan sedang hanya bila HR maks diisi dan ada ≥ 12 split dari ≥ 3 lari; selain itu rendah.
+  - Ada catatan bahwa panas membuat angka cenderung lebih rendah.
+- **LTHR**, dicari dengan urutan berikut:
+  1. isian manual atau tes 30 menit (Friel: rata-rata HR menit 10–30) → keyakinan tinggi;
+  2. otomatis dari jendela 20 menit stabil (CV ≤ 10%) pada lari tempo/lomba, atau HR ≥ 85% maks dalam 12 minggu → keyakinan sedang;
+  3. rentang kasar 85–92% HR maks → keyakinan rendah, tidak dipakai untuk zona.
+- **Zona** (`buildZones`): Friel berbasis LTHR (85/90/95/100%), lalu Karvonen (HRR 60–90%), lalu % HR maks.
+  - Waktu per zona dihitung dari waktu bergerak saja, disertai cakupan HR.
+  - Bila ≥ 2 menit di ≥ 95% HR maks, muncul peringatan kemungkinan sensor melonjak.
+- **Distribusi intensitas**: rendah Z1–2 / sedang Z3 / tinggi Z4–5. Hanya lari dengan HR terisi ≥ 60% yang dihitung, dan jumlah "X dari Y lari" selalu ditampilkan.
+  - Saran hanya muncul bila ada ≥ 4 lari ber-HR.
+  - Insight Beranda `hr-low` muncul bila porsi rendah < 72% dalam 4 minggu.
+  - Saran pada insight itu hanya diberikan bila zona andal (LTHR atau HR maks diisi); bila tidak, keyakinannya rendah dan tanpa saran.
+  - Kenaikan HR tidak pernah ditafsirkan sebagai "kebugaran menurun".
+- **Tampilan**:
+  - Lari › Progres: kartu Profil fisiologis (form "Ubah" + daftar tes 30 menit) dan kartu Distribusi intensitas (4 minggu + 8 minggu);
+  - detail lari: Waktu per zona HR;
+  - ringkasan mingguan: baris zona HR;
+  - Beranda: insight `hr-low`.

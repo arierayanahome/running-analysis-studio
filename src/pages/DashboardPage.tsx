@@ -15,6 +15,7 @@ import { PredictionCard } from '../features/home/PredictionCard'
 import { TodayCard } from '../features/plan/TodayCard'
 import { formatDate } from '../lib/format'
 import { localDate } from '../modules/activities'
+import { EMPTY_PHYSIO, lastFourWeeksMix, mixInsight, PHYSIO_KEY, weekMix, zoneContext, type PhysioSettings } from '../modules/physio'
 import { bestSegments, buildHome, buildWeekly, lastWeekOf, showWeeklyOnHome } from '../modules/insights'
 import { getActivePlan, pacesFrom } from '../modules/plan'
 import { useOnlineStatus } from '../modules/pwa/useOnlineStatus'
@@ -32,7 +33,7 @@ const WEEKLY_DISMISSED_KEY = 'weeklyDismissed'
 async function load(today: string) {
   const db = getDb()
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
-  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed] = await Promise.all([
+  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
@@ -42,6 +43,7 @@ async function load(today: string) {
     Promise.all([db.sessions.count(), db.performanceJournal.count()]).then(([a, b]) => a + b > 0),
     listShoes(db),
     getSetting<string | null>(db, WEEKLY_DISMISSED_KEY, null),
+    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
   ])
   const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
   const byId = new Map(activities.map((a) => [a.id, a]))
@@ -57,15 +59,18 @@ async function load(today: string) {
   const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
   const lastBackupDate = lastBackupAt ? localDate(lastBackupAt) : null
-  const home = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes })
+  const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => types.get(id)?.type ?? null, today)
+  const hrLow = mixInsight(lastFourWeeksMix(zctx, activities, today), zctx.reliable)
+  const home = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra: hrLow ? [hrLow] : [] })
   const lastWeek = lastWeekOf(today)
   const weekly =
     showWeeklyOnHome(today) && weeklyDismissed !== lastWeek && activities.some((a) => a.date < today)
       ? buildWeekly({ week: lastWeek, today, activities, types, strength, plan: active ? { settings: active.plan.settings, workouts: active.workouts, holds: active.plan.holds } : null, checkins, shoes })
       : null
+  const weeklyMix = weekly ? weekMix(zctx, activities, lastWeek) : null
   const nextRace = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
-  return { home, fitness: summarizeFitness(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly }
+  return { home, fitness: summarizeFitness(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix }
 }
 
 /** Beranda: pusat insight semua latihan — program, minggu ini, insight, kondisi, progres, strength, teknik video. */
@@ -113,7 +118,7 @@ export default function DashboardPage() {
       {d && (
         <>
           {d.home.race && <RaceChip race={d.home.race} />}
-          {d.weekly && <WeeklyCard r={d.weekly} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />}
+          {d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />}
           {!d.hasRuns && !d.hasPlan && <StartCard />}
           {d.hasRuns && <PredictionCard p={d.home.prediction} target={d.home.target} raceName={d.home.race?.name ?? null} hasTarget={d.hasTarget} />}
           <CheckinCard today={d.checkinToday} onOpen={() => setSheet(true)} />
