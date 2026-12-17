@@ -17,7 +17,7 @@ import {
   type PlanInput,
 } from '../../modules/plan'
 import { getDb, newId } from '../../modules/storage'
-import type { PlanRace, PlanSettings, PlanStart, TrainingPlan } from '../../modules/storage/types'
+import type { PlanRace, PlanSettings, PlanStart, RaceGoal, TrainingPlan } from '../../modules/storage/types'
 import { TEMPLATES } from '../../modules/strength'
 import { weekStart } from '../../modules/training'
 import { PlanPreview } from './PlanPreview'
@@ -28,6 +28,7 @@ interface RaceRow {
   date: string
   distance: string
   target: string
+  goal: RaceGoal
 }
 const PRESETS = [
   { v: '5', l: '5K' },
@@ -36,7 +37,7 @@ const PRESETS = [
   { v: '42.2', l: 'Full (42,2)' },
 ]
 
-const toRow = (r: PlanRace): RaceRow => ({ id: r.id, name: r.name, date: r.date, distance: String(r.distanceKm), target: r.targetSec ? formatDuration(r.targetSec) : '' })
+const toRow = (r: PlanRace): RaceRow => ({ id: r.id, name: r.name, date: r.date, distance: String(r.distanceKm), target: r.targetSec ? formatDuration(r.targetSec) : '', goal: r.goal ?? 'pb' })
 const num = (s: string) => {
   const v = Number(s.replace(',', '.'))
   return s.trim() && Number.isFinite(v) ? v : null
@@ -62,7 +63,7 @@ export interface PlanFormProps {
 /** Form buat / susun ulang program: lomba, hari lari, strength, titik awal → pratinjau → simpan. */
 export function PlanForm({ today, suggestedStart, initial, existing, onDone }: PlanFormProps) {
   const [races, setRaces] = useState<RaceRow[]>(() =>
-    initial?.races.filter((r) => r.date >= today).map(toRow) ?? [{ id: newId(), name: '', date: '', distance: '10', target: '' }],
+    initial?.races.filter((r) => r.date >= today).map(toRow) ?? [{ id: newId(), name: '', date: '', distance: '10', target: '', goal: 'pb' }],
   )
   const [settings, setSettings] = useState<PlanSettings>(() => initial?.settings ?? { runDays: [1, 3, 5, 6], longRunDay: 6, strengthPerWeek: 2, recoveryEvery: 4, strengthTemplates: ['barbell', 'hip-leg', 'calf-foot'] })
   const startInit = initial?.start ?? suggestedStart
@@ -94,7 +95,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
       else if (r.date < today) errors.push(`${label}: tanggal sudah lewat.`)
       if (km === null || km <= 0 || km > 100) errors.push(`${label}: jarak 1–100 km.`)
       if (r.target.trim() && target === null) errors.push(`${label}: format target mm:ss atau j:mm:ss.`)
-      if (r.date && km) out.push({ id: r.id, name: r.name.trim() || `Lomba ${DIST_LABEL[distClass(km)]}`, date: r.date, distanceKm: km, targetSec: target })
+      if (r.date && km) out.push({ id: r.id, name: r.name.trim() || `Lomba ${DIST_LABEL[distClass(km)]}`, date: r.date, distanceKm: km, targetSec: target, goal: r.goal })
     })
     if (!races.length) errors.push('Tambahkan minimal satu lomba.')
     const dates = out.map((r) => r.date)
@@ -180,6 +181,17 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
                     </button>
                   ))}
                 </div>
+                <div className="col-span-2">
+                  <p className="text-xs text-ink-2">Tujuan</p>
+                  <div className="mt-1 grid grid-cols-2 gap-1.5" role="group" aria-label={`Tujuan lomba ${i + 1}`}>
+                    {(['pb', 'fun'] as const).map((g) => (
+                      <button key={g} type="button" aria-pressed={r.goal === g} className={chip(r.goal === g)} onClick={() => patchRace(r.id, { goal: g })} data-race-goal={g}>
+                        {g === 'pb' ? 'Kejar PB' : 'Santai / fun run'}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[11px] text-ink-3">{r.goal === 'pb' ? 'Program memuncak & taper menjelang lomba ini.' : 'Tanpa taper & pemulihan — menggantikan satu lari di minggu itu.'}</p>
+                </div>
                 <label className="col-span-2 text-xs text-ink-2">
                   Target waktu (opsional, mm:ss atau j:mm:ss)
                   <input className={input} value={r.target} onChange={(e) => patchRace(r.id, { target: e.target.value })} placeholder="mis. 55:00" aria-label={`Target lomba ${i + 1}`} />
@@ -191,7 +203,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
         {races.length < 8 && (
           <button
             type="button"
-            onClick={() => setRaces((rs) => [...rs, { id: newId(), name: '', date: '', distance: '10', target: '' }])}
+            onClick={() => setRaces((rs) => [...rs, { id: newId(), name: '', date: '', distance: '10', target: '', goal: 'pb' }])}
             className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-2 text-sm text-ink-2"
           >
             <Plus size={14} aria-hidden /> Tambah lomba

@@ -92,6 +92,25 @@ describe('buildHome', () => {
     expect(easy.insights.some((x) => x.id === 'prediction')).toBe(false)
   })
 
+  it('prediksi melewati lomba santai; chip lomba tetap lomba terdekat', () => {
+    const acts = weeks('2026-11-01', '2026-12-13')
+    const tempo = run('2026-12-10', 8, 300, 165)
+    const types = new Map([[tempo.id, { type: 'tempo' as const, source: 'confirmed' as const }]])
+    const plan = {
+      races: [
+        { id: 'f', name: 'Fun 5K', date: '2027-01-10', distanceKm: 5, targetSec: 2700, goal: 'fun' as const },
+        { id: 'p', name: '10K April', date: '2027-04-04', distanceKm: 10, targetSec: 2700 },
+      ],
+      settings,
+      workouts: [],
+    }
+    const r = buildHome({ today: '2026-12-17', activities: [...acts, tempo], types, pending: 0, strength: [], plan })
+    expect(r.race?.name).toBe('Fun 5K')
+    expect(r.predRaceName).toBe('10K April')
+    expect(r.prediction.distanceKm).toBe(10)
+    expect(r.insights.find((x) => x.id === 'prediction')!.title).toMatch(/^Prediksi 10K April: /)
+  })
+
   it('data lama → ajakan import', () => {
     const r = buildHome({ today: '2026-12-17', activities: weeks('2026-10-01', '2026-11-30'), types: empty, pending: 0, strength: [], plan: null })
     const s = r.insights.find((i) => i.id === 'stale')!

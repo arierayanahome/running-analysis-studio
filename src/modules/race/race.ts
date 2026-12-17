@@ -62,6 +62,10 @@ export interface Goal {
 }
 
 export function goalTime(race: PlanRace, p: Prediction | null): Goal {
+  if (race.goal === 'fun')
+    return race.targetSec
+      ? { sec: race.targetSec, source: 'target', note: 'Lomba santai — target hanya patokan, tidak dibandingkan dengan prediksi. Sesuaikan dengan ritme keluarga.', warn: false }
+      : { sec: null, source: null, note: 'Santai — tanpa target waktu. Nikmati larinya.', warn: false }
   const reliable = p && p.range && p.timeSec !== null && p.confidence !== 'low'
   if (race.targetSec) {
     if (!reliable) return { sec: race.targetSec, source: 'target', note: 'Prediksi belum cukup yakin untuk menilai target ini.', warn: false }
@@ -142,6 +146,7 @@ export interface ChecklistInput {
 }
 
 export function raceChecklist(x: ChecklistInput): CheckItem[] {
+  if (x.race.goal === 'fun') return funChecklist(x)
   const { race } = x
   const out: CheckItem[] = []
   const weekFrom = addD(race.date, -7)
@@ -192,6 +197,25 @@ export function raceChecklist(x: ChecklistInput): CheckItem[] {
   if (race.distanceKm >= 15)
     out.push({ id: 'fuel', title: 'Asupan', detail: 'Gel/karbohidrat tiap ±40–45 menit, mulai sebelum terasa lapar; minum di pos air. Pakai produk yang sudah dicoba saat latihan.', status: null, fromDay: 7 })
   else out.push({ id: 'fuel', title: 'Asupan', detail: 'Untuk jarak ini cukup sarapan ringan 2–3 jam sebelum start dan minum secukupnya. Gel biasanya tidak diperlukan.', status: null, fromDay: 3 })
+  return out
+}
+
+/** Checklist lomba santai (bareng keluarga): tanpa taper/target, fokus logistik & kenyamanan. */
+export function funChecklist(x: ChecklistInput): CheckItem[] {
+  const out: CheckItem[] = []
+  out.push({ id: 'family', title: 'Bareng keluarga', detail: 'Sepakati titik kumpul bila terpisah, bawa air & camilan untuk anak, topi dan sunscreen. Ikuti ritme yang paling lambat — ini bukan hari mengejar waktu.', status: null, fromDay: 7 })
+  const pains = x.pain.filter((p) => p.max3 > 0)
+  if (pains.length)
+    out.push({
+      id: 'pain',
+      title: `Nyeri tercatat: ${pains.map((p) => `${p.label} ${p.max3}/10`).join(', ')}`,
+      detail: 'Bila nyeri tajam atau bertambah saat lari, jalan kaki atau berhenti. Aplikasi tidak mendiagnosis cedera.',
+      status: 'warn',
+      fromDay: 14,
+    })
+  out.push({ id: 'gear', title: 'Perlengkapan', detail: 'Nomor dada semua anggota keluarga, sepatu yang sudah nyaman, jam terisi, HP untuk foto.', status: null, fromDay: 3 })
+  out.push({ id: 'fuel', title: 'Sarapan & minum', detail: 'Sarapan ringan 2–3 jam sebelum start; minum secukupnya di pos air.', status: null, fromDay: 3 })
+  out.push({ id: 'warmup', title: 'Pemanasan ringan', detail: '5–10 menit jalan cepat/jogging pelan bersama, gerakan sendi ringan.', status: null, fromDay: 3 })
   return out
 }
 

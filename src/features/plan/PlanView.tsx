@@ -88,7 +88,10 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit }
                     {d > 0 && <span className="text-[10px] uppercase tracking-wide text-ink-3">hari lagi</span>}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-ink">{r.name}</p>
+                    <p className="flex items-center gap-1.5 font-medium text-ink">
+                      <span className="truncate">{r.name}</span>
+                      <GoalBadge fun={r.goal === 'fun'} />
+                    </p>
                     <p className="text-xs text-ink-2">
                       {formatDate(r.date)} · {r.distanceKm.toLocaleString('id-ID')} km
                       {r.targetSec ? ` · target ${formatDuration(r.targetSec)}` : ''}
@@ -283,5 +286,13 @@ function DayCard({ w, match, today }: { w: PlanWorkout; match: WorkoutMatch | un
         )}
       </div>
     </li>
+  )
+}
+
+export function GoalBadge({ fun }: { fun: boolean }) {
+  return fun ? (
+    <span className="shrink-0 rounded bg-sky-400/15 px-1.5 text-[10px] font-semibold uppercase text-sky-300" data-goal-badge="fun">Santai</span>
+  ) : (
+    <span className="shrink-0 rounded bg-volt/15 px-1.5 text-[10px] font-semibold uppercase text-volt" data-goal-badge="pb">PB</span>
   )
 }

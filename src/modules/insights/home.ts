@@ -76,6 +76,8 @@ export interface HomeReport {
   /** prediksi untuk lomba berikutnya (atau 10K bila tanpa lomba) */
   prediction: Prediction
   target: TargetCheck | null
+  /** nama lomba Kejar PB yang dipakai prediksi (lomba Santai dilewati) */
+  predRaceName: string | null
   insights: Insight[]
   lastRunDate: string | null
   daysSinceRun: number | null
@@ -101,6 +103,8 @@ export function buildHome(input: HomeInput): HomeReport {
 
   // ---- lomba berikutnya
   const next = plan?.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
+  // lomba "Santai" tidak dipakai untuk prediksi/target — fokus ke lomba Kejar PB berikutnya
+  const nextPb = plan?.races.filter((r) => r.date >= today && r.goal !== 'fun').sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const race: HomeRace | null = next ? { id: next.id, name: next.name, date: next.date, distanceKm: next.distanceKm, daysLeft: Math.round((dms(next.date) - dms(today)) / DAY) } : null
 
   // ---- minggu ini
@@ -180,13 +184,13 @@ export function buildHome(input: HomeInput): HomeReport {
   }
 
   // prediksi lomba
-  const prediction = predict({ activities: runs, types: plainTypes, segments: input.segments ?? new Map(), asOf: today, distanceKm: race?.distanceKm ?? 10 })
-  const target = next?.targetSec && prediction.confidence !== 'low' ? checkTarget(prediction, next.targetSec) : null
-  if (target && prediction.range && race)
+  const prediction = predict({ activities: runs, types: plainTypes, segments: input.segments ?? new Map(), asOf: today, distanceKm: nextPb?.distanceKm ?? race?.distanceKm ?? 10 })
+  const target = nextPb?.targetSec && prediction.confidence !== 'low' ? checkTarget(prediction, nextPb.targetSec) : null
+  if (target && prediction.range && nextPb)
     out.push({
       id: 'prediction',
       tone: target.status === 'behind' ? 'info' : 'ok',
-      title: `Prediksi ${race.name}: ${formatRaceTime(prediction.range[0])}–${formatRaceTime(prediction.range[1])}`,
+      title: `Prediksi ${nextPb.name}: ${formatRaceTime(prediction.range[0])}–${formatRaceTime(prediction.range[1])}`,
       text: `${target.text} Dari usaha tercepat 6 minggu terakhir; perkiraan, bukan janji hasil lomba.`,
       confidence: prediction.confidence,
       advice: null,
@@ -211,5 +215,5 @@ export function buildHome(input: HomeInput): HomeReport {
   if (daysSinceRun !== null && daysSinceRun > 7)
     out.push({ id: 'stale', tone: 'info', title: `Lari terakhir tercatat ${daysSinceRun} hari lalu`, text: 'Bila sudah lari sejak itu, import GPX/Strava terbaru agar insight akurat.', confidence: 'high', advice: null, to: ['runs', 'import'] })
 
-  return { race, week, lastMonth, prediction, target, insights: sortInsights(out), lastRunDate, daysSinceRun }
+  return { race, week, lastMonth, prediction, target, predRaceName: nextPb?.name ?? null, insights: sortInsights(out), lastRunDate, daysSinceRun }
 }

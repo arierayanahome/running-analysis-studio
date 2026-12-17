@@ -66,7 +66,7 @@ async function load(today: string) {
   const plainTypes = new Map([...types].map(([k, v]) => [k, v.type]))
   const loads = computeLoads(activities, { zones: zctx.zones, maxHr: zctx.maxHr.value, streams: zctx.streamMap, types: plainTypes, rpeByDate: rpeByDate(journal, activities) })
   const firstRun = activities.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)
-  const raceNext = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
+  const raceNext = active?.plan.races.filter((r) => r.date >= today && r.goal !== 'fun').sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const loadIns = loadInsight(acwr(loads, firstRun, today), raceNext ? Math.round((Date.parse(`${raceNext.date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null)
   const extra = [hrLow, loadIns].filter((x): x is NonNullable<typeof x> => x !== null)
   const home = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra })
@@ -131,7 +131,7 @@ export default function DashboardPage() {
           {d.home.race && <RaceChip race={d.home.race} />}
           {d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />}
           {!d.hasRuns && !d.hasPlan && <StartCard />}
-          {d.hasRuns && <PredictionCard p={d.home.prediction} target={d.home.target} raceName={d.home.race?.name ?? null} hasTarget={d.hasTarget} />}
+          {d.hasRuns && <PredictionCard p={d.home.prediction} target={d.home.target} raceName={d.home.predRaceName} hasTarget={d.hasTarget} />}
           <CheckinCard today={d.checkinToday} onOpen={() => setSheet(true)} />
           <TodayCard />
           {(d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />}

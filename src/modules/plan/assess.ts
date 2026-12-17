@@ -5,7 +5,7 @@
  */
 import type { PlanRace, PlanWorkout } from '../storage/types'
 import { formatDuration } from './defaults'
-import { daysBetween, distClass, RULES, riegel, upcomingRaces, type DistClass, type PlanInput } from './generate'
+import { daysBetween, distClass, isFunRace, RULES, riegel, upcomingRaces, type DistClass, type PlanInput } from './generate'
 
 export interface RaceAssessment {
   race: PlanRace
@@ -14,7 +14,7 @@ export interface RaceAssessment {
   minWeeks: number
   /** Perkiraan waktu dari lari acuan (detik); null = tidak ada acuan */
   predictedSec: number | null
-  verdict: 'ok' | 'ambitious' | 'short' | 'unknown' | 'no-target'
+  verdict: 'ok' | 'ambitious' | 'short' | 'unknown' | 'no-target' | 'fun'
   /** Rentang target yang lebih realistis (detik) */
   suggested: [number, number] | null
   messages: string[]
@@ -42,6 +42,7 @@ export function assessPlan(input: PlanInput, workouts: readonly Pick<PlanWorkout
   const peakWeekKm = Math.round(Math.max(0, ...byWeek.values()) * 10) / 10
 
   if (!races.length) warnings.push('Belum ada lomba di masa depan — tambahkan minimal satu lomba.')
+  else if (races.every(isFunRace)) warnings.push('Semua lomba santai — program dibangun menuju lomba terakhir tanpa taper. Tandai satu lomba sebagai "Kejar PB" bila ingin ada puncak & taper.')
   if (start.weeklyKm <= 0) warnings.push('Belum ada volume lari terbaru. Program dimulai dari volume kecil; dengarkan badan di minggu-minggu awal.')
   if (!start.ref) warnings.push('Tidak ada lari acuan dalam 12 minggu terakhir — pace ditampilkan sebagai panduan effort saja.')
   else {
@@ -50,9 +51,22 @@ export function assessPlan(input: PlanInput, workouts: readonly Pick<PlanWorkout
   }
 
   let prev: string = today
-  const out: RaceAssessment[] = races.map((race, idx) => {
+  let idx = -1
+  const out: RaceAssessment[] = races.map((race) => {
     const cls = distClass(race.distanceKm)
     const rule = RULES[cls]
+    if (isFunRace(race))
+      return {
+        race,
+        cls,
+        weeks: Math.floor(daysBetween(today, race.date) / 7),
+        minWeeks: 0,
+        predictedSec: null,
+        verdict: 'fun',
+        suggested: null,
+        messages: ['Lomba santai: tanpa taper & minggu pemulihan; menggantikan satu lari di minggu itu. Target waktu tidak dicek dan pace target tidak dipakai untuk sesi latihan.'],
+      }
+    idx++
     const weeks = Math.floor(daysBetween(prev, race.date) / 7)
     const minWeeks = idx === 0 ? (cls === 'FM' && start.weeklyKm < 30 ? 18 : rule.minWeeks) : RULES[cls].recovery + Math.ceil(rule.minWeeks / 2)
     const messages: string[] = []

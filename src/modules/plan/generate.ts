@@ -88,13 +88,20 @@ export interface WeekFrame {
   afterRace: string | null
 }
 
+/** Lomba santai (fun run): tidak membentuk siklus latihan. */
+export const isFunRace = (r: Pick<PlanRace, 'goal'>) => r.goal === 'fun'
+
 export function upcomingRaces(races: PlanRace[], today: string) {
   return races.filter((r) => r.date >= today && r.distanceKm > 0).sort((a, b) => a.date.localeCompare(b.date))
 }
 
 export function buildFrames(input: PlanInput): WeekFrame[] {
   const { settings, start, today } = input
-  const races = upcomingRaces(input.races, today)
+  const all = upcomingRaces(input.races, today)
+  // Hanya lomba PB yang membentuk siklus (base → build → taper → lomba → pemulihan).
+  // Bila semua lomba santai, lomba terakhir jadi acuan siklus tanpa taper.
+  const pb = all.filter((r) => !isFunRace(r))
+  const races = pb.length ? pb : all.slice(-1)
   const runs = Math.max(1, settings.runDays.length)
   const share = runs <= 3 ? 0.4 : 0.33
   const frames: WeekFrame[] = []
@@ -108,14 +115,15 @@ export function buildFrames(input: PlanInput): WeekFrame[] {
   for (const race of races) {
     const raceWeek = weekStart(race.date)
     if (raceWeek < cursor) continue // dua lomba di minggu yang sama: lomba kedua hanya ditambahkan sebagai hari lomba
+    const fun = isFunRace(race)
     const cls = distClass(race.distanceKm)
     const rule = RULES[cls]
     const weeks: string[] = []
     for (let w = cursor; w <= raceWeek; w = addDays(w, 7)) weeks.push(w)
     const n = weeks.length
     const rec = recover.slice(0, Math.max(0, n - 1))
-    const taper = TAPER_FACTORS[cls].slice(-Math.max(0, Math.min(TAPER_FACTORS[cls].length, n - rec.length - 1)))
-    const buildN = n - rec.length - taper.length - 1
+    const taper = fun ? [] : TAPER_FACTORS[cls].slice(-Math.max(0, Math.min(TAPER_FACTORS[cls].length, n - rec.length - 1)))
+    const buildN = n - rec.length - taper.length - (fun ? 0 : 1)
     const peakN = buildN >= 6 ? Math.min(3, Math.floor(buildN / 4)) : buildN >= 3 ? 1 : 0
     const baseN = Math.round((buildN - peakN) * (first ? 0.45 : 0.25))
     const peakVol = Math.max(start.weeklyKm, Math.min(rule.peak, runs * 12))
@@ -150,10 +158,23 @@ export function buildFrames(input: PlanInput): WeekFrame[] {
     taper.forEach((f, k) => {
       frames.push({ week: weeks[i++]!, phase: 'taper', race, easyWeek: false, volKm: r1(level * f), longKm: r1(long * (k === 0 && taper.length > 1 ? 0.75 : 0.6)), phaseWeek: k, afterRace: null })
     })
-    frames.push({ week: weeks[i++]!, phase: 'race', race, easyWeek: false, volKm: r1(level * RACE_WEEK_FACTOR[cls]), longKm: 0, phaseWeek: 0, afterRace: null })
-    recover = RECOVERY_FACTORS[rule.recovery] ?? [0.7]
-    lastRace = race.date
+    if (!fun) {
+      frames.push({ week: weeks[i++]!, phase: 'race', race, easyWeek: false, volKm: r1(level * RACE_WEEK_FACTOR[cls]), longKm: 0, phaseWeek: 0, afterRace: null })
+      recover = RECOVERY_FACTORS[rule.recovery] ?? [0.7]
+      lastRace = race.date
+    }
     cursor = addDays(raceWeek, 7)
+  }
+  // Lomba santai setelah lomba PB terakhir: pemulihan lalu minggu pemeliharaan (±85% volume, tanpa kenaikan) sampai lomba santai terakhir.
+  const tail = all.at(-1)
+  if (tail && weekStart(tail.date) >= cursor) {
+    const weeks: string[] = []
+    for (let w = cursor; w <= weekStart(tail.date); w = addDays(w, 7)) weeks.push(w)
+    const rec = recover.slice(0, weeks.length)
+    weeks.forEach((week, k) => {
+      if (k < rec.length) frames.push({ week, phase: 'recovery', race: tail, easyWeek: false, volKm: r1(level * rec[k]!), longKm: 0, phaseWeek: k, afterRace: lastRace })
+      else frames.push({ week, phase: 'base', race: tail, easyWeek: false, volKm: r1(level * 0.85), longKm: r1(long * 0.85), phaseWeek: k - rec.length, afterRace: null })
+    })
   }
   return frames
 }
@@ -167,6 +188,7 @@ const EFFORT = {
   racePace: 'Pace target lomba — terkendali',
   strides: 'Santai, ditambah akselerasi singkat ringan (bukan sprint penuh)',
   race: 'Lomba — mulai terkendali, jangan terlalu cepat di km awal',
+  funRace: 'Santai — nikmati, masih bisa ngobrol',
   strength: 'Terkendali — sisakan 2–3 repetisi (RPE ±7)',
 }
 
@@ -244,36 +266,78 @@ function easy(date: string, f: WeekFrame, km: number, paces: Paces | null, note?
   }
 }
 
-/** Isi satu minggu menjadi workout harian. */
+/** Isi satu minggu menjadi workout harian, lalu sisipkan lomba santai minggu itu. */
 function weekWorkouts(f: WeekFrame, input: PlanInput, paces: Paces | null, weekNo: number, races: PlanRace[]): Draft[] {
+  const out = cycleWeek(f, input, paces, weekNo, races)
+  const funHere = races.filter((r) => isFunRace(r) && weekStart(r.date) === f.week)
+  return funHere.length ? insertFunRaces(out, funHere, f, input) : out
+}
+
+/**
+ * Lomba santai menggantikan lari di hari itu. Bila hari lomba bukan hari lari, satu easy run lain minggu itu dihapus
+ * agar volume tidak bertambah. Lomba santai ≥ 8 km juga menggantikan long run minggu itu.
+ */
+export function insertFunRaces(week: Draft[], fun: readonly PlanRace[], f: WeekFrame, input: PlanInput): Draft[] {
+  let out = [...week]
+  for (const r of fun) {
+    const before = out.length
+    out = out.filter((w) => w.kind === 'strength' || w.date !== r.date)
+    if (out.length === before) {
+      const i = out.findIndex((w) => w.kind === 'easy' && w.date !== addDays(r.date, -1))
+      if (i >= 0) out.splice(i, 1)
+    }
+    if (r.distanceKm >= 8) out = out.filter((w) => w.kind !== 'long')
+    out.push(raceDraft(r, f, input))
+  }
+  return out
+}
+
+function raceDraft(r: PlanRace, f: WeekFrame, input: PlanInput): Draft {
+  const rpx = racePace(r, input.start.ref)
+  if (isFunRace(r))
+    return {
+      date: r.date,
+      week: f.week,
+      phase: f.phase,
+      kind: 'race',
+      title: `${r.name || 'Lomba'} — ${r.distanceKm} km (santai)`,
+      distanceKm: r.distanceKm,
+      durationMin: r.targetSec ? Math.round(r.targetSec / 60) : null,
+      paceSec: r.targetSec ? [rpx! - 10, rpx! + 10] : null,
+      effort: EFFORT.funRace,
+      description: 'Lomba santai (fun run): tanpa taper, dihitung sebagai lari santai minggu ini. Nikmati — bukan untuk mengejar waktu.',
+      key: false,
+      strengthTemplateId: null,
+    }
+  return {
+    date: r.date,
+    week: f.week,
+    phase: 'race',
+    kind: 'race',
+    title: `${r.name || 'Lomba'} — ${r.distanceKm} km`,
+    distanceKm: r.distanceKm,
+    durationMin: r.targetSec ? Math.round(r.targetSec / 60) : null,
+    paceSec: rpx ? [rpx - 2, rpx + 2] : null,
+    effort: EFFORT.race,
+    description: r.targetSec ? 'Hari lomba. Pace di atas berasal dari target yang kamu isi.' : 'Hari lomba. Pace (bila ada) adalah perkiraan dari lari acuan, bukan janji hasil.',
+    key: true,
+    strengthTemplateId: null,
+  }
+}
+
+function cycleWeek(f: WeekFrame, input: PlanInput, paces: Paces | null, weekNo: number, races: PlanRace[]): Draft[] {
   const { settings, start } = input
   const cls = distClass(f.race.distanceKm)
   const runDays = [...new Set([...settings.runDays, settings.longRunDay])].filter((d) => d >= 0 && d <= 6).sort((a, b) => a - b)
   const out: Draft[] = []
   const dateOf = (d: number) => addDays(f.week, d)
   const rp = racePace(f.race, start.ref)
-  const racesHere = races.filter((r) => weekStart(r.date) === f.week)
+  const racesHere = races.filter((r) => weekStart(r.date) === f.week && !isFunRace(r))
 
   if (f.phase === 'race') {
     const raceDays = racesHere.map((r) => dayOfWeek(r.date))
     const firstRaceDay = Math.min(...raceDays)
-    for (const r of racesHere) {
-      const rpx = racePace(r, start.ref)
-      out.push({
-        date: r.date,
-        week: f.week,
-        phase: 'race',
-        kind: 'race',
-        title: `${r.name || 'Lomba'} — ${r.distanceKm} km`,
-        distanceKm: r.distanceKm,
-        durationMin: r.targetSec ? Math.round(r.targetSec / 60) : null,
-        paceSec: rpx ? [rpx - 2, rpx + 2] : null,
-        effort: EFFORT.race,
-        description: r.targetSec ? 'Hari lomba. Pace di atas berasal dari target yang kamu isi.' : 'Hari lomba. Pace (bila ada) adalah perkiraan dari lari acuan, bukan janji hasil.',
-        key: true,
-        strengthTemplateId: null,
-      })
-    }
+    for (const r of racesHere) out.push(raceDraft(r, f, input))
     const before = runDays.filter((d) => d < firstRaceDay)
     const tune = cls === '5K' || cls === '10K' || cls === 'HM' ? before.find((d) => firstRaceDay - d >= 3) : undefined
     const easyDays = before.filter((d) => d !== tune)
@@ -371,10 +435,13 @@ function strengthDays(f: WeekFrame, runs: Draft[], settings: PlanSettings): numb
   if (!count) return []
   const keyDays = runs.filter((w) => w.key).map((w) => dayOfWeek(w.date))
   const runDays = new Set(runs.map((w) => dayOfWeek(w.date)))
-  const raceDay = runs.find((w) => w.kind === 'race')
+  const raceDay = runs.find((w) => w.kind === 'race' && w.key)
+  const funDays = runs.filter((w) => w.kind === 'race' && !w.key).map((w) => dayOfWeek(w.date))
   const blocked = (d: number) =>
     keyDays.includes(d) ||
     keyDays.includes(d + 1) ||
+    funDays.includes(d) ||
+    funDays.includes(d + 1) ||
     (raceDay !== undefined && dayOfWeek(raceDay.date) - d >= 0 && dayOfWeek(raceDay.date) - d <= 3) ||
     (raceDay !== undefined && d > dayOfWeek(raceDay.date)) ||
     (f.afterRace !== null && daysBetween(f.afterRace, addDays(f.week, d)) <= 2)

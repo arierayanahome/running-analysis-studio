@@ -23,6 +23,21 @@ describe('waktu acuan', () => {
   })
 })
 
+describe('lomba santai', () => {
+  it('acuan = target saja, tanpa membandingkan prediksi', () => {
+    const g = goalTime(race({ goal: 'fun', targetSec: 2700 }), pred([3000, 3120]))
+    expect(g).toMatchObject({ sec: 2700, source: 'target', warn: false })
+    expect(g.note).toMatch(/santai/)
+    expect(goalTime(race({ goal: 'fun' }), pred([3000, 3120]))).toMatchObject({ sec: null, source: null })
+  })
+  it('checklist keluarga, tanpa taper/target', () => {
+    const base = { race: race({ goal: 'fun' }), today: '2027-03-30', workouts: null, checkins: [], pain: [], shoe: null }
+    expect(raceChecklist(base).map((i) => i.id)).toEqual(['family', 'gear', 'fuel', 'warmup'])
+    const pain = [{ part: 'knee', label: 'Lutut', max3: 3, days: 1 }] as never
+    expect(raceChecklist({ ...base, pain }).map((i) => i.id)).toContain('pain')
+  })
+})
+
 describe('pacing', () => {
   it('total selalu sama dengan waktu acuan di semua strategi', () => {
     for (const s of ['even', 'conservative', 'negative'] as const) {

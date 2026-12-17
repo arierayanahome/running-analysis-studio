@@ -151,6 +151,13 @@ describe('program latihan (Phase 7 tahap 3)', () => {
     const bad = { ...file, data: { ...file.data, trainingPlans: [], planWorkouts: [{ ...file.data.planWorkouts![0]!, id: newId(), planId: newId() }, { kind: 'x' }] } }
     const r2 = await importBackup(other, JSON.stringify(bad))
     expect(r2.invalid.planWorkouts).toBe(2)
+    // prioritas lomba (goal) ikut; nilai asing ditolak
+    const p0 = file.data.trainingPlans![0]!
+    const fun = { ...file, data: { ...file.data, planWorkouts: [], trainingPlans: [{ ...p0, id: newId(), races: [{ ...p0.races[0]!, goal: 'fun' }] }, { ...p0, id: newId(), races: [{ ...p0.races[0]!, goal: 'x' }] }] } }
+    const r3 = await importBackup(other, JSON.stringify(fun))
+    expect(r3.added.trainingPlans).toBe(1)
+    expect(r3.invalid.trainingPlans).toBe(1)
+    expect((await other.trainingPlans.get(fun.data.trainingPlans[0]!.id))!.races[0]!.goal).toBe('fun')
     other.close()
     await other.delete()
   })
