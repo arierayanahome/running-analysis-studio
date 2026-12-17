@@ -81,7 +81,7 @@ export function ComparePage({ a, b }: { a: string; b: string }) {
   const changed = result.metrics.filter((m) => m.status === 'changed').length
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <header className="pb-1 pt-2">
         {back}
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Bandingkan sesi</h1>

@@ -40,10 +40,18 @@ function Scale({ k, value, onChange }: { k: ScaleKey; value: number | null; onCh
   )
 }
 
-/** Form check-in pemulihan (satu per hari). */
+const ZEPP_ROWS: { k: 'sleepHours' | 'hrv' | 'rhr' | 'zeppFatigue' | 'zeppFitness'; label: string; hint: string; unit: string; ph: string }[] = [
+  { k: 'sleepHours', label: 'Sleep duration', hint: 'jam:menit, mis. 06:18', unit: 'j:m', ph: '6:18' },
+  { k: 'hrv', label: 'Heart rate variability', hint: 'HRV', unit: 'ms', ph: '45' },
+  { k: 'rhr', label: 'Resting heart rate', hint: 'RHR', unit: 'bpm', ph: '58' },
+  { k: 'zeppFatigue', label: 'Fatigue level', hint: 'angka dari Zepp', unit: '', ph: '43' },
+  { k: 'zeppFitness', label: 'Fitness level', hint: 'angka dari Zepp', unit: '', ph: '47' },
+]
+
+/** Form check-in pagi (satu per hari): angka Zepp + rasa badan + nyeri. */
 export function CheckinSheet({ open, date, existing, onClose }: { open: boolean; date: string; existing: Checkin | null; onClose: () => void }) {
   return (
-    <BottomSheet open={open} title={existing ? 'Ubah check-in hari ini' : 'Check-in pemulihan'} onClose={onClose}>
+    <BottomSheet open={open} title={existing ? 'Ubah check-in hari ini' : 'Check-in pagi'} onClose={onClose}>
       {/* key: form diisi ulang setiap kali dibuka */}
       {open && <CheckinFormView key={existing?.updatedAt ?? 'new'} date={date} existing={existing} onDone={onClose} />}
     </BottomSheet>
@@ -89,23 +97,34 @@ function CheckinFormView({ date, existing, onDone }: { date: string; existing: C
         void submit()
       }}
     >
-      <p className="text-xs text-ink-3">Isi yang perlu saja (±30 detik). Semua tersimpan di HP ini.</p>
-      <label className="block">
-        <span className="text-sm font-medium text-ink">Tidur semalam</span>
-        <div className="mt-1.5 flex items-center gap-2">
-          <input
-            inputMode="decimal"
-            value={f.sleepHours}
-            onChange={(e) => set('sleepHours', e.target.value)}
-            placeholder="mis. 6,5"
-            className="h-10 w-24 rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
-            data-checkin-sleep
-            aria-invalid={!!errors.sleepHours}
-          />
-          <span className="text-sm text-ink-3">jam</span>
+      <p className="text-xs text-ink-3">Isi yang perlu saja. Semua tersimpan di HP ini.</p>
+      <fieldset data-checkin-zepp>
+        <legend className="text-[11px] font-semibold uppercase tracking-[0.12em] text-volt">Angka pagi dari Zepp</legend>
+        <p className="mt-0.5 text-[11px] text-ink-3">Salin dari Zepp › Overview › Core metrics — urutannya sama. Kosongkan yang tidak ada.</p>
+        <div className="mt-1 divide-y divide-line">
+          {ZEPP_ROWS.map((r) => (
+            <label key={r.k} className="flex items-center gap-3 py-1.5">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm text-ink">{r.label}</span>
+                <span className="block text-[11px] text-ink-3">{r.hint}</span>
+              </span>
+              <input
+                inputMode={r.k === 'sleepHours' ? 'text' : 'numeric'}
+                value={f[r.k]}
+                onChange={(e) => set(r.k, e.target.value)}
+                placeholder={r.ph}
+                className="h-9 w-20 rounded-lg border border-line bg-surface-2 px-2.5 text-right text-sm tabular-nums text-ink"
+                data-checkin-field={r.k}
+                {...(r.k === 'sleepHours' ? { 'data-checkin-sleep': '' } : {})}
+                aria-invalid={!!errors[r.k]}
+              />
+              <span className="w-8 text-[11px] text-ink-3">{r.unit}</span>
+            </label>
+          ))}
         </div>
-        {errors.sleepHours && <p className="mt-1 text-xs text-bad">{errors.sleepHours}</p>}
-      </label>
+        {ZEPP_ROWS.map((r) => errors[r.k] && <p key={r.k} className="text-xs text-bad">{r.label}: {errors[r.k]}</p>)}
+      </fieldset>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-volt">Rasa badan</p>
       <Scale k="sleepQuality" value={f.sleepQuality} onChange={(v) => set('sleepQuality', v)} />
       <Scale k="fatigue" value={f.fatigue} onChange={(v) => set('fatigue', v)} />
       <Scale k="soreness" value={f.soreness} onChange={(v) => set('soreness', v)} />

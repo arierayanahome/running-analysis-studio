@@ -42,7 +42,7 @@ export function App() {
 
   return (
     <div ref={swipeRef} className="pt-safe min-h-dvh overflow-x-clip">
-      <main className="mx-auto max-w-md px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+      <main className="mx-auto max-w-md px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
         <div
           key={route.name}
           className={enterFrom === 1 ? 'enter-from-right' : enterFrom === -1 ? 'enter-from-left' : undefined}

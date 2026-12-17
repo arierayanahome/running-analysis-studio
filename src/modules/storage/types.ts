@@ -397,8 +397,34 @@ export interface Checkin {
   soreness: number | null
   pain: PainEntry[]
   notes: string
+  /** Phase 9A — disalin dari layar pagi Zepp (opsional; cadangan lama tidak punya). RHR, bpm. */
+  rhr?: number | null
+  /** HRV pagi, ms */
+  hrv?: number | null
+  /** "Fatigue level" Zepp — angka apa adanya, tidak ditafsirkan */
+  zeppFatigue?: number | null
+  /** "Fitness level" Zepp — angka apa adanya, tidak ditafsirkan */
+  zeppFitness?: number | null
   createdAt: number
   updatedAt: number
+}
+
+// ---------- Olahraga lain (Phase 9A) ----------
+
+/** Olahraga selain lari yang hanya ditampilkan di kalender (tidak dihitung ke km/beban lari). */
+export type CrossSport = 'badminton'
+export interface CrossSession {
+  id: string
+  /** `strava:<id>` atau `manual:<uuid>` — mencegah import ganda */
+  dedupeKey: string
+  source: 'strava' | 'manual'
+  sport: CrossSport
+  /** yyyy-mm-dd (tanggal lokal) */
+  date: string
+  name: string
+  /** durasi (detik); null bila tidak diketahui */
+  durationSec: number | null
+  createdAt: number
 }
 
 // ---------- Sepatu (Phase 9 tahap 7C) ----------

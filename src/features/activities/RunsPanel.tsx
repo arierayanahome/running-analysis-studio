@@ -60,7 +60,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
   const hasData = list.length > 0
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {imp.input}
       {q.status === 'error' && (
         <p role="alert" className="text-sm text-bad">
@@ -216,7 +216,7 @@ function ImportHelp({ busy, onPick }: { busy: boolean; onPick: () => void }) {
 }
 
 function ImportResult({ r, onClose }: { r: ImportReport; onClose: () => void }) {
-  const ok = r.added > 0 || r.duplicates > 0 || r.streamsAdded > 0
+  const ok = r.added > 0 || r.duplicates > 0 || r.streamsAdded > 0 || r.crossAdded > 0
   return (
     <div role="status" data-import-report className={`relative rounded-2xl p-3 pr-10 text-sm ${ok ? 'bg-ok/10 text-ink' : 'bg-warn/10 text-ink'}`}>
       <button type="button" aria-label="Tutup hasil import" onClick={onClose} className="absolute right-2 top-2 grid size-7 place-items-center rounded-lg text-ink-3">
@@ -228,6 +228,11 @@ function ImportResult({ r, onClose }: { r: ImportReport; onClose: () => void }) 
       {r.streamsAdded > 0 && (
         <p className="mt-1" data-streams-added>
           <b>{r.streamsAdded}</b> rekaman detail (GPX) ditautkan — buka larinya untuk melihat analisis & mengonfirmasi jenis lari (app memberi saran).
+        </p>
+      )}
+      {r.crossAdded > 0 && (
+        <p className="mt-1" data-cross-added>
+          <b>{r.crossAdded}</b> sesi badminton disimpan untuk kalender (tidak dihitung ke km lari).
         </p>
       )}
       {r.distanceUnitAssumed && <p className="mt-1 text-xs text-warn">File hanya punya satu kolom jarak — dianggap kilometer. Bila akun Strava memakai mil, jarak akan keliru.</p>}

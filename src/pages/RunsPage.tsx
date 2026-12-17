@@ -19,7 +19,7 @@ export default function RunsPage() {
   const [first, ...rest] = params
   const list = !first || first === 'history' || first === 'progress' || first === 'import'
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader eyebrow="Road To 40" title="Lari" />
       {list ? (
         <RunsPanel

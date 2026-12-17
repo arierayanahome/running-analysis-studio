@@ -6,6 +6,7 @@ import { buildStream, streamTotals } from '../streams/build'
 import { parseGpxPoints } from '../streams/gpx'
 import type { Activity, ActivitySport, ActivityStream } from '../storage/types'
 import { parseCsv } from './csv'
+import { STRAVA_CROSS, type CrossInput } from '../cross/cross'
 
 export type ActivityInput = Omit<Activity, 'id' | 'importedAt'>
 export interface ParseIssue {
@@ -18,6 +19,8 @@ export interface ParseResult {
   streams?: { dedupeKey: string; stream: ActivityStream }[]
   /** Aktivitas non-lari (sepeda, jalan, gym, …) yang dilewati. */
   nonRun: number
+  /** Olahraga lain yang disimpan untuk kalender (Phase 9A: badminton). */
+  cross?: CrossInput[]
   issues: ParseIssue[]
   /** Kolom jarak hanya satu → satuan diasumsikan km (lihat docs). */
   distanceUnitAssumed: boolean
@@ -94,13 +97,14 @@ export function parseStravaCsv(text: string): ParseResult {
   // Kolom "Distance" kedua di export Strava bersatuan meter; yang pertama mengikuti setelan unit akun.
   const distanceUnitAssumed = cDist.length < 2
 
-  const out: ParseResult = { activities: [], nonRun: 0, issues: [], distanceUnitAssumed }
+  const out: ParseResult = { activities: [], nonRun: 0, cross: [], issues: [], distanceUnitAssumed }
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r]!
     const where = `baris ${r + 1}`
     const sportRaw = (row[cType] ?? '').trim()
     const sport = SPORT[sportRaw.toLowerCase()]
-    if (!sport) {
+    const cross = STRAVA_CROSS[sportRaw.toLowerCase()]
+    if (!sport && !cross) {
       out.nonRun++
       continue
     }
@@ -112,6 +116,18 @@ export function parseStravaCsv(text: string): ParseResult {
     const startTime = parseStravaDate(row[cDate] ?? '')
     if (startTime === null) {
       out.issues.push({ where, reason: `tanggal tidak dikenali: "${row[cDate] ?? ''}"` })
+      continue
+    }
+    if (!sport) {
+      const dur = inRange(num(row[cElapsed[0]!]), 1, 86400)
+      out.cross!.push({
+        source: 'strava',
+        dedupeKey: `strava:${id}`,
+        sport: cross!,
+        date: localDate(startTime),
+        name: (cName !== undefined ? row[cName] : '')?.trim().slice(0, 200) || sportRaw,
+        durationSec: dur !== null ? Math.round(dur) : null,
+      })
       continue
     }
     const distM = cDist.length >= 2 ? num(row[cDist[1]!]) : null

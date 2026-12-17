@@ -28,7 +28,7 @@ async function open(clock, viewport) {
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
   await page.goto(`${BASE}/`)
-  await page.locator('[data-home-checkin]').waitFor()
+  await page.locator('[data-home-readiness]').waitFor()
   return page
 }
 

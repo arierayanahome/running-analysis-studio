@@ -27,7 +27,7 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
 
 await page.goto(`${BASE}/`)
-await page.locator('[data-home-checkin]').waitFor()
+await page.locator('[data-home-readiness]').waitFor()
 check('tanpa data lari: tidak ada ringkasan mingguan', (await page.locator('[data-home-weekly]').count()) === 0)
 
 // ---- data sintetis
@@ -82,7 +82,7 @@ await page.screenshot({ path: `${outDir}/beranda-mingguan.png`, fullPage: true }
 // ---- Kamis: kartu tidak tampil
 await page.clock.setFixedTime(new Date('2026-12-17T07:00:00+07:00'))
 await page.reload()
-await page.locator('[data-home-checkin]').waitFor()
+await page.locator('[data-home-readiness]').waitFor()
 check('Kamis: ringkasan tidak tampil di Beranda', (await card.count()) === 0)
 await page.clock.setFixedTime(MONDAY)
 await page.reload()
@@ -121,7 +121,7 @@ check('360px Beranda: tanpa overflow horizontal', (await page.evaluate(() => doc
 await page.locator('[data-weekly-dismiss]').click()
 await card.waitFor({ state: 'detached' })
 await page.reload()
-await page.locator('[data-home-checkin]').waitFor()
+await page.locator('[data-home-readiness]').waitFor()
 check('ditutup → tidak muncul lagi minggu ini', (await card.count()) === 0)
 
 check('tanpa error konsol', errors.length === 0, errors.join(' | '))

@@ -30,7 +30,7 @@ export function JournalPanel() {
   const closeRemove = useCallback(() => setRemoving(null), [])
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-ink-2">Catatan manual: pace, HR, RPE, kondisi tubuh.</p>
         <button

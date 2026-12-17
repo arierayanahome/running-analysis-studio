@@ -72,7 +72,7 @@ export function PhysioPanel() {
         </button>
       }
     >
-      <div className="space-y-4" data-physio-panel>
+      <div className="space-y-3" data-physio-panel>
         {/* VO2max */}
         <section className="space-y-2" data-physio-vo2>
           <h3 className="text-xs font-medium text-ink-3">VO2max (estimasi)</h3>

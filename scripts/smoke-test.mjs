@@ -29,7 +29,7 @@ page.on('pageerror', (e) => errors.push(String(e)))
 
 // 1. Halaman & screenshot
 const routes = [
-  ['dashboard', '#/', 'Running Analysis Studio'],
+  ['dashboard', '#/', /^Hi, /],
   ['runs', '#/runs', 'Lari'],
   ['analysis', '#/analysis', 'Analisis Baru'],
   ['history', '#/history', 'Riwayat'],
@@ -62,7 +62,7 @@ await nav.getByRole('link', { name: 'Lari' }).click()
 await page.getByRole('heading', { level: 1, name: 'Lari' }).waitFor()
 check('tab Lari → halaman Lari', page.url().endsWith('#runs'))
 await nav.getByRole('button', { name: 'Aksi cepat' }).click()
-check('aksi cepat: 5 pilihan', (await page.locator('[data-quick-action]').count()) === 5)
+check('aksi cepat: 6 pilihan (termasuk catat badminton)', (await page.locator('[data-quick-action]').count()) === 6)
 await page.locator('[data-quick-action="Tulis jurnal"]').click()
 await page.getByRole('tab', { name: 'Jurnal' }).waitFor()
 check('aksi cepat → Tulis jurnal', page.url().endsWith('#training/journal') && (await page.getByRole('tab', { name: 'Jurnal' }).getAttribute('aria-selected')) === 'true')
@@ -99,8 +99,8 @@ check('readiness: app shell siap, AI ditandai belum terpasang', true)
 // 6. Offline reload
 await context.setOffline(true)
 await page.goto(`${BASE}/#/`)
-await page.getByRole('heading', { level: 1, name: 'Running Analysis Studio' }).waitFor({ timeout: 5000 })
-await page.getByText('Offline', { exact: true }).waitFor()
+await page.getByRole('heading', { level: 1, name: /^Hi, / }).waitFor({ timeout: 5000 })
+await page.locator('[data-offline]').waitFor()
 await page.screenshot({ path: `${outDir}/dashboard-offline.png`, fullPage: true })
 check('aplikasi terbuka saat OFFLINE', true)
 await page.goto(`${BASE}/#/training/journal`)

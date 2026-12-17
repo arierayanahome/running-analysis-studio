@@ -44,7 +44,7 @@ export function PlanPanel() {
 
   if (!active)
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
         <Card>
           <EmptyState
             icon={<CalendarDays size={22} />}

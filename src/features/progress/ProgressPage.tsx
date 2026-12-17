@@ -57,7 +57,7 @@ export function ProgressPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader eyebrow="Progress Tracker" title="Riwayat" />
       <HistoryNav active="progress" />
 

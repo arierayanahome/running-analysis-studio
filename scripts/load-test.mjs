@@ -28,7 +28,7 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
 
 await page.goto(`${BASE}/`)
-await page.locator('[data-home-checkin]').waitFor()
+await page.locator('[data-home-readiness]').waitFor()
 check('tanpa data: kartu beban tidak tampil', (await page.locator('[data-load-panel]').count()) === 0)
 
 await page.evaluate(() => new Promise((res) => {
@@ -81,11 +81,12 @@ check('detail lari: beban 200 (40 mnt × Z5)', (await page.locator('[data-run-lo
 
 await page.goto(`${BASE}/`)
 await page.locator('[data-home-weekly]').waitFor()
-const more = page.getByRole('button', { name: /lainnya|semua/i })
-if (await more.count()) await more.first().click()
+await page.locator('[data-insight-icon]').click()
+await page.locator('[data-insight-sheet]').waitFor()
 const ins = page.locator('[data-insight="load-spike"]')
 check('Beranda: insight lonjakan beban (warn, sedang, ada saran)', (await ins.count()) === 1 && (await ins.getAttribute('data-tone')) === 'warn' && (await ins.getAttribute('data-confidence')) === 'medium' && (await ins.locator('[data-advice]').count()) === 1)
 check('Beranda: tidak ada lonjakan km (km sama)', (await page.locator('[data-insight="recent-week"]').count()) === 0)
+await page.keyboard.press('Escape')
 const wl = page.locator('[data-weekly-load]')
 check('ringkasan minggu lalu: beban 600 vs rata-rata 240', (await wl.getAttribute('data-weekly-load')) === '600' && /rata-rata 4 minggu sebelumnya 240/.test(await wl.innerText()))
 await page.screenshot({ path: `${outDir}/beranda.png`, fullPage: true })

@@ -114,7 +114,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
   const hrFrom = Math.ceil(race.distanceKm * 0.85)
 
   return (
-    <div className="space-y-4" data-race-plan={race.id}>
+    <div className="space-y-3" data-race-plan={race.id}>
       {back}
       <div>
         <p className="text-xs text-ink-3">

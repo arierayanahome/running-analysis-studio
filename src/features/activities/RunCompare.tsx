@@ -57,7 +57,7 @@ export default function RunCompare({ a, b }: { a: string; b: string }) {
     )
   const c = q.data
   return (
-    <div className="space-y-4" data-compare>
+    <div className="space-y-3" data-compare>
       {back}
       <h2 className="flex items-center gap-2 text-lg font-semibold text-ink">
         <GitCompareArrows size={18} aria-hidden /> Bandingkan 2 lari

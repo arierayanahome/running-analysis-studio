@@ -63,7 +63,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit }
   const finished = !upcoming.length
 
   return (
-    <div className="space-y-4" data-plan-view>
+    <div className="space-y-3" data-plan-view>
       <Card
         title="Program"
         icon={<Flag size={14} aria-hidden />}
