@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { importActivityFiles, parseGpx, saveActivities, setRunType } from '../activities'
 import { buildBackup, importBackup, validActivity } from '../backup'
 import { newId, StudioDB } from '../storage/db'
-import type { Activity } from '../storage/types'
-import { analyzeStream, buildStream, classifyRun, comparePlan, elevationGainLoss, getStream, listStreamRuns, paceReference, parseGpxPoints, streamTrends, type PaceRef } from '.'
+import type { Activity, RunType } from '../storage/types'
+import { analyzeStream, bandOptions, bestSeries, buildStream, cadAtPace, classifyRun, comparePlan, decouplingSeries, elevationGainLoss, getStream, hrAtPace, listStreamRuns, paceAtHr, paceReference, parseGpxPoints, progressRuns, recordsOf, streamTrends, trendOf, type PaceRef } from '.'
 
 const M_PER_DEG = 111_195 // meter per derajat lintang
 
@@ -344,5 +344,50 @@ describe('konfirmasi jenis lari', () => {
     expect(validActivity({ ...b.data.activities![0], runType: { type: 'sprint', confirmedAt: 1 } })).toBe(false)
     await setRunType(db, id, null, 4000)
     expect((await db.activities.get(id))!.runType).toBeUndefined()
+  })
+})
+
+describe('tren progres', () => {
+  const DAY_MS = 86_400_000
+  const run = (k: number, o: Opts, type: RunType = 'easy') => {
+    const start = new Date(Date.parse('2026-10-01T22:30:00Z') + k * 7 * DAY_MS).toISOString()
+    const stream = buildStream(parseGpxPoints(makeGpx({ ...o, start })), { activityId: `r${k}`, fileName: 'r.gpx', importedAt: 0 })!
+    const activity = { id: `r${k}`, date: start.slice(0, 10), name: `Lari ${k}` } as Activity
+    return { activity, stream, type }
+  }
+
+  it('pace di HR yang sama makin cepat → lebih baik; fartlek tidak ikut', () => {
+    const pairs = [0, 1, 2, 3, 4, 5, 6].map((k) => run(k, { segments: [[2400, 420 - 6 * k]], hr: () => 135 }))
+    pairs.push(run(7, { segments: [[2400, 300]], hr: () => 135 }, 'fartlek'))
+    const runs = progressRuns(pairs)
+    expect(bandOptions(runs, 'hr')[0]).toEqual([130, 140])
+    const pts = paceAtHr(runs, [130, 140])
+    expect(pts).toHaveLength(7)
+    expect(pts[0]!.value).toBeCloseTo(420, -1)
+    expect(pts[0]!.minutes).toBeGreaterThan(30) // 5 menit pertama tidak dihitung
+    const t = trendOf(pts, true, { label: 'dtk/km' })
+    expect(t.direction).toBe('better')
+    expect(t.changePct!).toBeLessThan(-5)
+  })
+
+  it('HR di pace yang sama makin rendah → lebih baik; cadence deskriptif', () => {
+    const runs = progressRuns([0, 1, 2, 3, 4, 5].map((k) => run(k, { segments: [[2400, 420]], hr: () => 150 - 3 * k })))
+    expect(bandOptions(runs, 'pace')[0]![0]).toBeLessThanOrEqual(420)
+    const hr = hrAtPace(runs, [405, 435])
+    expect(hr.map((p) => p.value)).toEqual([150, 147, 144, 141, 138, 135])
+    expect(trendOf(hr, true, { label: 'bpm', absolute: true })).toMatchObject({ direction: 'better', changePct: -9 })
+    const cad = cadAtPace(runs, [405, 435])
+    expect(cad.every((p) => p.value === 176)).toBe(true)
+    expect(trendOf(cad, null, { label: 'spm', absolute: true }).direction).toBe('flat')
+  })
+
+  it('kurang data → tanpa arah; decoupling & rekor segmen', () => {
+    const runs = progressRuns([0, 1, 2].map((k) => run(k, { segments: [[2400, 400 - 10 * k]], hr: (s) => 140 + Math.floor(s / 200) })))
+    expect(trendOf(paceAtHr(runs, [140, 160]), true, { label: 'dtk/km' }).direction).toBeNull()
+    const dec = decouplingSeries(runs)
+    expect(dec).toHaveLength(3)
+    expect(dec[0]!.value).toBeGreaterThan(0)
+    const best = bestSeries(runs, 1000)
+    expect(recordsOf(best).map((p) => p.activityId)).toEqual(['r0', 'r1', 'r2'])
   })
 })
