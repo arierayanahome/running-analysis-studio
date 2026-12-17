@@ -6,6 +6,7 @@ import { formatDate } from '../../lib/format'
 import { listActivities, localDate } from '../../modules/activities'
 import { listCheckins } from '../../modules/checkin'
 import { adjustedLabel, DAY_LONG, dayOfWeek, effectiveStatus, formatPaceRange, getActivePlan, matchWorkouts, setAdjustment, suggestAdjustment, type AdjustSuggestion } from '../../modules/plan'
+import { currentRecovery } from '../../modules/recovery'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { PlanWorkout } from '../../modules/storage/types'
 import { listStrength, templateById } from '../../modules/strength'
@@ -24,8 +25,10 @@ async function load(today: string) {
   const nextDay = next[0] ? active.workouts.filter((w) => w.date === next[0]!.date) : []
   const checkedIn = checkins.some((c) => c.date === today)
   const suggestions = new Map<string, AdjustSuggestion>()
+  const rec = currentRecovery(active.plan.races, today)
+  const recovery = rec && !rec.fun ? { raceName: rec.race.name, day: rec.day, windowDays: rec.windowDays } : null
   for (const w of todays) {
-    const s = suggestAdjustment(w, checkins, today)
+    const s = suggestAdjustment(w, checkins, today, recovery)
     if (s) suggestions.set(w.id, s)
   }
   return { todays, nextDay, matches, suggestions, checkedIn }

@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ClipboardList, Flag, Timer, Trophy } from 'lucide-react'
+import { ArrowLeft, Check, ClipboardList, Flag, HeartPulse, Timer, Trophy } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -34,6 +34,8 @@ import { analyzeStream, CONFIDENCE_LABEL } from '../../modules/streams'
 import { CONF_TONE } from '../home/PredictionCard'
 import { loadPhysioBase } from '../physio/load'
 import { GoalBadge } from '../plan/PlanView'
+import { RecoveryDetail } from '../recovery/RecoveryCard'
+import { postRaceDays, RECOVERY_MAX_DAYS, recoveryDays, returnReadiness, addDay as addRecDay, type Recovery } from '../../modules/recovery'
 
 const DAY = 86_400_000
 const shiftDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
@@ -55,7 +57,8 @@ async function load(raceId: string, today: string) {
   const auto = findRaceActivity(race, base.activities)
   const chosen = state.activityId ? (base.activities.find((a) => a.id === state.activityId) ?? null) : auto
   const stream = chosen ? (base.streamById.get(chosen.id) ?? null) : null
-  return { race, active, prediction, state, plans, checkins, shoe, lthr: base.zones?.method === 'lthr' ? (base.lthr?.value ?? null) : null, candidates, chosen, stream }
+  const recChecks = race.date < today ? await listCheckins(db, race.date) : []
+  return { race, active, prediction, state, plans, checkins, recChecks, activities: base.activities, shoe, lthr: base.zones?.method === 'lthr' ? (base.lthr?.value ?? null) : null, candidates, chosen, stream }
 }
 
 /** Halaman rencana hari lomba: waktu acuan, pacing per km, checklist race week, hasil setelah lomba. */
@@ -79,7 +82,17 @@ export function RacePlanView({ raceId }: { raceId: string }) {
     const an = d.stream ? analyzeStream(d.stream) : null
     const result = d.chosen ? raceResult(d.chosen, goal.sec, fun ? null : d.prediction, an?.splits ?? null) : null
     const compare = an && rows.length ? compareSplits(rows, an.splits) : null
-    return { goal, rows, days, checklist, result, compare }
+    // pemulihan untuk lomba INI (bukan lomba terakhir) selama ≤ 28 hari setelahnya
+    const since = -days
+    const rec: Recovery | null =
+      since >= 1 && since <= RECOVERY_MAX_DAYS
+        ? (() => {
+            const windowDays = recoveryDays(d.race.distanceKm, fun)
+            return { race: d.race, fun, day: since, windowDays, hardFrom: addRecDay(d.race.date, windowDays + 1) }
+          })()
+        : null
+    const recovery = rec ? { r: rec, days: postRaceDays(d.race.date, d.recChecks, today), readiness: returnReadiness(rec, d.recChecks, d.activities, today) } : null
+    return { goal, rows, days, checklist, result, compare, recovery }
   }, [d, today])
 
   if (q.status === 'loading') return <p className="py-6 text-center text-sm text-ink-3">Memuat…</p>
@@ -94,7 +107,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
     )
 
   const { race, state, prediction } = d
-  const { goal, rows, days, checklist, result, compare } = view
+  const { goal, rows, days, checklist, result, compare, recovery } = view
   const save = (next: Partial<RacePlanState>) => void setSetting(getDb(), RACE_PLANS_KEY, { ...d.plans, [race.id]: { ...state, ...next } })
   const done = days <= 0
   const fun = race.goal === 'fun'
@@ -226,6 +239,13 @@ export function RacePlanView({ raceId }: { raceId: string }) {
               )
             })}
           </ul>
+        </Card>
+      )}
+
+      {/* Pemulihan */}
+      {recovery && (
+        <Card title="Pemulihan" icon={<HeartPulse size={14} aria-hidden />}>
+          <RecoveryDetail r={recovery.r} days={recovery.days} readiness={recovery.readiness} />
         </Card>
       )}
 
