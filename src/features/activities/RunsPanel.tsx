@@ -1,6 +1,7 @@
 import { Activity as ActivityIcon, ChevronRight, FileUp, Gauge, ListOrdered, Trash2, TriangleAlert } from 'lucide-react'
 import { hrefFor } from '../../app/router'
 import { RUN_TYPE_LABEL, streamIds } from '../../modules/streams'
+import { RecapCard } from './RecapCard'
 import { StreamTrendsCard } from './StreamTrendsCard'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
@@ -40,6 +41,7 @@ export function RunsPanel() {
       )}
       {q.status === 'ready' && list.length > 0 && (
         <>
+          <RecapCard />
           <FitnessCard s={summary} />
           <BestCard s={summary} />
           {streams.size > 0 && <StreamTrendsCard />}

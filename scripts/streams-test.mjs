@@ -103,6 +103,18 @@ await page.getByRole('link', { name: /Riwayat lari/ }).click()
 await page.locator('[data-run-type-badge]').first().waitFor()
 check('daftar: badge jenis untuk yang dikonfirmasi', (await page.locator('[data-run-type-badge]').count()) === 2 && (await page.locator('[data-run-type-pending]').count()) === 2)
 
+// 3c) Rekap mingguan/bulanan (tanpa program)
+await page.locator('[data-recap-headline]').waitFor()
+check('rekap minggu ini: long run (dikonfirmasi) + lari Strava tanpa jenis', /Minggu ini/.test(await page.locator('[data-recap-label]').innerText()) && /^2 lari · porsi santai 100%/.test(await page.locator('[data-recap-headline]').innerText()) && /1 lari tanpa jenis/.test(await page.locator('[data-recap-pending]').innerText()))
+await page.getByRole('button', { name: 'Periode sebelumnya' }).click()
+await page.locator('[data-recap-label]').filter({ hasText: 'Minggu lalu' }).waitFor()
+await page.locator('[data-recap-runs]').filter({ hasText: 'Fartlek' }).waitFor()
+const prevRuns = await page.locator('[data-recap-runs]').innerText()
+check('rekap minggu lalu: fartlek (dikonfirmasi) + easy (saran)', /Fartlek/.test(prevRuns) && /\(saran\)/.test(prevRuns) && (await page.locator('[data-recap-pending]').count()) === 1, prevRuns.replace(/\n/g, ' | '))
+await page.getByRole('group', { name: 'Periode rekap' }).getByRole('button', { name: 'Bulan' }).click()
+await page.locator('[data-recap-label]').filter({ hasText: 'Desember 2026' }).waitFor()
+check('rekap bulanan Desember', /\d+ lari/.test(await page.locator('[data-recap-headline]').innerText()))
+
 // 4) Lari tanpa rekaman
 await page.locator('[data-activity]:not([data-has-stream])').first().getByRole('link').click()
 await page.getByText('Belum ada rekaman detail', { exact: true }).waitFor()
@@ -126,6 +138,25 @@ const before = (await table('activityStreams')).length
 await page.locator('[data-activity][data-has-stream]').filter({ hasText: 'Easy run Zepp' }).getByRole('button', { name: /Hapus/ }).click()
 await page.waitForTimeout(300)
 check('hapus lari ikut menghapus rekaman', (await table('activityStreams')).length === before - 1)
+
+// 7) Rekap dengan program aktif (program disuntik langsung ke IndexedDB)
+await page.evaluate(() => new Promise((res) => {
+  const r = indexedDB.open('running-analysis-studio')
+  r.onsuccess = () => {
+    const tx = r.result.transaction(['trainingPlans', 'planWorkouts'], 'readwrite')
+    tx.objectStore('trainingPlans').put({ id: 'p-e2e', status: 'active', createdAt: 1, updatedAt: 1, startDate: '2026-12-14', races: [], settings: { runDays: [0, 2], longRunDay: 0, strengthPerWeek: 0, recoveryEvery: 4, strengthTemplates: [] }, start: { weeklyKm: 15, longestKm: 10, runsPerWeek: 2, ref: null, source: 'manual' }, evaluatedWeeks: [], holds: [] })
+    const w = (id, date, kind, title, km) => tx.objectStore('planWorkouts').put({ id, planId: 'p-e2e', date, week: '2026-12-14', phase: 'base', kind, title, distanceKm: km, durationMin: null, paceSec: null, effort: '', description: '', key: kind !== 'easy', strengthTemplateId: null, status: 'planned' })
+    w('e2e-1', '2026-12-14', 'long', 'Long run', 10)
+    w('e2e-2', '2026-12-16', 'quality', 'Tempo', 6)
+    tx.oncomplete = () => { r.result.close(); res() }
+  }
+}))
+await page.reload()
+await page.locator('[data-recap-sessions]').waitFor()
+const statuses = await page.locator('[data-recap-sessions] li').evaluateAll((els) => els.map((e) => e.getAttribute('data-status')))
+check('rekap + program: long run sesuai, tempo hari ini akan datang', statuses.join() === 'match,upcoming', statuses.join())
+check('rekap + program: headline & rencana km', /^1 dari 1 sesi terencana dijalani/.test(await page.locator('[data-recap-headline]').innerText()) && /rencana 16 km/.test(await page.locator('[data-recap-km]').locator('..').innerText()))
+await page.locator('[data-recap]').locator('..').screenshot({ path: `${outDir}/03-recap.png` })
 
 check('tanpa error konsol', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()

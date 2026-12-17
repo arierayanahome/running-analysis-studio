@@ -55,6 +55,19 @@ Zepp/Amazfit **tidak menulis mode latihan** ke GPX (diperiksa pada file Active 3
   dengan alasan. Efisiensi aerobik di tren juga hanya memakai lari rata.
 - Lomba/time trial tidak dideteksi otomatis — pilih manual.
 
+## Rekap mingguan/bulanan (`recap.ts`, tahap 5B)
+Kartu **Rekap latihan** di tab Lari (Minggu/Bulan, navigasi periode):
+- **Rencana vs aktual** per sesi lari program aktif (tanggal sama): sesuai / lebih berat / lebih ringan / beda jenis /
+  dijalani (jenis belum diketahui) / terlewat / dilewati / akan datang. Bila ada beberapa lari di tanggal itu,
+  yang dibandingkan jenis paling berat.
+- **Lari tambahan**: lari di tanggal tanpa sesi lari terencana.
+- **Volume** aktual vs rencana (km).
+- **Porsi intensitas menurut jenis lari** (km): santai = easy/recovery/long/lari-jalan, sedang = moderate/progresif,
+  keras = tempo/fartlek/interval/lomba; dibanding porsi rencana (easy/long/strides vs quality/lomba).
+  **Bukan zona HR.** Lari tanpa jenis dihitung "belum diketahui", tidak masuk persentase.
+- Jenis efektif = konfirmasi pengguna, atau saran (ditandai "(saran)" + ajakan konfirmasi).
+- Hanya catatan faktual: tanpa skor, tanpa rekomendasi.
+
 ## Data per sesi / tren (`trends.ts`)
 - Segmen 1 km & 5 km tercepat dari semua rekaman.
 - **Efisiensi aerobik** hanya dari lari *sebanding*: jenis lari rata (dikonfirmasi, atau saran), ≥ 3 km, HR ≥ 80%, variasi pace ≤ 10%, confidence high/medium.
