@@ -1,0 +1,95 @@
+/**
+ * Uji end-to-end Phase 8 tahap 7A (prediksi lomba) — Pixel 7, jam dipatok 16 Des 2026.
+ * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`; fixture: python3 -I scripts/make-monthly-fixture.py
+ * Jalankan:  NODE_PATH=$(npm root -g) node scripts/predict-test.mjs [outDir]
+ */
+import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
+const outDir = process.argv[2] ?? 'test-results/predict'
+mkdirSync(outDir, { recursive: true })
+const results = []
+const check = (name, ok, detail = '') => {
+  results.push(ok)
+  console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`)
+}
+
+const browser = await chromium.launch()
+const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+const page = await context.newPage()
+await page.clock.setFixedTime(new Date('2026-12-16T07:00:00+07:00'))
+const errors = []
+page.on('pageerror', (e) => errors.push(String(e)))
+page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
+
+// 1) Tanpa data → tidak ada kartu prediksi
+await page.goto(`${BASE}/`)
+await page.locator('[data-home-start]').waitFor()
+check('tanpa data: tidak ada kartu prediksi', (await page.locator('[data-home-prediction]').count()) === 0)
+
+// 2) Import 6 bulan sintetis (data terakhir akhir Nov)
+await page.goto(`${BASE}/#runs/import`)
+await page.getByTestId('activity-input').setInputFiles([resolve('tests/fixtures/strava/monthly-6m.csv')])
+await page.locator('[data-import-report]').waitFor()
+await page.goto(`${BASE}/#dashboard`)
+await page.locator('[data-home-prediction]').waitFor()
+const card = await page.locator('[data-home-prediction]').innerText()
+console.log('  kartu:', card.replace(/\n/g, ' | '))
+check('kartu prediksi tampil dengan rentang waktu', /\d+:\d\d–\d+:\d\d/.test(card))
+check('rentang + pace + dasar perhitungan', /pace .*\/km/.test(card) && /Dasar:/.test(card))
+const conf = await page.locator('[data-home-prediction] [data-prediction]').getAttribute('data-confidence')
+check('tanpa lomba: default 10K', /Prediksi 10K/i.test(await page.locator('[data-home-prediction]').locator('xpath=ancestor::section').innerText()))
+
+// 3) Program dengan target 10K April 50:00
+await page.evaluate(() => new Promise((res) => {
+  const r = indexedDB.open('running-analysis-studio')
+  r.onsuccess = () => {
+    const tx = r.result.transaction(['trainingPlans'], 'readwrite')
+    tx.objectStore('trainingPlans').put({ id: 'p-pred', status: 'active', createdAt: 1, updatedAt: 1, startDate: '2026-12-14', races: [{ id: 'r1', name: '10K April', date: '2027-04-04', distanceKm: 10, targetSec: 3000 }], settings: { runDays: [0, 2, 5], longRunDay: 5, strengthPerWeek: 2, recoveryEvery: 4, strengthTemplates: [] }, start: { weeklyKm: 22, longestKm: 10, runsPerWeek: 3, ref: null, source: 'manual' }, evaluatedWeeks: [], holds: [] })
+    tx.oncomplete = () => { r.result.close(); res() }
+  }
+}))
+await page.reload()
+await page.locator('[data-home-prediction]').waitFor()
+const sec = await page.locator('[data-home-prediction]').locator('xpath=ancestor::section').innerText()
+check('judul kartu memakai nama lomba', /Prediksi 10K April/i.test(sec))
+if (conf === 'low') {
+  check('keyakinan rendah → target tidak dibandingkan', /Keyakinan rendah/.test(sec) && (await page.locator('[data-prediction-target]').count()) === 0)
+  check('keyakinan rendah → tidak ada insight prediksi', (await page.locator('[data-insight="prediction"]').count()) === 0)
+} else {
+  check('target dibandingkan', (await page.locator('[data-home-prediction] [data-prediction-target]').count()) === 1)
+  check('insight prediksi muncul', (await page.locator('[data-insight="prediction"]').count()) === 1)
+}
+await page.screenshot({ path: `${outDir}/beranda-prediksi.png`, fullPage: false })
+
+// 4) Detail di Lari › Progres
+await page.locator('[data-home-prediction]').locator('xpath=ancestor::section').getByRole('link', { name: 'Detail' }).click()
+await page.locator('[data-prediction-panel]').waitFor()
+check('Detail → Lari › Progres', page.url().endsWith('#runs/progress'))
+await page.locator('[data-prediction-table] summary').click()
+const rows = await page.locator('[data-prediction-table] tr').allInnerTexts()
+check('tabel 5K/10K/21,1K', rows.length === 3 && /^5 km/.test(rows[0]) && /21,1 km/.test(rows[2]), rows.join(' / '))
+const t = rows.map((r) => r.match(/(\d+):(\d\d)(?::(\d\d))?/)).map((m) => (m ? (m[3] ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2]) : null))
+check('waktu naik sesuai jarak', t.every((x) => x !== null) && t[0] < t[1] && t[1] < t[2])
+await page.locator('[data-prediction-series] summary').click()
+const months = await page.locator('[data-series-month]').evaluateAll((els) => els.map((e) => e.getAttribute('data-series-month')))
+check('arah 6 bulan: Jul–Des 2026', months.join(',') === '2026-07,2026-08,2026-09,2026-10,2026-11,2026-12', months.join(','))
+check('catatan: bukan janji hasil lomba', /bukan janji hasil lomba/.test(await page.locator('[data-prediction-panel]').innerText()))
+await page.locator('[data-prediction-panel]').evaluate((el) => window.scrollTo(0, el.closest('section').getBoundingClientRect().top + window.scrollY - 12))
+await page.screenshot({ path: `${outDir}/progres-prediksi.png` })
+
+// 5) Lebar 360 px tanpa scroll horizontal
+await page.setViewportSize({ width: 360, height: 780 })
+check('360px: tanpa overflow horizontal', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 360)
+await page.goto(`${BASE}/#dashboard`)
+await page.locator('[data-home-prediction]').waitFor()
+check('360px Beranda: tanpa overflow horizontal', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 360)
+
+check('tanpa error konsol', errors.length === 0, errors.join(' | '))
+await browser.close()
+const pass = results.filter(Boolean).length
+console.log(`\n${pass}/${results.length} lolos`)
+process.exit(pass === results.length ? 0 : 1)

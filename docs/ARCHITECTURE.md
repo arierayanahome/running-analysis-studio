@@ -189,3 +189,16 @@ Temuan berkeyakinan rendah tidak tampil di Beranda. Tanpa skor keseluruhan, tanp
 Kartu Beranda (`src/features/home`): hitung mundur lomba · latihan hari ini · minggu ini · insight utama ·
 kondisi lari (+ volume 12 minggu) · progres bulan lalu · strength · teknik lari (video) · kesiapan offline.
 Data kosong → kartu "Mulai di sini" (import lari, buat program, analisa video).
+
+## Prediksi lomba (Phase 9 tahap 7A)
+
+`src/modules/insights/predict.ts` — murni, tanpa UI.
+
+- **Usaha yang dipakai**: lari jalan/road (bukan trail) dalam 6 minggu terakhir, ≥ 3 km, pace ≥ 2:30/km; plus segmen tercepat ≥ 3 km dari rekaman GPX (`bestSegments`, segmen sepanjang lari itu sendiri diabaikan).
+- **Tingkat usaha**: keras = jenis lomba/tempo/interval atau HR rata-rata ≥ 88% HR maks tercatat (12 bulan); sedang ≥ 82%; selain itu santai. Dasar = waktu setara tercepat dari usaha keras, lalu sedang, lalu santai; kalau sama, yang terbaru.
+- **Rumus**: Riegel T₂ = T₁ × (D₂/D₁)^1,06.
+- **Keyakinan**: tinggi = usaha keras dengan jarak dekat (0,5–2,1× jarak lomba); sedang = keras tapi jauh, atau sedang dan dekat; selain itu rendah. Rentang ±2% / ±4%; keyakinan rendah memakai rentang lebar yang condong lebih cepat (usaha santai bukan batas kemampuan).
+- **Target**: dibandingkan hanya bila keyakinan bukan rendah. Hasilnya dalam rentang, lebih cepat, atau butuh ±X dtk/km.
+- **Tampilan**: kartu di Beranda (setelah hitung mundur lomba); panel di Lari › Progres dengan tabel 5K/10K/21,1K dan arah 6 bulan (usaha tercepat 6 minggu sampai akhir tiap bulan); insight `prediction` hanya bila ada target dan keyakinan cukup.
+- **Bukan janji hasil lomba**: catatan ini selalu tampil.
+

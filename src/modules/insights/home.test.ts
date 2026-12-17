@@ -74,6 +74,24 @@ describe('buildHome', () => {
     expect(r.week.recap.plannedKm).toBe(24)
   })
 
+  it('prediksi lomba: target dibandingkan hanya bila keyakinan cukup', () => {
+    const acts = weeks('2026-11-01', '2026-12-13')
+    const tempo = run('2026-12-10', 8, 300, 165)
+    const types = new Map([[tempo.id, { type: 'tempo' as const, source: 'confirmed' as const }]])
+    const plan = { races: [{ id: 'r1', name: '10K April', date: '2027-04-04', distanceKm: 10, targetSec: 2700 }], settings, workouts: [] }
+    const r = buildHome({ today: '2026-12-17', activities: [...acts, tempo], types, pending: 0, strength: [], plan })
+    expect(r.prediction.confidence).toBe('high')
+    expect(r.target?.status).toBe('behind')
+    const i = r.insights.find((x) => x.id === 'prediction')!
+    expect(i.title).toMatch(/^Prediksi 10K April: /)
+    expect(i.to?.join('/')).toBe('runs/progress')
+    // hanya lari santai → keyakinan rendah → tanpa perbandingan target
+    const easy = buildHome({ today: '2026-12-17', activities: acts, types: empty, pending: 0, strength: [], plan })
+    expect(easy.prediction.confidence).toBe('low')
+    expect(easy.target).toBeNull()
+    expect(easy.insights.some((x) => x.id === 'prediction')).toBe(false)
+  })
+
   it('data lama → ajakan import', () => {
     const r = buildHome({ today: '2026-12-17', activities: weeks('2026-10-01', '2026-11-30'), types: empty, pending: 0, strength: [], plan: null })
     const s = r.insights.find((i) => i.id === 'stale')!

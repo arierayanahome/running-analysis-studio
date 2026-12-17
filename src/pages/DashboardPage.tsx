@@ -6,10 +6,11 @@ import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { FitnessCard, InsightsCard, MonthCard, RaceChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
 import { LatestBiomechanics, TechniqueTrend } from '../features/home/VideoCards'
+import { PredictionCard } from '../features/home/PredictionCard'
 import { TodayCard } from '../features/plan/TodayCard'
 import { formatDate } from '../lib/format'
 import { localDate } from '../modules/activities'
-import { buildHome } from '../modules/insights'
+import { bestSegments, buildHome } from '../modules/insights'
 import { getActivePlan, pacesFrom } from '../modules/plan'
 import { useOnlineStatus } from '../modules/pwa/useOnlineStatus'
 import { useReadiness } from '../modules/pwa/useReadiness'
@@ -34,9 +35,11 @@ async function load(today: string) {
     types.set(a.id, { type: classifyRun(s, ref).type, source: 'suggested' })
   })
   const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
-  const home = buildHome({ today, activities, types, pending, strength, plan })
+  const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
+  const home = buildHome({ today, activities, types, pending, strength, plan, segments })
+  const nextRace = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
-  return { home, fitness: summarizeFitness(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active }
+  return { home, fitness: summarizeFitness(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec }
 }
 
 /** Beranda: pusat insight semua latihan — program, minggu ini, insight, kondisi, progres, strength, teknik video. */
@@ -77,6 +80,7 @@ export default function DashboardPage() {
         <>
           {d.home.race && <RaceChip race={d.home.race} />}
           {!d.hasRuns && !d.hasPlan && <StartCard />}
+          {d.hasRuns && <PredictionCard p={d.home.prediction} target={d.home.target} raceName={d.home.race?.name ?? null} hasTarget={d.hasTarget} />}
           <TodayCard />
           {(d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />}
           <InsightsCard insights={d.home.insights} hasRuns={d.hasRuns} />

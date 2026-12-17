@@ -10,6 +10,8 @@
 import type { Activity, PlanRace, PlanSettings, PlanWorkout, RunType, StrengthSession } from '../storage/types'
 import { buildMonthly, dayLabel, shiftMonth, type Confidence, type MonthlyReport } from '../streams/monthly'
 import { buildRecap, type Recap, type TypeSource } from '../streams/recap'
+import type { BestEffort } from '../streams/analyze'
+import { checkTarget, formatRaceTime, predict, type Prediction, type TargetCheck } from './predict'
 
 export type InsightTone = 'warn' | 'info' | 'ok'
 export interface Insight {
@@ -33,6 +35,8 @@ export interface HomeInput {
   pending: number
   strength: readonly StrengthSession[]
   plan: { races: readonly PlanRace[]; settings: PlanSettings; workouts: PlanWorkout[] } | null
+  /** segmen tercepat dari rekaman GPX (untuk prediksi lomba) */
+  segments?: ReadonlyMap<string, readonly BestEffort[]>
 }
 
 export interface HomeWeek {
@@ -56,6 +60,9 @@ export interface HomeReport {
   week: HomeWeek
   /** bulan lalu (lengkap) — untuk kartu progres */
   lastMonth: MonthlyReport | null
+  /** prediksi untuk lomba berikutnya (atau 10K bila tanpa lomba) */
+  prediction: Prediction
+  target: TargetCheck | null
   insights: Insight[]
   lastRunDate: string | null
   daysSinceRun: number | null
@@ -159,6 +166,20 @@ export function buildHome(input: HomeInput): HomeReport {
       out.push({ id: 'strength', tone: 'info', title: `Strength minggu ini ${strengthDone} dari ${strengthTarget}`, text: 'Target strength mingguan dari program belum tercapai.', confidence: 'high', advice: null, to: ['training', 'strength'] })
   }
 
+  // prediksi lomba
+  const prediction = predict({ activities: runs, types: plainTypes, segments: input.segments ?? new Map(), asOf: today, distanceKm: race?.distanceKm ?? 10 })
+  const target = next?.targetSec && prediction.confidence !== 'low' ? checkTarget(prediction, next.targetSec) : null
+  if (target && prediction.range && race)
+    out.push({
+      id: 'prediction',
+      tone: target.status === 'behind' ? 'info' : 'ok',
+      title: `Prediksi ${race.name}: ${formatRaceTime(prediction.range[0])}–${formatRaceTime(prediction.range[1])}`,
+      text: `${target.text} Dari usaha tercepat 6 minggu terakhir; perkiraan, bukan janji hasil lomba.`,
+      confidence: prediction.confidence,
+      advice: null,
+      to: ['runs', 'progress'],
+    })
+
   // status data
   if (input.pending > 0)
     out.push({ id: 'pending', tone: 'info', title: `${input.pending} lari menunggu konfirmasi jenis`, text: 'Konfirmasi agar rekap & porsi intensitas akurat.', confidence: 'high', advice: null, to: ['runs', 'history', 'pending'] })
@@ -167,5 +188,5 @@ export function buildHome(input: HomeInput): HomeReport {
   if (daysSinceRun !== null && daysSinceRun > 7)
     out.push({ id: 'stale', tone: 'info', title: `Lari terakhir tercatat ${daysSinceRun} hari lalu`, text: 'Bila sudah lari sejak itu, import GPX/Strava terbaru agar insight akurat.', confidence: 'high', advice: null, to: ['runs', 'import'] })
 
-  return { race, week, lastMonth, insights: sortInsights(out), lastRunDate, daysSinceRun }
+  return { race, week, lastMonth, prediction, target, insights: sortInsights(out), lastRunDate, daysSinceRun }
 }
