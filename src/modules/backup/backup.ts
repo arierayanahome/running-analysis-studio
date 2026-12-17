@@ -2,7 +2,7 @@
  * Export / Import JSON (spesifikasi §10 & Phase 5).
  *
  * - Video TIDAK PERNAH ikut: hanya sesi, metrik, jurnal, riwayat lari hasil import, strength, program latihan, rekaman detail lari (tanpa koordinat), check-in pemulihan, sepatu, dan (opsional) landmark.
- * - Setelan perangkat (tampilan overlay, model AI) tidak diekspor.
+ * - Setelan perangkat (tampilan overlay, model AI) tidak diekspor; kecuali profil HR/VO2max (7E) yang merupakan data pribadi pengguna.
  * - Import menggabungkan berdasarkan UUID: baris yang sudah ada dilewati (tidak ditimpa).
  * - Seluruh import dalam satu transaksi: gagal = tidak ada yang berubah.
  */
@@ -10,6 +10,7 @@ import type { StudioDB } from '../storage/db'
 import { RUN_TYPES } from '../streams/classify'
 import { validCheckinRow } from '../checkin/checkin'
 import { validShoeRow } from '../shoes/shoes'
+import { PHYSIO_KEY, validPhysio, type PhysioSettings } from '../physio/physio'
 import type { Activity, ActivityStream, AnalysisResult, Checkin, Shoe, LandmarkFrame, PerformanceJournalEntry, PlanWorkout, Session, StrengthSession, TrainingPlan } from '../storage/types'
 
 export const BACKUP_APP = 'running-analysis-studio'
@@ -42,6 +43,8 @@ export interface BackupFile {
     checkins?: Checkin[]
     /** Phase 9 tahap 7C */
     shoes?: Shoe[]
+    /** Phase 9 tahap 7E: HR maks/istirahat, LTHR, VO2max jam */
+    physio?: PhysioSettings
     landmarks?: LandmarkJson[]
   }
 }
@@ -65,8 +68,8 @@ export const TABLE_LABEL: Record<BackupTable, string> = {
 const round = (v: number) => (Number.isFinite(v) ? Math.round(v * 1e5) / 1e5 : null)
 
 export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): Promise<BackupFile> {
-  return db.transaction('r', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.landmarks], async () => {
-    const [sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes] = await Promise.all([
+  return db.transaction('r', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.landmarks, db.settings], async () => {
+    const [sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, physioRow] = await Promise.all([
       db.sessions.toArray(),
       db.analysisResults.toArray(),
       db.performanceJournal.toArray(),
@@ -77,7 +80,9 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       db.activityStreams.toArray(),
       db.checkins.toArray(),
       db.shoes.toArray(),
+      db.settings.get(PHYSIO_KEY),
     ])
+    const physio = physioRow && validPhysio(physioRow.value) ? physioRow.value : undefined
     const landmarks = opts.landmarks
       ? (await db.landmarks.toArray()).map((l) => ({ ...l, landmarkData: Array.from(l.landmarkData, round) }))
       : undefined
@@ -88,7 +93,7 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
       counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, ...(landmarks ? { landmarks } : {}) },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, ...(physio ? { physio } : {}), ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -339,6 +344,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       activityStreams: take('activityStreams', d.activityStreams, validStream),
       checkins: take('checkins', d.checkins, validCheckinRow),
       shoes: take('shoes', d.shoes, validShoeRow),
+      ...(validPhysio(d.physio) ? { physio: d.physio } : {}),
       landmarks: take('landmarks', d.landmarks, validLandmark),
     },
   }
@@ -362,6 +368,8 @@ export interface ImportReport {
   added: Record<BackupTable, number>
   skipped: Record<BackupTable, number>
   invalid: Record<BackupTable, number>
+  /** profil HR (7E): 'added' bila dipulihkan, 'kept' bila perangkat sudah punya (tidak ditimpa) */
+  physio?: 'added' | 'kept'
 }
 
 
@@ -370,7 +378,8 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
   const { file, invalid } = parseBackup(text)
   const added = zero()
   const skipped = zero()
-  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.landmarks], async () => {
+  let physio: ImportReport['physio']
+  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.landmarks, db.settings], async () => {
     const newRows = async <T extends { id: string }>(table: BackupTable, rows: T[], store: { bulkGet(keys: string[]): Promise<(unknown | undefined)[]> }) => {
       const existing = await store.bulkGet(rows.map((r) => r.id))
       const fresh = rows.filter((_, i) => existing[i] === undefined)
@@ -476,8 +485,16 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
         lmsOk.slice(i, i + 500).map((l) => ({ ...l, landmarkData: Float32Array.from(l.landmarkData, (v) => (v === null ? NaN : v)) })),
       )
     added.landmarks = lmsOk.length
+
+    if (file.data.physio) {
+      if (await db.settings.get(PHYSIO_KEY)) physio = 'kept'
+      else {
+        await db.settings.put({ id: PHYSIO_KEY, key: PHYSIO_KEY, value: file.data.physio })
+        physio = 'added'
+      }
+    }
   })
-  return { added, skipped, invalid }
+  return { added, skipped, invalid, ...(physio ? { physio } : {}) }
 }
 
 /** Hapus seluruh data analisis & jurnal di perangkat. Model AI dihapus terpisah (opsional). */

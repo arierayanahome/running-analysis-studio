@@ -133,6 +133,11 @@ export function DataCard() {
             </tbody>
           </table>
           <p className="mt-1.5 text-ink-3">Data yang sudah ada tidak ditimpa. "Dilewati" = baris rusak atau tanpa sesi.</p>
+          {report.physio && (
+            <p className="mt-1 text-ink-3" data-import-physio={report.physio}>
+              Profil HR & VO2max: {report.physio === 'added' ? 'dipulihkan' : 'sudah ada di perangkat, tidak ditimpa'}.
+            </p>
+          )}
         </div>
       )}
 

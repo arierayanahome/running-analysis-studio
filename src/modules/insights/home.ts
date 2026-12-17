@@ -47,6 +47,8 @@ export interface HomeInput {
   hasOtherData?: boolean
   /** sepatu (tahap 7C) */
   shoes?: readonly Shoe[]
+  /** insight dari modul lain (mis. distribusi intensitas 7E), ikut diurutkan */
+  extra?: readonly Insight[]
 }
 
 export interface HomeWeek {
@@ -195,6 +197,8 @@ export function buildHome(input: HomeInput): HomeReport {
   out.push(...recoveryInsights({ today, checkins: input.checkins ?? [], loadSpike, lastBackupDate: input.lastBackupDate, hasData: runs.length > 0 || !!input.hasOtherData || (input.checkins?.length ?? 0) > 0 }))
 
   if (input.shoes?.length) out.push(...shoeInsights(shoeTotals(input.shoes, input.activities)))
+
+  if (input.extra?.length) out.push(...input.extra)
 
   // status data
   if (input.pending > 0)

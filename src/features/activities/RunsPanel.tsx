@@ -15,6 +15,7 @@ import { RecapCard } from './RecapCard'
 import { WeeklyChart } from './WeeklyChart'
 import { MonthlyCard } from './MonthlyCard'
 import { PredictionPanel } from './PredictionPanel'
+import { IntensityPanel, PhysioPanel } from '../physio/PhysioPanel'
 import { ShoesCard } from '../shoes/ShoesCard'
 import { WeeklyPanel } from '../home/WeeklySummary'
 
@@ -118,7 +119,9 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
       {q.status === 'ready' && hasData && view === 'progress' && (
         <>
           <MonthlyCard />
+          <PhysioPanel />
           <PredictionPanel />
+          <IntensityPanel />
           {streams.size > 0 ? (
             <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
               <ProgressCard />
