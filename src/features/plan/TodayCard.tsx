@@ -17,8 +17,7 @@ async function load(today: string) {
   const todays = active.workouts.filter((w) => w.date === today)
   const next = todays.length ? [] : active.workouts.filter((w) => w.date > today).slice(0, 1)
   const nextDay = next[0] ? active.workouts.filter((w) => w.date === next[0]!.date) : []
-  const race = active.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
-  return { todays, nextDay, matches, race }
+  return { todays, nextDay, matches }
 }
 
 /** Kartu Dashboard: latihan hari ini (atau berikutnya) dari program aktif. Tidak tampil bila belum ada program. */
@@ -26,9 +25,8 @@ export function TodayCard() {
   const [today] = useState(() => localDate(Date.now()))
   const q = useLiveQuery(() => load(today), [today])
   if (q.status !== 'ready' || !q.data) return null
-  const { todays, nextDay, matches, race } = q.data
+  const { todays, nextDay, matches } = q.data
   const list = todays.length ? todays : nextDay
-  const days = race ? Math.round((Date.parse(race.date) - Date.parse(today)) / 86_400_000) : null
   return (
     <Card
       title={todays.length ? 'Latihan hari ini' : 'Latihan berikutnya'}
@@ -60,11 +58,6 @@ export function TodayCard() {
             )
           })}
         </ul>
-        {race && days !== null && (
-          <p className="mt-3 text-xs text-ink-3">
-            {race.name}: {days === 0 ? 'hari ini' : `${days} hari lagi`} ({formatDate(race.date)})
-          </p>
-        )}
       </div>
     </Card>
   )

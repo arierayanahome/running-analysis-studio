@@ -27,8 +27,8 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 page.on('request', (r) => requests.push(r.url()))
 
 await page.goto(`${BASE}/#dashboard`)
-await page.getByText('Total sesi').waitFor()
-check('dashboard kosong: tren butuh dua sesi', await page.getByText('Butuh minimal dua sesi').isVisible())
+await page.locator('[data-home-video-empty]').waitFor()
+check('Beranda kosong: kartu teknik video kosong, tanpa tren karangan', (await page.locator('[data-dashboard-trend]').count()) === 0)
 check('Recharts tidak dimuat di dashboard', !requests.some((u) => /ProgressPage/i.test(u)))
 
 // ---- Seed: 4 sesi samping kanan (100 fps), 1 sesi samping kanan 25 fps + Low, 1 sesi depan ----
@@ -85,7 +85,7 @@ await page.reload()
 await page.locator('[data-dashboard-latest]').waitFor()
 check('dashboard: biomekanika sesi terakhir (depan)', (await page.locator('[data-dashboard-latest]').innerText()).includes('176'))
 // Sesi terakhir = depan: tren hanya punya 1 sesi depan → belum cukup
-check('dashboard: tren tidak mencampur sudut kamera', await page.getByText('Butuh minimal dua sesi').isVisible())
+check('dashboard: tren tidak mencampur sudut kamera (belum cukup → disembunyikan)', (await page.locator('[data-dashboard-trend]').count()) === 0)
 await page.screenshot({ path: `${outDir}/dashboard.png`, fullPage: true })
 
 // ---- Riwayat: kartu, filter ----

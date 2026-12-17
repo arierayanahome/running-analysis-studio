@@ -1,34 +1,51 @@
-import { Activity, ArrowRight, History, LineChart, ScanLine, Settings, Wifi, WifiOff } from 'lucide-react'
+import { Settings, Wifi, WifiOff } from 'lucide-react'
+import { useState } from 'react'
 import { hrefFor } from '../app/router'
 import { BrandMark } from '../components/BrandMark'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
-import { SessionList } from '../components/SessionList'
-import { Card } from '../components/ui/Card'
-import { EmptyState } from '../components/ui/EmptyState'
-import { StatTile } from '../components/ui/StatTile'
 import { StatusBadge } from '../components/ui/StatusBadge'
+import { FitnessCard, InsightsCard, MonthCard, RaceChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
+import { LatestBiomechanics, TechniqueTrend } from '../features/home/VideoCards'
+import { TodayCard } from '../features/plan/TodayCard'
 import { formatDate } from '../lib/format'
+import { localDate } from '../modules/activities'
+import { buildHome } from '../modules/insights'
+import { getActivePlan, pacesFrom } from '../modules/plan'
 import { useOnlineStatus } from '../modules/pwa/useOnlineStatus'
 import { useReadiness } from '../modules/pwa/useReadiness'
-import { getDb } from '../modules/storage/db'
-import { getDashboardSummary } from '../modules/storage/sessionsRepo'
-import { useLiveQuery } from '../modules/storage/useLiveQuery'
-import { useMemo } from 'react'
-import { hrefFor as href, navigate } from '../app/router'
-import { SUMMARY, SummaryTile, toItems } from '../components/metrics/MetricItems'
-import { CAMERA_ANGLE_LABEL } from '../lib/labels'
-import { buildSeries, loadSessionsWithMetrics, type AngleGroup } from '../modules/progress'
-import { fmtWithUnit, KEY_METRICS, viewOfAngle } from '../features/progress/shared'
-import { Sparkline } from '../features/progress/Sparkline'
-import { TodayCard } from '../features/plan/TodayCard'
+import { getDb, useLiveQuery } from '../modules/storage'
+import type { RunType } from '../modules/storage/types'
+import { classifyRun, paceReference, type TypeSource } from '../modules/streams'
+import { listStrength } from '../modules/strength'
+import { summarizeFitness } from '../modules/training'
 
+async function load(today: string) {
+  const db = getDb()
+  const [activities, streams, active, strength] = await Promise.all([db.activities.toArray(), db.activityStreams.toArray(), getActivePlan(db), listStrength(db)])
+  const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
+  const byId = new Map(activities.map((a) => [a.id, a]))
+  const types = new Map<string, { type: RunType; source: TypeSource }>()
+  let pending = 0
+  activities.forEach((a) => a.runType && types.set(a.id, { type: a.runType.type, source: 'confirmed' }))
+  streams.forEach((s) => {
+    const a = byId.get(s.activityId)
+    if (!a || a.runType) return
+    pending++
+    types.set(a.id, { type: classifyRun(s, ref).type, source: 'suggested' })
+  })
+  const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
+  const home = buildHome({ today, activities, types, pending, strength, plan })
+  const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
+  return { home, fitness: summarizeFitness(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active }
+}
+
+/** Beranda: pusat insight semua latihan — program, minggu ini, insight, kondisi, progres, strength, teknik video. */
 export default function DashboardPage() {
-  const summary = useLiveQuery(() => getDashboardSummary(getDb()), [])
-  const { report } = useReadiness()
   const online = useOnlineStatus()
-
-  const data = summary.status === 'ready' ? summary.data : null
-  const hasSessions = (data?.totalSessions ?? 0) > 0
+  const { report } = useReadiness()
+  const [today] = useState(() => localDate(Date.now()))
+  const q = useLiveQuery(() => load(today), [today])
+  const d = q.status === 'ready' ? q.data : null
 
   return (
     <div className="space-y-4">
@@ -47,66 +64,33 @@ export default function DashboardPage() {
         </a>
       </header>
 
-      <a
-        href={hrefFor('analysis')}
-        className="group flex items-center gap-4 rounded-2xl bg-volt p-4 text-volt-ink transition-transform active:scale-[0.99]"
-      >
-        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-volt-ink/10">
-          <ScanLine size={22} strokeWidth={2.25} aria-hidden />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">Analisis Baru</p>
-          <p className="text-sm text-volt-ink/70">Pilih video lari dari galeri</p>
-        </div>
-        <ArrowRight size={20} className="transition-transform group-hover:translate-x-0.5" aria-hidden />
-      </a>
-
-      {summary.status === 'error' && (
+      {q.status === 'error' && (
         <p role="alert" className="rounded-xl border border-bad/40 bg-bad/10 p-3 text-sm text-bad">
-          Gagal membaca database lokal: {summary.error.message}
+          Gagal membaca database lokal: {q.error.message}
         </p>
       )}
 
-      <TodayCard />
-
-      <div className="grid grid-cols-2 gap-3">
-        <StatTile
-          label="Total sesi"
-          value={data ? data.totalSessions : '—'}
-          hint={data ? `${data.completedSessions} selesai dianalisis` : 'Memuat…'}
-        />
-        <StatTile
-          label="Sesi terakhir"
-          value={data?.latest ? formatDate(data.latest.date) : '—'}
-          hint={data?.latest ? data.latest.videoName : 'Belum ada sesi'}
-        />
-      </div>
+      {d && (
+        <>
+          {d.home.race && <RaceChip race={d.home.race} />}
+          {!d.hasRuns && !d.hasPlan && <StartCard />}
+          <TodayCard />
+          {(d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />}
+          <InsightsCard insights={d.home.insights} hasRuns={d.hasRuns} />
+          {d.hasRuns && <FitnessCard s={d.fitness} />}
+          <MonthCard home={d.home} />
+          <StrengthCard home={d.home} last={d.lastStrength} />
+        </>
+      )}
 
       <LatestBiomechanics />
-
       <TechniqueTrend />
 
-      <Card
-        title="Riwayat"
-        icon={<History size={14} aria-hidden />}
-        action={
-          hasSessions ? (
-            <a href={hrefFor('history')} className="text-xs font-medium text-volt">
-              Lihat semua
-            </a>
-          ) : undefined
-        }
-      >
-        {hasSessions && data ? (
-          <SessionList sessions={data.recent} />
-        ) : (
-          <EmptyState
-            icon={<History size={22} />}
-            title="Riwayat masih kosong"
-            description="Hasil analisis tersimpan lokal di perangkat ini. Video asli tidak pernah disimpan."
-          />
-        )}
-      </Card>
+      {d?.home.lastRunDate && (
+        <p className="text-center text-[11px] text-ink-3" data-home-data>
+          Lari terakhir tercatat {formatDate(d.home.lastRunDate)} · data tersimpan di perangkat ini
+        </p>
+      )}
 
       <OfflineReadinessCard
         report={report}
@@ -118,112 +102,5 @@ export default function DashboardPage() {
         }
       />
     </div>
-  )
-}
-
-/** Sesi terakhir yang punya metrik — dipakai kartu biomekanika & tren. */
-function useRecent() {
-  return useLiveQuery(() => loadSessionsWithMetrics(getDb(), {}, 60), [])
-}
-
-function LatestBiomechanics() {
-  const q = useRecent()
-  const latest = q.status === 'ready' ? (q.data.find((s) => s.metrics.length > 0) ?? null) : null
-  const items = useMemo(() => (latest ? toItems(latest.metrics) : []), [latest])
-  const view = latest ? viewOfAngle(latest.session.cameraAngle) : null
-  return (
-    <Card
-      title="Biomekanika sesi terakhir"
-      icon={<Activity size={14} aria-hidden />}
-      action={
-        latest ? (
-          <a href={href('history', latest.session.id)} className="text-xs font-medium text-volt">
-            Laporan
-          </a>
-        ) : undefined
-      }
-    >
-      {latest && view ? (
-        <>
-          <p className="mb-2 text-xs text-ink-2">
-            {formatDate(latest.session.date)} · {CAMERA_ANGLE_LABEL[latest.session.cameraAngle]}
-          </p>
-          <div className="grid grid-cols-2 gap-2" data-dashboard-latest>
-            {SUMMARY[view].map((t) => (
-              <SummaryTile key={t.key} title={t.title} it={items.find((it) => it.key === t.key)} onOpen={() => navigate('history', latest.session.id)} />
-            ))}
-          </div>
-        </>
-      ) : (
-        <EmptyState
-          icon={<Activity size={22} />}
-          title="Belum ada metrik"
-          description="Metrik postur, tungkai, lengan, dan gait muncul setelah analisis pertama selesai — lengkap dengan label confidence."
-        />
-      )}
-    </Card>
-  )
-}
-
-function TechniqueTrend() {
-  const q = useRecent()
-  const list = useMemo(() => (q.status === 'ready' ? q.data.filter((s) => s.metrics.length > 0) : []), [q])
-  const latest = list[0]
-  const angle = latest && latest.session.cameraAngle !== 'unknown' ? (latest.session.cameraAngle as AngleGroup) : null
-  const view = angle ? viewOfAngle(angle) : null
-  const trends = useMemo(
-    () =>
-      angle && view
-        ? KEY_METRICS[view].slice(0, 2).map((k) => {
-            const pts = buildSeries(list, k.key, angle).filter((p) => p.usable && p.value !== null)
-            const unit = list.flatMap((s) => s.metrics).find((m) => m.key === k.key)?.unit ?? ''
-            return { ...k, values: pts.map((p) => p.value!), unit }
-          })
-        : [],
-    [list, angle, view],
-  )
-  const enough = trends.some((t) => t.values.length >= 2)
-  return (
-    <Card
-      title="Perkembangan teknik"
-      icon={<LineChart size={14} aria-hidden />}
-      action={
-        enough ? (
-          <a href={href('history', 'progress')} className="text-xs font-medium text-volt">
-            Grafik
-          </a>
-        ) : undefined
-      }
-    >
-      {enough && angle ? (
-        <div className="space-y-3" data-dashboard-trend>
-          {trends.map((t) => (
-            <div key={t.key} className="flex items-center gap-3">
-              <div className="w-28 shrink-0">
-                <p className="text-xs text-ink-3">{t.short}</p>
-                <p className="text-sm font-medium tabular-nums text-ink">{t.values.length ? fmtWithUnit(t.values.at(-1)!, t.unit) : '—'}</p>
-              </div>
-              <div className="min-w-0 flex-1">
-                {t.values.length >= 2 ? (
-                  <Sparkline values={t.values} label={`${t.short}: ${t.values.length} sesi`} />
-                ) : (
-                  <p className="text-xs text-ink-3">Belum cukup data</p>
-                )}
-              </div>
-              <span className="w-12 shrink-0 text-right text-[11px] text-ink-3">{t.values.length} sesi</span>
-            </div>
-          ))}
-          <p className="text-[11px] text-ink-3">
-            Hanya sesi {CAMERA_ANGLE_LABEL[angle].toLowerCase()} dengan confidence High/Medium. Garis naik/turun belum tentu berarti teknik membaik.
-          </p>
-        </div>
-      ) : (
-        <EmptyState
-          icon={<LineChart size={22} />}
-          title="Butuh minimal dua sesi"
-          description="Tren muncul setelah ada dua sesi dengan sudut kamera yang sama dan confidence High/Medium."
-        />
-      )}
-    </Card>
   )
 }
