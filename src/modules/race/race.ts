@@ -241,11 +241,14 @@ export function recentPain(checkins: readonly Checkin[], today: string): PainFla
 // ---------- Setelah lomba ----------
 
 /** Lari di tanggal lomba dengan jarak ±15% (paling dekat jaraknya). */
+const pace = (a: Activity) => (a.elapsedSec ?? a.movingSec ?? Infinity) / (a.distanceKm || 1)
+
 export function findRaceActivity(race: PlanRace, activities: readonly Activity[]): Activity | null {
   return (
     activities
       .filter((a) => a.date === race.date && a.distanceKm !== null && Math.abs(a.distanceKm - race.distanceKm) <= race.distanceKm * 0.15)
-      .sort((a, b) => Math.abs(a.distanceKm! - race.distanceKm) - Math.abs(b.distanceKm! - race.distanceKm))[0] ?? null
+      // lari bertanda lomba diutamakan, lalu pace tercepat (pemanasan/jogging di hari yang sama lebih lambat)
+      .sort((a, b) => Number(b.runType?.type === 'race') - Number(a.runType?.type === 'race') || pace(a) - pace(b))[0] ?? null
   )
 }
 
