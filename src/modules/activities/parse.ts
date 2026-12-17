@@ -152,7 +152,10 @@ export function parseGpx(text: string, fileName = 'file.gpx'): ParseResult {
     out.nonRun++
     return out
   }
-  const name = (trk.match(/<name>([^<]*)<\/name>/i)?.[1] ?? text.match(/<name>([^<]*)<\/name>/i)?.[1] ?? '').trim() || fileName.replace(/\.gpx$/i, '')
+  // Nama bisa berupa teks biasa atau <![CDATA[...]]> (Zepp/Amazfit).
+  const RE_NAME = /<name>\s*(?:<!\[CDATA\[([\s\S]*?)\]\]>|([^<]*))\s*<\/name>/i
+  const nm = trk.match(RE_NAME) ?? text.match(RE_NAME)
+  const name = (nm?.[1] ?? nm?.[2] ?? '').trim() || fileName.replace(/\.gpx$/i, '')
   const pts = parseGpxPoints(text)
   const stream = buildStream(pts, { activityId: '', fileName, importedAt: 0 })
   if (!stream) {

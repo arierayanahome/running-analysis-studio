@@ -72,6 +72,27 @@ describe('parse & build', () => {
     expect(s.d.at(-1)!).toBeCloseTo(166.7, 0)
   })
 
+  it('format Zepp/Amazfit (ns3:, cadence desimal "0.0", speed, ekstensi kosong)', () => {
+    const t0 = Date.parse('2026-12-16T22:39:17Z')
+    const pt = (i: number, ext: string) =>
+      `<trkpt lat="${(-6.43 + i * 0.000025).toFixed(8)}" lon="106.84"><ele>129.5</ele><time>${new Date(t0 + i * 1000).toISOString().replace('.000', '')}</time><extensions><ns3:TrackPointExtension>${ext}</ns3:TrackPointExtension></extensions></trkpt>`
+    const body = [pt(0, '')]
+    for (let i = 1; i <= 600; i++) body.push(pt(i, i < 3 ? '<ns3:speed>0.8</ns3:speed><ns3:cad>0.0</ns3:cad>' : `<ns3:speed>2.78</ns3:speed><ns3:cad>74.0</ns3:cad><ns3:hr>${120 + (i % 5)}</ns3:hr>`))
+    const gpx = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><gpx xmlns="http://www.topografix.com/GPX/1/1" xmlns:ns3="http://www.garmin.com/xmlschemas/TrackPointExtension/v1" creator="Amazfit Active 3 Premium" version="1.1"><trk><name><![CDATA[20261217 Outdoor running]]></name><trkseg>${body.join('\n')}</trkseg></trk></gpx>`
+    const pts = parseGpxPoints(gpx)
+    expect(pts).toHaveLength(601)
+    expect(pts[1]!.cad).toBeNull() // 0.0 = belum melangkah → tidak diketahui, bukan 0
+    expect(pts[10]!.cad).toBe(74)
+    expect(pts[10]!.hr).toBeGreaterThanOrEqual(120)
+    const st = buildStream(pts, { activityId: 'z', fileName: 'zepp.gpx', importedAt: 0 })!
+    expect(st.quality.cadDoubled).toBe(true)
+    const a = analyzeStream(st)
+    expect(a.cad!.avg).toBe(148)
+    expect(a.hr!.avg).toBeGreaterThanOrEqual(120)
+    expect(a.distanceM).toBeGreaterThan(1600)
+    expect(parseGpx(gpx, 'Zepp20261217053917.gpx').activities[0]!.name).toBe('20261217 Outdoor running')
+  })
+
   it('lompatan GPS dibuang dari jarak; jeda > 30 dtk dicatat & tidak dihitung bergerak', () => {
     const s = buildStream(parseGpxPoints(makeGpx({ segments: [[600, 300]], jumpAt: 300, stopAt: 400, stopSec: 120 })), { activityId: 'a', fileName: 'x', importedAt: 1 })!
     expect(s.quality.jumps).toBeGreaterThanOrEqual(1)
@@ -109,6 +130,13 @@ describe('analisis', () => {
     expect(a.confidence).toBe('high')
     expect(a.series.length).toBeGreaterThan(30)
     expect(a.paceCvPct).toBeGreaterThan(5)
+  })
+
+  it('segmen tercepat memakai waktu bergerak → tidak pernah lebih lambat dari split tercepat walau ada berhenti', () => {
+    const st = buildStream(parseGpxPoints(makeGpx({ segments: [[1800, 360], [1200, 330]], stopAt: 2100, stopSec: 90 })), { activityId: 'b', fileName: 'b.gpx', importedAt: 0 })!
+    const a = analyzeStream(st)
+    const fastest = Math.min(...a.splits.filter((x) => x.distM >= 999).map((x) => x.paceSec!))
+    expect(a.best.find((b) => b.label === '1 km')!.paceSec).toBeLessThanOrEqual(fastest)
   })
 
   it('decoupling: HR naik di pace sama → positif; < 30 menit / tanpa HR → alasan', () => {

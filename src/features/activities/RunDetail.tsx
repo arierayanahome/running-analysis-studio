@@ -224,7 +224,7 @@ function BestAndHalves({ an }: { an: StreamAnalysis }) {
     <Card title="Pola usaha" icon={<HeartPulse size={14} aria-hidden />}>
       {an.best.length > 0 && (
         <>
-          <p className="text-xs font-medium text-ink-3">Segmen tercepat di lari ini</p>
+          <p className="text-xs font-medium text-ink-3">Segmen tercepat di lari ini (waktu bergerak)</p>
           <ul className="mt-1 divide-y divide-line text-sm" data-best-efforts>
             {an.best.map((b) => (
               <li key={b.label} className="flex justify-between py-1.5 tabular-nums">
