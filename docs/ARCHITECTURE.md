@@ -401,3 +401,10 @@ Target: layar pertama Beranda (412×876 px, area aplikasi HP Android) muat satu 
 - **Badminton** (`modules/cross`, DB v9 `crossSessions`): dari arsip Strava (jenis "Badminton") atau dicatat manual (＋ › Catat badminton / detail hari). Hanya untuk kalender — **tidak** dihitung ke km, beban, atau prediksi lari. Ikut cadangan JSON.
 - **Check-in**: kolom opsional `rhr`, `hrv`, `zeppFatigue`, `zeppFitness` (tanpa index → tanpa versi DB baru); jam tidur menerima `6:18` maupun `6,5`.
 - **Semua tab lebih rapat**: kartu `p-3`, judul halaman `text-xl`, jarak antarkartu `space-y-3`.
+
+## Tema (Phase 9B)
+
+- Pilihan `dark` (bawaan) / `light` / `system` disimpan di `localStorage` (`rt40-theme`), **bukan** di IndexedDB dan tidak ikut file cadangan — tampilan adalah setelan per HP.
+- Semua warna lewat token `@theme` di `src/styles/index.css`. Mode terang hanya menimpa token itu lewat `html[data-theme='light']`, jadi komponen tidak perlu kelas `dark:`/`light:`. Grafik Recharts memakai `var(--color-…)`, bukan hex tetap.
+- Skrip kecil di `index.html` memasang `data-theme` sebelum bundle dimuat supaya tidak ada kedipan gelap→terang; `src/modules/theme` lalu menjaga `meta[name=theme-color]` dan mendengarkan `prefers-color-scheme` bila memilih "Ikuti sistem".
+- Warna aksen mode terang digelapkan (volt `#416600`, status ok/warn/low/bad lebih pekat) agar teks di atas permukaan terang tetap ≥ 4,5:1. `scripts/theme-test.mjs` mengukur kontras teks yang terlihat di setiap tab, popup insight, dan form check-in.

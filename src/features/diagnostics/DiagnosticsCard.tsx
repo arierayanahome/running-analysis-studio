@@ -111,7 +111,7 @@ export function DiagnosticsCard() {
         <button
           type="button"
           onClick={() => void onCopy()}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-volt px-3 py-2.5 text-sm font-semibold text-black"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-volt px-3 py-2.5 text-sm font-semibold text-volt-ink"
         >
           <ClipboardCopy size={14} aria-hidden /> Salin laporan diagnostik
         </button>

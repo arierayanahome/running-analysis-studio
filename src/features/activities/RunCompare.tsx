@@ -10,7 +10,7 @@ import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Activity, ActivityStream, RunType } from '../../modules/storage/types'
 import { classifyRun, compareRuns, paceReference, RUN_TYPE_LABEL, STEADY_TYPES, type CompareSide, type RunComparison } from '../../modules/streams'
 
-const C = { a: '#7dd3fc', b: '#d7ff3a', grid: '#232c38', axis: '#6f7c8c', surface: '#171e27' }
+const C = { a: 'var(--color-sky)', b: 'var(--color-volt)', grid: 'var(--color-line)', axis: 'var(--color-ink-3)', surface: 'var(--color-surface-2)' }
 
 async function load(ida: string, idb: string): Promise<RunComparison | string> {
   const db = getDb()

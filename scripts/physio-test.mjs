@@ -127,6 +127,7 @@ check('peringatan â‰¥ 95% HR maks bertahan (kemungkinan sensor)', /3 menit di â‰
 await rz.scrollIntoViewIfNeeded()
 await page.screenshot({ path: `${outDir}/detail-zona.png` })
 await page.goto(`${BASE}/#runs/ph-run-0001`)
+await page.reload()
 await page.locator('[data-run-zones]').waitFor()
 check('lari easy tanpa lonjakan: tidak ada peringatan sensor', (await page.locator('[data-zone-high]').count()) === 0)
 

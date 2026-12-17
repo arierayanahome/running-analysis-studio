@@ -17,7 +17,7 @@ import { RunTypeCard } from './RunTypeCard'
 import { ShoePicker } from '../shoes/ShoePicker'
 import { RunZones } from '../physio/RunZones'
 
-const C = { line: '#d7ff3a', hr: '#ff6b6b', ele: '#7dd3fc', grid: '#232c38', axis: '#6f7c8c', surface: '#171e27' }
+const C = { line: 'var(--color-volt)', hr: 'var(--color-bad)', ele: 'var(--color-sky)', grid: 'var(--color-line)', axis: 'var(--color-ink-3)', surface: 'var(--color-surface-2)' }
 const km = (m: number, d = 2) => `${(m / 1000).toLocaleString('id-ID', { maximumFractionDigits: d })} km`
 
 async function load(id: string) {

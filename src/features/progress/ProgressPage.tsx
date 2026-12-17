@@ -15,7 +15,7 @@ import { getDb, useLiveQuery } from '../../modules/storage'
 import { DOT, fmtWithUnit, HistoryNav } from './shared'
 
 /** Warna token tema (Recharts butuh nilai warna nyata untuk SVG). */
-const C = { line: '#d7ff3a', grid: '#232c38', axis: '#6f7c8c', surface: '#11161d', high: '#3ddc97', medium: '#f5c044', low: '#ff9a4d' }
+const C = { line: 'var(--color-volt)', grid: 'var(--color-line)', axis: 'var(--color-ink-3)', surface: 'var(--color-surface)', high: 'var(--color-ok)', medium: 'var(--color-warn)', low: 'var(--color-low)' }
 
 interface Row {
   i: number
