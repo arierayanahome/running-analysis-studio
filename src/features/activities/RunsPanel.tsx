@@ -13,6 +13,7 @@ import { RUN_TYPE_LABEL, RUN_TYPES, streamIds } from '../../modules/streams'
 import { summarizeFitness, type FitnessSummary } from '../../modules/training'
 import { RecapCard } from './RecapCard'
 import { WeeklyChart } from './WeeklyChart'
+import { MonthlyCard } from './MonthlyCard'
 
 const ProgressCard = lazy(() => import('./ProgressCard'))
 
@@ -111,6 +112,7 @@ export function RunsPanel({ view = 'summary', filter }: { view?: RunsView; filte
       {q.status === 'ready' && hasData && view === 'history' && <History list={list} streams={streams} filter={filter ?? 'all'} />}
       {q.status === 'ready' && hasData && view === 'progress' && (
         <>
+          <MonthlyCard />
           {streams.size > 0 ? (
             <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
               <ProgressCard />

@@ -96,6 +96,25 @@ Dari detail lari → **Bandingkan dengan lari lain** (yang sejenis & dikonfirmas
   (bulan terbaru terbuka). "Hapus semua" di bawah. Hapus satu lari ada di halaman detail lari.
 - **Progres** (`#training/runs/progress`): tren progres, lari tercepat per jarak, volume mingguan.
 
+## Perkembangan bulanan (`monthly.ts`, kartu `MonthlyCard.tsx` di tab Progres)
+Memakai ringkasan tiap lari (Strava & GPX): jarak, waktu bergerak, HR rata-rata, elevasi. Bulan awal = bulan lalu
+(bila ada larinya); bulan berjalan dinormalkan ke hari yang sudah lewat & ditandai "berjalan".
+- **Volume**: km/minggu bulan ini ÷ rata-rata 3 bulan sebelumnya (bulan sebelum lari pertama tidak dihitung).
+  Patokan umum: < 0,8 turun · 0,8–1,1 stabil · 1,1–1,3 naik bertahap · > 1,3 naik tajam. Butuh ≥ 2 bulan riwayat
+  & basis ≥ 3 km/minggu. Turun saat fase taper/pemulihan/lomba program → "sesuai fase".
+- **Lonjakan minggu**: minggu penuh > ×1,3 rata-rata 4 minggu sebelumnya (dan ≥ 5 km lebih banyak, basis ≥ 5 km).
+- **Lonjakan jarak**: satu lari > 10% lebih jauh dari lari terjauh 30 hari sebelumnya (≥ 5 km).
+- **Aerobic base**: lari rata/belum diketahui 3–25 km, ber-HR, ≤ 15 m naik/km, bukan trail. Pace di rentang HR
+  (median ±5 bpm), HR di rentang pace (median ±20 dtk), efisiensi (m/menit ÷ HR). Bulan ini vs 3 bulan sebelumnya;
+  butuh ≥ 3 lari bulan ini & ≥ 5 lari di ≥ 2 bulan sebelumnya. "Membaik/menurun" hanya bila ≥ 2 indikator sejalan
+  dan tidak ada yang berlawanan (ambang 3% pace/efisiensi, 2% HR); selain itu "belum terlihat jelas".
+- **Jarak sama** (±5/10/15/21 km, lari rata): pace median & HR vs 3 bulan sebelumnya → lebih cepat+HR turun =
+  efisiensi naik; lebih cepat+HR naik = usaha lebih keras; lebih lambat+HR turun = lebih santai;
+  lebih lambat+HR naik = perhatikan (lelah, panas, tidur). Catatan bila tanjakan beda > 5 m/km.
+- **Porsi intensitas** dari jenis lari; dinilai bila ≥ 60% km jenisnya diketahui (patokan ±75–80% santai).
+- Tiap temuan punya keyakinan Tinggi/Sedang/Rendah. **Saran hanya untuk Sedang/Tinggi.** Tidak ada skor & tidak ada
+  diagnosis cedera.
+
 ## Efisiensi aerobik (`trends.ts`, modul saja — kartu UI-nya digantikan tab Progres)
 - Segmen 1 km & 5 km tercepat dari semua rekaman.
 - **Efisiensi aerobik** hanya dari lari *sebanding*: jenis lari rata (dikonfirmasi, atau saran), ≥ 3 km, HR ≥ 80%, variasi pace ≤ 10%, confidence high/medium.
