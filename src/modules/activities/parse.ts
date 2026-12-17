@@ -1,8 +1,10 @@
 /**
  * Parser riwayat lari dari file (Phase 7): activities.csv arsip Strava & GPX.
- * Hanya ringkasan yang diambil. Nilai yang tidak ada/tidak masuk akal → null, tidak ditebak.
+ * CSV: hanya ringkasan. GPX: ringkasan + rekaman detail tanpa koordinat (Phase 7 tahap 4). Nilai yang tidak ada/tidak masuk akal → null, tidak ditebak.
  */
-import type { Activity, ActivitySport } from '../storage/types'
+import { buildStream, streamTotals } from '../streams/build'
+import { parseGpxPoints } from '../streams/gpx'
+import type { Activity, ActivitySport, ActivityStream } from '../storage/types'
 import { parseCsv } from './csv'
 
 export type ActivityInput = Omit<Activity, 'id' | 'importedAt'>
@@ -12,6 +14,8 @@ export interface ParseIssue {
 }
 export interface ParseResult {
   activities: ActivityInput[]
+  /** Rekaman detail per lari (GPX), ditautkan lewat dedupeKey; activityId diisi saat disimpan. */
+  streams?: { dedupeKey: string; stream: ActivityStream }[]
   /** Aktivitas non-lari (sepeda, jalan, gym, …) yang dilewati. */
   nonRun: number
   issues: ParseIssue[]
@@ -138,15 +142,6 @@ export function parseStravaCsv(text: string): ParseResult {
 
 const NON_RUN_GPX = /bik|cycl|ride|walk|hik|swim|^1$/i
 
-function haversine(a: [number, number], b: [number, number]): number {
-  const R = 6371000
-  const r = Math.PI / 180
-  const dLat = (b[0] - a[0]) * r
-  const dLon = (b[1] - a[1]) * r
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2
-  return 2 * R * Math.asin(Math.sqrt(h))
-}
-
 /** GPX satu aktivitas (mis. export per aktivitas dari Zepp/Strava). */
 export function parseGpx(text: string, fileName = 'file.gpx'): ParseResult {
   const out: ParseResult = { activities: [], nonRun: 0, issues: [], distanceUnitAssumed: false }
@@ -158,43 +153,30 @@ export function parseGpx(text: string, fileName = 'file.gpx'): ParseResult {
     return out
   }
   const name = (trk.match(/<name>([^<]*)<\/name>/i)?.[1] ?? text.match(/<name>([^<]*)<\/name>/i)?.[1] ?? '').trim() || fileName.replace(/\.gpx$/i, '')
-  const pts: { ll: [number, number]; t: number; hr: number | null }[] = []
-  for (const m of trk.matchAll(/<trkpt\b([^>]*)>([\s\S]*?)<\/trkpt>/gi)) {
-    const lat = Number(m[1]!.match(/lat="([^"]+)"/)?.[1])
-    const lon = Number(m[1]!.match(/lon="([^"]+)"/)?.[1])
-    const t = Date.parse(m[2]!.match(/<time>([^<]+)<\/time>/i)?.[1] ?? '')
-    const hr = Number(m[2]!.match(/<(?:\w+:)?hr>(\d+)<\//i)?.[1])
-    if (Number.isFinite(lat) && Number.isFinite(lon) && Number.isFinite(t)) pts.push({ ll: [lat, lon], t, hr: hr >= 30 && hr <= 240 ? hr : null })
-  }
-  if (pts.length < 2) {
+  const pts = parseGpxPoints(text)
+  const stream = buildStream(pts, { activityId: '', fileName, importedAt: 0 })
+  if (!stream) {
     out.issues.push({ where: fileName, reason: 'tidak ada titik rute dengan waktu' })
     return out
   }
-  let dist = 0
-  let moving = 0
-  for (let i = 1; i < pts.length; i++) {
-    const d = haversine(pts[i - 1]!.ll, pts[i]!.ll)
-    const dt = (pts[i]!.t - pts[i - 1]!.t) / 1000
-    dist += d
-    // Waktu bergerak: interval ≤ 30 s dengan kecepatan ≥ 0,5 m/s (jeda/berhenti tidak dihitung).
-    if (dt > 0 && dt <= 30 && d / dt >= 0.5) moving += dt
-  }
-  const hrs = pts.map((p) => p.hr).filter((h): h is number => h !== null)
-  const start = pts[0]!.t
+  const tot = streamTotals(stream)
+  const start = stream.startTime
+  const dedupeKey = `gpx:${start}:${Math.round(tot.distanceM)}`
   out.activities.push({
     source: 'gpx',
-    dedupeKey: `gpx:${start}:${Math.round(dist)}`,
+    dedupeKey,
     name: name.slice(0, 200),
     sport: 'run',
     sportRaw: type || 'GPX',
     startTime: start,
     date: localDate(start),
-    distanceKm: dist > 0 ? Math.round(dist) / 1000 : null,
-    movingSec: moving > 0 ? Math.round(moving) : null,
-    elapsedSec: Math.round((pts.at(-1)!.t - start) / 1000) || null,
-    elevationGainM: null,
-    avgHr: hrs.length ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length) : null,
-    maxHr: hrs.length ? Math.max(...hrs) : null,
+    distanceKm: tot.distanceM > 0 ? Math.round(tot.distanceM) / 1000 : null,
+    movingSec: tot.movingSec > 0 ? tot.movingSec : null,
+    elapsedSec: tot.elapsedSec || null,
+    elevationGainM: tot.elevationGainM,
+    avgHr: tot.avgHr,
+    maxHr: tot.maxHr,
   })
+  out.streams = [...(out.streams ?? []), { dedupeKey, stream }]
   return out
 }

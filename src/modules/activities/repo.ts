@@ -1,5 +1,5 @@
 import { newId, type StudioDB } from '../storage/db'
-import type { Activity } from '../storage/types'
+import type { Activity, ActivityStream } from '../storage/types'
 import { ActivityFormatError, parseGpx, parseStravaCsv, type ActivityInput, type ParseIssue, type ParseResult } from './parse'
 import { listZip, readZipText, ZipError } from './zip'
 
@@ -11,6 +11,8 @@ export interface ImportReport {
   nonRun: number
   issues: ParseIssue[]
   distanceUnitAssumed: boolean
+  /** Rekaman detail (GPX) yang baru ditautkan ke lari */
+  streamsAdded: number
 }
 
 /** Lari yang sama dari sumber berbeda (mis. GPX Zepp & Strava): mulai ≤ 2 menit & jarak selisih ≤ 5 %. */
@@ -20,25 +22,46 @@ export function sameRun(a: Pick<Activity, 'startTime' | 'distanceKm'>, b: Pick<A
   return Math.abs(a.distanceKm - b.distanceKm) <= 0.05 * Math.max(a.distanceKm, b.distanceKm)
 }
 
-/** Simpan hasil parse; duplikat dilewati, tidak menimpa. Satu transaksi. */
-export async function saveActivities(db: StudioDB, inputs: readonly ActivityInput[], now = Date.now()): Promise<{ added: number; duplicates: number }> {
-  return db.transaction('rw', db.activities, async () => {
+/**
+ * Simpan hasil parse; duplikat dilewati, tidak menimpa. Satu transaksi.
+ * Rekaman detail (GPX) ditautkan ke lari baru ATAU ke lari yang sama yang sudah ada (mis. dari arsip Strava),
+ * kecuali lari itu sudah punya rekaman.
+ */
+export async function saveActivities(
+  db: StudioDB,
+  inputs: readonly ActivityInput[],
+  now = Date.now(),
+  streams: readonly { dedupeKey: string; stream: ActivityStream }[] = [],
+): Promise<{ added: number; duplicates: number; streamsAdded: number }> {
+  return db.transaction('rw', [db.activities, db.activityStreams], async () => {
     const existing = await db.activities.toArray()
-    const keys = new Set(existing.map((a) => a.dedupeKey))
-    const pool: Pick<Activity, 'startTime' | 'distanceKm'>[] = [...existing]
+    const keys = new Map(existing.map((a) => [a.dedupeKey, a.id]))
+    const pool: Pick<Activity, 'id' | 'startTime' | 'distanceKm'>[] = [...existing]
     const rows: Activity[] = []
+    const idOf = new Map<string, string>()
     let duplicates = 0
     for (const a of inputs) {
-      if (keys.has(a.dedupeKey) || pool.some((b) => sameRun(a, b))) {
+      const match = keys.get(a.dedupeKey) ?? pool.find((b) => sameRun(a, b))?.id
+      if (match) {
         duplicates++
+        idOf.set(a.dedupeKey, match)
         continue
       }
-      keys.add(a.dedupeKey)
-      pool.push(a)
-      rows.push({ ...a, id: newId(), importedAt: now })
+      const id = newId()
+      keys.set(a.dedupeKey, id)
+      idOf.set(a.dedupeKey, id)
+      pool.push({ id, startTime: a.startTime, distanceKm: a.distanceKm })
+      rows.push({ ...a, id, importedAt: now })
     }
     if (rows.length) await db.activities.bulkAdd(rows)
-    return { added: rows.length, duplicates }
+    let streamsAdded = 0
+    for (const { dedupeKey, stream } of streams) {
+      const activityId = idOf.get(dedupeKey)
+      if (!activityId || (await db.activityStreams.get(activityId))) continue
+      await db.activityStreams.add({ ...stream, activityId, importedAt: now })
+      streamsAdded++
+    }
+    return { added: rows.length, duplicates, streamsAdded }
   })
 }
 
@@ -67,12 +90,14 @@ export async function parseActivityFile(file: File): Promise<ParseResult> {
 }
 
 export async function importActivityFiles(db: StudioDB, files: readonly File[]): Promise<ImportReport> {
-  const report: ImportReport = { files: files.length, added: 0, duplicates: 0, nonRun: 0, issues: [], distanceUnitAssumed: false }
+  const report: ImportReport = { files: files.length, added: 0, duplicates: 0, nonRun: 0, issues: [], distanceUnitAssumed: false, streamsAdded: 0 }
   const all: ActivityInput[] = []
+  const streams: { dedupeKey: string; stream: ActivityStream }[] = []
   for (const f of files) {
     try {
       const r = await parseActivityFile(f)
       all.push(...r.activities)
+      streams.push(...(r.streams ?? []))
       report.nonRun += r.nonRun
       report.issues.push(...r.issues)
       report.distanceUnitAssumed ||= r.distanceUnitAssumed
@@ -81,9 +106,10 @@ export async function importActivityFiles(db: StudioDB, files: readonly File[]):
       else report.issues.push({ where: f.name, reason: `gagal dibaca: ${e instanceof Error ? e.message : String(e)}` })
     }
   }
-  const saved = await saveActivities(db, all)
+  const saved = await saveActivities(db, all, Date.now(), streams)
   report.added = saved.added
   report.duplicates = saved.duplicates
+  report.streamsAdded = saved.streamsAdded
   return report
 }
 
@@ -91,10 +117,16 @@ export function listActivities(db: StudioDB): Promise<Activity[]> {
   return db.activities.orderBy('startTime').reverse().toArray()
 }
 export async function deleteActivity(db: StudioDB, id: string): Promise<void> {
-  await db.activities.delete(id)
+  await db.transaction('rw', [db.activities, db.activityStreams], async () => {
+    await db.activities.delete(id)
+    await db.activityStreams.delete(id)
+  })
 }
 export async function clearActivities(db: StudioDB): Promise<void> {
-  await db.activities.clear()
+  await db.transaction('rw', [db.activities, db.activityStreams], async () => {
+    await db.activities.clear()
+    await db.activityStreams.clear()
+  })
 }
 
 /** Pace rata-rata (detik/km) dari waktu bergerak (atau total bila tak ada). */

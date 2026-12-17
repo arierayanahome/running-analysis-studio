@@ -20,7 +20,7 @@ tanpa server, tanpa akun. Video diproses lokal dan **tidak pernah disimpan**.
 | 3 — AI Pose Detection | MediaPipe Pose Landmarker Lite di Web Worker, GPU/CPU, skeleton, confidence, landmark tersimpan | ✅ Selesai |
 | 4 — Biomechanics Engine | Sudut sendi, postur, event gait, cadence, GCT (≥ 50 fps), simetri, confidence | ✅ Selesai |
 | 5 — Report & Progress | Laporan, temuan & drill (docs/REPORT.md); riwayat, perbandingan, grafik, dashboard (docs/PROGRESS.md); jurnal, export/import JSON, hapus data (docs/JOURNAL_BACKUP.md) | ✅ Selesai |
-| 7 — Latihan | Tahap 1: import arsip Strava/GPX, kondisi saat ini (docs/STRAVA_IMPORT.md). Tahap 2: strength training — library 22 latihan (termasuk barbel), template, mode latihan, progres (docs/STRENGTH.md). Tahap 3: program & jadwal multi-lomba, cek realistis target, pencocokan Strava, penahanan volume otomatis (docs/PLAN.md) | ✅ Selesai |
+| 7 — Latihan | Tahap 1: import arsip Strava/GPX, kondisi saat ini (docs/STRAVA_IMPORT.md). Tahap 2: strength training — library 22 latihan (termasuk barbel), template, mode latihan, progres (docs/STRENGTH.md). Tahap 3: program & jadwal multi-lomba, cek realistis target, pencocokan Strava, penahanan volume otomatis (docs/PLAN.md). Tahap 4: rekaman detail GPX per lari — split, grafik, usaha terbaik, decoupling, tren (docs/STREAMS.md) | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").
@@ -46,6 +46,7 @@ NODE_PATH=$(npm root -g) node scripts/progress-test.mjs out/                 # R
 NODE_PATH=$(npm root -g) node scripts/journal-test.mjs out/                  # Jurnal, export/import, hapus semua (data sintetis)
 NODE_PATH=$(npm root -g) node scripts/strength-test.mjs out/                 # Strength training
 NODE_PATH=$(npm root -g) node scripts/strava-test.mjs out/                   # Import Strava/GPX & kondisi saat ini (fixture sintetis)
+node scripts/make-gpx-fixtures.mjs && NODE_PATH=$(npm root -g) node scripts/streams-test.mjs out/  # Rekaman detail GPX
 NODE_PATH=$(npm root -g) node scripts/plan-test.mjs out/                     # Program & jadwal (jam dipatok 16 Des 2026)
 scripts/make-qa-fixtures.sh && NODE_PATH=$(npm root -g) node scripts/qa-test.mjs out/ klip-pelari.mp4  # QA Phase 6 (±15 menit)
 ```

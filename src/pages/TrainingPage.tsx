@@ -1,4 +1,5 @@
 import { BookOpen, CalendarDays, Dumbbell, Footprints } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import { navigate, useRoute } from '../app/router'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Tabs, type TabItem } from '../components/ui/Tabs'
@@ -6,6 +7,8 @@ import { RunsPanel } from '../features/activities/RunsPanel'
 import { JournalPanel } from '../features/journal/JournalPanel'
 import { PlanPanel } from '../features/plan/PlanPanel'
 import { StrengthPanel } from '../features/strength/StrengthPanel'
+
+const RunDetail = lazy(() => import('../features/activities/RunDetail'))
 
 type TabKey = 'runs' | 'journal' | 'strength' | 'plan'
 const TABS: TabItem<TabKey>[] = [
@@ -24,7 +27,14 @@ export default function TrainingPage() {
       <PageHeader eyebrow="Road To 40" title="Latihan" />
       <Tabs items={TABS} value={tab} onChange={(k) => navigate('training', k)} label="Bagian latihan" />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === 'runs' && <RunsPanel />}
+        {tab === 'runs' &&
+          (params[1] ? (
+            <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
+              <RunDetail id={params[1]} />
+            </Suspense>
+          ) : (
+            <RunsPanel />
+          ))}
         {tab === 'journal' && <JournalPanel />}
         {tab === 'strength' && <StrengthPanel />}
         {tab === 'plan' && <PlanPanel />}

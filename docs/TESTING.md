@@ -13,6 +13,7 @@
 | `scripts/qa-test.mjs` | QA Phase 6 (butuh klip pelari + `scripts/make-qa-fixtures.sh`): budget bundle, heap & ImageBitmap/object URL setelah analisis & buka/tutup berulang, video 4K/120 fps/5 menit, pembatalan acak tanpa data yatim, Paksa CPU, long task saat playback, salin diagnostik, persistensi setelah aplikasi ditutup, perjalanan penuh offline. Hasil di `docs/QA.md` |
 | `scripts/strength-test.mjs` | Phase 7 tahap 2: template & library, detail latihan, sesi dengan set kiri/kanan, timer istirahat, tambah set, draf setelah muat ulang, selesai (hanya set dicentang, RPE), isian dari sesi terakhir, buang sesi, saran naik level, progres per latihan, export JSON, offline, 360 px |
 | `scripts/plan-test.mjs` | Phase 7 tahap 3 (jam dipatok 16 Des 2026): form kosong & validasi, titik awal dari Strava, 2 lomba + cek realistis (ambisius/tanpa target), hari lari, simpan, countdown, minggu ini, Selesai/Lewati/Batalkan, navigasi minggu, tabel semua minggu, kartu Dashboard, susun ulang, export JSON, hapus program |
+| `scripts/streams-test.mjs` | Phase 7 tahap 4: GPX untuk lari Strava yang sudah ada → ditautkan, GPX baru → lari + rekaman, koordinat tidak tersimpan, ringkasan/split/negative split/usaha terbaik/decoupling/grafik/kualitas, lari tanpa rekaman, export JSON, hapus lari ikut menghapus rekaman |
 | `scripts/strava-test.mjs` | Phase 7 tahap 1: menu Latihan & tab, tautan lama #journal, import ZIP Strava + GPX, duplikat lintas sumber, baris rusak dilaporkan, kondisi saat ini, grafik + tabel, import ulang ZIP64, file salah, hapus, export JSON, import offline, overflow 360 px |
 | `scripts/smoke-test.mjs` | Chromium emulasi Pixel 7: semua halaman, navigasi, manifest, SW, **offline reload**, overflow 360px, error konsol |
 
@@ -164,6 +165,11 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 2. Isi lomba (mis. 10K 4 Apr 2027 + lomba berikutnya), hari lari, strength/minggu → baca pratinjau & catatan realistis.
 3. Simpan → cek minggu ini, tandai Selesai/Lewati. Setelah lari & import ulang Strava, sesi di tanggal yang sama otomatis "Selesai".
 4. Dashboard menampilkan latihan hari ini/berikutnya.
+
+### Phase 7 — Rekaman detail GPX (tahap 4)
+1. Export GPX beberapa lari dari Zepp → Latihan → Lari → Pilih file (bisa beberapa sekaligus).
+2. Cek laporan import: "x rekaman detail ditautkan". Lari yang sama dari Strava tidak terduplikasi.
+3. Buka lari → bandingkan jarak, pace, HR, split dengan aplikasi Zepp. Catat selisih.
 
 ### Phase 6 — Uji perangkat (pakai alat diagnostik)
 Checklist lengkap ada di `docs/QA.md` → "Checklist Android". Setelah pengujian:

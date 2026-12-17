@@ -1,0 +1,197 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { importActivityFiles, parseGpx, saveActivities } from '../activities'
+import { buildBackup, importBackup } from '../backup'
+import { newId, StudioDB } from '../storage/db'
+import type { Activity } from '../storage/types'
+import { analyzeStream, buildStream, elevationGainLoss, getStream, listStreamRuns, parseGpxPoints, streamTrends } from '.'
+
+const M_PER_DEG = 111_195 // meter per derajat lintang
+
+interface Opts {
+  start?: string
+  /** detik/km per segmen [durasi detik, pace] */
+  segments?: [number, number][]
+  hr?: (sec: number) => number | null
+  cad?: number | null
+  ele?: (sec: number) => number | null
+  stopAt?: number
+  stopSec?: number
+  jumpAt?: number
+  sample?: number
+  ns?: 'gpxtpx' | 'none'
+}
+/** GPX sintetis: lari lurus ke utara. */
+export function makeGpx(o: Opts = {}): string {
+  const start = Date.parse(o.start ?? '2026-12-10T22:30:00Z')
+  const segs = o.segments ?? [[1800, 360]]
+  const sample = o.sample ?? 1
+  const pts: string[] = []
+  let lat = -6.2
+  let sec = 0
+  let elapsed = 0
+  const push = (extraLat = 0) => {
+    const hr = o.hr ? o.hr(sec) : 140 + Math.floor(sec / 120)
+    const cad = o.cad === undefined ? 88 : o.cad
+    const ele = o.ele ? o.ele(sec) : 20 + 10 * Math.sin(sec / 300)
+    const ext =
+      o.ns === 'none'
+        ? `${hr !== null ? `<hr>${hr}</hr>` : ''}${cad !== null ? `<cadence>${cad}</cadence>` : ''}`
+        : `<extensions><gpxtpx:TrackPointExtension>${hr !== null ? `<gpxtpx:hr>${hr}</gpxtpx:hr>` : ''}${cad !== null ? `<gpxtpx:cad>${cad}</gpxtpx:cad>` : ''}</gpxtpx:TrackPointExtension></extensions>`
+    pts.push(`<trkpt lat="${(lat + extraLat).toFixed(7)}" lon="106.8"><ele>${ele === null ? '' : ele.toFixed(1)}</ele><time>${new Date(start + elapsed * 1000).toISOString()}</time>${ext}</trkpt>`)
+  }
+  push()
+  for (const [dur, pace] of segs) {
+    for (let i = 0; i < dur; i += sample) {
+      sec += sample
+      elapsed += sample
+      lat += (1000 / pace / M_PER_DEG) * sample
+      if (o.stopAt !== undefined && sec === o.stopAt) {
+        push()
+        elapsed += o.stopSec ?? 60
+        push()
+        continue
+      }
+      push(o.jumpAt !== undefined && sec === o.jumpAt ? 0.01 : 0)
+    }
+  }
+  return `<?xml version="1.0"?><gpx version="1.1" creator="Zepp" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"><trk><name>Lari pagi</name><type>running</type><trkseg>${pts.join('')}</trkseg></trk></gpx>`
+}
+
+describe('parse & build', () => {
+  it('membaca waktu, elevasi, HR & cadence (dengan/tanpa namespace), tanpa menyimpan koordinat', () => {
+    const pts = parseGpxPoints(makeGpx({ segments: [[60, 360]] }))
+    expect(pts).toHaveLength(61)
+    expect(pts[1]).toMatchObject({ hr: 140, cad: 88 })
+    expect(pts[1]!.ele).toBeCloseTo(20 + 10 * Math.sin(1 / 300), 1)
+    expect(parseGpxPoints(makeGpx({ segments: [[60, 360]], ns: 'none' }))[5]).toMatchObject({ hr: 140, cad: 88 })
+    const s = buildStream(pts, { activityId: 'a', fileName: 'x.gpx', importedAt: 1 })!
+    expect(Object.keys(s)).not.toContain('lat')
+    expect(JSON.stringify(s)).not.toMatch(/-6\.2|106\.8/)
+    expect(s.cad![5]).toBe(176)
+    expect(s.quality.cadDoubled).toBe(true)
+    expect(s.d.at(-1)!).toBeCloseTo(166.7, 0)
+  })
+
+  it('lompatan GPS dibuang dari jarak; jeda > 30 dtk dicatat & tidak dihitung bergerak', () => {
+    const s = buildStream(parseGpxPoints(makeGpx({ segments: [[600, 300]], jumpAt: 300, stopAt: 400, stopSec: 120 })), { activityId: 'a', fileName: 'x', importedAt: 1 })!
+    expect(s.quality.jumps).toBeGreaterThanOrEqual(1)
+    expect(s.quality.gaps).toBe(1)
+    expect(s.d.at(-1)!).toBeGreaterThan(1950)
+    expect(s.d.at(-1)!).toBeLessThan(2050)
+    const a = analyzeStream(s)
+    expect(a.stoppedSec).toBeGreaterThanOrEqual(115)
+  })
+
+  it('elevasi dengan histeresis meredam derau', () => {
+    const noisy = Array.from({ length: 200 }, (_, i) => 10 + (i % 2 ? 1 : -1))
+    expect(elevationGainLoss(noisy).gain).toBe(0)
+    expect(Math.round(elevationGainLoss([0, 5, 10, 5, 0]).gain)).toBe(10)
+    expect(Math.round(elevationGainLoss([0, 5, 10, 5, 0]).loss)).toBe(10)
+  })
+})
+
+describe('analisis', () => {
+  it('split per km, negative split, usaha terbaik, HR/cadence/elevasi', () => {
+    // 5 km @6:00 lalu 5 km @5:00
+    const s = buildStream(parseGpxPoints(makeGpx({ segments: [[1800, 360], [1500, 300]] })), { activityId: 'a', fileName: 'x', importedAt: 1 })!
+    const a = analyzeStream(s)
+    expect(a.distanceM).toBeGreaterThan(9990)
+    expect(a.splits.length).toBe(10)
+    expect(a.splits[0]!.paceSec).toBeCloseTo(360, -1)
+    expect(a.splits[9]!.paceSec).toBeCloseTo(300, -1)
+    expect(a.halves.type).toBe('negative')
+    expect(a.best.find((b) => b.label === '1 km')!.paceSec).toBeCloseTo(300, -1)
+    expect(a.best.find((b) => b.label === '5 km')!.timeSec).toBeCloseTo(1500, -1)
+    expect(a.best.find((b) => b.label === '10 km')!.timeSec).toBeCloseTo(3300, -1)
+    expect(a.hr!.coveragePct).toBe(100)
+    expect(a.cad!.avg).toBe(176)
+    expect(a.ele!.gain).toBeGreaterThan(0)
+    expect(a.confidence).toBe('high')
+    expect(a.series.length).toBeGreaterThan(30)
+    expect(a.paceCvPct).toBeGreaterThan(5)
+  })
+
+  it('decoupling: HR naik di pace sama → positif; < 30 menit / tanpa HR → alasan', () => {
+    const drift = buildStream(parseGpxPoints(makeGpx({ segments: [[3600, 360]], hr: (t) => 140 + Math.floor(t / 180) })), { activityId: 'a', fileName: 'x', importedAt: 1 })!
+    const a = analyzeStream(drift)
+    expect(a.decoupling!.pct).toBeGreaterThan(3)
+    expect(a.halves.type).toBe('even')
+    const steady = analyzeStream(buildStream(parseGpxPoints(makeGpx({ segments: [[3600, 360]], hr: () => 145 })), { activityId: 'a', fileName: 'x', importedAt: 1 })!)
+    expect(Math.abs(steady.decoupling!.pct)).toBeLessThan(1)
+    const short = analyzeStream(buildStream(parseGpxPoints(makeGpx({ segments: [[1200, 360]] })), { activityId: 'a', fileName: 'x', importedAt: 1 })!)
+    expect(short.decoupling).toBeNull()
+    expect(short.decouplingReason).toMatch(/30 menit/)
+    const noHr = analyzeStream(buildStream(parseGpxPoints(makeGpx({ segments: [[2400, 360]], hr: () => null, cad: null })), { activityId: 'a', fileName: 'x', importedAt: 1 })!)
+    expect(noHr.hr).toBeNull()
+    expect(noHr.cad).toBeNull()
+    expect(noHr.decouplingReason).toMatch(/HR/)
+  })
+
+  it('sampling jarang → confidence turun & catatan', () => {
+    const a = analyzeStream(buildStream(parseGpxPoints(makeGpx({ segments: [[1800, 360]], sample: 10 })), { activityId: 'a', fileName: 'x', importedAt: 1 })!)
+    expect(a.confidence).toBe('low')
+    expect(a.confidenceNotes.join(' ')).toMatch(/10 dtk/)
+    const tiny = analyzeStream(buildStream(parseGpxPoints(makeGpx({ segments: [[100, 360]] })), { activityId: 'a', fileName: 'x', importedAt: 1 })!)
+    expect(tiny.confidence).toBe('insufficient')
+  })
+})
+
+describe('tren', () => {
+  const act = (date: string): Activity => ({ id: newId(), source: 'gpx', dedupeKey: date, name: 'Lari', sport: 'run', sportRaw: 'running', startTime: Date.parse(date), date, distanceKm: 6, movingSec: 2160, elapsedSec: 2160, elevationGainM: null, avgHr: 145, maxHr: 150, importedAt: 1 })
+  const run = (date: string, hr: number) => ({ activity: act(date), stream: buildStream(parseGpxPoints(makeGpx({ segments: [[2160, 360]], hr: () => hr })), { activityId: 'x', fileName: 'x', importedAt: 1 })! })
+  it('butuh ≥ 6 lari sebanding dalam ≥ 4 minggu', () => {
+    const few = streamTrends([run('2026-11-01', 150), run('2026-11-08', 148)])
+    expect(few.efChangePct).toBeNull()
+    expect(few.efNote).toMatch(/Saat ini: 2 lari/)
+    const dates = ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05']
+    const many = streamTrends(dates.map((d, i) => run(d, 155 - i * 2)))
+    expect(many.runs.every((r) => r.comparable)).toBe(true)
+    expect(many.efChangePct).toBeGreaterThan(0)
+    expect(many.efNote).toMatch(/bukan kesimpulan/)
+  })
+})
+
+describe('import & penyimpanan', () => {
+  let db: StudioDB
+  beforeEach(() => {
+    db = new StudioDB(`st-${newId()}`)
+  })
+  afterEach(async () => {
+    db.close()
+    await db.delete()
+  })
+
+  it('GPX baru → lari + rekaman; GPX untuk lari yang sudah ada dari Strava → rekaman ditautkan; tidak dobel', async () => {
+    const gpx = makeGpx({ segments: [[1800, 360]] })
+    const r = parseGpx(gpx, 'zepp.gpx')
+    expect(r.activities[0]!.distanceKm).toBeCloseTo(5, 1)
+    expect(r.activities[0]!.elevationGainM).not.toBeNull()
+    // lari yang sama sudah ada dari arsip Strava (UUID & kunci berbeda)
+    const strava = { ...r.activities[0]!, source: 'strava' as const, dedupeKey: 'strava:1', startTime: r.activities[0]!.startTime + 30_000 }
+    await saveActivities(db, [strava])
+    const res = await importActivityFiles(db, [new File([gpx], 'zepp.gpx')])
+    expect(res.added).toBe(0)
+    expect(res.duplicates).toBe(1)
+    expect(res.streamsAdded).toBe(1)
+    const stravaRow = (await db.activities.toArray())[0]!
+    expect((await getStream(db, stravaRow.id))?.t.length).toBeGreaterThan(1000)
+    const again = await importActivityFiles(db, [new File([gpx], 'zepp.gpx')])
+    expect(again.streamsAdded).toBe(0)
+    expect(await listStreamRuns(db)).toHaveLength(1)
+  })
+
+  it('ikut backup; dipulihkan ke lari yang sama walau UUID berbeda', async () => {
+    await importActivityFiles(db, [new File([makeGpx({ segments: [[1200, 360]] })], 'a.gpx')])
+    const file = await buildBackup(db, { landmarks: false })
+    expect(file.counts.activityStreams).toBe(1)
+    const other = new StudioDB(`st2-${newId()}`)
+    await other.open()
+    await other.activities.add({ ...file.data.activities![0]!, id: newId() })
+    const r = await importBackup(other, JSON.stringify(file))
+    expect(r.added.activityStreams).toBe(1)
+    const id = (await other.activities.toArray())[0]!.id
+    expect(await other.activityStreams.get(id)).toBeDefined()
+    other.close()
+    await other.delete()
+  })
+})
