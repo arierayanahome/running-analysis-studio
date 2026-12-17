@@ -20,10 +20,24 @@ const more = (to: string[], label = 'Detail') => (
   </a>
 )
 
+/** Lomba yang baru selesai (≤ 7 hari): ajakan melihat hasil. */
+export function RaceDoneChip({ race }: { race: { id: string; name: string; date: string } }) {
+  return (
+    <a href={hrefFor('training', 'plan', 'race', race.id)} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3" data-home-race-done>
+      <Flag size={18} className="shrink-0 text-ok" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-ink">{race.name} selesai</p>
+        <p className="text-xs text-ink-2">Lihat hasil & rencana vs aktual per km</p>
+      </div>
+      <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
+    </a>
+  )
+}
+
 export function RaceChip({ race }: { race: HomeRace }) {
   const weeks = Math.floor(race.daysLeft / 7)
   return (
-    <a href={hrefFor('training', 'plan')} className="flex items-center gap-3 rounded-2xl border border-volt/30 bg-volt/10 px-4 py-3" data-home-race>
+    <a href={race.daysLeft <= 14 ? hrefFor('training', 'plan', 'race', race.id) : hrefFor('training', 'plan')} className="flex items-center gap-3 rounded-2xl border border-volt/30 bg-volt/10 px-4 py-3" data-home-race>
       <Flag size={18} className="shrink-0 text-volt" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">
@@ -32,6 +46,11 @@ export function RaceChip({ race }: { race: HomeRace }) {
         <p className="text-xs text-ink-2">
           {race.daysLeft === 0 ? 'Hari ini' : `${race.daysLeft} hari lagi${weeks >= 2 ? ` (±${weeks} minggu)` : ''}`} · {formatDate(race.date)}
         </p>
+        {race.daysLeft <= 14 && (
+          <p className="text-xs font-medium text-volt" data-home-race-plan>
+            Rencana pacing & checklist race week →
+          </p>
+        )}
       </div>
       <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
     </a>

@@ -189,3 +189,22 @@ describe('profil HR (7E)', () => {
     expect(parseBackup(JSON.stringify(bad)).file.data.physio).toBeUndefined()
   })
 })
+
+describe('rencana lomba (8B)', () => {
+  it('ikut export; import menggabungkan per lomba tanpa menimpa', async () => {
+    await db.settings.put({ id: 'racePlans', key: 'racePlans', value: { a: { strategy: 'even', checked: ['gear'], activityId: null } } })
+    const text = JSON.stringify(await buildBackup(db, { landmarks: false }))
+    const other = new StudioDB(`b-${newId()}`)
+    await other.open()
+    try {
+      await other.settings.put({ id: 'racePlans', key: 'racePlans', value: { a: { strategy: 'negative', checked: [], activityId: null }, b: { strategy: 'even', checked: [], activityId: null } } })
+      await importBackup(other, text)
+      const v = (await other.settings.get('racePlans'))?.value as Record<string, { strategy: string }>
+      expect(v.a!.strategy).toBe('negative')
+      expect(Object.keys(v).sort()).toEqual(['a', 'b'])
+    } finally {
+      other.close()
+      await other.delete()
+    }
+  })
+})

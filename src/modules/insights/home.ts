@@ -61,6 +61,7 @@ export interface HomeWeek {
 }
 
 export interface HomeRace {
+  id: string
   name: string
   date: string
   distanceKm: number
@@ -100,7 +101,7 @@ export function buildHome(input: HomeInput): HomeReport {
 
   // ---- lomba berikutnya
   const next = plan?.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
-  const race: HomeRace | null = next ? { name: next.name, date: next.date, distanceKm: next.distanceKm, daysLeft: Math.round((dms(next.date) - dms(today)) / DAY) } : null
+  const race: HomeRace | null = next ? { id: next.id, name: next.name, date: next.date, distanceKm: next.distanceKm, daysLeft: Math.round((dms(next.date) - dms(today)) / DAY) } : null
 
   // ---- minggu ini
   const from = mondayOf(today)

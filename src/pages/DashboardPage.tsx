@@ -9,7 +9,7 @@ import { listShoes } from '../modules/shoes'
 import { BrandMark } from '../components/BrandMark'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { FitnessCard, InsightsCard, MonthCard, RaceChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
+import { FitnessCard, InsightsCard, MonthCard, RaceChip, RaceDoneChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
 import { LatestBiomechanics, TechniqueTrend } from '../features/home/VideoCards'
 import { PredictionCard } from '../features/home/PredictionCard'
 import { TodayCard } from '../features/plan/TodayCard'
@@ -78,8 +78,9 @@ async function load(today: string) {
   const weeklyMix = weekly ? weekMix(zctx, activities, lastWeek) : null
   const weeklyLoad = weekly ? weekLoad(loads, lastWeek, firstRun) : null
   const nextRace = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
+  const raceDone = active?.plan.races.filter((r) => r.date < today && r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
-  return { home, fitness: summarizeFitness(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad }
+  return { home, fitness: summarizeFitness(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone }
 }
 
 /** Beranda: pusat insight semua latihan — program, minggu ini, insight, kondisi, progres, strength, teknik video. */
@@ -126,6 +127,7 @@ export default function DashboardPage() {
 
       {d && (
         <>
+          {d.raceDone && <RaceDoneChip race={d.raceDone} />}
           {d.home.race && <RaceChip race={d.home.race} />}
           {d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />}
           {!d.hasRuns && !d.hasPlan && <StartCard />}

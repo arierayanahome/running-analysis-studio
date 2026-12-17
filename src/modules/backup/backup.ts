@@ -11,6 +11,7 @@ import { RUN_TYPES } from '../streams/classify'
 import { validCheckinRow } from '../checkin/checkin'
 import { validShoeRow } from '../shoes/shoes'
 import { PHYSIO_KEY, validPhysio, type PhysioSettings } from '../physio/physio'
+import { RACE_PLANS_KEY, validRacePlans, type RacePlans } from '../race/race'
 import type { Activity, ActivityStream, AnalysisResult, Checkin, Shoe, LandmarkFrame, PerformanceJournalEntry, PlanWorkout, Session, StrengthSession, TrainingPlan } from '../storage/types'
 
 export const BACKUP_APP = 'running-analysis-studio'
@@ -45,6 +46,8 @@ export interface BackupFile {
     shoes?: Shoe[]
     /** Phase 9 tahap 7E: HR maks/istirahat, LTHR, VO2max jam */
     physio?: PhysioSettings
+    /** Phase 9 tahap 8B: strategi pacing, checklist, lari hasil lomba per lomba */
+    racePlans?: RacePlans
     landmarks?: LandmarkJson[]
   }
 }
@@ -69,7 +72,7 @@ const round = (v: number) => (Number.isFinite(v) ? Math.round(v * 1e5) / 1e5 : n
 
 export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): Promise<BackupFile> {
   return db.transaction('r', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.landmarks, db.settings], async () => {
-    const [sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, physioRow] = await Promise.all([
+    const [sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, physioRow, raceRow] = await Promise.all([
       db.sessions.toArray(),
       db.analysisResults.toArray(),
       db.performanceJournal.toArray(),
@@ -81,7 +84,9 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       db.checkins.toArray(),
       db.shoes.toArray(),
       db.settings.get(PHYSIO_KEY),
+      db.settings.get(RACE_PLANS_KEY),
     ])
+    const racePlans = raceRow && validRacePlans(raceRow.value) && Object.keys(raceRow.value).length ? raceRow.value : undefined
     const physio = physioRow && validPhysio(physioRow.value) ? physioRow.value : undefined
     const landmarks = opts.landmarks
       ? (await db.landmarks.toArray()).map((l) => ({ ...l, landmarkData: Array.from(l.landmarkData, round) }))
@@ -93,7 +98,7 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
       counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, ...(physio ? { physio } : {}), ...(landmarks ? { landmarks } : {}) },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, ...(physio ? { physio } : {}), ...(racePlans ? { racePlans } : {}), ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -345,6 +350,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       checkins: take('checkins', d.checkins, validCheckinRow),
       shoes: take('shoes', d.shoes, validShoeRow),
       ...(validPhysio(d.physio) ? { physio: d.physio } : {}),
+      ...(validRacePlans(d.racePlans) ? { racePlans: d.racePlans } : {}),
       landmarks: take('landmarks', d.landmarks, validLandmark),
     },
   }
@@ -485,6 +491,13 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
         lmsOk.slice(i, i + 500).map((l) => ({ ...l, landmarkData: Float32Array.from(l.landmarkData, (v) => (v === null ? NaN : v)) })),
       )
     added.landmarks = lmsOk.length
+
+    // rencana lomba: gabung per lomba, yang sudah ada di perangkat tidak ditimpa
+    if (file.data.racePlans) {
+      const cur = (await db.settings.get(RACE_PLANS_KEY))?.value
+      const have: RacePlans = validRacePlans(cur) ? cur : {}
+      await db.settings.put({ id: RACE_PLANS_KEY, key: RACE_PLANS_KEY, value: { ...file.data.racePlans, ...have } })
+    }
 
     if (file.data.physio) {
       if (await db.settings.get(PHYSIO_KEY)) physio = 'kept'
