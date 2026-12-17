@@ -68,6 +68,18 @@ Kartu **Rekap latihan** di tab Lari (Minggu/Bulan, navigasi periode):
 - Jenis efektif = konfirmasi pengguna, atau saran (ditandai "(saran)" + ajakan konfirmasi).
 - Hanya catatan faktual: tanpa skor, tanpa rekomendasi.
 
+## Tren progres (`progress.ts`, tahap 5C)
+Kartu **Tren progres** di tab Lari (dimuat terpisah) — hanya membandingkan bagian lari yang sebanding:
+- **Pace @ HR**: pace saat HR di rentang 10 bpm yang sama (lari rata saja; HR tertinggal pada dorongan).
+- **HR @ pace**: HR saat pace di rentang 30 dtk yang sama (lari rata saja).
+- **Cadence** di rentang pace yang sama (semua jenis; deskriptif, tanpa "lebih baik").
+- **Decoupling** lari rata ≥ 30 menit.
+- **Segmen** 1 km / 5 km tercepat per lari + riwayat pecah rekor (catatan, bukan tren kebugaran).
+- Data: potongan 10 dtk, bagian jalan kaki dibuang, 5 menit pertama dibuang (HR pemanasan); titik butuh ≥ 5 menit
+  data di rentang. Rentang disarankan otomatis dari yang paling banyak datanya (bisa dipilih).
+- Arah (membaik/menurun/relatif sama) hanya bila ≥ 6 lari dalam ≥ 28 hari: median 3 terakhir vs 3 pertama,
+  ambang "relatif sama" 2% (pace), 2 bpm (HR), 1 poin (decoupling), 3 spm (cadence). Selalu dengan catatan faktor lain.
+
 ## Data per sesi / tren (`trends.ts`)
 - Segmen 1 km & 5 km tercepat dari semua rekaman.
 - **Efisiensi aerobik** hanya dari lari *sebanding*: jenis lari rata (dikonfirmasi, atau saran), ≥ 3 km, HR ≥ 80%, variasi pace ≤ 10%, confidence high/medium.

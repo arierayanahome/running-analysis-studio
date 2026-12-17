@@ -115,6 +115,17 @@ await page.getByRole('group', { name: 'Periode rekap' }).getByRole('button', { n
 await page.locator('[data-recap-label]').filter({ hasText: 'Desember 2026' }).waitFor()
 check('rekap bulanan Desember', /\d+ lari/.test(await page.locator('[data-recap-headline]').innerText()))
 
+// 3d) Tren progres (kartu dimuat terpisah)
+await page.locator('[data-progress]').waitFor()
+check('tren progres: pace @ HR punya titik & rentang HR', (await page.locator('[data-progress-points] li').count()) >= 1 && /HR \d+–\d+/.test(await page.locator('[data-progress-bands]').innerText()))
+check('tren progres: < 6 lari → tanpa arah', (await page.locator('[data-progress-trend]').getAttribute('data-progress-trend')) === 'none' && /Butuh ≥ 6 lari/.test(await page.locator('[data-progress-trend]').innerText()))
+await page.getByRole('tab', { name: 'Decoupling' }).click()
+check('tren progres: decoupling long run', /Long run Zepp/.test(await page.locator('[data-progress-points]').innerText()))
+await page.getByRole('tab', { name: 'Segmen' }).click()
+check('tren progres: rekor segmen 1 km', /Rekor 1 km/.test(await page.locator('[data-progress-trend]').innerText()))
+await page.getByRole('tab', { name: 'Cadence' }).click()
+check('tren progres: cadence di rentang pace', /spm/.test(await page.locator('[data-progress]').innerText()))
+
 // 4) Lari tanpa rekaman
 await page.locator('[data-activity]:not([data-has-stream])').first().getByRole('link').click()
 await page.getByText('Belum ada rekaman detail', { exact: true }).waitFor()

@@ -3,7 +3,7 @@ import { hrefFor } from '../../app/router'
 import { RUN_TYPE_LABEL, streamIds } from '../../modules/streams'
 import { RecapCard } from './RecapCard'
 import { StreamTrendsCard } from './StreamTrendsCard'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
@@ -13,6 +13,8 @@ import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Activity } from '../../modules/storage/types'
 import { summarizeFitness, type FitnessSummary } from '../../modules/training'
 import { WeeklyChart } from './WeeklyChart'
+
+const ProgressCard = lazy(() => import('./ProgressCard'))
 
 const km = (v: number | null, d = 1) => (v === null ? '—' : `${v.toLocaleString('id-ID', { maximumFractionDigits: d })} km`)
 const dur = (sec: number) => {
@@ -45,6 +47,11 @@ export function RunsPanel() {
           <FitnessCard s={summary} />
           <BestCard s={summary} />
           {streams.size > 0 && <StreamTrendsCard />}
+          {streams.size > 0 && (
+            <Suspense fallback={null}>
+              <ProgressCard />
+            </Suspense>
+          )}
           <ActivityList list={list} streams={streams} />
         </>
       )}

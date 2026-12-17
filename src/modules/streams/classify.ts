@@ -100,12 +100,13 @@ export interface RunClassification {
 }
 
 const BIN = 10
-const WALK_CAD = 128
+export const WALK_CAD = 128
 const SURGE_X = 1.2
 const SURGE_PEAK_X = 1.25
 const MAX_SURGE_SEC = 8 * 60
 
-interface Bin {
+export interface Bin {
+  /** detik sejak mulai (waktu jam) */
   at: number
   dt: number
   dm: number
@@ -115,7 +116,7 @@ interface Bin {
 }
 
 /** Potongan 10 detik pada sumbu waktu bergerak (berhenti otomatis tidak ikut). */
-function bins(s: ActivityStream): Bin[] {
+export function streamBins(s: ActivityStream): Bin[] {
   const out: Bin[] = []
   let mt = 0
   const acc = new Map<number, { at: number; dt: number; dm: number; cs: number; cw: number; hs: number; hw: number; hm: number | null }>()
@@ -171,7 +172,7 @@ function spearman(ys: number[]): number {
 }
 
 export function classifyRun(s: ActivityStream, ref: PaceRef | null): RunClassification {
-  const bs = bins(s)
+  const bs = streamBins(s)
   const movingSec = bs.reduce((t, b) => t + b.dt, 0)
   const distM = bs.reduce((t, b) => t + b.dm, 0)
   const base: Omit<RunClassification, 'type' | 'confidence' | 'reasons' | 'alternatives'> = { surges: [], strides: 0, walkPct: 0, basePaceSec: null, refSource: ref?.source ?? null }
