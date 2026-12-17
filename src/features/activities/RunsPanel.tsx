@@ -16,6 +16,7 @@ import { WeeklyChart } from './WeeklyChart'
 import { MonthlyCard } from './MonthlyCard'
 import { PredictionPanel } from './PredictionPanel'
 import { ShoesCard } from '../shoes/ShoesCard'
+import { WeeklyPanel } from '../home/WeeklySummary'
 
 const ProgressCard = lazy(() => import('./ProgressCard'))
 
@@ -93,6 +94,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
       {q.status === 'ready' && hasData && view === 'summary' && (
         <>
           <RecapCard compact />
+          <WeeklyPanel />
           {pending > 0 && (
             <a href={viewHref('history', 'pending')} className="flex items-center justify-between rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-ink" data-pending-confirm>
               <span>

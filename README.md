@@ -33,7 +33,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | 7 — Latihan | Tahap 1: import arsip Strava/GPX, kondisi saat ini (docs/STRAVA_IMPORT.md). Tahap 2: strength training — library 22 latihan (termasuk barbel), template, mode latihan, progres (docs/STRENGTH.md). Tahap 3: program & jadwal multi-lomba, cek realistis target, pencocokan Strava, penahanan volume otomatis (docs/PLAN.md). Tahap 4: rekaman detail GPX per lari — split, grafik, usaha terbaik, decoupling, tren (docs/STREAMS.md) | ✅ Selesai |
 | 7.5 — Analisa lari | Jenis lari otomatis + konfirmasi (5A), rekap minggu/bulan rencana vs aktual (5B), tren progres per sesi (5C), bandingkan 2 lari (5D), perkembangan bulanan: volume & lonjakan, aerobic base, jarak sama, porsi intensitas (5E) — docs/STREAMS.md | ✅ Selesai |
 | 8 — Dashboard latihan | Navigasi baru Beranda/Lari/＋/Latihan/Video (6A), Beranda insight dengan prioritas & keyakinan (6B), perapian layar kecil & dokumentasi (6C) — docs/ARCHITECTURE.md | ✅ Selesai |
-| 9 — Prediksi & check-in | Prediksi waktu lomba dari usaha tercepat 6 minggu (Riegel) + keyakinan, banding target, arah 6 bulan (7A) — docs/ARCHITECTURE.md · check-in pemulihan harian: tidur, lelah, pegal, nyeri + insight & pengingat cadangan (7B), saran penyesuaian latihan hari ini dari check-in + km sepatu (7C) | ✅ Selesai |
+| 9 — Prediksi & check-in | Prediksi waktu lomba dari usaha tercepat 6 minggu (Riegel) + keyakinan, banding target, arah 6 bulan (7A) — docs/ARCHITECTURE.md · check-in pemulihan harian: tidur, lelah, pegal, nyeri + insight & pengingat cadangan (7B), saran penyesuaian latihan hari ini dari check-in + km sepatu (7C), ringkasan mingguan + fokus minggu ini (7D) | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").
@@ -66,6 +66,7 @@ NODE_PATH=$(npm root -g) node scripts/home-test.mjs out/                     # B
 NODE_PATH=$(npm root -g) node scripts/predict-test.mjs out/                  # prediksi lomba
 NODE_PATH=$(npm root -g) node scripts/checkin-test.mjs out/                  # check-in pemulihan
 NODE_PATH=$(npm root -g) node scripts/adjust-test.mjs out/                   # penyesuaian latihan & sepatu
+NODE_PATH=$(npm root -g) node scripts/weekly-test.mjs out/                   # ringkasan mingguan
 scripts/make-qa-fixtures.sh && NODE_PATH=$(npm root -g) node scripts/qa-test.mjs out/ klip-pelari.mp4  # QA Phase 6 (±15 menit)
 ```
 
