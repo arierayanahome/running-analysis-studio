@@ -7,18 +7,22 @@ import { CONFIDENCE, ConfidenceBadge } from '../../components/ui/ConfidenceBadge
 import { EmptyState } from '../../components/ui/EmptyState'
 import { formatDate } from '../../lib/format'
 import { formatPace } from '../../modules/journal'
-import { DAY_LONG, dayOfWeek, formatDuration, formatPaceRange, getActivePlan } from '../../modules/plan'
+import { DAY_LONG, dayOfWeek, formatDuration, formatPaceRange, getActivePlan, pacesFrom } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
-import { analyzeStream, getStream, type StreamAnalysis } from '../../modules/streams'
+import type { RunType } from '../../modules/storage/types'
+import { analyzeStream, classifyRun, getStream, paceReference, RUN_TYPE_LABEL, STEADY_TYPES, type StreamAnalysis } from '../../modules/streams'
+import { RunTypeCard } from './RunTypeCard'
 
 const C = { line: '#d7ff3a', hr: '#ff6b6b', ele: '#7dd3fc', grid: '#232c38', axis: '#6f7c8c', surface: '#171e27' }
 const km = (m: number, d = 2) => `${(m / 1000).toLocaleString('id-ID', { maximumFractionDigits: d })} km`
 
 async function load(id: string) {
   const db = getDb()
-  const [activity, stream, plan] = await Promise.all([db.activities.get(id), getStream(db, id), getActivePlan(db)])
+  const [activity, stream, plan, activities] = await Promise.all([db.activities.get(id), getStream(db, id), getActivePlan(db), db.activities.toArray()])
   const planned = activity && plan ? plan.workouts.filter((w) => w.date === activity.date && w.kind !== 'strength') : []
-  return { activity, stream, planned }
+  const ref = paceReference(plan ? pacesFrom(plan.plan.start.ref) : null, activities, Date.now())
+  const cls = stream ? classifyRun(stream, ref) : null
+  return { activity, stream, planned, cls }
 }
 
 type Metric = 'pace' | 'hr' | 'ele'
@@ -39,7 +43,8 @@ export default function RunDetail({ id }: { id: string }) {
         Gagal membaca database: {q.error.message}
       </p>
     )
-  const { activity, planned } = q.data
+  const { activity, planned, cls } = q.data
+  const effType = activity?.runType?.type ?? cls?.type ?? null
   if (!activity)
     return (
       <div className="space-y-3">
@@ -60,6 +65,7 @@ export default function RunDetail({ id }: { id: string }) {
         <h2 className="text-lg font-semibold text-ink">{activity.name}</h2>
       </div>
 
+      {activity && <RunTypeCard activity={activity} cls={cls} planned={planned} />}
       {!an ? (
         <Card>
           <EmptyState
@@ -92,7 +98,7 @@ export default function RunDetail({ id }: { id: string }) {
           )}
           <Charts an={an} />
           <Splits an={an} />
-          <BestAndHalves an={an} />
+          <BestAndHalves an={an} type={effType} />
           <Quality an={an} />
         </>
       )}
@@ -219,7 +225,8 @@ function Splits({ an }: { an: StreamAnalysis }) {
 
 const HALF_LABEL = { negative: 'Negative split (paruh akhir lebih cepat)', even: 'Pace rata', positive: 'Positive split (paruh akhir lebih lambat)' } as const
 
-function BestAndHalves({ an }: { an: StreamAnalysis }) {
+function BestAndHalves({ an, type }: { an: StreamAnalysis; type: RunType | null }) {
+  const steady = type === null || STEADY_TYPES.has(type)
   return (
     <Card title="Pola usaha" icon={<HeartPulse size={14} aria-hidden />}>
       {an.best.length > 0 && (
@@ -245,7 +252,11 @@ function BestAndHalves({ an }: { an: StreamAnalysis }) {
       )}
       <div className="mt-3 rounded-xl bg-surface-2 p-3 text-sm" data-decoupling>
         <p className="font-medium text-ink">Decoupling pace:HR</p>
-        {an.decoupling ? (
+        {!steady ? (
+          <p className="mt-0.5 text-ink-2" data-decoupling-skipped>
+            Tidak ditampilkan untuk lari {RUN_TYPE_LABEL[type!].toLowerCase()}: dorongan/perubahan pace membuat HR paruh akhir naik karena usaha, bukan tanda daya tahan menurun. Decoupling dibaca pada lari dengan usaha rata.
+          </p>
+        ) : an.decoupling ? (
           <>
             <p className="mt-0.5 text-ink-2">
               <b className="text-ink">{an.decoupling.pct.toLocaleString('id-ID')}%</b> — efisiensi paruh awal {an.decoupling.ef1.toLocaleString('id-ID')} vs akhir {an.decoupling.ef2.toLocaleString('id-ID')} m/menit per denyut.

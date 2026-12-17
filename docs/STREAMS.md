@@ -25,7 +25,7 @@ Semua diproses di HP; tidak ada unggahan. Kode: `src/modules/streams`, UI: `src/
 - Ringkasan: jarak, pace (waktu bergerak), waktu berhenti, HR rata-rata/maks + cakupan, cadence, naik/turun.
 - **Split per km**: pace, HR & cadence (rata-rata berbobot waktu), naik/turun. Variasi pace antar km (CV).
 - **Paruh awal vs akhir** (berdasarkan jarak): negative (< −2%), rata, positive (> +2%).
-- **Usaha terbaik** 1 km / 5 km / 10 km / half di dalam lari (jendela geser, waktu total termasuk berhenti).
+- **Usaha terbaik** 1 km / 5 km / 10 km / half di dalam lari (jendela geser, waktu bergerak — konsisten dengan split).
 - **Decoupling pace:HR**: efisiensi (m/menit per denyut) paruh awal vs akhir waktu bergerak. Hanya bila HR ≥ 80% titik
   dan ≥ 30 menit bergerak; catatan bila tanjakan paruh berbeda > 30 m, berhenti > 10%, atau pace paruh berbeda > 5%.
 - Grafik pace / HR / elevasi per 100–500 m.
@@ -33,13 +33,36 @@ Semua diproses di HP; tidak ada unggahan. Kode: `src/modules/streams`, UI: `src/
   medium (≤ 5 dtk, jeda ≤ 5, lompatan ≤ 2%); selain itu low.
 - Bila ada program aktif: rencana di tanggal yang sama ditampilkan berdampingan (informasi, bukan penilaian).
 
+## Jenis lari (`classify.ts`, tahap 5)
+Zepp/Amazfit **tidak menulis mode latihan** ke GPX (diperiksa pada file Active 3 Premium & Bip 6: nama selalu
+"yyyymmdd Outdoor running", tanpa lap). Jenis lari karena itu **disarankan dari pola data**, lalu pengguna
+**mengonfirmasi atau mengganti**. Hanya jenis yang dikonfirmasi yang disimpan (`Activity.runType`); saran dihitung ulang.
+
+- Data dipotong per 10 dtk waktu bergerak, kecepatan dihaluskan 30 dtk.
+- **Jalan kaki**: cadence < 128 spm (tanpa cadence: kecepatan < 55% median).
+- **Dorongan**: kecepatan ≥ 1,2× dasar (median bagian lari), ≥ 20 dtk, puncak ≥ 1,25×, ≤ 8 menit.
+  Dicatat menit, durasi, pace, cadence, HR puncak (+30 dtk karena HR tertinggal), recovery jalan/jog.
+- Urutan aturan: ≥ 3 dorongan → **interval** (≥ 4, durasi & recovery seragam, CV ≤ 0,3/0,35) atau **fartlek**;
+  jalan ≥ 15% → **lari-jalan**; per km makin cepat (sepertiga akhir ≥ 6% lebih cepat, Spearman ≤ −0,7) → **progresif**;
+  blok cepat ≥ 10 menit ≥ 10% lebih cepat dari sisanya → **tempo** (dengan pemanasan/pendinginan);
+  sisanya lari rata → **tempo / moderate / long / recovery / easy** menurut patokan pace.
+  Dorongan ≤ 30 dtk hanya di 40% akhir = **strides** (tetap easy).
+- **Patokan pace**: dari program aktif (rentang easy/tempo); tanpa program, median pace lari ≥ 3 km 12 minggu
+  terakhir (≥ 5 lari) → keyakinan rendah. Tanpa patokan, easy/moderate/tempo tidak dibedakan.
+- **Rencana vs aktual**: sesi program di tanggal yang sama → sesuai / lebih berat / lebih ringan / beda jenis
+  (urutan beban kasar, bukan skor). Hanya catatan, bukan penilaian.
+- **Decoupling** hanya ditampilkan untuk lari rata (easy/recovery/moderate/long); untuk jenis lain disembunyikan
+  dengan alasan. Efisiensi aerobik di tren juga hanya memakai lari rata.
+- Lomba/time trial tidak dideteksi otomatis — pilih manual.
+
 ## Data per sesi / tren (`trends.ts`)
 - Segmen 1 km & 5 km tercepat dari semua rekaman.
-- **Efisiensi aerobik** hanya dari lari *sebanding*: ≥ 3 km, HR ≥ 80%, variasi pace ≤ 10%, confidence high/medium.
+- **Efisiensi aerobik** hanya dari lari *sebanding*: jenis lari rata (dikonfirmasi, atau saran), ≥ 3 km, HR ≥ 80%, variasi pace ≤ 10%, confidence high/medium.
 - Arah tren hanya ditampilkan bila ≥ 6 lari sebanding dalam ≥ 4 minggu (median 3 terakhir vs 3 pertama),
   selalu dengan catatan faktor lain (suhu, rute, tidur, kelelahan).
 
 ## Batasan
 - Belum mendukung FIT/TCX dan file per aktivitas di dalam ZIP Strava (hanya `activities.csv` dari ZIP).
 - Jarak GPS bisa berbeda beberapa persen dari jam/aplikasi lain. Tidak ada zona HR (butuh HR maks yang diukur).
-- Belum diuji dengan file GPX Zepp asli di perangkat Android nyata.
+- Diuji dengan 2 file GPX Zepp asli (tidak di-commit) di container; belum diuji di perangkat Android nyata.
+- Saran jenis lari berbasis aturan sederhana — bisa keliru (mis. derau GPS, rute banyak lampu merah); karena itu wajib dikonfirmasi.

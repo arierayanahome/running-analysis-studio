@@ -1,5 +1,5 @@
 import { newId, type StudioDB } from '../storage/db'
-import type { Activity, ActivityStream } from '../storage/types'
+import type { Activity, ActivityStream, RunType } from '../storage/types'
 import { ActivityFormatError, parseGpx, parseStravaCsv, type ActivityInput, type ParseIssue, type ParseResult } from './parse'
 import { listZip, readZipText, ZipError } from './zip'
 
@@ -111,6 +111,16 @@ export async function importActivityFiles(db: StudioDB, files: readonly File[]):
   report.duplicates = saved.duplicates
   report.streamsAdded = saved.streamsAdded
   return report
+}
+
+/** Simpan jenis lari yang dikonfirmasi pengguna; null = hapus konfirmasi (kembali ke saran). */
+export async function setRunType(db: StudioDB, id: string, type: RunType | null, now: number): Promise<void> {
+  const a = await db.activities.get(id)
+  if (!a) return
+  const next: Activity = { ...a }
+  if (type) next.runType = { type, confirmedAt: now }
+  else delete next.runType
+  await db.activities.put(next)
 }
 
 export function listActivities(db: StudioDB): Promise<Activity[]> {

@@ -1,5 +1,5 @@
 /**
- * Uji end-to-end Phase 7 tahap 4 (rekaman detail GPX per lari) — Pixel 7.
+ * Uji end-to-end Phase 7 tahap 4–5 (rekaman detail GPX per lari, jenis lari) — Pixel 7.
  * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`; fixture: node scripts/make-gpx-fixtures.mjs
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/streams-test.mjs [outDir]
  */
@@ -56,12 +56,13 @@ check('GPX lari yang sudah ada → ditautkan (bukan lari baru)', /1 rekaman deta
 const acts1 = (await table('activities')).length
 
 // 2) GPX baru dari Zepp
-await importFiles([fx('tests/fixtures/gpx/zepp-long-run.gpx'), fx('tests/fixtures/gpx/zepp-easy-run.gpx')])
+await importFiles([fx('tests/fixtures/gpx/zepp-long-run.gpx'), fx('tests/fixtures/gpx/zepp-easy-run.gpx'), fx('tests/fixtures/gpx/zepp-fartlek.gpx')])
 const streams = await table('activityStreams')
-check('2 lari baru + rekaman detail', (await table('activities')).length === acts1 + 2 && streams.length === 3)
+check('3 lari baru + rekaman detail', (await table('activities')).length === acts1 + 3 && streams.length === 4)
 check('koordinat tidak disimpan', !JSON.stringify(streams).match(/-6\.2|106\.75|"lat"|"lon"/))
-check('daftar menandai lari ber-rekaman', (await page.locator('[data-activity][data-has-stream]').count()) === 3)
-check('kartu data per sesi', /Data per sesi \(3 lari\)/i.test(await page.locator('[data-stream-trends]').locator('..').locator('..').innerText()) && /Butuh ≥ 6 lari sebanding/.test(await page.locator('[data-ef-note]').innerText()))
+check('daftar menandai lari ber-rekaman', (await page.locator('[data-activity][data-has-stream]').count()) === 4)
+check('lari ber-rekaman belum dikonfirmasi → ajakan konfirmasi', (await page.locator('[data-run-type-pending]').count()) === 4)
+check('kartu data per sesi', /Data per sesi \(4 lari\)/i.test(await page.locator('[data-stream-trends]').locator('..').locator('..').innerText()) && /Butuh ≥ 6 lari sebanding/.test(await page.locator('[data-ef-note]').innerText()))
 
 // 3) Detail lari panjang
 await page.locator('[data-activity][data-has-stream]').filter({ hasText: 'Long run Zepp' }).getByRole('link').click()
@@ -73,7 +74,13 @@ check('split per km: 10 baris', (await page.locator('[data-splits] tbody tr').co
 check('negative split', (await page.locator('[data-halves]').getAttribute('data-halves')) === 'negative')
 const best = await page.locator('[data-best-efforts]').innerText()
 check('usaha terbaik 1/5/10 km', /1 km/.test(best) && /5 km/.test(best) && /10 km/.test(best))
-check('decoupling dihitung (HR naik)', /Decoupling[\s\S]*%/.test(await page.locator('[data-decoupling]').innerText()))
+check('saran jenis: progresif (6:00 → 5:30)', (await page.locator('[data-run-type]').getAttribute('data-run-type')) === 'progression')
+check('decoupling disembunyikan untuk lari progresif', (await page.locator('[data-decoupling-skipped]').count()) === 1)
+await page.locator('[data-change-run-type]').click()
+await page.locator('[data-pick="long"]').click()
+await page.locator('[data-run-type-confirmed="true"][data-run-type="long"]').waitFor()
+check('ganti jenis → Long run dikonfirmasi', ((await table('activities')).find((a) => a.name === 'Long run Zepp')?.runType?.type) === 'long')
+check('decoupling dihitung setelah dikonfirmasi lari rata (HR naik)', /Decoupling[\s\S]*%/.test(await page.locator('[data-decoupling]').innerText()) && (await page.locator('[data-decoupling-skipped]').count()) === 0)
 await page.locator('[data-run-chart]').waitFor()
 check('grafik pace tampil', (await page.locator('[data-run-chart="pace"] .recharts-line').count()) === 1)
 await page.getByRole('group', { name: 'Pilih grafik' }).getByRole('button', { name: 'HR' }).click()
@@ -81,11 +88,26 @@ check('grafik HR', (await page.locator('[data-run-chart="hr"]').count()) === 1)
 check('kualitas data & catatan cadence', /per kaki/.test(await page.locator('[data-quality-notes]').innerText()))
 await page.screenshot({ path: `${outDir}/01-detail.png`, fullPage: true })
 
-// 4) Lari tanpa rekaman
+// 3b) Fartlek: saran + daftar dorongan + konfirmasi
 await page.getByRole('link', { name: /Riwayat lari/ }).click()
+await page.locator('[data-activity][data-has-stream]').filter({ hasText: 'Fartlek Zepp' }).getByRole('link').click()
+await page.locator('[data-run-type]').waitFor()
+check('saran jenis: fartlek', (await page.locator('[data-run-type]').getAttribute('data-run-type')) === 'fartlek')
+check('6 dorongan terdeteksi', (await page.locator('[data-surges] tbody tr').count()) === 6)
+check('alasan saran ditampilkan', /dorongan cepat/.test(await page.locator('[data-run-type-reasons]').innerText()))
+await page.locator('[data-confirm-run-type]').click()
+await page.locator('[data-run-type-confirmed="true"]').waitFor()
+check('konfirmasi tersimpan', ((await table('activities')).find((a) => a.name === 'Fartlek Zepp')?.runType?.type) === 'fartlek')
+await page.screenshot({ path: `${outDir}/02-fartlek.png`, fullPage: true })
+await page.getByRole('link', { name: /Riwayat lari/ }).click()
+await page.locator('[data-run-type-badge]').first().waitFor()
+check('daftar: badge jenis untuk yang dikonfirmasi', (await page.locator('[data-run-type-badge]').count()) === 2 && (await page.locator('[data-run-type-pending]').count()) === 2)
+
+// 4) Lari tanpa rekaman
 await page.locator('[data-activity]:not([data-has-stream])').first().getByRole('link').click()
-await page.getByText('Belum ada rekaman detail').waitFor()
+await page.getByText('Belum ada rekaman detail', { exact: true }).waitFor()
 check('lari tanpa rekaman → penjelasan cara menambah', true)
+check('lari tanpa rekaman → jenis bisa dipilih manual', (await page.locator('[data-change-run-type]').innerText()) === 'Pilih jenis')
 
 // 5) Backup memuat rekaman
 await page.goto(`${BASE}/#settings`)
@@ -95,7 +117,7 @@ const download = await dl
 const bpath = `${outDir}/${download.suggestedFilename()}`
 await download.saveAs(bpath)
 const json = JSON.parse(readFileSync(bpath, 'utf8'))
-check('cadangan memuat rekaman detail', json.counts.activityStreams === 3)
+check('cadangan memuat rekaman detail', json.counts.activityStreams === 4 && json.data.activities.filter((a) => a.runType).length === 2)
 
 // 6) Hapus lari → rekaman ikut terhapus
 await page.goto(`${BASE}/#training/runs`)
