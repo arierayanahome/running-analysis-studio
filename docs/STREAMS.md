@@ -80,6 +80,15 @@ Kartu **Tren progres** di tab Lari (dimuat terpisah) — hanya membandingkan bag
 - Arah (membaik/menurun/relatif sama) hanya bila ≥ 6 lari dalam ≥ 28 hari: median 3 terakhir vs 3 pertama,
   ambang "relatif sama" 2% (pace), 2 bpm (HR), 1 poin (decoupling), 3 spm (cadence). Selalu dengan catatan faktor lain.
 
+## Bandingkan 2 lari (`compare.ts`, tahap 5D)
+Dari detail lari → **Bandingkan dengan lari lain** (yang sejenis & dikonfirmasi di atas) → `#training/runs/compare/<a>/<b>`.
+- **A = lari lebih lama, B = lebih baru**; selisih ditulis B − A (pace minus = B lebih cepat). Fakta, bukan nilai.
+- Ringkasan: jarak, pace, waktu bergerak, HR rata-rata/maks, cadence, naik, 1 km tercepat, decoupling (hanya lari rata).
+- **Di kondisi yang sama** (keduanya lari rata): pace di rentang HR 10 bpm yang sama & HR di rentang pace 30 dtk
+  yang sama, dengan ≥ 5 menit data di kedua lari — perbandingan paling adil.
+- Grafik pace/HR/cadence ditumpuk pada potongan jarak yang sama; split per km berdampingan.
+- Catatan otomatis bila jenis berbeda, jarak berbeda > 20%, tanjakan berbeda > 30 m, tanpa HR, atau kualitas rendah.
+
 ## Data per sesi / tren (`trends.ts`)
 - Segmen 1 km & 5 km tercepat dari semua rekaman.
 - **Efisiensi aerobik** hanya dari lari *sebanding*: jenis lari rata (dikonfirmasi, atau saran), ≥ 3 km, HR ≥ 80%, variasi pace ≤ 10%, confidence high/medium.

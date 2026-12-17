@@ -126,6 +126,25 @@ check('tren progres: rekor segmen 1 km', /Rekor 1 km/.test(await page.locator('[
 await page.getByRole('tab', { name: 'Cadence' }).click()
 check('tren progres: cadence di rentang pace', /spm/.test(await page.locator('[data-progress]').innerText()))
 
+// 3e) Bandingkan 2 lari
+await page.locator('[data-activity][data-has-stream]').filter({ hasText: 'Fartlek Zepp' }).getByRole('link').click()
+await page.locator('[data-compare-open]').click()
+await page.locator('[data-compare-candidate]').first().waitFor()
+check('pilihan pembanding: 3 lari ber-rekaman lain', (await page.locator('[data-compare-candidate]').count()) === 3)
+await page.locator('[data-compare-candidate]').filter({ hasText: 'Easy run Zepp' }).click()
+await page.locator('[data-compare]').waitFor()
+const who = await page.locator('[data-compare] > div.grid').innerText()
+check('A = lebih lama (Easy 11 Des), B = lebih baru (Fartlek 12 Des)', /A · lebih lama[\s\S]*Easy run Zepp[\s\S]*B · lebih baru[\s\S]*Fartlek Zepp/.test(who))
+check('ringkasan banding 9 baris + selisih', (await page.locator('[data-compare-summary] tbody tr').count()) === 9 && /[−+]/.test(await page.locator('[data-compare-summary]').innerText()))
+check('catatan jenis berbeda', /Jenis lari berbeda/.test(await page.locator('[data-compare-caveats]').innerText()))
+await page.screenshot({ path: `${outDir}/04-compare.png`, fullPage: true })
+await page.locator('[data-compare-chart] .recharts-line').first().waitFor({ state: 'attached' })
+check('grafik tumpuk A & B', (await page.locator('[data-compare-chart] .recharts-line').count()) === 2)
+check('split per km berdampingan', (await page.locator('[data-compare-splits] tbody tr').count()) >= 5)
+await page.screenshot({ path: `${outDir}/04-compare.png`, fullPage: true })
+await page.goto(`${BASE}/#training/runs`)
+await page.locator('[data-activity]').first().waitFor()
+
 // 4) Lari tanpa rekaman
 await page.locator('[data-activity]:not([data-has-stream])').first().getByRole('link').click()
 await page.getByText('Belum ada rekaman detail', { exact: true }).waitFor()

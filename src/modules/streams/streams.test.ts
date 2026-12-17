@@ -3,7 +3,7 @@ import { importActivityFiles, parseGpx, saveActivities, setRunType } from '../ac
 import { buildBackup, importBackup, validActivity } from '../backup'
 import { newId, StudioDB } from '../storage/db'
 import type { Activity, RunType } from '../storage/types'
-import { analyzeStream, bandOptions, bestSeries, buildStream, cadAtPace, classifyRun, comparePlan, decouplingSeries, elevationGainLoss, getStream, hrAtPace, listStreamRuns, paceAtHr, paceReference, parseGpxPoints, progressRuns, recordsOf, streamTrends, trendOf, type PaceRef } from '.'
+import { analyzeStream, bandOptions, compareRuns, bestSeries, buildStream, cadAtPace, classifyRun, comparePlan, decouplingSeries, elevationGainLoss, getStream, hrAtPace, listStreamRuns, paceAtHr, paceReference, parseGpxPoints, progressRuns, recordsOf, streamTrends, trendOf, type PaceRef } from '.'
 
 const M_PER_DEG = 111_195 // meter per derajat lintang
 
@@ -389,5 +389,38 @@ describe('tren progres', () => {
     expect(dec[0]!.value).toBeGreaterThan(0)
     const best = bestSeries(runs, 1000)
     expect(recordsOf(best).map((p) => p.activityId)).toEqual(['r0', 'r1', 'r2'])
+  })
+})
+
+describe('bandingkan 2 lari', () => {
+  const side = (id: string, start: string, o: Opts, type: RunType = 'easy') => ({
+    activity: { id, date: start.slice(0, 10), startTime: Date.parse(start), name: id, distanceKm: null } as Activity,
+    stream: buildStream(parseGpxPoints(makeGpx({ ...o, start })), { activityId: id, fileName: 'x.gpx', importedAt: 0 })!,
+    type,
+  })
+
+  it('A = lebih lama; pace di HR sama & HR di pace sama; split & grafik sejajar', () => {
+    const old = side('lama', '2026-10-01T22:30:00Z', { segments: [[2400, 440]], hr: () => 140 })
+    const neu = side('baru', '2026-12-01T22:30:00Z', { segments: [[2400, 400]], hr: () => 140 })
+    const c = compareRuns(neu, old)
+    expect(c.a.activity.id).toBe('lama')
+    expect(c.sameHr!.band).toEqual([135, 145])
+    expect(c.sameHr!.paceA).toBeCloseTo(440, -1)
+    expect(c.sameHr!.paceB).toBeCloseTo(400, -1)
+    expect(c.samePace).toBeNull() // pace tidak tumpang tindih ≥ 5 menit
+    expect(c.splits[0]!.paceA! - c.splits[0]!.paceB!).toBeCloseTo(40, -1)
+    expect(c.overlay[0]).toMatchObject({ km: 0.3 }) // jarak > 5 km → potongan 250 m
+    expect(c.overlay.some((p) => p.cadA === 176 && p.cadB === 176)).toBe(true)
+    expect(c.caveats).toHaveLength(1) // hanya catatan umum
+  })
+
+  it('jenis & jarak berbeda → catatan kurang setara; tanpa perbandingan di HR sama', () => {
+    const c = compareRuns(
+      side('easy', '2026-10-01T22:30:00Z', { segments: [[3600, 420]] }),
+      side('fart', '2026-10-05T22:30:00Z', { segments: [[1200, 420], [60, 285], [120, 450], [60, 285], [120, 450], [60, 285], [600, 420]] }, 'fartlek'),
+    )
+    expect(c.sameHr).toBeNull()
+    expect(c.caveats.join(' ')).toMatch(/Jenis lari berbeda \(Easy run vs Fartlek\)/)
+    expect(c.caveats.join(' ')).toMatch(/Jarak berbeda/)
   })
 })

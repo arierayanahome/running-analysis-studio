@@ -11,6 +11,7 @@ import { DAY_LONG, dayOfWeek, formatDuration, formatPaceRange, getActivePlan, pa
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
 import { analyzeStream, classifyRun, getStream, paceReference, RUN_TYPE_LABEL, STEADY_TYPES, type StreamAnalysis } from '../../modules/streams'
+import { ComparePicker } from './ComparePicker'
 import { RunTypeCard } from './RunTypeCard'
 
 const C = { line: '#d7ff3a', hr: '#ff6b6b', ele: '#7dd3fc', grid: '#232c38', axis: '#6f7c8c', surface: '#171e27' }
@@ -100,6 +101,7 @@ export default function RunDetail({ id }: { id: string }) {
           <Splits an={an} />
           <BestAndHalves an={an} type={effType} />
           <Quality an={an} />
+          <ComparePicker id={activity.id} type={effType} />
         </>
       )}
     </div>

@@ -9,6 +9,7 @@ import { PlanPanel } from '../features/plan/PlanPanel'
 import { StrengthPanel } from '../features/strength/StrengthPanel'
 
 const RunDetail = lazy(() => import('../features/activities/RunDetail'))
+const RunCompare = lazy(() => import('../features/activities/RunCompare'))
 
 type TabKey = 'runs' | 'journal' | 'strength' | 'plan'
 const TABS: TabItem<TabKey>[] = [
@@ -30,7 +31,7 @@ export default function TrainingPage() {
         {tab === 'runs' &&
           (params[1] ? (
             <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
-              <RunDetail id={params[1]} />
+              {params[1] === 'compare' ? <RunCompare a={params[2] ?? ''} b={params[3] ?? ''} /> : <RunDetail id={params[1]} />}
             </Suspense>
           ) : (
             <RunsPanel />
