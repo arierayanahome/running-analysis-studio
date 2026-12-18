@@ -432,3 +432,13 @@ Target: layar pertama Beranda (412×876 px, area aplikasi HP Android) muat satu 
 - Tanpa zona HR, aturan HR tidak dipakai (bukan ditebak). Lari yang bebannya hanya asumsi tidak ditandai.
 - Keras menang atas beban besar; semua alasan tetap ditampilkan di detail hari bersama keyakinannya. Tidak ada skor dan tidak ada rekomendasi.
 - UI: cincin `outline` oranye (`--color-low`) — padat = keras, putus-putus = beban besar. Legenda & hitungan hanya muncul bila bulan itu punya tandanya, dan jenis bernilai 0 tidak ditulis, agar kartu tetap satu baris legenda (layar pertama 9A).
+
+## Metronom lari (Phase 9E)
+
+- `src/modules/metronome` (murni, dites unit): setelan + validasi (`rt40-metronome` di localStorage, tidak ikut cadangan), `renderLoop` (ketukan sinus+derau dengan peluruhan eksponensial; aksen = nada lebih tinggi & nyaring), `toWav`, `cadenceReference` (rata-rata waktu-bergerak cadence 120–230 spm per rekaman GPX ≥ 5 menit, 28 hari terakhir, butuh ≥ 3 lari; selain itu "—").
+- `src/features/metronome/engine.ts`: satu pemutar untuk seluruh aplikasi (tetap berbunyi saat pindah tab).
+  - **Bersama musik** (`webaudio`): `AudioBufferSourceNode` dengan `loop = true` — tidak ada timer per ketukan, jadi tidak ikut melambat saat Android memperlambat timer di latar belakang. Berhenti otomatis dijadwalkan di jam audio (`source.stop(t)`) + timer JS sebagai cadangan.
+  - **Kontrol notifikasi** (`media`): WAV loop ≥ 8 dtk di `<audio>` + Media Session (play/stop di notifikasi & layar kunci). Di Android elemen media biasanya mengambil fokus audio → musik lain bisa terjeda.
+  - Wake Lock layar opsional, diminta ulang saat halaman kembali terlihat.
+- Bluetooth: tidak memakai Web Bluetooth; audio mengikuti keluaran sistem (headphone yang tersambung). Latensi Bluetooth tidak memengaruhi ketukan yang stabil.
+- Belum diuji di HP nyata: apakah suara bertahan saat layar mati (per mode) dan apakah musik ikut terjeda. `scripts/metronome-test.mjs` hanya menguji logika, status, dan UI di Chromium headless.
