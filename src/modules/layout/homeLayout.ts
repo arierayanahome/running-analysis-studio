@@ -6,15 +6,16 @@
 export const HOME_LAYOUT_KEY = 'homeLayout'
 
 export const HOME_CARDS = [
+  // Nama = judul yang tampil di kartunya (10H), supaya daftar mudah dicocokkan dengan Beranda
   { id: 'race', label: 'Lomba berikutnya' },
-  { id: 'tiles', label: 'Prediksi 4 jarak' },
-  { id: 'calendar', label: 'Kalender' },
+  { id: 'tiles', label: 'Prediksi waktu lomba' },
+  { id: 'calendar', label: 'Kalender latihan' },
   { id: 'today', label: 'Latihan hari ini' },
   { id: 'week', label: 'Minggu ini' },
-  { id: 'weekly', label: 'Ringkasan minggu lalu' },
+  { id: 'weekly', label: 'Minggu lalu' },
   { id: 'monthly', label: 'Mileage bulanan' },
   { id: 'fitness', label: 'Kondisi lari' },
-  { id: 'month', label: 'Bulan ini' },
+  { id: 'month', label: 'Progres bulan lalu' },
 ] as const
 
 export type HomeCardId = (typeof HOME_CARDS)[number]['id']
@@ -66,4 +67,18 @@ export function moveCard(order: readonly HomeCardId[], from: number, to: number)
 
 export function toggleHidden(l: HomeLayout, id: HomeCardId): HomeLayout {
   return { ...l, hidden: l.hidden.includes(id) ? l.hidden.filter((x) => x !== id) : [...l.hidden, id] }
+}
+
+/** Kartu mana yang punya isi saat ini (mis. "Lomba berikutnya" kosong bila belum ada lomba). */
+export type HomeCardAvailability = Record<HomeCardId, boolean>
+
+/**
+ * Nomor urut seperti yang benar-benar tampil di Beranda (10H): kartu tersembunyi atau belum ada isinya
+ * tidak diberi nomor, jadi nomor di daftar = posisi kartu di Beranda.
+ */
+export function shownNumbers(layout: HomeLayout, avail: HomeCardAvailability): Map<HomeCardId, number | null> {
+  const out = new Map<HomeCardId, number | null>()
+  let n = 0
+  for (const id of layout.order) out.set(id, avail[id] && !layout.hidden.includes(id) ? ++n : null)
+  return out
 }

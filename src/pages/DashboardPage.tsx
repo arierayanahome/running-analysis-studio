@@ -3,7 +3,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { hrefFor, navigate, useRoute } from '../app/router'
 import { HomeInlineEditor } from '../features/home/HomeInlineEditor'
 import { HomeLayoutEditor } from '../features/home/HomeLayoutEditor'
-import type { HomeCardId } from '../modules/layout'
+import type { HomeCardAvailability, HomeCardId } from '../modules/layout'
 import { DaySheet } from '../features/home/DaySheet'
 import { FitnessCard, InjuryChip, MonthCard, MonthlyVolumeCard, RaceChip, RaceDoneChip, StartCard, WeekCard } from '../features/home/HomeCards'
 import { DotCalendarCard, RaceTilesCard } from '../features/home/HomeTop'
@@ -29,23 +29,33 @@ export default function DashboardPage() {
   }, [])
   const checkin = () => navigate('dashboard', 'checkin')
 
-  if (params[0] === 'layout')
-    return d ? <HomeLayoutEditor layout={d.layout} /> : null
-
+  // Kartu mana yang punya isi sekarang (10H) — dipakai Beranda & kedua mode atur, supaya nomor di daftar = posisi di Beranda
+  const avail: HomeCardAvailability | null = d && {
+    race: !!d.home.race,
+    tiles: d.hasRuns,
+    calendar: true,
+    today: d.hasPlan,
+    week: d.hasRuns || d.hasPlan,
+    weekly: !!d.weekly,
+    monthly: d.hasRuns,
+    fitness: d.hasRuns,
+    month: !!d.home.lastMonth,
+  }
   // Isi tiap kartu yang bisa diatur; dipakai di Beranda biasa & mode atur langsung (10G, #dashboard/edit)
   const cards: Record<HomeCardId, ReactNode> | null = d && {
     race: d.home.race && <RaceChip race={d.home.race} />,
-    tiles: d.hasRuns && <RaceTilesCard tiles={d.home.tiles} />,
+    tiles: <RaceTilesCard tiles={d.home.tiles} />,
     calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
     today: <TodayCard />,
-    week: (d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />,
+    week: <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />,
     weekly: d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />,
-    monthly: d.hasRuns && <MonthlyVolumeCard v={d.monthly} />,
-    fitness: d.hasRuns && <FitnessCard s={d.fitness} />,
+    monthly: <MonthlyVolumeCard v={d.monthly} />,
+    fitness: <FitnessCard s={d.fitness} />,
     month: <MonthCard home={d.home} />,
   }
 
-  if (params[0] === 'edit') return d && cards ? <HomeInlineEditor layout={d.layout} cards={cards} /> : null
+  if (params[0] === 'layout') return d && avail ? <HomeLayoutEditor layout={d.layout} avail={avail} /> : null
+  if (params[0] === 'edit') return d && cards ? <HomeInlineEditor layout={d.layout} cards={cards} avail={avail!} /> : null
 
   return (
     <div className="space-y-2.5 [&>*]:snap-start">
@@ -63,7 +73,7 @@ export default function DashboardPage() {
           {d.activeInjuries.length > 0 && <InjuryChip injuries={d.activeInjuries} />}
           {/* Kartu lain mengikuti tata letak yang disimpan (10F): urutan & yang disembunyikan */}
           {d.layout.order
-            .filter((id) => !d.layout.hidden.includes(id))
+            .filter((id) => !d.layout.hidden.includes(id) && avail?.[id])
             .map((id) => {
               return cards?.[id] ? (
                 <div key={id} data-home-card={id}>
