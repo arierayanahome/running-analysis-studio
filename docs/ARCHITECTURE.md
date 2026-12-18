@@ -442,3 +442,13 @@ Target: layar pertama Beranda (412×876 px, area aplikasi HP Android) muat satu 
   - Wake Lock layar opsional, diminta ulang saat halaman kembali terlihat.
 - Bluetooth: tidak memakai Web Bluetooth; audio mengikuti keluaran sistem (headphone yang tersambung). Latensi Bluetooth tidak memengaruhi ketukan yang stabil.
 - Belum diuji di HP nyata: apakah suara bertahan saat layar mati (per mode) dan apakah musik ikut terjeda. `scripts/metronome-test.mjs` hanya menguji logika, status, dan UI di Chromium headless.
+
+## Battle mode historis (Phase 9F)
+
+- DB v10: tabel `battleProfiles` (`{ id, name, createdAt, runs: BattleRun[], skipped }`). `BattleRun` hanya `date`, `distanceKm`, `movingSec`, `elapsedSec` — nama aktivitas, rute/GPS, dan HR dari file orang lain **tidak disimpan**. Dari ZIP hanya `activities.csv` yang dibaca (parser Strava yang sama); file GPX/FIT di dalam ZIP tidak dibuka.
+- Profil pembanding terpisah total dari data sendiri: tidak masuk `activities`, prediksi, beban, kalender, atau insight; **tidak ikut file cadangan** (data orang lain); dihapus oleh "Hapus semua data lokal". Wajib centang izin pemilik data; maks 8 profil; nama unik, bukan "Saya".
+- `src/modules/battle/battle.ts` (murni, dites unit):
+  - `battleWindows`: mode kalender (tahun ini / 12 bulan / semua) = rentang tanggal sama; "sejak mulai" = N hari pertama sejak lari pertama masing-masing, N = rentang yang lebih pendek (adil).
+  - `battleStats`: total km, jumlah lari, hari aktif, terjauh, rata-rata km/minggu, % minggu (Senin–Minggu) ada lari, minggu beruntun, 5K/10K tercepat = lari utuh 4,8–5,5 / 9,5–11 km dinormalisasi ke 5/10 km (CSV tidak punya segmen).
+  - `metricRows`: pemenang **per baris** saja (waktu: lebih kecil menang; seri / nilai kosong / profil tanpa lari = tanpa pemenang). Tidak ada hitungan "unggul di N metrik", skor total, atau pemenang keseluruhan.
+  - `monthlySeries`: per bulan kalender, atau per blok 30 hari untuk "sejak mulai".

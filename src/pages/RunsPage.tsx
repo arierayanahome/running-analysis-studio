@@ -10,6 +10,7 @@ const RunCompare = lazy(() => import('../features/activities/RunCompare'))
  * #runs                      → Ringkasan
  * #runs/history[/<filter>]   → Riwayat
  * #runs/progress             → Progres
+ * #runs/battle               → Battle mode (9F)
  * #runs/import               → Ringkasan + panduan import terbuka (dari menu cepat ＋)
  * #runs/compare/<a>/<b>      → bandingkan 2 lari
  * #runs/<id>                 → detail lari
@@ -17,14 +18,14 @@ const RunCompare = lazy(() => import('../features/activities/RunCompare'))
 export default function RunsPage() {
   const { params } = useRoute()
   const [first, ...rest] = params
-  const list = !first || first === 'history' || first === 'progress' || first === 'import'
+  const list = !first || first === 'history' || first === 'progress' || first === 'battle' || first === 'import'
   return (
     <div className="space-y-3">
       <PageHeader eyebrow="Road To 40" title="Lari" />
       {list ? (
         <RunsPanel
           key={first ?? 'summary'}
-          view={first === 'history' ? 'history' : first === 'progress' ? 'progress' : 'summary'}
+          view={first === 'history' ? 'history' : first === 'progress' ? 'progress' : first === 'battle' ? 'battle' : 'summary'}
           filter={rest[0]}
           openImport={first === 'import'}
         />
