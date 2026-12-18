@@ -181,3 +181,53 @@ export function monthlyVolume(all: readonly Activity[], today: string, n = 12): 
   const avg3Km = first && first.slice(0, 7) <= shift(ym0, -3) && full3.length === 3 ? r1(full3.reduce((s, m) => s + m.km, 0) / 3) : null
   return { months, current: months[n - 1]!, dayOfMonth, lastSameDay: sum(prev, dayOfMonth), lastFull: sum(prev), avg3Km }
 }
+
+export interface WeekVolume {
+  /** Senin minggu itu */
+  week: string
+  km: number
+  runs: number
+}
+
+/** Mileage per minggu (Senin–Minggu), n minggu terakhir; terakhir = minggu berjalan (10I). */
+export function weeklyVolume(all: readonly Activity[], today: string, n = 12): WeekVolume[] {
+  const runs = all.filter((a) => a.date <= today)
+  const w0 = weekStart(today)
+  return Array.from({ length: n }, (_, i) => {
+    const week = addDays(w0, (i - n + 1) * 7)
+    const end = addDays(week, 7)
+    const w = runs.filter((a) => a.date >= week && a.date < end)
+    return { week, km: r1(w.reduce((s, a) => s + (a.distanceKm ?? 0), 0)), runs: w.length }
+  })
+}
+
+export interface YearlyVolume {
+  year: string
+  /** tahun berjalan s.d. hari ini */
+  current: { km: number; runs: number }
+  /** tahun lalu s.d. tanggal yang sama (pembanding adil); null bila belum ada lari tahun lalu */
+  lastSameDay: { km: number; runs: number } | null
+  lastFull: { km: number; runs: number } | null
+  /** Jan..Des tahun berjalan (bulan mendatang = 0) */
+  months: MonthVolume[]
+}
+
+/** Mileage tahunan (10I): tahun berjalan vs tahun lalu di tanggal yang sama. */
+export function yearlyVolume(all: readonly Activity[], today: string): YearlyVolume {
+  const runs = all.filter((a) => a.date <= today)
+  const y = today.slice(0, 4)
+  const py = String(Number(y) - 1)
+  const tot = (xs: readonly Activity[]) => ({ km: r1(xs.reduce((s, a) => s + (a.distanceKm ?? 0), 0)), runs: xs.length })
+  const prev = runs.filter((a) => a.date.startsWith(py))
+  const md = today.slice(5)
+  return {
+    year: y,
+    current: tot(runs.filter((a) => a.date.startsWith(y))),
+    lastSameDay: prev.length ? tot(prev.filter((a) => a.date.slice(5) <= md)) : null,
+    lastFull: prev.length ? tot(prev) : null,
+    months: Array.from({ length: 12 }, (_, i) => {
+      const ym = `${y}-${String(i + 1).padStart(2, '0')}`
+      return { ym, ...tot(runs.filter((a) => a.date.startsWith(ym))) }
+    }),
+  }
+}

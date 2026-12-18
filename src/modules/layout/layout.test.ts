@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildBackup, clearAllData, importBackup } from '../backup'
 import { newId, StudioDB } from '../storage/db'
-import { DEFAULT_LAYOUT, HOME_LAYOUT_KEY, moveCard, normalizeLayout, sameLayout, shownNumbers, toggleHidden, validHomeLayout, type HomeLayout } from '.'
+import { DEFAULT_LAYOUT, migrateLayout, HOME_LAYOUT_KEY, moveCard, normalizeLayout, sameLayout, shownNumbers, toggleHidden, validHomeLayout, type HomeLayout } from '.'
 
 describe('tata letak Beranda (10F)', () => {
   it('validasi: hanya id dikenal, tanpa duplikat', () => {
@@ -23,7 +23,7 @@ describe('tata letak Beranda (10F)', () => {
   it('pindah & sembunyikan', () => {
     const o = DEFAULT_LAYOUT.order
     expect(moveCard(o, 0, 2).slice(0, 3)).toEqual(['tiles', 'calendar', 'race'])
-    expect(moveCard(o, 8, -5)[0]).toBe('month')
+    expect(moveCard(o, 7, -5)[0]).toBe('month')
     expect(moveCard(o, 3, 3)).toEqual(o)
     const h = toggleHidden(DEFAULT_LAYOUT, 'fitness')
     expect(h.hidden).toEqual(['fitness'])
@@ -60,8 +60,23 @@ describe('tata letak Beranda (10F)', () => {
 
 describe('nomor tampil (10H)', () => {
   it('kartu tersembunyi / tanpa isi tidak dinomori; nomor = posisi di Beranda', () => {
-    const avail = { race: false, tiles: true, calendar: true, today: false, week: true, weekly: true, monthly: true, fitness: true, month: true } as const
-    const nums = shownNumbers({ order: ['race', 'tiles', 'calendar', 'today', 'week', 'weekly', 'monthly', 'fitness', 'month'], hidden: ['weekly'] }, avail)
-    expect([...nums.values()]).toEqual([null, 1, 2, null, 3, null, 4, 5, 6])
+    const avail = { race: false, tiles: true, calendar: true, today: false, volume: true, weekly: true, fitness: true, month: true } as const
+    const nums = shownNumbers({ order: ['race', 'tiles', 'calendar', 'today', 'volume', 'weekly', 'fitness', 'month'], hidden: ['weekly'] }, avail)
+    expect([...nums.values()]).toEqual([null, 1, 2, null, 3, null, 4, 5])
+  })
+})
+
+describe('migrasi tata letak 0.10.8 → 10I (Minggu ini + Mileage bulanan = Volume lari)', () => {
+  it('kartu gabungan menempati posisi kartu lama pertama; urutan lain dipertahankan', () => {
+    const old = { order: ['month', 'tiles', 'calendar', 'monthly', 'race', 'today', 'week', 'weekly', 'fitness'], hidden: ['week'] }
+    expect(validHomeLayout(old)).toBe(true)
+    expect(normalizeLayout(old)).toEqual({ order: ['month', 'tiles', 'calendar', 'volume', 'race', 'today', 'weekly', 'fitness'], hidden: [] })
+  })
+  it('tersembunyi hanya bila kedua kartu asal disembunyikan', () => {
+    expect(normalizeLayout({ order: ['week', 'monthly', 'race'], hidden: ['week', 'monthly', 'race'] }).hidden.sort()).toEqual(['race', 'volume'])
+  })
+  it('tata letak baru tidak diubah', () => {
+    const now = { order: ['volume', 'race'], hidden: [] }
+    expect(migrateLayout(now)).toBe(now)
   })
 })

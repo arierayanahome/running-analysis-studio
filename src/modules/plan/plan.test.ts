@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { newId, StudioDB } from '../storage/db'
 import type { Activity, PlanRace, PlanStart, PlanWorkout, StrengthSession, TrainingPlan } from '../storage/types'
 import {
+  finishRange,
   addDays,
   assessPlan,
   createPlan,
@@ -293,5 +294,14 @@ describe('repo', () => {
     await deletePlan(db, cur.plan.id)
     expect(await getActivePlan(db)).toBeNull()
     expect(await db.planWorkouts.count()).toBe(0)
+  })
+})
+
+describe('perkiraan waktu selesai latihan (10I)', () => {
+  it('jarak × rentang pace, dibulatkan ke menit; tanpa pace/jarak → null', () => {
+    expect(finishRange({ paceSec: [420, 390], distanceKm: 5 })).toBe('±33–35 menit')
+    expect(finishRange({ paceSec: [360, 360], distanceKm: 10 })).toBe('±60 menit')
+    expect(finishRange({ paceSec: null, distanceKm: 5 })).toBeNull()
+    expect(finishRange({ paceSec: [400, 420], distanceKm: null })).toBeNull()
   })
 })

@@ -1,11 +1,14 @@
-import { Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronRight, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { formatDate } from '../../lib/format'
 import { addManualCross, deleteCross, validateManualCross } from '../../modules/cross'
 import { formatPace } from '../../modules/journal'
+import { formatDuration } from '../../modules/plan'
 import { getDb } from '../../modules/storage'
+import { useLiveQuery } from '../../modules/storage/useLiveQuery'
+import { analyzeStream } from '../../modules/streams'
 import type { Activity, CrossSession, PlanWorkout, StrengthSession } from '../../modules/storage/types'
 import { DOT_COLOR, MARK_LABEL } from './HomeTop'
 import type { DayIntensity, IntensityReason } from '../../modules/calendar'
@@ -37,7 +40,7 @@ export interface DayData {
   intensity?: ReadonlyMap<string, DayIntensity>
 }
 
-/** Detail satu hari di kalender titik + catat badminton manual. */
+/** Detail satu hari di kalender titik (10I: statistik lari + split per km; catat badminton lewat ＋ › Catat badminton). */
 export function DaySheet({ date, data, today, onClose }: { date: string | null; data: DayData; today: string; onClose: () => void }) {
   return (
     <BottomSheet open={date !== null} title={date ? formatDate(date) : ''} onClose={onClose}>
@@ -79,16 +82,7 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
       <ul className="space-y-2">
         {runs.map((a) => (
           <li key={a.id}>
-            <a href={hrefFor('runs', a.id)} className="flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2" data-day-item="run">
-              <Dot c={DOT_COLOR.run} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-ink">{a.name}</span>
-                <span className="block text-xs text-ink-2">
-                  {a.distanceKm !== null ? `${n1(a.distanceKm)} km` : '—'}
-                  {a.distanceKm && a.movingSec ? ` · ${formatPace(a.movingSec / a.distanceKm)} /km` : ''}
-                </span>
-              </span>
-            </a>
+            <RunStats a={a} />
           </li>
         ))}
         {cross.map((c) => (
@@ -125,13 +119,111 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
           </li>
         ))}
       </ul>
-      {date <= today && <BadmintonForm date={date} />}
     </div>
   )
 }
 
+const HALF_LABEL = { negative: 'Negative split — paruh akhir lebih cepat', even: 'Pace rata sepanjang lari', positive: 'Positive split — paruh akhir lebih lambat' } as const
+const dash = (v: string | null) => v ?? '—'
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg bg-surface px-2 py-1.5">
+      <p className="text-[10px] text-ink-3">{label}</p>
+      <p className="text-sm font-medium tabular-nums text-ink">{value}</p>
+    </div>
+  )
+}
+
+/** Statistik satu lari di popup hari: ringkasan + split per km (pace & HR) bila rekaman GPX ada. Tanpa GPX → "—", bukan angka karangan. */
+function RunStats({ a }: { a: Activity }) {
+  const q = useLiveQuery(() => getDb().activityStreams.get(a.id), [a.id])
+  const stream = q.status === 'ready' ? (q.data ?? null) : null
+  const an = useMemo(() => (stream ? analyzeStream(stream) : null), [stream])
+  const km = an ? an.distanceM / 1000 : a.distanceKm
+  const moving = an?.movingSec ?? a.movingSec
+  const pace = an?.avgPaceSec ?? (a.distanceKm && a.movingSec ? a.movingSec / a.distanceKm : null)
+  const avgHr = an?.hr?.avg ?? a.avgHr
+  const maxHr = an?.hr?.max ?? a.maxHr
+  const gain = an?.ele?.gain ?? a.elevationGainM
+  const splits = an?.splits ?? []
+  const paces = splits.filter((x) => x.distM >= 900 && x.paceSec !== null).map((x) => x.paceSec!)
+  const fast = paces.length > 1 ? Math.min(...paces) : null
+  const slow = paces.length > 1 ? Math.max(...paces) : null
+  const hasEle = splits.some((x) => x.gainM !== null)
+  return (
+    <div className="rounded-xl bg-surface-2 p-3" data-day-item="run" data-day-run={a.id}>
+      <a href={hrefFor('runs', a.id)} className="flex items-center gap-2" data-day-run-link>
+        <Dot c={DOT_COLOR.run} />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{a.name}</span>
+        <span className="flex shrink-0 items-center text-xs text-volt">
+          Detail <ChevronRight size={14} aria-hidden />
+        </span>
+      </a>
+      <div className="mt-2 grid grid-cols-3 gap-1.5" data-day-stats>
+        <Stat label="Jarak" value={km !== null ? `${n1(km)} km` : '—'} />
+        <Stat label="Waktu bergerak" value={moving ? formatDuration(moving) : '—'} />
+        <Stat label="Pace rata-rata" value={pace ? `${formatPace(pace)} /km` : '—'} />
+        <Stat label="HR rata / maks" value={avgHr ? `${Math.round(avgHr)}${maxHr ? ` / ${Math.round(maxHr)}` : ''}` : '—'} />
+        <Stat label="Cadence" value={an?.cad ? `${Math.round(an.cad.avg)} spm` : '—'} />
+        <Stat label="Elevasi naik" value={gain !== null && gain !== undefined ? `${Math.round(gain)} m` : '—'} />
+      </div>
+      {an?.halves.type && (
+        <p className="mt-2 text-xs text-ink-2" data-day-halves={an.halves.type}>
+          {HALF_LABEL[an.halves.type]}: {formatPace(an.halves.first!)} → {formatPace(an.halves.second!)} /km
+        </p>
+      )}
+      {splits.length > 0 ? (
+        <table className="mt-2 w-full text-xs tabular-nums" data-day-splits={splits.length}>
+          <thead>
+            <tr className="text-left text-[10px] text-ink-3">
+              <th className="py-1 font-normal">Km</th>
+              <th className="py-1 font-normal">Pace</th>
+              <th className="py-1 text-right font-normal">HR</th>
+              {hasEle && <th className="py-1 text-right font-normal">Naik</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {splits.map((x) => {
+              const partial = x.distM < 900
+              const tag = !partial && x.paceSec !== null && x.paceSec === fast ? 'fast' : !partial && x.paceSec !== null && x.paceSec === slow ? 'slow' : null
+              return (
+                <tr key={x.index} className="border-t border-line/60" data-split={x.index} data-split-tag={tag ?? undefined}>
+                  <td className="py-1 text-ink-2">{partial ? n1(x.index - 1 + x.distM / 1000) : x.index}</td>
+                  <td className={tag === 'fast' ? 'py-1 font-medium text-ok' : tag === 'slow' ? 'py-1 text-warn' : 'py-1 text-ink'}>
+                    {x.paceSec !== null ? `${formatPace(x.paceSec)} /km` : '—'}
+                    {tag === 'fast' ? ' · tercepat' : tag === 'slow' ? ' · paling lambat' : ''}
+                  </td>
+                  <td className="py-1 text-right text-ink">{dash(x.hr !== null ? String(Math.round(x.hr)) : null)}</td>
+                  {hasEle && <td className="py-1 text-right text-ink-2">{x.gainM !== null ? `${Math.round(x.gainM)} m` : '—'}</td>}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      ) : (
+        q.status === 'ready' && (
+          <p className="mt-2 text-[11px] text-ink-3" data-day-splits-none>
+            Split per km belum ada — butuh rekaman GPX lari ini (Lari › Import GPX).
+          </p>
+        )
+      )}
+    </div>
+  )
+}
+
+/** Sheet "Catat badminton" dari aksi cepat ＋ (10I) — terpisah dari popup hari kalender. */
+export function BadmintonSheet({ open, today, onClose }: { open: boolean; today: string; onClose: () => void }) {
+  return (
+    <BottomSheet open={open} title="Catat badminton" onClose={onClose}>
+      {open && <BadmintonForm key={today} date={today} pickDate />}
+    </BottomSheet>
+  )
+}
+
 /** Catat badminton manual (tanggal tertentu, durasi opsional). */
-export function BadmintonForm({ date, onDone }: { date: string; onDone?: () => void }) {
+export function BadmintonForm({ date: initialDate, onDone, pickDate = false }: { date: string; onDone?: () => void; pickDate?: boolean }) {
+  const [date, setDate] = useState(initialDate)
   const [minutes, setMinutes] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
@@ -153,7 +245,23 @@ export function BadmintonForm({ date, onDone }: { date: string; onDone?: () => v
         void submit()
       }}
     >
-      <p className="text-xs font-medium text-ink">Catat badminton</p>
+      {pickDate && (
+        <label className="mb-2 block text-xs text-ink-2">
+          Tanggal
+          <input
+            type="date"
+            value={date}
+            max={initialDate}
+            onChange={(e) => {
+              setDate(e.target.value)
+              setSaved(false)
+            }}
+            className="mt-1 block h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
+            data-badminton-date
+          />
+        </label>
+      )}
+      {!pickDate && <p className="text-xs font-medium text-ink">Catat badminton</p>}
       <div className="mt-1.5 flex items-center gap-2">
         <input
           inputMode="numeric"

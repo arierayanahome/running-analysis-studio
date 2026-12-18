@@ -543,3 +543,14 @@ Target: layar pertama Beranda (412×876 px, area aplikasi HP Android) muat satu 
 - `DashboardPage` menghitung `avail: HomeCardAvailability` (kartu mana yang punya isi saat ini) sekali; Beranda hanya merender kartu yang tidak disembunyikan **dan** tersedia, dan kedua mode atur memakai `shownNumbers(layout, avail)` (modul layout, dengan unit test) sehingga nomor = posisi di Beranda. Kartu tanpa nomor ditandai "–" dan, bila belum ada isinya, keterangan "Belum tampil — belum ada isinya".
 - `HOME_CARDS` label disamakan dengan judul kartu. Id tidak berubah, jadi tata letak tersimpan & cadangan lama tetap berlaku.
 - Tes: `inline-layout-test.mjs` +3 cek (nomor daftar = urutan Beranda, kartu tanpa isi tanpa nomor, nama = judul kartu).
+
+## Volume lari, kalender & detail hari (Phase 10I)
+
+- **Volume lari** (`VolumeCard` di `features/home/HomeCards.tsx`): satu kartu menggantikan "Minggu ini" + "Mileage bulanan". Tab Mingguan (rekap minggu berjalan + 12 minggu, `weeklyVolume`), Bulanan (`monthlyVolume`, isi lama), Tahunan (`yearlyVolume`: tahun berjalan vs tahun lalu s.d. tanggal yang sama, Jan–Des). Pilihan tab di `localStorage` (`rt40-volume-view`), bukan data latihan → tidak ikut cadangan.
+- **Migrasi tata letak**: id kartu `week` & `monthly` → `volume` (`migrateLayout` di modul layout). Kartu gabungan menempati posisi kartu lama pertama; tersembunyi hanya bila keduanya disembunyikan. `validHomeLayout` menerima bentuk lama, jadi cadangan lama tetap bisa dipulihkan.
+- **Kalender**: baris hitungan (`calCounts`) dan tanda "beban besar" dihapus dari kalender (alasannya tetap di popup hari). Titik 22 px, `conic-gradient` dibagi rata per jenis; badminton = ikon `Shuttlecock` di dalam titik; hari `mark === 'hard'` = cincin `.cal-fire` (gradasi conic merah-oranye-kuning + denyut cahaya, mati saat reduced-motion).
+- **Popup hari** (`DaySheet`): form badminton dihapus. Tiap lari → `RunStats`: memuat `activityStreams` lari itu lalu `analyzeStream` (jarak, waktu bergerak, pace, HR rata/maks, cadence, elevasi, pola paruh, split per km pace/HR/naik, tercepat & paling lambat ditandai; split sisa < 900 m tidak ikut penanda). Tanpa GPX → ringkasan dari aktivitas, split "—" + petunjuk import GPX.
+- **Catat badminton**: `#dashboard/badminton` (aksi cepat ＋) membuka `BadmintonSheet` tersendiri dengan pilihan tanggal (maks. hari ini).
+- **Lomba berikutnya**: hitung mundur dalam hari saja; `HomeRace` membawa `targetSec`/`goal` → "Target 30:00 · pace 6:00 /km" atau "Target —".
+- **Latihan hari ini/berikutnya**: "Target pace … · selesai ±a–b menit" (`finishRange` di modul plan = jarak × rentang pace target); tanpa pace → "—", tidak ditebak.
+- Tes: `scripts/day-detail-test.mjs` (24 cek); `compact`, `home`, `intensity`, `layout`, `inline-layout` disesuaikan.

@@ -55,11 +55,14 @@ check('tidak ada insight keyakinan rendah', (await page.locator('[data-insight][
 await page.keyboard.press('Escape')
 check('kartu minggu ini & kondisi lari', (await page.locator('[data-home-week]').count()) === 1 && /km/.test(await page.locator('[data-home-fitness]').innerText()) && (await page.locator('[data-home-volume] > span').count()) === 12)
 check('kartu progres November: naik tajam', /November 2026/i.test(await page.locator('[data-home-month]').locator('xpath=ancestor::section').innerText()) && /Naik tajam/.test(await page.locator('[data-home-month]').innerText()))
+const order = await page.evaluate(() => ['[data-calendar]', '[data-home-week]', '[data-home-fitness]', '[data-home-month]'].map((q) => { const el = document.querySelector(q); return el ? el.getBoundingClientRect().top + window.scrollY : -1 }))
+// 10I: Volume lari — Bulanan & Tahunan dalam satu kartu
+await page.locator('[data-volume-tab="month"]').click()
 const mk = page.locator('[data-home-monthly-km]')
-check('kartu mileage bulanan: bulan berjalan + 12 bulan', (await mk.count()) === 1 && /km/.test(await mk.locator('[data-month-km]').innerText()) && (await mk.locator('[data-month-bar]').count()) === 12 && /vs Nov di tanggal yang sama/.test(await mk.innerText()), (await mk.innerText()).replace(/\n/g, ' | '))
-const order = await page.evaluate(() => ['[data-calendar]', '[data-home-week]', '[data-home-monthly-km]', '[data-home-fitness]', '[data-home-month]'].map((q) => { const el = document.querySelector(q); return el ? el.getBoundingClientRect().top + window.scrollY : -1 }))
+check('Volume › Bulanan: bulan berjalan + 12 bulan', (await mk.count()) === 1 && (await page.locator('[data-home-week]').count()) === 0 && /km/.test(await mk.locator('[data-month-km]').innerText()) && (await mk.locator('[data-volume-bar]').count()) === 12 && /vs Nov di tanggal yang sama/.test(await mk.innerText()), (await mk.innerText()).replace(/\n/g, ' | '))
+await page.locator('[data-volume-tab="week"]').click()
 check('Beranda tanpa kartu kesiapan, prediksi lomba & strength', (await page.locator('section[data-home-readiness], [data-home-prediction], [data-home-strength]').count()) === 0)
-check('urutan Beranda: kalender → minggu → bulan → 12 minggu → progres', order.every((y, i) => y >= 0 && (i === 0 || y > order[i - 1])), order.map(Math.round).join(','))
+check('urutan Beranda: kalender → volume → kondisi lari → progres', order.every((y, i) => y >= 0 && (i === 0 || y > order[i - 1])), order.map(Math.round).join(','))
 check('tanpa program: tidak ada hitung mundur', (await page.locator('[data-home-race]').count()) === 0 && (await page.locator('[data-home-start]').count()) === 0)
 await page.screenshot({ path: `${outDir}/beranda-data.png`, fullPage: true })
 

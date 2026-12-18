@@ -67,6 +67,9 @@ export interface HomeRace {
   date: string
   distanceKm: number
   daysLeft: number
+  /** Target waktu finish (detik) dari program; null = tanpa target (10I) */
+  targetSec: number | null
+  goal: 'pb' | 'fun'
 }
 
 export interface HomeReport {
@@ -121,7 +124,7 @@ export function buildHome(input: HomeInput): HomeReport {
   const next = plan?.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   // lomba "Santai" tidak dipakai untuk prediksi/target — fokus ke lomba Kejar PB berikutnya
   const nextPb = plan?.races.filter((r) => r.date >= today && r.goal !== 'fun').sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
-  const race: HomeRace | null = next ? { id: next.id, name: next.name, date: next.date, distanceKm: next.distanceKm, daysLeft: Math.round((dms(next.date) - dms(today)) / DAY) } : null
+  const race: HomeRace | null = next ? { id: next.id, name: next.name, date: next.date, distanceKm: next.distanceKm, daysLeft: Math.round((dms(next.date) - dms(today)) / DAY), targetSec: next.targetSec, goal: next.goal ?? 'pb' } : null
 
   // ---- minggu ini
   const from = mondayOf(today)

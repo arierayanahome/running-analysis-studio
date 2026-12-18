@@ -135,27 +135,34 @@ const cal = page.locator('[data-calendar="2026-12"]')
 check('kalender: 31 titik Desember, minggu mulai Senin (1 Des = Selasa)', (await cal.locator('[data-day]').count()) === 31)
 check('kalender: lari hijau, badminton biru, lari+strength terbelah', (await cal.locator('[data-day="2026-12-14"]').getAttribute('data-kinds')) === 'run' && (await cal.locator('[data-day="2026-12-04"]').getAttribute('data-kinds')) === 'badminton' && (await cal.locator('[data-day="2026-12-16"]').getAttribute('data-kinds')) === 'run,strength')
 check('kalender: rencana ke depan = outline; hari ini bercincin', (await cal.locator('[data-day="2026-12-19"]').getAttribute('data-planned')) === '1' && (await cal.locator('[data-day="2026-12-17"] [data-today]').count()) === 1)
-check('kalender: hitungan bulan', /\d+ lari( · \d+ (keras|beban))* · 2 bdm · 2 str/.test(await page.locator('[data-cal-counts]').innerText()), await page.locator('[data-cal-counts]').innerText())
+check('kalender: tanpa baris hitungan lari/keras/beban (10I), legenda warna tetap', (await page.locator('[data-cal-counts]').count()) === 0 && (await page.locator('[data-cal-legend]').count()) === 1)
+check('kalender: hari badminton berikon kok', (await cal.locator('[data-day="2026-12-04"] [data-shuttle]').count()) === 1 && (await cal.locator('[data-day="2026-12-14"] [data-shuttle]').count()) === 0)
 
 // 9) Satu layar: header → minggu ini muat di 876 px dikurangi nav bawah
 const fit = await page.evaluate(() => {
   const nav = document.querySelector('nav[aria-label="Navigasi utama"]').getBoundingClientRect().top
   const q = (s) => document.querySelector(s)?.getBoundingClientRect()
-  return { nav, race: q('[data-home-race]')?.bottom, tiles: q('[data-race-tiles]')?.bottom, ready: q('[data-home-readiness]')?.bottom, cal: q('[data-cal-counts]')?.bottom, today: q('[data-today-card]')?.bottom, week: q('[data-home-week]')?.top }
+  return { nav, race: q('[data-home-race]')?.bottom, tiles: q('[data-race-tiles]')?.bottom, ready: q('[data-home-readiness]')?.bottom, cal: q('[data-cal-legend]')?.bottom, today: q('[data-today-card]')?.bottom, week: q('[data-home-week]')?.top }
 })
 check('layar pertama: lomba, prediksi, kesiapan, kalender, latihan hari ini muat', fit.today !== undefined && fit.today <= fit.nav && fit.cal <= fit.nav, JSON.stringify(fit))
 check('layar pertama: kartu minggu ini mulai terlihat', fit.week !== undefined && fit.week < fit.nav, `week top ${Math.round(fit.week)} / nav ${Math.round(fit.nav)}`)
 await page.screenshot({ path: `${outDir}/beranda-9a.png` })
-check('grafik progres tetap ada di bawah', (await page.locator('[data-home-monthly-km] [data-month-bar]').count()) === 12 && (await page.locator('[data-home-volume] > span').count()) === 12)
+check('grafik progres tetap ada di bawah', (await page.locator('[data-home-card="volume"] [data-volume-bar]').count()) === 12 && (await page.locator('[data-home-volume] > span').count()) === 12)
 await page.screenshot({ path: `${outDir}/beranda-9a-full.png`, fullPage: true })
 
-// 10) Ketuk hari → detail; catat badminton manual
-await cal.locator('[data-day="2026-12-16"]').click()
-await page.locator('[data-day-sheet="2026-12-16"]').waitFor()
-check('detail hari: lari + strength', (await page.locator('[data-day-item="run"]').count()) === 1 && (await page.locator('[data-day-item="strength"]').count()) === 1)
+// 10) Catat badminton lewat aksi cepat ＋ (10I: form tidak lagi di popup hari), lalu ketuk hari → detail
+await page.locator('[data-quick-actions]').click()
+await page.locator('[data-quick-action="Catat badminton"]').click()
+await page.locator('[data-badminton-form]').waitFor()
+await page.locator('[data-badminton-date]').fill('2026-12-16')
 await page.locator('[data-badminton-minutes]').fill('75')
 await page.locator('[data-badminton-save]').click()
 await page.locator('[data-badminton-saved]').waitFor()
+await page.keyboard.press('Escape')
+await page.locator('[data-badminton-form]').waitFor({ state: 'detached' })
+await cal.locator('[data-day="2026-12-16"]').click()
+await page.locator('[data-day-sheet="2026-12-16"]').waitFor()
+check('detail hari: lari + strength, tanpa form badminton', (await page.locator('[data-day-item="run"]').count()) === 1 && (await page.locator('[data-day-item="strength"]').count()) === 1 && (await page.locator('[data-day-sheet] [data-badminton-form]').count()) === 0)
 check('catat badminton manual → item muncul', (await page.locator('[data-day-item="badminton"]').count()) === 1 && /75 mnt · dicatat manual/.test(await page.locator('[data-day-item="badminton"]').innerText()))
 await page.screenshot({ path: `${outDir}/detail-hari.png` })
 await page.keyboard.press('Escape')
@@ -172,8 +179,8 @@ check('navigasi bulan ‹ → November', (await page.locator('[data-calendar="20
 // 11) Aksi cepat: catat badminton hari ini
 await page.locator('[data-quick-actions]').click()
 await page.locator('[data-quick-action="Catat badminton"]').click()
-await page.locator('[data-day-sheet="2026-12-17"]').waitFor()
-check('aksi cepat ＋ → catat badminton hari ini', (await page.locator('[data-badminton-form]').count()) === 1)
+await page.locator('[data-badminton-form]').waitFor()
+check('aksi cepat ＋ → sheet catat badminton, tanggal hari ini', (await page.locator('[data-badminton-date]').inputValue()) === '2026-12-17')
 await page.keyboard.press('Escape')
 
 // 12) Ikon kesiapan → Ubah check-in → form Zepp terisi, urutan Core metrics
