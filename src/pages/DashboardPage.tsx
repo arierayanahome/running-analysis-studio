@@ -3,7 +3,7 @@ import { navigate, useRoute } from '../app/router'
 import { CheckinSheet } from '../features/checkin/CheckinSheet'
 import { DaySheet } from '../features/home/DaySheet'
 import { DotCalendarCard, HomeHeader, RaceTilesCard, ReadinessCard } from '../features/home/HomeTop'
-import { runTotals } from '../modules/calendar'
+import { dayIntensities, runTotals } from '../modules/calendar'
 import { listCross } from '../modules/cross'
 import { greeting, PROFILE_NAME_KEY } from '../modules/profile'
 import { readinessSummary } from '../modules/readiness'
@@ -87,7 +87,8 @@ async function load(today: string) {
   const nextRace = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const raceDone = active?.plan.races.filter((r) => r.date < today && r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
-  const calendar = { activities, strength, cross, workouts: active?.workouts ?? [] }
+  const intensity = dayIntensities({ activities, types, zones: zctx.zones, maxHr: zctx.maxHr.value, reliable: zctx.reliable, streams: zctx.streamMap, loads, today })
+  const calendar = { activities, strength, cross, workouts: active?.workouts ?? [], intensity }
   return { greeting: greeting(profileName), totals: runTotals(activities.filter((a) => a.date <= today)), readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery }
 }
 

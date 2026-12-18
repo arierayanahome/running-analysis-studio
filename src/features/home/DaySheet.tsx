@@ -7,7 +7,24 @@ import { addManualCross, deleteCross, validateManualCross } from '../../modules/
 import { formatPace } from '../../modules/journal'
 import { getDb } from '../../modules/storage'
 import type { Activity, CrossSession, PlanWorkout, StrengthSession } from '../../modules/storage/types'
-import { DOT_COLOR } from './HomeTop'
+import { DOT_COLOR, MARK_LABEL } from './HomeTop'
+import type { DayIntensity, IntensityReason } from '../../modules/calendar'
+import { RUN_TYPE_LABEL } from '../../modules/streams/classify'
+
+const CONF_LABEL = { high: 'keyakinan tinggi', medium: 'keyakinan sedang' } as const
+function reasonText(r: IntensityReason, many: boolean, names: ReadonlyMap<string, string>): string {
+  const who = many && 'activityId' in r ? `${names.get(r.activityId) ?? 'Lari'}: ` : ''
+  switch (r.kind) {
+    case 'type':
+      return `${who}${RUN_TYPE_LABEL[r.type]} (${r.source === 'confirmed' ? 'dikonfirmasi' : 'saran dari GPX'})`
+    case 'hr':
+      return `${who}${r.min} menit di Z4–Z5 (rekaman HR)`
+    case 'avgHr':
+      return `${who}HR rata-rata ${r.avgHr} bpm = Z${r.zone}`
+    case 'load':
+      return `Beban ${r.load} = ${r.ratio.toLocaleString('id-ID')}× rata-rata hari lari 28 hari sebelumnya (${r.avg})`
+  }
+}
 
 const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 const mins = (s: number | null) => (s === null ? null : `${Math.round(s / 60)} mnt`)
@@ -17,6 +34,7 @@ export interface DayData {
   cross: readonly CrossSession[]
   strength: readonly StrengthSession[]
   workouts: readonly PlanWorkout[]
+  intensity?: ReadonlyMap<string, DayIntensity>
 }
 
 /** Detail satu hari di kalender titik + catat badminton manual. */
@@ -38,9 +56,26 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
   const str = data.strength.filter((s) => s.date === date && s.finishedAt !== null)
   const plan = date >= today ? data.workouts.filter((w) => w.date === date && w.status !== 'skipped') : []
   const empty = !runs.length && !cross.length && !str.length && !plan.length
+  const mark = runs.length ? (data.intensity?.get(date) ?? null) : null
+  const names = new Map(runs.map((a) => [a.id, a.name]))
   return (
     <div className="space-y-3 pb-2" data-day-sheet={date}>
       {empty && <p className="text-sm text-ink-2">Tidak ada aktivitas tercatat.</p>}
+      {mark && (
+        <div className="rounded-xl border border-low/40 bg-low/10 px-3 py-2" data-day-intensity={mark.mark} data-confidence={mark.confidence}>
+          <p className="text-sm font-medium text-low">
+            {MARK_LABEL[mark.mark]} <span className="font-normal text-ink-2">· {CONF_LABEL[mark.confidence]}</span>
+          </p>
+          <ul className="mt-1 space-y-0.5 text-xs text-ink-2">
+            {mark.reasons.map((r, i) => (
+              <li key={i} data-reason={r.kind}>
+                {reasonText(r, runs.length > 1, names)}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-[11px] text-ink-3">Penanda saja — bukan skor atau penilaian.</p>
+        </div>
+      )}
       <ul className="space-y-2">
         {runs.map((a) => (
           <li key={a.id}>

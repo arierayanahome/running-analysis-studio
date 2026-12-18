@@ -4,6 +4,7 @@
  * Rencana (outline) hanya untuk hari ini & yang akan datang dari program aktif.
  */
 import type { Activity, CrossSession, PlanWorkout, StrengthSession } from '../storage/types'
+import type { DayIntensity, DayMark } from './intensity'
 
 export type DotKind = 'run' | 'badminton' | 'strength'
 export interface CalendarDay {
@@ -13,6 +14,8 @@ export interface CalendarDay {
   planned: boolean
   future: boolean
   today: boolean
+  /** Phase 9D: tanda keras / beban besar (hanya hari dengan lari) */
+  mark: DayMark | null
 }
 export interface MonthCalendar {
   ym: string
@@ -20,12 +23,15 @@ export interface MonthCalendar {
   lead: number
   days: CalendarDay[]
   counts: Record<DotKind, number>
+  marks: Record<DayMark, number>
 }
 export interface CalendarInput {
   activities: readonly Pick<Activity, 'date'>[]
   strength: readonly Pick<StrengthSession, 'date' | 'finishedAt'>[]
   cross: readonly Pick<CrossSession, 'date'>[]
   workouts: readonly Pick<PlanWorkout, 'date' | 'status'>[]
+  /** Phase 9D (opsional) */
+  intensity?: ReadonlyMap<string, DayIntensity>
 }
 
 const ORDER: DotKind[] = ['run', 'badminton', 'strength']
@@ -52,13 +58,16 @@ export function monthCalendar(ym: string, input: CalendarInput, today: string): 
   input.strength.forEach((s) => s.finishedAt !== null && add(s.date, 'strength'))
   const plannedDates = new Set(input.workouts.filter((w) => w.date >= today && w.status !== 'skipped').map((w) => w.date))
   const counts: Record<DotKind, number> = { run: 0, badminton: 0, strength: 0 }
+  const marks: Record<DayMark, number> = { hard: 0, big: 0 }
   const days: CalendarDay[] = Array.from({ length: n }, (_, i) => {
     const date = `${ym}-${String(i + 1).padStart(2, '0')}`
     const k = ORDER.filter((x) => kinds.get(date)?.has(x))
     k.forEach((x) => counts[x]++)
-    return { date, kinds: k, planned: k.length === 0 && plannedDates.has(date), future: date > today, today: date === today }
+    const mark = k.includes('run') ? (input.intensity?.get(date)?.mark ?? null) : null
+    if (mark) marks[mark]++
+    return { date, kinds: k, planned: k.length === 0 && plannedDates.has(date), future: date > today, today: date === today, mark }
   })
-  return { ym, lead, days, counts }
+  return { ym, lead, days, counts, marks }
 }
 
 /** Total semua lari yang tersimpan: hari unik, km, tahun data pertama. */

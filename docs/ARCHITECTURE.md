@@ -417,3 +417,18 @@ Target: layar pertama Beranda (412×876 px, area aplikasi HP Android) muat satu 
 - Browser tanpa share file (banyak desktop): tombol share disembunyikan, Export JSON jadi tombol utama.
 - Pulihkan memakai Import JSON yang sudah ada (data yang sudah ada tidak ditimpa); di Android pemilih file bisa membuka Drive langsung.
 - Video, blob, dan landmark (kecuali dicentang) tidak pernah ikut. `scripts/share-test.mjs` memalsukan `navigator.share` karena Chromium headless tidak punya menu share; perilaku menu share asli wajib dicoba di HP Android.
+
+## Tanda intensitas di kalender titik (Phase 9D)
+
+`src/modules/calendar/intensity.ts` → `dayIntensities()` menghasilkan tanda per tanggal (hanya hari ≤ hari ini yang punya lari). Dihitung di `DashboardPage` dari data yang sudah ada: jenis lari (dikonfirmasi / saran GPX), konteks zona HR (`zoneContext`), dan beban TRIMP (`computeLoads`).
+
+| Tanda | Aturan | Keyakinan |
+|---|---|---|
+| Keras | jenis tempo / interval / fartlek / lomba (`INTENSITY_OF = hard`) | tinggi bila dikonfirmasi, sedang bila saran GPX |
+| Keras | rekaman HR: Z4 + Z5 ≥ 20 menit, cakupan HR ≥ 60% | tinggi bila zona andal (LTHR / HR maks manual), selain itu sedang |
+| Keras | HR rata-rata (mis. Strava) ≥ Z4, hanya bila rekaman HR tidak terbaca | sedang |
+| Beban besar | beban hari itu ≥ 1,5× rata-rata hari lari 28 hari sebelumnya, ≥ 4 hari pembanding, beban hari itu bukan "diasumsikan santai" | sedang |
+
+- Tanpa zona HR, aturan HR tidak dipakai (bukan ditebak). Lari yang bebannya hanya asumsi tidak ditandai.
+- Keras menang atas beban besar; semua alasan tetap ditampilkan di detail hari bersama keyakinannya. Tidak ada skor dan tidak ada rekomendasi.
+- UI: cincin `outline` oranye (`--color-low`) — padat = keras, putus-putus = beban besar. Legenda & hitungan hanya muncul bila bulan itu punya tandanya, dan jenis bernilai 0 tidak ditulis, agar kartu tetap satu baris legenda (layar pertama 9A).
