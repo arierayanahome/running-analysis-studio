@@ -1,49 +1,123 @@
-import { Download, HardDriveDownload, Trash2, Upload } from 'lucide-react'
-import { useCallback, useRef, useState } from 'react'
+import { Download, HardDriveDownload, Share2, Trash2, Upload } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
-import { backupFileName, BackupError, buildBackup, clearAllData, importBackup, TABLE_LABEL, TABLES, type ImportReport } from '../../modules/backup'
+import { backupToFile, BackupError, buildBackup, canShareFiles, clearAllData, importBackup, LAST_BACKUP_VIA_KEY, lastBackupText, shareFile, validBackupVia, TABLE_LABEL, TABLES, type BackupFile, type BackupVia, type ImportReport } from '../../modules/backup'
 import { formatBytes } from '../../lib/format'
 import { AI_TOTAL_APPROX_BYTES } from '../../modules/pose/assets'
 import { ai } from '../ai/aiStore'
-import { getDb, setSetting } from '../../modules/storage'
+import { getDb, getSetting, setSetting } from '../../modules/storage'
 import { LAST_BACKUP_KEY } from '../../modules/backup'
+
+async function readLast() {
+  const db = getDb()
+  const [at, via] = await Promise.all([getSetting<number | null>(db, LAST_BACKUP_KEY, null), getSetting<unknown>(db, LAST_BACKUP_VIA_KEY, null)])
+  return { at, via, now: Date.now() }
+}
 
 const MAX_IMPORT_BYTES = 200 * 1024 * 1024
 
 /** Export / Import JSON & hapus semua data lokal (Setelan). */
 export function DataCard() {
   const [landmarks, setLandmarks] = useState(false)
-  const [busy, setBusy] = useState<'export' | 'import' | null>(null)
+  const [busy, setBusy] = useState<'export' | 'import' | 'share' | null>(null)
   const [msg, setMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null)
   const [report, setReport] = useState<ImportReport | null>(null)
   const [clearOpen, setClearOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const closeClear = useCallback(() => setClearOpen(false), [])
 
+  const [canShare] = useState(() => canShareFiles(typeof navigator === 'undefined' ? undefined : navigator))
+  /** file siap dibagikan ulang (izin ketukan kedaluwarsa saat file besar dibuat) */
+  const [pending, setPending] = useState<{ file: File; data: BackupFile } | null>(null)
+  const [last, setLast] = useState<{ at: number | null; via: unknown; now: number } | null>(null)
+
+  const loadLast = useCallback(async () => setLast(await readLast()), [])
+  useEffect(() => {
+    let alive = true
+    void readLast().then((v) => alive && setLast(v))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const summary = (data: BackupFile, size: number) => {
+    const c = data.counts
+    return `${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal, ${c.activities} lari, ${c.strengthSessions} sesi strength, ${c.trainingPlans} program, ${c.activityStreams} rekaman detail lari, ${c.checkins} check-in, ${c.crossSessions} badminton, ${c.shoes} sepatu${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(size / 1024).toFixed(0)} KB). Video tidak ikut.`
+  }
+
+  const markDone = async (via: BackupVia) => {
+    const db = getDb()
+    await setSetting(db, LAST_BACKUP_KEY, Date.now())
+    await setSetting(db, LAST_BACKUP_VIA_KEY, via)
+    await loadLast()
+  }
+
+  const download = (file: File) => {
+    const url = URL.createObjectURL(file)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = file.name
+    document.body.append(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }
+
+  const prepare = async () => {
+    const data = await buildBackup(getDb(), { landmarks })
+    return { data, file: backupToFile(data) }
+  }
+
   const onExport = async () => {
     setBusy('export')
     setMsg(null)
     setReport(null)
+    setPending(null)
     try {
-      const data = await buildBackup(getDb(), { landmarks })
-      const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = backupFileName()
-      document.body.append(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
-      await setSetting(getDb(), LAST_BACKUP_KEY, Date.now())
-      const c = data.counts
-      setMsg({
-        tone: 'ok',
-        text: `Cadangan dibuat: ${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal, ${c.activities} lari, ${c.strengthSessions} sesi strength, ${c.trainingPlans} program, ${c.activityStreams} rekaman detail lari, ${c.checkins} check-in, ${c.shoes} sepatu${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(blob.size / 1024).toFixed(0)} KB). Video tidak ikut.`,
-      })
+      const { data, file } = await prepare()
+      download(file)
+      await markDone('download')
+      setMsg({ tone: 'ok', text: `Cadangan diunduh: ${summary(data, file.size)}` })
     } catch (e) {
       setMsg({ tone: 'bad', text: e instanceof Error ? e.message : 'Export gagal.' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const doShare = async (file: File, data: BackupFile) => {
+    const r = await shareFile(navigator, file)
+    if (r === 'shared') {
+      setPending(null)
+      await markDone('share')
+      setMsg({ tone: 'ok', text: `Cadangan dibagikan: ${summary(data, file.size)} Pastikan memilih Drive (atau tujuan aman lain) lalu tekan Simpan/Upload di sana.` })
+    } else if (r === 'cancelled') {
+      setPending(null)
+      setMsg({ tone: 'bad', text: 'Menu share ditutup — cadangan belum disimpan ke mana pun.' })
+    } else if (r === 'needs-tap') {
+      setPending({ file, data })
+      setMsg({ tone: 'ok', text: 'File cadangan siap. Tekan "Bagikan sekarang" untuk membuka menu share.' })
+    } else {
+      setPending(null)
+      download(file)
+      await markDone('download')
+      setMsg({ tone: 'ok', text: `Menu share tidak tersedia, cadangan diunduh: ${summary(data, file.size)} Unggah file dari folder Download ke Drive secara manual.` })
+    }
+  }
+
+  const onShare = async () => {
+    setBusy('share')
+    setMsg(null)
+    setReport(null)
+    try {
+      if (pending) await doShare(pending.file, pending.data)
+      else {
+        const { data, file } = await prepare()
+        await doShare(file, data)
+      }
+    } catch (e) {
+      setMsg({ tone: 'bad', text: e instanceof Error ? e.message : 'Gagal membuat cadangan.' })
     } finally {
       setBusy(null)
     }
@@ -69,9 +143,13 @@ export function DataCard() {
   return (
     <Card title="Data & cadangan" icon={<HardDriveDownload size={14} aria-hidden />}>
       <p className="text-sm text-ink-2">
-        Cadangkan sesi, metrik, jurnal, riwayat lari (termasuk rekaman detail GPX), sesi strength, program latihan, dan check-in pemulihan ke file JSON — mis. simpan di Drive. Video tidak pernah ikut. File berisi data latihan pribadi; simpan di tempat
-        aman.
+        Cadangkan sesi, metrik, jurnal, riwayat lari (termasuk rekaman detail GPX), sesi strength, program latihan, check-in, dan badminton ke file JSON. Video tidak pernah ikut. File berisi data latihan pribadi; simpan di tempat aman.
       </p>
+      {last && (
+        <p data-last-backup={last.at ? (validBackupVia(last.via) ? last.via : 'unknown') : 'never'} className="mt-2 text-xs text-ink-3">
+          {lastBackupText(last.at, last.via, last.now)}
+        </p>
+      )}
       <label className="mt-3 flex items-start gap-2 text-sm text-ink-2">
         <input type="checkbox" checked={landmarks} onChange={(e) => setLandmarks(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-volt)]" />
         <span>
@@ -79,11 +157,26 @@ export function DataCard() {
         </span>
       </label>
       <div className="mt-3 grid grid-cols-2 gap-2">
+        {canShare && (
+          <button
+            type="button"
+            data-share-backup={pending ? 'ready' : 'idle'}
+            disabled={busy !== null}
+            onClick={() => void onShare()}
+            className="col-span-2 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-volt text-sm font-semibold text-volt-ink disabled:opacity-60"
+          >
+            <Share2 size={16} aria-hidden /> {busy === 'share' ? 'Menyiapkan…' : pending ? 'Bagikan sekarang' : 'Simpan ke Drive / bagikan'}
+          </button>
+        )}
         <button
           type="button"
           disabled={busy !== null}
           onClick={() => void onExport()}
-          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-volt text-sm font-medium text-volt-ink disabled:opacity-60"
+          className={
+            canShare
+              ? 'inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-surface-2 text-sm font-medium text-ink disabled:opacity-60'
+              : 'inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-volt text-sm font-medium text-volt-ink disabled:opacity-60'
+          }
         >
           <Download size={16} aria-hidden /> {busy === 'export' ? 'Membuat…' : 'Export JSON'}
         </button>
@@ -104,6 +197,9 @@ export function DataCard() {
           onChange={(e) => void onImport(e.target.files?.[0])}
         />
       </div>
+      <p data-restore-hint className="mt-2 text-xs text-ink-3">
+        {canShare ? 'Pulihkan: Import JSON → di pemilih file, buka Drive lalu pilih file cadangan.' : 'Menu share file tidak tersedia di browser ini — pakai Export JSON lalu unggah file ke Drive secara manual.'}
+      </p>
       {msg && (
         <p role="status" className={msg.tone === 'ok' ? 'mt-3 rounded-lg bg-ok/10 p-3 text-xs text-ok' : 'mt-3 rounded-lg bg-bad/10 p-3 text-xs text-bad'}>
           {msg.text}

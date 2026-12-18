@@ -83,7 +83,7 @@ export function recoveryInsights(input: RecoveryInput): Insight[] {
         id: 'backup',
         tone: 'info',
         title: days === null ? 'Data belum pernah dicadangkan' : `Cadangan terakhir ${days} hari lalu`,
-        text: 'Data hanya tersimpan di HP ini. Export JSON lalu simpan di tempat aman (mis. Drive).',
+        text: 'Data hanya tersimpan di HP ini. Di Setelan, tekan "Simpan ke Drive / bagikan" (atau Export JSON) dan simpan file di tempat aman.',
         confidence: 'high',
         advice: null,
         to: ['settings'],
