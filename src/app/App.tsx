@@ -3,6 +3,7 @@ import { UpdatePrompt } from '../modules/pwa/UpdatePrompt'
 import { BottomNav } from './BottomNav'
 import { useRoute, type RouteName } from './router'
 import { useSwipeNavigation } from './useSwipeNavigation'
+import { useCardSnap } from './useCardSnap'
 import DashboardPage from '../pages/DashboardPage'
 import { AppHeader } from '../features/shell/AppHeader'
 import { HomeDataProvider } from '../features/home/HomeDataContext'
@@ -18,6 +19,12 @@ const PAGES: Record<RouteName, ComponentType | LazyExoticComponent<ComponentType
   coach: lazy(() => import('../pages/CoachPage')),
   health: lazy(() => import('../pages/HealthPage')),
 }
+
+// Muat ulang selalu mulai dari atas (bukan posisi lama yang lalu ditarik snap ke kartu acak)
+if (typeof history !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration = 'manual'
+
+/** Halaman ringkasan berisi kartu: scroll berhenti pas di batas kartu (10E). */
+const SNAP_ROUTES: RouteName[] = ['dashboard', 'runs', 'training']
 
 const TITLES: Record<RouteName, string> = {
   dashboard: 'Beranda',
@@ -45,6 +52,9 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [routeKey])
+
+  // 10E: scroll berhenti pas di batas kartu, hanya di halaman ringkasan (tanpa sub-rute/form)
+  useCardSnap(route.params.length === 0 && SNAP_ROUTES.includes(route.name))
 
   return (
     <HomeDataProvider>

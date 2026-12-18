@@ -1,5 +1,5 @@
 /**
- * Uji end-to-end Phase 10D (header global menempel di semua menu + nomor versi) — Pixel 7, jam dipatok 16 Des 2026.
+ * Uji end-to-end Phase 10D/10E (header global menempel di semua menu, scroll pas di batas kartu, nomor versi) — Pixel 7, jam dipatok 16 Des 2026.
  * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`; fixture: python3 -I scripts/make-monthly-fixture.py
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/header-test.mjs [outDir]
  */
@@ -88,9 +88,38 @@ for (const [hash, name] of [['#runs', 'Lari'], ['#dashboard', 'Beranda']]) {
   await page.waitForTimeout(300)
   const r = await page.locator('[data-app-header]').evaluate((e) => ({ top: e.getBoundingClientRect().top, h: e.getBoundingClientRect().height, y: window.scrollY, pos: getComputedStyle(e).position, blur: getComputedStyle(e).backdropFilter }))
   check(`${name}: header menempel di atas saat scroll`, r.y > 300 && Math.abs(r.top) < 1 && r.pos === 'sticky', JSON.stringify(r))
-  check(`${name}: latar semi-transparan + blur, tinggi ringkas`, /blur/.test(r.blur) && r.h <= 64, `${r.blur} · ${Math.round(r.h)} px`)
+  check(`${name}: latar semi-transparan + blur, tinggi lega 68–84 px (10E)`, /blur/.test(r.blur) && r.h >= 68 && r.h <= 84, `${r.blur} · ${Math.round(r.h)} px`)
   if (name === 'Lari') await page.screenshot({ path: `${outDir}/lari-scroll.png` })
 }
+
+
+// 4b) 10E: scroll berhenti pas di batas kartu (atas kartu tepat di bawah header)
+for (const [hash, name] of [['#dashboard', 'Beranda'], ['#runs', 'Lari'], ['#training', 'Latihan']]) {
+  await page.goto(`${BASE}/${hash}`)
+  await page.locator('[data-app-header] [data-total-days]').waitFor()
+  await page.waitForTimeout(400)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.mouse.move(200, 400)
+  for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 130); await page.waitForTimeout(40) }
+  await page.waitForTimeout(900)
+  const r = await page.evaluate(() => {
+    const hb = document.querySelector('[data-app-header]').getBoundingClientRect().bottom
+    const gaps = [...document.querySelectorAll('main .snap-start')].map((e) => e.getBoundingClientRect().top - hb)
+    return { y: scrollY, snapped: gaps.some((g) => Math.abs(g - 8) <= 2), near: gaps.filter((g) => Math.abs(g - 8) > 2 && Math.abs(g - 8) <= 96).length, pad: getComputedStyle(document.documentElement).scrollPaddingTop }
+  })
+  // aturan: ada atas kartu dalam ±96 px → dipaskan 8 px di bawah header; tidak ada → di tengah kartu panjang, dibiarkan bebas
+  check(`${name}: setelah scroll, atas kartu mendarat 8 px di bawah header (atau bebas di tengah kartu panjang)`, r.y > 100 && (r.snapped || r.near === 0) && (name === 'Latihan' || r.snapped), JSON.stringify(r))
+  if (name === 'Beranda') await page.screenshot({ path: `${outDir}/beranda-snap.png` })
+}
+// kartu panjang tetap bisa di-scroll sampai bawah halaman
+await page.goto(`${BASE}/#runs`)
+await page.locator('[data-app-header] [data-total-days]').waitFor()
+await page.waitForTimeout(800) // isi halaman selesai dimuat dulu (konten yang tumbuh memicu snap ulang)
+await page.mouse.move(200, 400)
+for (let i = 0; i < 25; i++) { await page.mouse.wheel(0, 250); await page.waitForTimeout(30) }
+await page.waitForTimeout(800)
+const bottom = await page.evaluate(() => ({ y: Math.round(scrollY), max: document.documentElement.scrollHeight - innerHeight }))
+check('scroll jari/roda sampai paling bawah tetap bisa (paskan kartu tidak mengunci)', Math.abs(bottom.y - bottom.max) <= 3, JSON.stringify(bottom))
 
 // 5) Popup insight & kesiapan dari menu lain
 await page.goto(`${BASE}/#training`)
@@ -151,7 +180,7 @@ check('pindah 5 menu: header tidak berkedip/memuat ulang', !flicker)
 await page.goto(`${BASE}/#settings`)
 await page.getByText('Versi', { exact: true }).waitFor()
 const ver = await page.getByText('Versi', { exact: true }).locator('xpath=..').innerText()
-check(`Setelan: versi ${VERSION} · build`, VERSION === '0.10.4' && new RegExp(`${VERSION.replace(/\./g, '\\.')} · build \\S+`).test(ver), ver.replace(/\n/g, ' '))
+check(`Setelan: versi ${VERSION} · build`, VERSION === '0.10.5' && new RegExp(`${VERSION.replace(/\./g, '\\.')} · build \\S+`).test(ver), ver.replace(/\n/g, ' '))
 
 // 10) 360 px + mode Terang: tanpa overflow, kontras teks header
 await page.setViewportSize({ width: 360, height: 780 })

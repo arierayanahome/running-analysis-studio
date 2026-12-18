@@ -45,6 +45,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | 10B — PAR-Q+ & riwayat cedera | Tab PAR-Q+ dan Cedera di menu Kesehatan. PAR-Q+: 7 pertanyaan umum (terjemahan bebas), disimpan bertanggal; ada "Ya" → saran konsultasi dokter/profesional sebelum menambah intensitas (bukan larangan/diagnosis); pengingat isi ulang 12 bulan. Riwayat cedera: area & sisi (sama dengan check-in), mulai/pulih, catatan dokter/fisio, grafik nyeri dari check-in, penanda cedera aktif di Beranda, ajakan mencatat bila nyeri ≥ 4 tiga hari berturut-turut. Lokal, ikut cadangan (dengan peringatan), tidak dikirim ke Tanya AI — docs/ARCHITECTURE.md | ✅ Selesai |
 | 10C — Beranda lebih ringkas | Kartu Strength dihapus dari Beranda (tetap di Latihan). Kartu prediksi lomba Kejar PB pindah ke paling atas Lari › Ringkasan (ubin 4 jarak tetap di Beranda). Kartu kesiapan pagi diganti ikon status di header — bentuk & warna beda per status (belum diisi / baseline belum cukup / semua dalam kisaran biasanya / ada yang beda); ketuk → popup detail angka + tombol check-in. Tanpa skor gabungan — docs/ARCHITECTURE.md | ✅ Selesai |
 | 10D — Header global & nomor versi | Header Beranda (sapaan, total hari/km lari, ikon kesiapan, insight 💡, Setelan) kini menempel di atas semua menu — latar semi-transparan + blur. Data header dimuat sekali di shell aplikasi, jadi angka sama di semua menu tanpa kedip saat pindah menu; popup insight, kesiapan & form check-in bisa dibuka dari menu mana pun. Judul halaman lebih kecil, label "Road To 40" dihapus. Nomor versi per phase: 0.10.4 (Setelan › Tentang) — docs/ARCHITECTURE.md | ✅ Selesai |
+| 10E — Header lega & scroll pas kartu | Header global lebih tinggi (±72 px): sapaan lebih besar, tombol ikon 44 px. Di Beranda, Lari & Latihan, setelah jari berhenti scroll, atas kartu terdekat dipaskan 8 px di bawah header — tidak ada kartu terpotong saat screenshot; kartu panjang & ujung halaman tetap bebas di-scroll, halaman form tidak terpengaruh. Versi 0.10.5 — docs/ARCHITECTURE.md | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").
@@ -81,7 +82,7 @@ NODE_PATH=$(npm root -g) node scripts/intensity-test.mjs out/                # T
 NODE_PATH=$(npm root -g) node scripts/metronome-test.mjs out/                # Metronom 9E
 NODE_PATH=$(npm root -g) node scripts/battle-test.mjs out/                   # Battle mode 9F (ZIP sintetis)
 NODE_PATH=$(npm root -g) node scripts/coach-test.mjs out/                    # Tanya AI 9G (API Anthropic ditiru)
-NODE_PATH=$(npm root -g) node scripts/header-test.mjs out/                   # header global menempel + versi 10D
+NODE_PATH=$(npm root -g) node scripts/header-test.mjs out/                   # header global menempel + snap kartu + versi (10D/10E)
 NODE_PATH=$(npm root -g) node scripts/checkup-test.mjs out/                  # Medical checkup 10A (data sintetis)
 NODE_PATH=$(npm root -g) node scripts/health-test.mjs out/                   # PAR-Q+ & riwayat cedera 10B (data sintetis)
 NODE_PATH=$(npm root -g) node scripts/predict-test.mjs out/                  # prediksi lomba

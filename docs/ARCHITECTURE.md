@@ -502,3 +502,13 @@ Target: layar pertama Beranda (412×876 px, area aplikasi HP Android) muat satu 
 - **Heading.** Sapaan adalah `h1` hanya di Beranda; di menu lain `p`, dan judul halaman (`PageHeader`, kini `text-lg`, label kecil abu-abu opsional) yang menjadi `h1`. Label "Road To 40" di Lari/Latihan dihapus; label model di Tanya AI tetap (kecil).
 - **Versi.** `package.json` `version` mengikuti phase: `0.<phase>.<bagian>` → 10D = **0.10.4**. Tampil di Setelan › Tentang sebagai `__APP_VERSION__ · build __BUILD_ID__` (dari `vite.config.ts`).
 - **Uji:** `scripts/header-test.mjs` (40 cek): header di 7 menu dengan angka sama, satu h1 per halaman, menempel saat scroll + blur, popup insight/kesiapan & check-in dari menu lain, popup tertutup saat pindah menu, tanpa kedip saat pindah 5 menu, versi 0.10.4, 360 px tanpa overflow, kontras mode Terang.
+
+## Header lega & scroll pas di batas kartu (Phase 10E)
+
+- **Header lebih tinggi:** `min-h-[72px]` + `py-3`, sapaan 19 px, baris total 13 px, tombol ikon `size-11` (44 px, target sentuh nyaman). Nama panjang tetap dipotong (`truncate`); nama diisi di Setelan › Profil, hanya tersimpan di perangkat.
+- **Paskan ke kartu (bukan CSS scroll-snap):** `src/app/useCardSnap.ts`. Setelah scroll oleh jari/roda berhenti (`scrollend`, cadangan debounce 140 ms), atas kartu `.snap-start` terdekat dalam ±96 px dipaskan tepat 8 px di bawah header (`scrollBy` halus; instan bila *reduce motion*). Hanya di halaman ringkasan tanpa sub-rute (Beranda, Lari, Latihan). Tidak bereaksi pada scroll program, fokus input/keyboard, atau isi halaman yang bertambah; di ujung atas/bawah dan di tengah kartu panjang scroll dibiarkan bebas.
+- **Kenapa bukan CSS `scroll-snap-type`:** dicoba dulu, tetapi Chrome menarik ulang posisi ke kartu saat isi halaman bertambah (Beranda bisa "loncat" sendiri setelah data dimuat) dan saat elemen di-scroll otomatis ke tampilan. 
+- **Penanda kartu:** `Card` dan `RecoveryCard` punya kelas `snap-start`; di Beranda semua anak langsung (chip lomba/cedera juga) ditandai lewat `[&>*]:snap-start`.
+- **scroll-padding-top** = `--app-header-h` + 8 px (diisi `AppHeader` lewat `ResizeObserver`, termasuk safe-area), agar `scrollIntoView`/fokus tidak menaruh elemen di bawah header. `history.scrollRestoration = 'manual'`: muat ulang selalu mulai dari atas.
+- **Versi** 0.10.5.
+- **Uji:** `scripts/header-test.mjs` (44 cek) menambah: tinggi header 68–84 px, kartu dipaskan 8 px di bawah header di Beranda/Lari/Latihan, scroll roda sampai ujung halaman tetap bisa.

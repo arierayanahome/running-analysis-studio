@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { navigate, useRoute } from '../../app/router'
 import { CheckinSheet } from '../checkin/CheckinSheet'
 import { HomeHeader } from '../home/HomeTop'
@@ -28,9 +28,21 @@ function HeaderBody() {
     if (window.location.hash.startsWith('#dashboard/checkin')) navigate('dashboard')
   }, [])
   const d = q.status === 'ready' ? q.data : null
+  // Tinggi header (termasuk safe-area) → --app-header-h, dipakai scroll-padding agar kartu mendarat di bawah header
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement
+    const set = () => root.style.setProperty('--app-header-h', `${Math.round(el.getBoundingClientRect().height)}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   return (
-    <header className="pt-safe sticky top-0 z-30 -mx-3 border-b border-line/60 bg-bg/85 px-3 backdrop-blur-md" data-app-header>
+    <header ref={ref} className="pt-safe sticky top-0 z-30 -mx-3 border-b border-line/60 bg-bg/85 px-3 backdrop-blur-md" data-app-header>
       {d ? (
         <HomeHeader
           greeting={d.greeting}
@@ -44,14 +56,14 @@ function HeaderBody() {
           h1={route.name === 'dashboard'}
         />
       ) : (
-        <div className="flex items-center gap-2 py-2" aria-busy="true" aria-label="Memuat header">
+        <div className="flex min-h-[72px] items-center gap-2 py-3" aria-busy="true" aria-label="Memuat header">
           <div className="flex-1 space-y-1.5">
             <div className="h-4 w-32 animate-pulse rounded bg-surface-2" />
             <div className="h-3 w-44 animate-pulse rounded bg-surface-2" />
           </div>
-          <div className="size-10 animate-pulse rounded-xl bg-surface-2" />
-          <div className="size-10 animate-pulse rounded-xl bg-surface-2" />
-          <div className="size-10 animate-pulse rounded-xl bg-surface-2" />
+          <div className="size-11 animate-pulse rounded-xl bg-surface-2" />
+          <div className="size-11 animate-pulse rounded-xl bg-surface-2" />
+          <div className="size-11 animate-pulse rounded-xl bg-surface-2" />
         </div>
       )}
       {d && <CheckinSheet open={open} date={today} existing={d.checkinToday} onClose={close} />}
