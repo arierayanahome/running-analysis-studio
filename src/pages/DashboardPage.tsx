@@ -9,6 +9,7 @@ import { greeting, PROFILE_NAME_KEY } from '../modules/profile'
 import { readinessSummary } from '../modules/readiness'
 import { LAST_BACKUP_KEY } from '../modules/backup'
 import { listCheckins } from '../modules/checkin'
+import { checkupDue, checkupInsight, listCheckups } from '../modules/health'
 import { listShoes } from '../modules/shoes'
 import { FitnessCard, MonthCard, MonthlyVolumeCard, RaceChip, RaceDoneChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
 import { PredictionCard } from '../features/home/PredictionCard'
@@ -35,7 +36,7 @@ const WEEKLY_DISMISSED_KEY = 'weeklyDismissed'
 async function load(today: string) {
   const db = getDb()
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
-  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName] = await Promise.all([
+  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
@@ -49,6 +50,7 @@ async function load(today: string) {
     db.performanceJournal.toArray(),
     listCross(db),
     getSetting<string | null>(db, PROFILE_NAME_KEY, null),
+    listCheckups(db),
   ])
   const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
   const byId = new Map(activities.map((a) => [a.id, a]))
@@ -75,7 +77,7 @@ async function load(today: string) {
   const readiness = rec ? returnReadiness(rec, checkins, activities, today) : null
   const recIns = rec ? recoveryInsights(rec, postRaceDays(rec.race.date, checkins, today), hardInWindow(rec, active!.workouts, today)) : []
   const recovery = rec && readiness && showRecovery(rec, readiness.ready) ? { r: rec, readiness } : null
-  const extra = [hrLow, loadIns, ...recIns].filter((x): x is NonNullable<typeof x> => x !== null)
+  const extra = [hrLow, loadIns, ...recIns, activities.length ? checkupInsight(checkupDue(checkups, today)) : null].filter((x): x is NonNullable<typeof x> => x !== null)
   const home = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra })
   const lastWeek = lastWeekOf(today)
   const weekly =

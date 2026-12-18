@@ -464,3 +464,37 @@ export interface BattleProfile {
   /** jumlah aktivitas non-lari yang diabaikan saat import */
   skipped: number
 }
+
+// ---------- Kesehatan: medical checkup tahunan (Phase 10A) ----------
+
+/**
+ * Satu item hasil checkup, diketik manual dari laporan. Hasil angka ATAU teks (mis. "Normal", "Negatif", "6/6").
+ * Rujukan diambil dari laporan itu sendiri (tiap laboratorium bisa berbeda); null = tidak diisi.
+ */
+export interface CheckupItem {
+  /** kunci katalog (mis. 'hb') atau 'custom-<slug>' untuk item tambahan */
+  key: string
+  label: string
+  /** kelompok katalog (mis. 'lipid'); item tambahan = 'other' */
+  group: string
+  value: number | null
+  text: string | null
+  unit: string | null
+  refLow: number | null
+  refHigh: number | null
+  /** rujukan berupa teks (mis. "Negatif", "< 200 diinginkan") */
+  refText: string | null
+}
+
+export interface Checkup {
+  id: string
+  /** yyyy-mm-dd */
+  date: string
+  /** tempat / paket, opsional */
+  place: string
+  items: CheckupItem[]
+  /** diagnosis & saran dokter, disalin dari laporan (opsional) */
+  doctorNotes: string
+  createdAt: number
+  updatedAt: number
+}

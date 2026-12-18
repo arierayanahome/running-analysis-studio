@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
  * setiap rute tetap memuat index.html yang sama dari cache.
  */
 
-export const ROUTES = ['dashboard', 'runs', 'training', 'history', 'analysis', 'settings', 'coach'] as const
+export const ROUTES = ['dashboard', 'runs', 'training', 'history', 'analysis', 'settings', 'coach', 'health'] as const
 export type RouteName = (typeof ROUTES)[number]
 
 export interface Route {

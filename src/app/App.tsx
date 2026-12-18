@@ -14,6 +14,7 @@ const PAGES: Record<RouteName, ComponentType | LazyExoticComponent<ComponentType
   training: lazy(() => import('../pages/TrainingPage')),
   settings: lazy(() => import('../pages/SettingsPage')),
   coach: lazy(() => import('../pages/CoachPage')),
+  health: lazy(() => import('../pages/HealthPage')),
 }
 
 const TITLES: Record<RouteName, string> = {
@@ -24,6 +25,7 @@ const TITLES: Record<RouteName, string> = {
   training: 'Latihan',
   settings: 'Setelan',
   coach: 'Tanya AI',
+  health: 'Kesehatan',
 }
 
 export function App() {
