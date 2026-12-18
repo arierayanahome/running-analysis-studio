@@ -40,6 +40,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | 9D — Tanda intensitas di kalender | Titik lari diberi cincin oranye "Keras" (tempo/interval/fartlek/lomba, ≥ 20 menit di Z4–Z5 dari rekaman HR, atau HR rata-rata Strava Z4+) atau cincin putus-putus "Beban besar" (≥ 1,5× rata-rata hari lari 28 hari). Lari tanpa data tidak ditandai. Tap hari → alasan + keyakinan, tanpa skor — docs/ARCHITECTURE.md | ✅ Selesai |
 | 9E — Metronom lari | Latihan › Metronom (+ aksi cepat ➕): 120–220 spm, aksen tiap 2/4, bunyi klik/beep/kayu, volume, berhenti otomatis, layar tetap nyala. Pembanding = rata-rata cadence 4 minggu dari GPX (≥ 3 lari) + tombol +3%/+5%. Suara ke speaker/headphone Bluetooth yang tersambung; mode "Bersama musik" (Web Audio) atau "Kontrol notifikasi" (Media Session). Layar mati & musik belum diuji di HP — docs/ARCHITECTURE.md | ✅ Selesai |
 | 9F — Battle mode | Lari › Battle: profil pembanding dari ZIP Strava teman/keluarga (wajib izin; hanya tanggal, jarak, waktu lari — tanpa nama aktivitas, rute, HR). Saya vs A atau A vs B, periode tahun ini / 12 bulan / semua / sejak mulai (N hari pertama masing-masing). Papan per metrik + grafik volume; tanpa skor total. Profil terpisah, tidak ikut cadangan — docs/ARCHITECTURE.md | ✅ Selesai |
+| 9G — Tanya AI | Opsional & mati secara bawaan (Setelan › Tanya AI). Chat dengan Claude (Opus 5.5 bawaan; Sonnet/Haiku 5.5 bisa dipilih) memakai kunci API Anthropic milik sendiri, langsung dari browser ke API (tanpa server aplikasi). Persetujuan + pratinjau persis data yang dikirim: ringkasan angka saja — video, GPS, nama, catatan bebas, data Battle, data medis TIDAK PERNAH. Kunci & riwayat chat hanya di HP, tidak ikut cadangan. Belum diuji dengan kunci asli — docs/ARCHITECTURE.md | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").
@@ -75,6 +76,7 @@ NODE_PATH=$(npm root -g) node scripts/share-test.mjs out/                    # C
 NODE_PATH=$(npm root -g) node scripts/intensity-test.mjs out/                # Tanda intensitas kalender 9D
 NODE_PATH=$(npm root -g) node scripts/metronome-test.mjs out/                # Metronom 9E
 NODE_PATH=$(npm root -g) node scripts/battle-test.mjs out/                   # Battle mode 9F (ZIP sintetis)
+NODE_PATH=$(npm root -g) node scripts/coach-test.mjs out/                    # Tanya AI 9G (API Anthropic ditiru)
 NODE_PATH=$(npm root -g) node scripts/predict-test.mjs out/                  # prediksi lomba
 NODE_PATH=$(npm root -g) node scripts/checkin-test.mjs out/                  # check-in pemulihan
 NODE_PATH=$(npm root -g) node scripts/adjust-test.mjs out/                   # penyesuaian latihan & sepatu

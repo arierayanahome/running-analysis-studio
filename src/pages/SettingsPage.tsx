@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { AiModelCard } from '../features/ai/AiModelCard'
 import { DataCard } from '../features/backup/DataCard'
+import { CoachSettingsCard } from '../features/coach/CoachSettingsCard'
 import { DiagnosticsCard } from '../features/diagnostics/DiagnosticsCard'
 import { ProfileCard } from '../features/settings/ProfileCard'
 import { ThemeCard } from '../features/settings/ThemeCard'
@@ -75,6 +76,8 @@ export default function SettingsPage() {
       />
 
       <AiModelCard />
+
+      <CoachSettingsCard />
 
       <Card title="Penyimpanan lokal" icon={<Database size={14} aria-hidden />}>
         <dl className="space-y-2 text-sm">
