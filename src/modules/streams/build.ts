@@ -29,7 +29,13 @@ export function buildStream(pts: readonly GpxPoint[], meta: { activityId: string
     const a = pts[i - 1]!
     const b = pts[i]!
     const dt = (b.t - a.t) / 1000
-    const seg = haversine(a.lat, a.lon, b.lat, b.lon)
+    // 10K: jarak dari perangkat (FIT/TCX) bila ada di kedua titik; selain itu dari posisi GPS; tanpa keduanya 0
+    const seg =
+      a.dist != null && b.dist != null
+        ? Math.max(0, b.dist - a.dist)
+        : a.lat !== null && a.lon !== null && b.lat !== null && b.lon !== null
+          ? haversine(a.lat, a.lon, b.lat, b.lon)
+          : 0
     intervals.push(dt)
     if (dt > MAX_MOVING_GAP) gaps++
     const speed = dt > 0 ? seg / dt : Infinity

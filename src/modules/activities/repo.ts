@@ -1,7 +1,7 @@
 import { newId, type StudioDB } from '../storage/db'
 import type { Activity, ActivityStream, RunType } from '../storage/types'
-import { ActivityFormatError, parseGpx, parseStravaCsv, type ActivityInput, type ParseIssue, type ParseResult } from './parse'
-import { listZip, readZipText, ZipError } from './zip'
+import { ActivityFormatError, parseGpx, parseStravaCsv, parseTrackFile, streamFromTrackFile, type ActivityInput, type ParseIssue, type ParseResult } from './parse'
+import { gunzip, listZip, readZipBytes, readZipText, ZipError, type ZipEntry } from './zip'
 import { saveCrossInputs, type CrossInput } from '../cross/cross'
 
 export interface ImportReport {
@@ -71,14 +71,25 @@ export async function saveActivities(
 const MAX_CSV_BYTES = 64 * 1024 * 1024
 const MAX_GPX_BYTES = 30 * 1024 * 1024
 
-/** Baca satu file pilihan pengguna: ZIP arsip Strava, activities.csv, atau .gpx. */
-export async function parseActivityFile(file: File): Promise<ParseResult> {
+export interface ImportOptions {
+  /** dedupeKey lari yang sudah punya rekaman — file rekamannya di ZIP tidak dibaca ulang */
+  haveStream?: ReadonlySet<string>
+  /** kemajuan membaca file rekaman di ZIP (done dari total) */
+  onProgress?: (done: number, total: number) => void
+}
+
+const TRACK_RE = /\.(fit|tcx|gpx)(\.gz)?$/i
+
+/** Baca satu file pilihan pengguna: ZIP arsip Strava, activities.csv, .gpx, atau (10K) .fit/.tcx (boleh .gz). */
+export async function parseActivityFile(file: File, opts: ImportOptions = {}): Promise<ParseResult> {
   const name = file.name.toLowerCase()
   if (name.endsWith('.zip')) {
     const entries = await listZip(file)
     const csv = entries.find((e) => /(^|\/)activities\.csv$/i.test(e.name))
     if (!csv) throw new ActivityFormatError('activities.csv tidak ditemukan di ZIP. Pastikan ini arsip "Download your data" dari Strava.')
-    return parseStravaCsv(await readZipText(file, csv, MAX_CSV_BYTES))
+    const r = parseStravaCsv(await readZipText(file, csv, MAX_CSV_BYTES))
+    await readZipTracks(file, entries, csv.name, r, opts)
+    return r
   }
   if (name.endsWith('.csv')) {
     if (file.size > MAX_CSV_BYTES) throw new ActivityFormatError('File CSV terlalu besar.')
@@ -88,18 +99,58 @@ export async function parseActivityFile(file: File): Promise<ParseResult> {
     if (file.size > MAX_GPX_BYTES) throw new ActivityFormatError(`${file.name} terlalu besar.`)
     return parseGpx(await file.text(), file.name)
   }
-  if (name.endsWith('.fit') || name.endsWith('.fit.gz') || name.endsWith('.tcx')) throw new ActivityFormatError(`${file.name}: format FIT/TCX belum didukung — pakai GPX atau arsip Strava.`)
-  throw new ActivityFormatError(`${file.name}: pilih file .zip (arsip Strava), activities.csv, atau .gpx.`)
+  if (TRACK_RE.test(name)) {
+    if (file.size > MAX_GPX_BYTES) throw new ActivityFormatError(`${file.name} terlalu besar.`)
+    let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer())
+    if (name.endsWith('.gz')) bytes = await gunzip(bytes)
+    return parseTrackFile(file.name, bytes)
+  }
+  throw new ActivityFormatError(`${file.name}: pilih file .zip (arsip Strava), activities.csv, .gpx, .fit, atau .tcx.`)
 }
 
-export async function importActivityFiles(db: StudioDB, files: readonly File[]): Promise<ImportReport> {
+/**
+ * 10K: rekaman per lari di folder activities/ arsip Strava (kolom Filename di activities.csv). Dibaca satu per satu
+ * (hemat memori HP), koordinat GPS tidak disimpan. File yang gagal dicatat sebagai masalah, impor tetap jalan.
+ */
+async function readZipTracks(file: File, entries: readonly ZipEntry[], csvName: string, r: ParseResult, opts: ImportOptions) {
+  const files = (r.files ?? []).filter((f) => TRACK_RE.test(f.path) && !opts.haveStream?.has(f.dedupeKey))
+  if (!files.length) return
+  // nama di CSV relatif terhadap folder activities.csv (arsip bisa berada di dalam subfolder)
+  const root = csvName.replace(/activities\.csv$/i, '')
+  const byName = new Map(entries.map((e) => [e.name.toLowerCase(), e]))
+  r.streams ??= []
+  let done = 0
+  for (const f of files) {
+    const entry = byName.get((root + f.path).toLowerCase()) ?? byName.get(f.path.toLowerCase())
+    // file yang tidak ada di arsip (Strava kadang tidak menyertakannya) dilewati diam-diam — lari tetap punya ringkasan CSV
+    if (!entry) {
+      opts.onProgress?.(++done, files.length)
+      continue
+    }
+    try {
+      let bytes = await readZipBytes(file, entry, MAX_GPX_BYTES)
+      if (/\.gz$/i.test(entry.name)) bytes = await gunzip(bytes)
+      const stream = streamFromTrackFile(entry.name, bytes)
+      if (stream) r.streams.push({ dedupeKey: f.dedupeKey, stream })
+      else r.issues.push({ where: f.path, reason: 'rekaman tanpa titik berwaktu' })
+    } catch (e) {
+      r.issues.push({ where: f.path, reason: e instanceof Error ? e.message : String(e) })
+    }
+    opts.onProgress?.(++done, files.length)
+  }
+}
+
+export async function importActivityFiles(db: StudioDB, files: readonly File[], onProgress?: ImportOptions['onProgress']): Promise<ImportReport> {
   const report: ImportReport = { files: files.length, added: 0, duplicates: 0, nonRun: 0, issues: [], distanceUnitAssumed: false, streamsAdded: 0, crossAdded: 0 }
   const all: ActivityInput[] = []
   const cross: CrossInput[] = []
   const streams: { dedupeKey: string; stream: ActivityStream }[] = []
+  // lari yang sudah punya rekaman: file rekamannya di arsip tidak perlu dibaca ulang (impor ulang ZIP yang sama cepat)
+  const withStream = new Set((await db.activityStreams.toCollection().primaryKeys()) as string[])
+  const haveStream = new Set((await db.activities.toArray()).filter((a) => withStream.has(a.id)).map((a) => a.dedupeKey))
   for (const f of files) {
     try {
-      const r = await parseActivityFile(f)
+      const r = await parseActivityFile(f, { haveStream, onProgress })
       all.push(...r.activities)
       streams.push(...(r.streams ?? []))
       cross.push(...(r.cross ?? []))

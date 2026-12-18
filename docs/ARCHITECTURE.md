@@ -590,3 +590,14 @@ tidak ada lagi → bulan lalu → bulan terbaru); bulan berjalan diberi keterang
 
 Uji: `scripts/zones-test.mjs` (28 cek, data sintetis; screenshot header atas/ringkas/terang, kartu lomba, Zona HR mingguan/bulanan/terang,
 progres bulan); unit di `physio.test.ts`, `predict.test.ts`, `compact9a.test.ts`, `layout.test.ts`.
+
+## Rekaman per lari dari arsip Strava & FIT/TCX (Phase 10K)
+
+- **Masalah**: impor ZIP Strava sebelumnya hanya membaca `activities.csv` (HR rata-rata/maks per lari), sehingga kartu Zona HR kosong walau arsip punya HR per detik.
+- **Alur**: `parseActivityFile` (activities/repo.ts) membaca CSV → `ParseResult.files` (`strava:<id>` → kolom Filename) → `readZipTracks` mengambil entri `activities/*.fit|gpx|tcx(.gz)` via `readZipBytes`, `gunzip` (DecompressionStream) lalu `streamFromTrackFile` → `buildStream`. Entri yang tidak ada di ZIP dilewati diam-diam; file rusak masuk daftar issue.
+- **Parser**: `streams/fit.ts` (header 12/14, definition message, dev field, compressed timestamp; record: waktu, posisi, altitude, HR, cadence, jarak; sport dari session/sport message — non-lari diabaikan), `streams/tcx.ts` (Trackpoint). Treadmill tanpa GPS memakai jarak dari file (`dist`). Koordinat hanya dipakai untuk menghitung jarak, tidak disimpan.
+- **Impor ulang**: `haveStream` = dedupeKey lari yang sudah punya stream → dilewati; lari yang sudah ada mendapat stream baru tanpa duplikat. Progres `onProgress(done,total)` tampil di RunsPanel (`data-import-progress`).
+- **File tunggal**: .fit/.tcx/.gpx (opsional .gz) → `parseTrackFile` dengan dedupeKey `track:<start>:<distM>`.
+- **Zona HR**: `ZonePeriodStats.runsInPeriod`/`avgHrOnly` → pesan kosong menyebut berapa lari yang hanya punya HR rata-rata dan cara mengisinya.
+- **Header**: chip lomba berikutnya dihapus (info lomba tetap di kartu Beranda). AppHeader kini juga mengukur ulang lewat MutationObserver — tinggi header saat memuat bisa sama dengan header besar sehingga ResizeObserver tidak terpicu dan jarak ringkas tetap 0.
+- **Uji**: `scripts/make-track-fixtures.mjs` membuat fixture sintetis (FIT/GPX/TCX/ZIP), `scripts/tracks-test.mjs` (13 cek), unit test activities (10K).

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { newId, StudioDB } from '../storage/db'
-import { ActivityFormatError, importActivityFiles, listActivities, listZip, parseCsv, parseGpx, parseStravaCsv, parseStravaDate, readZipText, sameRun, saveActivities } from '.'
+import { ActivityFormatError, gunzip, importActivityFiles, parseActivityFile, parseTrackFile, readZipBytes, listActivities, listZip, parseCsv, parseGpx, parseStravaCsv, parseStravaDate, readZipText, sameRun, saveActivities } from '.'
 
 const fx = (n: string) => new URL(`../../../tests/fixtures/strava/${n}`, import.meta.url)
 const text = (n: string) => readFileSync(fx(n), 'utf8')
@@ -160,12 +160,59 @@ describe('import', () => {
   it('format tidak didukung dilaporkan per file, file lain tetap masuk', async () => {
     const r = await importActivityFiles(db, [new File(['x'], 'lari.fit'), file('zepp-run.gpx')])
     expect(r.added).toBe(1)
-    expect(r.issues[0]!.reason).toMatch(/FIT\/TCX belum didukung/)
+    expect(r.issues[0]!.reason).toMatch(/bukan file FIT|terlalu pendek/)
   })
   it('sameRun: toleransi waktu & jarak', async () => {
     expect(sameRun({ startTime: 0, distanceKm: 10 }, { startTime: 90_000, distanceKm: 10.3 })).toBe(true)
     expect(sameRun({ startTime: 0, distanceKm: 10 }, { startTime: 200_000, distanceKm: 10 })).toBe(false)
     expect(sameRun({ startTime: 0, distanceKm: 10 }, { startTime: 0, distanceKm: 12 })).toBe(false)
     expect((await saveActivities(db, [])).added).toBe(0)
+  })
+})
+
+describe('rekaman per lari di arsip Strava & file FIT/TCX (10K)', () => {
+  const trk = (n: string) => new File([readFileSync(new URL(`../../../tests/fixtures/tracks/${n}`, import.meta.url))], n)
+  it('ZIP: activities.csv + .fit.gz / .gpx.gz / .tcx.gz → rekaman ditautkan lewat kolom Filename; file hilang dilewati', async () => {
+    const r = await parseActivityFile(file('strava-tracks.zip'))
+    expect(r.activities).toHaveLength(4)
+    expect(r.nonRun).toBe(1)
+    expect(r.issues).toEqual([])
+    const by = new Map(r.streams!.map((x) => [x.dedupeKey, x.stream]))
+    expect([...by.keys()].sort()).toEqual(['strava:16000000001', 'strava:16000000002', 'strava:16000000003'])
+    const fit = by.get('strava:16000000001')!
+    expect(fit.t.length).toBe(30 * 60 + 1) // termasuk record compressed timestamp
+    expect(fit.hr!.every((h) => h === 125)).toBe(true)
+    expect(fit.d.at(-1)!).toBeCloseTo(5000, -1)
+    expect(fit.cad![10]).toBe(170) // cadence per kaki ×2
+    const tcx = by.get('strava:16000000003')! // treadmill: tanpa posisi, jarak dari DistanceMeters
+    expect(tcx.hr![5]).toBe(160)
+    expect(tcx.d.at(-1)!).toBeCloseTo(3333, -1)
+    expect(tcx.moving.filter(Boolean).length).toBeGreaterThan(1100)
+    expect(by.get('strava:16000000002')!.hr![3]).toBe(145)
+    expect(JSON.stringify(r.streams)).not.toMatch(/lat|lon|-6\.\d{4}/) // koordinat tidak disimpan
+  })
+  it('lari yang sudah punya rekaman tidak dibaca ulang', async () => {
+    const r = await parseActivityFile(file('strava-tracks.zip'), { haveStream: new Set(['strava:16000000001']) })
+    expect(r.streams!.map((x) => x.dedupeKey).sort()).toEqual(['strava:16000000002', 'strava:16000000003'])
+  })
+  it('impor CSV dulu lalu ZIP: lari tidak dobel, rekaman ditambahkan; impor ulang tidak menambah apa pun', async () => {
+    const steps: number[] = []
+    expect(await importActivityFiles(db, [file('strava-tracks.csv')])).toMatchObject({ added: 4, streamsAdded: 0 })
+    expect(await importActivityFiles(db, [file('strava-tracks.zip')], (d) => steps.push(d))).toMatchObject({ added: 0, duplicates: 4, streamsAdded: 3 })
+    expect(steps).toEqual([1, 2, 3, 4])
+    expect(await importActivityFiles(db, [file('strava-tracks.zip')])).toMatchObject({ added: 0, streamsAdded: 0 })
+    expect(await db.activities.count()).toBe(4)
+    expect(await db.activityStreams.count()).toBe(3)
+  })
+  it('file FIT lepas → lari baru + rekaman; FIT bersepeda dilewati; bukan FIT → masalah', async () => {
+    const r = await importActivityFiles(db, [trk('solo-run.fit')])
+    expect(r).toMatchObject({ added: 1, streamsAdded: 1 })
+    const a = (await listActivities(db))[0]!
+    expect(a.distanceKm).toBeCloseTo((25 * 60) / 330, 1)
+    expect(a.maxHr).toBe(175)
+    const z = new Blob([readFileSync(fx('strava-tracks.zip'))])
+    const ride = (await listZip(z)).find((e) => e.name.endsWith('16000000005.fit.gz'))!
+    expect(parseTrackFile('ride.fit', await gunzip(await readZipBytes(z, ride))).nonRun).toBe(1)
+    expect(() => parseTrackFile('x.fit', new Uint8Array(20))).toThrow(ActivityFormatError)
   })
 })

@@ -63,8 +63,12 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
             Zona HR: — · HR maks belum diketahui. Isi HR maks/LTHR di Lari › Progres › Fisiologi, atau import lari yang punya rekaman HR.
           </p>
         ) : !d ? (
-          <p className="py-3 text-sm text-ink-2" data-zones-none="no-hr">
-            — · Belum ada lari dengan rekaman HR dalam {SPAN[view]}. Import GPX dari Zepp/Strava yang menyertakan detak jantung.
+          <p className="py-3 text-sm text-ink-2" data-zones-none="no-hr" data-avg-hr-only={p?.avgHrOnly ?? 0}>
+            {p && p.avgHrOnly > 0
+              ? `— · ${p.avgHrOnly} dari ${p.runsInPeriod} lari dalam ${SPAN[view]} hanya punya HR rata-rata (ringkasan activities.csv Strava). Zona butuh rekaman HR per detik: impor ulang ZIP arsip Strava (rekaman per lari ikut dibaca) atau file GPX/FIT dari Zepp.`
+              : p && p.runsInPeriod === 0
+                ? `— · Belum ada lari dalam ${SPAN[view]}.`
+                : `— · Belum ada lari dengan rekaman HR dalam ${SPAN[view]}. Import GPX/FIT dari Zepp atau ZIP arsip Strava yang menyertakan detak jantung.`}
           </p>
         ) : (
           <>

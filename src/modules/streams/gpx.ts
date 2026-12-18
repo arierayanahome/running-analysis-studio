@@ -6,8 +6,11 @@
 export interface GpxPoint {
   /** epoch ms */
   t: number
-  lat: number
-  lon: number
+  /** null = titik tanpa posisi (mis. treadmill/FIT tanpa GPS) — jarak diambil dari `dist` */
+  lat: number | null
+  lon: number | null
+  /** 10K: jarak kumulatif dari perangkat (m), dari FIT/TCX; diutamakan daripada jarak hitungan GPS */
+  dist?: number | null
   ele: number | null
   hr: number | null
   /** Nilai mentah dari file (bisa per kaki — lihat normalisasi di build.ts) */
