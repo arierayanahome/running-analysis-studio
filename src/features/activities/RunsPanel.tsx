@@ -19,6 +19,7 @@ import { IntensityPanel, PhysioPanel } from '../physio/PhysioPanel'
 import { LoadPanel } from '../load/LoadPanel'
 import { ShoesCard } from '../shoes/ShoesCard'
 import { WeeklyPanel } from '../home/WeeklySummary'
+import { RacePredictionCard } from './RacePredictionCard'
 
 const ProgressCard = lazy(() => import('./ProgressCard'))
 const BattlePanel = lazy(() => import('../battle/BattlePanel'))
@@ -97,6 +98,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
 
       {q.status === 'ready' && hasData && view === 'summary' && (
         <>
+          <RacePredictionCard />
           <RecapCard compact />
           <WeeklyPanel />
           {pending > 0 && (

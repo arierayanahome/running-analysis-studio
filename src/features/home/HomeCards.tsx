@@ -1,13 +1,11 @@
-import { ArrowRight, Bandage, CalendarDays, CalendarRange, Dumbbell, Flag, Gauge, Rocket, TrendingUp } from 'lucide-react'
+import { ArrowRight, Bandage, CalendarDays, CalendarRange, Flag, Gauge, Rocket, TrendingUp } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { hrefFor, type RouteName } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
 import { formatPace } from '../../modules/journal'
 import type { HomeReport, HomeRace, Insight } from '../../modules/insights'
-import type { StrengthSession } from '../../modules/storage/types'
 import { CONFIDENCE_LABEL, LOAD_LABEL, type Confidence } from '../../modules/streams'
-import { doneSets } from '../../modules/strength'
 import type { FitnessSummary, MonthlyVolume } from '../../modules/training'
 
 const r1d = (v: number) => Math.round(v * 10) / 10
@@ -247,18 +245,6 @@ export function MonthCard({ home }: { home: HomeReport }) {
         <Row label="Jarak" value={`${n1(m.current.km)} km · ${m.current.runs} lari`} />
         <Row label="Volume vs 3 bln" value={m.load.status ? `${LOAD_LABEL[m.load.status]} (×${m.load.ratio?.toLocaleString('id-ID')})` : 'Belum bisa dinilai'} />
         <Row label="Aerobic base" value={v === 'better' ? 'Tampak meningkat' : v === 'worse' ? 'Tampak menurun' : v === 'mixed' ? 'Belum terlihat jelas' : 'Data belum cukup'} />
-      </div>
-    </Card>
-  )
-}
-
-export function StrengthCard({ home, last }: { home: HomeReport; last: StrengthSession | null }) {
-  const { strengthDone, strengthTarget } = home.week
-  return (
-    <Card title="Strength" icon={<Dumbbell size={14} aria-hidden />} action={more(['training', 'strength'], 'Buka')}>
-      <div className="space-y-2" data-home-strength>
-        <Row label="Minggu ini" value={strengthTarget ? `${strengthDone} dari ${strengthTarget} sesi` : `${strengthDone} sesi`} pct={strengthTarget ? (strengthDone / strengthTarget) * 100 : null} />
-        <p className="text-xs text-ink-2">{last ? `Terakhir: ${formatDate(last.date)} · ${last.name} · ${doneSets(last)} set` : 'Belum ada sesi strength tercatat.'}</p>
       </div>
     </Card>
   )

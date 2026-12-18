@@ -100,6 +100,19 @@ export function sortInsights(list: readonly Insight[]): Insight[] {
   return [...list].sort((a, b) => TONE_RANK[a.tone] - TONE_RANK[b.tone] || CONF_RANK[a.confidence] - CONF_RANK[b.confidence])
 }
 
+/**
+ * Prediksi lomba Kejar PB berikutnya (lomba santai dilewati; tanpa lomba → lomba terdekat / 10K) + cek target.
+ * Dipakai Beranda (insight) & kartu prediksi di menu Lari.
+ */
+export function racePrediction(i: { today: string; activities: readonly Activity[]; types: Map<string, RunType>; segments: ReadonlyMap<string, readonly BestEffort[]>; races: readonly PlanRace[] }) {
+  const upcoming = i.races.filter((r) => r.date >= i.today).sort((a, b) => a.date.localeCompare(b.date))
+  const nextPb = upcoming.find((r) => r.goal !== 'fun') ?? null
+  const runs = i.activities.filter((a) => a.date <= i.today)
+  const prediction = predict({ activities: runs, types: i.types, segments: i.segments, asOf: i.today, distanceKm: nextPb?.distanceKm ?? upcoming[0]?.distanceKm ?? 10 })
+  const target = nextPb?.targetSec && prediction.confidence !== 'low' ? checkTarget(prediction, nextPb.targetSec) : null
+  return { prediction, target, raceName: nextPb?.name ?? null, hasTarget: !!nextPb?.targetSec }
+}
+
 export function buildHome(input: HomeInput): HomeReport {
   const { today, activities, types, plan } = input
   const runs = activities.filter((a) => a.date <= today)
@@ -187,8 +200,7 @@ export function buildHome(input: HomeInput): HomeReport {
   }
 
   // prediksi lomba
-  const prediction = predict({ activities: runs, types: plainTypes, segments: input.segments ?? new Map(), asOf: today, distanceKm: nextPb?.distanceKm ?? race?.distanceKm ?? 10 })
-  const target = nextPb?.targetSec && prediction.confidence !== 'low' ? checkTarget(prediction, nextPb.targetSec) : null
+  const { prediction, target } = racePrediction({ today, activities: runs, types: plainTypes, segments: input.segments ?? new Map(), races: plan?.races ?? [] })
   if (target && prediction.range && nextPb)
     out.push({
       id: 'prediction',

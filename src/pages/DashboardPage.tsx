@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { navigate, useRoute } from '../app/router'
 import { CheckinSheet } from '../features/checkin/CheckinSheet'
 import { DaySheet } from '../features/home/DaySheet'
-import { DotCalendarCard, HomeHeader, RaceTilesCard, ReadinessCard } from '../features/home/HomeTop'
+import { DotCalendarCard, HomeHeader, RaceTilesCard } from '../features/home/HomeTop'
 import { dayIntensities, runTotals } from '../modules/calendar'
 import { listCross } from '../modules/cross'
 import { greeting, PROFILE_NAME_KEY } from '../modules/profile'
@@ -11,22 +11,20 @@ import { LAST_BACKUP_KEY } from '../modules/backup'
 import { listCheckins, painKey } from '../modules/checkin'
 import { checkupDue, checkupInsight, injuryDay, injuryInsights, injuryName, injurySuggestions, isActive, listCheckups, listInjuries, listParq, parqDue, parqInsight } from '../modules/health'
 import { listShoes } from '../modules/shoes'
-import { FitnessCard, InjuryChip, MonthCard, MonthlyVolumeCard, RaceChip, RaceDoneChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
-import { PredictionCard } from '../features/home/PredictionCard'
+import { FitnessCard, InjuryChip, MonthCard, MonthlyVolumeCard, RaceChip, RaceDoneChip, StartCard, WeekCard } from '../features/home/HomeCards'
 import { TodayCard } from '../features/plan/TodayCard'
+import { runTypes } from '../features/home/runTypes'
 import { formatDate } from '../lib/format'
 import { localDate } from '../modules/activities'
 import { EMPTY_PHYSIO, lastFourWeeksMix, mixInsight, PHYSIO_KEY, weekMix, zoneContext, type PhysioSettings } from '../modules/physio'
 import { acwr, computeLoads, loadInsight, rpeByDate, weekLoad } from '../modules/load'
 import { bestSegments, buildHome, buildWeekly, lastWeekOf, showWeeklyOnHome } from '../modules/insights'
-import { getActivePlan, pacesFrom } from '../modules/plan'
+import { getActivePlan } from '../modules/plan'
 import { useOnlineStatus } from '../modules/pwa/useOnlineStatus'
 import { getDb, getSetting, setSetting, useLiveQuery } from '../modules/storage'
 import { WeeklyCard } from '../features/home/WeeklySummary'
 import { RecoveryCard } from '../features/recovery/RecoveryCard'
 import { currentRecovery, hardInWindow, postRaceDays, recoveryInsights, returnReadiness, showRecovery } from '../modules/recovery'
-import type { RunType } from '../modules/storage/types'
-import { classifyRun, paceReference, type TypeSource } from '../modules/streams'
 import { listStrength } from '../modules/strength'
 import { monthlyVolume, summarizeFitness } from '../modules/training'
 
@@ -54,17 +52,7 @@ async function load(today: string) {
     listParq(db),
     listInjuries(db),
   ])
-  const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
-  const byId = new Map(activities.map((a) => [a.id, a]))
-  const types = new Map<string, { type: RunType; source: TypeSource }>()
-  let pending = 0
-  activities.forEach((a) => a.runType && types.set(a.id, { type: a.runType.type, source: 'confirmed' }))
-  streams.forEach((s) => {
-    const a = byId.get(s.activityId)
-    if (!a || a.runType) return
-    pending++
-    types.set(a.id, { type: classifyRun(s, ref).type, source: 'suggested' })
-  })
+  const { types, pending } = runTypes(activities, streams, active, Date.now())
   const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
   const lastBackupDate = lastBackupAt ? localDate(lastBackupAt) : null
@@ -92,12 +80,10 @@ async function load(today: string) {
       : null
   const weeklyMix = weekly ? weekMix(zctx, activities, lastWeek) : null
   const weeklyLoad = weekly ? weekLoad(loads, lastWeek, firstRun) : null
-  const nextRace = active?.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const raceDone = active?.plan.races.filter((r) => r.date < today && r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
-  const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   const intensity = dayIntensities({ activities, types, zones: zctx.zones, maxHr: zctx.maxHr.value, reliable: zctx.reliable, streams: zctx.streamMap, loads, today })
   const calendar = { activities, strength, cross, workouts: active?.workouts ?? [], intensity }
-  return { greeting: greeting(profileName), totals: runTotals(activities.filter((a) => a.date <= today)), readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery, activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
+  return { greeting: greeting(profileName), totals: runTotals(activities.filter((a) => a.date <= today)), readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery, activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
 }
 
 /** Beranda (9A): layar pertama ringkas untuk tangkapan layar; insight di popup 💡, check-in di ikon 🫀. Teknik lari video ada di tab Video. */
@@ -124,7 +110,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-2.5">
       {d ? (
-        <HomeHeader greeting={d.greeting} totals={d.totals} online={online} checkedIn={!!d.checkinToday} insights={d.home.insights} hasRuns={d.hasRuns} onCheckin={() => setSheet(true)} />
+        <HomeHeader greeting={d.greeting} totals={d.totals} online={online} checkedIn={!!d.checkinToday} readiness={d.readiness} insights={d.home.insights} hasRuns={d.hasRuns} onCheckin={() => setSheet(true)} />
       ) : (
         <div className="h-[52px] pt-3" aria-busy="true" />
       )}
@@ -143,7 +129,6 @@ export default function DashboardPage() {
           {d.activeInjuries.length > 0 && <InjuryChip injuries={d.activeInjuries} />}
           {d.home.race && <RaceChip race={d.home.race} />}
           {d.hasRuns && <RaceTilesCard tiles={d.home.tiles} />}
-          <ReadinessCard r={d.readiness} onOpen={() => setSheet(true)} />
           <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />
           <TodayCard />
           {(d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />}
@@ -152,8 +137,6 @@ export default function DashboardPage() {
           {d.hasRuns && <MonthlyVolumeCard v={d.monthly} />}
           {d.hasRuns && <FitnessCard s={d.fitness} />}
           <MonthCard home={d.home} />
-          {d.hasRuns && <PredictionCard p={d.home.prediction} target={d.home.target} raceName={d.home.predRaceName} hasTarget={d.hasTarget} />}
-          <StrengthCard home={d.home} last={d.lastStrength} />
         </>
       )}
 
