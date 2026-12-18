@@ -4,6 +4,8 @@ import { BottomNav } from './BottomNav'
 import { useRoute, type RouteName } from './router'
 import { useSwipeNavigation } from './useSwipeNavigation'
 import DashboardPage from '../pages/DashboardPage'
+import { AppHeader } from '../features/shell/AppHeader'
+import { HomeDataProvider } from '../features/home/HomeDataContext'
 
 // Dashboard dimuat langsung (halaman awal); halaman lain di-lazy-load.
 const PAGES: Record<RouteName, ComponentType | LazyExoticComponent<ComponentType>> = {
@@ -45,8 +47,11 @@ export function App() {
   }, [routeKey])
 
   return (
-    <div ref={swipeRef} className="pt-safe min-h-dvh overflow-x-clip">
+    <HomeDataProvider>
+    <div ref={swipeRef} className="min-h-dvh overflow-x-clip">
       <main className="mx-auto max-w-md px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+        {/* Header global (10D): menempel di atas, sama di semua menu */}
+        <AppHeader />
         <div
           key={route.name}
           className={enterFrom === 1 ? 'enter-from-right' : enterFrom === -1 ? 'enter-from-left' : undefined}
@@ -60,6 +65,7 @@ export function App() {
       <UpdatePrompt />
       <BottomNav active={route.name} routeKey={routeKey} />
     </div>
+    </HomeDataProvider>
   )
 }
 

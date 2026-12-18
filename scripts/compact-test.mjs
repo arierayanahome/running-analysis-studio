@@ -205,8 +205,9 @@ await page.screenshot({ path: `${outDir}/header-ok.png`, clip: { x: 0, y: 0, wid
 for (const [hash, name] of [['#runs', 'Lari'], ['#training', 'Latihan'], ['#history', 'Video']]) {
   await page.goto(`${BASE}/${hash}`)
   await page.getByRole('heading', { level: 1 }).first().waitFor()
+  // 10D: header global (sapaan) di atas + judul halaman kecil; total keduanya tetap ringkas
   const h = await page.getByRole('heading', { level: 1 }).first().evaluate((e) => e.closest('header').getBoundingClientRect().bottom)
-  check(`tab ${name}: header ringkas (≤ 80 px)`, h <= 80, `${Math.round(h)} px`)
+  check(`tab ${name}: header global + judul ringkas (≤ 105 px)`, h <= 105, `${Math.round(h)} px`)
   await page.screenshot({ path: `${outDir}/tab-${name.toLowerCase()}.png` })
 }
 

@@ -21,7 +21,7 @@ export default function RunsPage() {
   const list = !first || first === 'history' || first === 'progress' || first === 'battle' || first === 'import'
   return (
     <div className="space-y-3">
-      <PageHeader eyebrow="Road To 40" title="Lari" />
+      <PageHeader title="Lari" />
       {list ? (
         <RunsPanel
           key={first ?? 'summary'}

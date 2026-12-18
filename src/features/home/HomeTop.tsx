@@ -36,7 +36,7 @@ function IconBtn({ label, onClick, href, badge, children, data, className }: { l
 
 const badgeCls = 'absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-bg px-1 text-[10px] font-bold leading-none'
 
-/** Header Beranda: sapaan + total lari, ikon check-in, insight (popup), setelan. */
+/** Isi header global (10D): sapaan + total lari, ikon check-in, insight (popup), setelan. */
 export function HomeHeader({
   greeting,
   totals,
@@ -46,6 +46,7 @@ export function HomeHeader({
   insights,
   hasRuns,
   onCheckin,
+  h1 = true,
 }: {
   greeting: string
   totals: { days: number; km: number; since: string | null }
@@ -55,16 +56,19 @@ export function HomeHeader({
   insights: Insight[]
   hasRuns: boolean
   onCheckin: () => void
+  /** Sapaan jadi heading level 1 hanya di Beranda; halaman lain punya judul sendiri. */
+  h1?: boolean
 }) {
+  const Greet = h1 ? 'h1' : 'p'
   const [open, setOpen] = useState(false)
   const [ready, setReady] = useState(false)
   const warn = insights.some((i) => i.tone === 'warn')
   return (
-    <header className="flex items-center gap-2 pb-0.5 pt-3">
+    <div className="flex items-center gap-2 py-2">
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[17px] font-semibold tracking-tight text-ink" data-home-greeting>
+        <Greet className="truncate text-[17px] font-semibold tracking-tight text-ink" data-home-greeting>
           {greeting} 👋
-        </h1>
+        </Greet>
         <p className="truncate text-xs text-ink-2" data-home-totals>
           {totals.since ? (
             <>
@@ -113,7 +117,7 @@ export function HomeHeader({
           <InsightList insights={insights} hasRuns={hasRuns} />
         </div>
       </BottomSheet>
-    </header>
+    </div>
   )
 }
 
