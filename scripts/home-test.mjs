@@ -36,6 +36,7 @@ await page.keyboard.press('Escape')
 check('Beranda tanpa kartu teknik video & kesiapan offline', (await page.locator('[data-home-video-empty], [data-dashboard-latest]').count()) === 0 && (await page.locator('[data-offline-compact]').count()) === 0)
 await page.locator('[data-home-start] a').first().click()
 await page.getByRole('heading', { level: 1, name: 'Lari' }).waitFor()
+await page.waitForFunction(() => document.querySelectorAll('[role="dialog"]').length === 1, null, { timeout: 3000 }).catch(() => {})
 check('langkah 1 → halaman Lari + panduan import terbuka', page.url().endsWith('#runs/import') && (await page.getByRole('dialog').count()) === 1)
 
 // 2) Import 6 bulan sintetis

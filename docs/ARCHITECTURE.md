@@ -408,3 +408,12 @@ Target: layar pertama Beranda (412×876 px, area aplikasi HP Android) muat satu 
 - Semua warna lewat token `@theme` di `src/styles/index.css`. Mode terang hanya menimpa token itu lewat `html[data-theme='light']`, jadi komponen tidak perlu kelas `dark:`/`light:`. Grafik Recharts memakai `var(--color-…)`, bukan hex tetap.
 - Skrip kecil di `index.html` memasang `data-theme` sebelum bundle dimuat supaya tidak ada kedipan gelap→terang; `src/modules/theme` lalu menjaga `meta[name=theme-color]` dan mendengarkan `prefers-color-scheme` bila memilih "Ikuti sistem".
 - Warna aksen mode terang digelapkan (volt `#416600`, status ok/warn/low/bad lebih pekat) agar teks di atas permukaan terang tetap ≥ 4,5:1. `scripts/theme-test.mjs` mengukur kontras teks yang terlihat di setiap tab, popup insight, dan form check-in.
+
+## Cadangan ke Google Drive lewat menu share (Phase 9C)
+
+- Tidak ada integrasi Google (tanpa OAuth, tanpa Drive API, tanpa server). `src/modules/backup/share.ts` membuat `File` JSON dari `buildBackup` lalu memanggil `navigator.share({ files })`; pengguna memilih Drive (atau tujuan lain) di menu share Android.
+- Hasil share: `shared` → catat `lastBackupAt` + `lastBackupVia='share'`; `cancelled` (AbortError) → tidak dicatat; `needs-tap` (NotAllowedError — izin ketukan kedaluwarsa saat file besar dibuat) → file disimpan di state, tombol jadi "Bagikan sekarang"; `unsupported`/`failed` → unduhan biasa (`lastBackupVia='download'`).
+- Aplikasi tidak bisa tahu apakah file benar-benar tersimpan di Drive, jadi teksnya selalu "dibagikan … cek file-nya di Drive", bukan "tersimpan di Drive".
+- Browser tanpa share file (banyak desktop): tombol share disembunyikan, Export JSON jadi tombol utama.
+- Pulihkan memakai Import JSON yang sudah ada (data yang sudah ada tidak ditimpa); di Android pemilih file bisa membuka Drive langsung.
+- Video, blob, dan landmark (kecuali dicentang) tidak pernah ikut. `scripts/share-test.mjs` memalsukan `navigator.share` karena Chromium headless tidak punya menu share; perilaku menu share asli wajib dicoba di HP Android.
