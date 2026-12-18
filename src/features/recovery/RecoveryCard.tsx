@@ -15,7 +15,7 @@ export function RecoveryCard({ r, readiness, checkedInToday, onCheckin }: { r: R
   const st = recoveryStage(r)
   const pct = Math.min(100, (r.day / r.windowDays) * 100)
   return (
-    <section className="rounded-2xl border border-ok/30 bg-ok/5 px-4 py-3" data-home-recovery={st.stage} data-day={r.day}>
+    <section className="snap-start rounded-2xl border border-ok/30 bg-ok/5 px-4 py-3" data-home-recovery={st.stage} data-day={r.day}>
       <a href={hrefFor('training', 'plan', 'race', r.race.id)} className="flex items-center gap-3">
         <HeartPulse size={18} className="shrink-0 text-ok" aria-hidden />
         <div className="min-w-0 flex-1">

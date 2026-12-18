@@ -75,6 +75,14 @@ html[data-theme='light'] {
     text-size-adjust: 100%;
   }
 
+  /*
+   * 10E: scroll-padding = tinggi header global (--app-header-h dari AppHeader) + 8 px, agar scroll program
+   * (scrollIntoView, fokus) tidak menaruh elemen di bawah header. Paskan kartu: src/app/useCardSnap.ts.
+   */
+  html {
+    scroll-padding-top: calc(var(--app-header-h, 0px) + 8px);
+  }
+
   body {
     min-height: 100dvh;
     font-family: var(--font-sans);

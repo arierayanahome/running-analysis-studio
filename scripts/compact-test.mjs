@@ -207,7 +207,7 @@ for (const [hash, name] of [['#runs', 'Lari'], ['#training', 'Latihan'], ['#hist
   await page.getByRole('heading', { level: 1 }).first().waitFor()
   // 10D: header global (sapaan) di atas + judul halaman kecil; total keduanya tetap ringkas
   const h = await page.getByRole('heading', { level: 1 }).first().evaluate((e) => e.closest('header').getBoundingClientRect().bottom)
-  check(`tab ${name}: header global + judul ringkas (≤ 105 px)`, h <= 105, `${Math.round(h)} px`)
+  check(`tab ${name}: header global + judul ringkas (≤ 120 px)`, h <= 120, `${Math.round(h)} px`)
   await page.screenshot({ path: `${outDir}/tab-${name.toLowerCase()}.png` })
 }
 

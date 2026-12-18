@@ -26,7 +26,7 @@ export default function DashboardPage() {
   const checkin = () => navigate('dashboard', 'checkin')
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2.5 [&>*]:snap-start">
       {q.status === 'error' && (
         <p role="alert" className="rounded-xl border border-bad/40 bg-bad/10 p-3 text-sm text-bad">
           Gagal membaca database lokal: {q.error.message}

@@ -16,7 +16,7 @@ const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 }
 const MONTH = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 
 function IconBtn({ label, onClick, href, badge, children, data, className }: { label: string; onClick?: () => void; href?: string; badge?: ReactNode; children: ReactNode; data?: Record<string, string>; className?: string }) {
-  const cls = cn('relative grid size-10 shrink-0 place-items-center rounded-xl border border-line text-ink-2', className)
+  const cls = cn('relative grid size-11 shrink-0 place-items-center rounded-xl border border-line text-ink-2', className)
   const inner = (
     <>
       {children}
@@ -64,12 +64,12 @@ export function HomeHeader({
   const [ready, setReady] = useState(false)
   const warn = insights.some((i) => i.tone === 'warn')
   return (
-    <div className="flex items-center gap-2 py-2">
-      <div className="min-w-0 flex-1">
-        <Greet className="truncate text-[17px] font-semibold tracking-tight text-ink" data-home-greeting>
+    <div className="flex min-h-[72px] items-center gap-2 py-3">
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <Greet className="truncate text-[19px] font-semibold leading-tight tracking-tight text-ink" data-home-greeting>
           {greeting} 👋
         </Greet>
-        <p className="truncate text-xs text-ink-2" data-home-totals>
+        <p className="truncate text-[13px] text-ink-2" data-home-totals>
           {totals.since ? (
             <>
               <b className="font-semibold text-volt" data-total-days>
@@ -98,10 +98,10 @@ export function HomeHeader({
         data={{ 'data-insight-icon': String(insights.length) }}
         badge={insights.length > 0 && <span className={cn(badgeCls, warn ? 'bg-warn text-bg' : 'bg-line-strong text-ink')} data-insight-count>{insights.length}</span>}
       >
-        <Lightbulb size={18} aria-hidden />
+        <Lightbulb size={20} aria-hidden />
       </IconBtn>
       <IconBtn label="Setelan" href={hrefFor('settings')} data={{ 'data-settings-link': '' }}>
-        <Settings size={18} aria-hidden />
+        <Settings size={20} aria-hidden />
       </IconBtn>
       <BottomSheet open={ready} title="Kesiapan pagi" onClose={() => setReady(false)}>
         <ReadinessDetail
@@ -165,24 +165,24 @@ function ReadinessIcon({ r, checkedIn, onOpen }: { r: ReadinessSummary; checkedI
   if (st === 'ok')
     return (
       <IconBtn label={label} onClick={onOpen} data={data} className="border-ok/50 bg-ok/10 text-ok">
-        <CircleCheck size={19} aria-hidden />
+        <CircleCheck size={21} aria-hidden />
       </IconBtn>
     )
   if (st === 'warn')
     return (
       <IconBtn label={label} onClick={onOpen} data={data} className="border-warn/60 bg-warn/10 text-warn">
-        <TriangleAlert size={19} aria-hidden />
+        <TriangleAlert size={21} aria-hidden />
       </IconBtn>
     )
   if (st === 'baseline')
     return (
       <IconBtn label={label} onClick={onOpen} data={data} className="border-dashed border-line-strong">
-        <HeartPulse size={18} aria-hidden />
+        <HeartPulse size={20} aria-hidden />
       </IconBtn>
     )
   return (
     <IconBtn label={label} onClick={onOpen} data={data} badge={<span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-bg bg-warn" />}>
-      <HeartPulse size={18} aria-hidden />
+      <HeartPulse size={20} aria-hidden />
     </IconBtn>
   )
 }
