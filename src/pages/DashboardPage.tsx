@@ -4,8 +4,8 @@ import { hrefFor, navigate, useRoute } from '../app/router'
 import { HomeInlineEditor } from '../features/home/HomeInlineEditor'
 import { HomeLayoutEditor } from '../features/home/HomeLayoutEditor'
 import type { HomeCardAvailability, HomeCardId } from '../modules/layout'
-import { DaySheet } from '../features/home/DaySheet'
-import { FitnessCard, InjuryChip, MonthCard, MonthlyVolumeCard, RaceChip, RaceDoneChip, StartCard, WeekCard } from '../features/home/HomeCards'
+import { BadmintonSheet, DaySheet } from '../features/home/DaySheet'
+import { FitnessCard, InjuryChip, MonthCard, RaceChip, RaceDoneChip, StartCard, VolumeCard } from '../features/home/HomeCards'
 import { DotCalendarCard, RaceTilesCard } from '../features/home/HomeTop'
 import { WEEKLY_DISMISSED_KEY } from '../features/home/homeData'
 import { useHomeData } from '../features/home/useHomeData'
@@ -19,12 +19,11 @@ import { getDb, setSetting } from '../modules/storage'
 export default function DashboardPage() {
   const { q, today } = useHomeData()
   const d = q.status === 'ready' ? q.data : null
-  // #dashboard/badminton membuka detail hari ini (catat badminton); #dashboard/checkin ditangani header global
+  // #dashboard/badminton membuka sheet "Catat badminton" (aksi cepat ＋, 10I); #dashboard/checkin ditangani header global
   const { params } = useRoute()
   const [day, setDay] = useState<string | null>(null)
-  const dayOpen = day ?? (params[0] === 'badminton' ? today : null)
-  const closeDay = useCallback(() => {
-    setDay(null)
+  const closeDay = useCallback(() => setDay(null), [])
+  const closeBadminton = useCallback(() => {
     if (window.location.hash.startsWith('#dashboard/badminton')) navigate('dashboard')
   }, [])
   const checkin = () => navigate('dashboard', 'checkin')
@@ -35,9 +34,8 @@ export default function DashboardPage() {
     tiles: d.hasRuns,
     calendar: true,
     today: d.hasPlan,
-    week: d.hasRuns || d.hasPlan,
+    volume: d.hasRuns || d.hasPlan,
     weekly: !!d.weekly,
-    monthly: d.hasRuns,
     fitness: d.hasRuns,
     month: !!d.home.lastMonth,
   }
@@ -47,9 +45,8 @@ export default function DashboardPage() {
     tiles: <RaceTilesCard tiles={d.home.tiles} />,
     calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
     today: <TodayCard />,
-    week: <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />,
+    volume: <VolumeCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} monthly={d.monthly} weeks={d.weeks} yearly={d.yearly} today={today} />,
     weekly: d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />,
-    monthly: <MonthlyVolumeCard v={d.monthly} />,
     fitness: <FitnessCard s={d.fitness} />,
     month: <MonthCard home={d.home} />,
   }
@@ -98,7 +95,8 @@ export default function DashboardPage() {
         </p>
       )}
 
-      {d && <DaySheet date={dayOpen} data={d.calendar} today={today} onClose={closeDay} />}
+      {d && <DaySheet date={day} data={d.calendar} today={today} onClose={closeDay} />}
+      <BadmintonSheet open={params[0] === 'badminton'} today={today} onClose={closeBadminton} />
     </div>
   )
 }

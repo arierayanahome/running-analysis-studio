@@ -5,7 +5,7 @@ import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
 import { listActivities, localDate } from '../../modules/activities'
 import { listCheckins } from '../../modules/checkin'
-import { adjustedLabel, DAY_LONG, dayOfWeek, effectiveStatus, formatPaceRange, getActivePlan, matchWorkouts, setAdjustment, suggestAdjustment, type AdjustSuggestion } from '../../modules/plan'
+import { adjustedLabel, DAY_LONG, dayOfWeek, effectiveStatus, finishRange, formatPaceRange, getActivePlan, matchWorkouts, setAdjustment, suggestAdjustment, type AdjustSuggestion } from '../../modules/plan'
 import { currentRecovery } from '../../modules/recovery'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { PlanWorkout } from '../../modules/storage/types'
@@ -76,7 +76,17 @@ export function TodayCard() {
                       {w.kind === 'strength' ? `Strength: ${templateById(w.strengthTemplateId ?? '')?.name ?? 'kekuatan'}` : w.title}
                       {w.distanceKm !== null ? ` · ${w.distanceKm.toLocaleString('id-ID')} km` : ''}
                     </p>
-                    {!applied && <p className="truncate text-xs text-ink-2">{w.paceSec ? `${formatPaceRange(w.paceSec)} (perkiraan)` : w.effort}</p>}
+                    {!applied && w.kind !== 'strength' && (
+                      <p className="text-xs text-ink-2" data-today-target>
+                        Target pace <span className="font-medium text-ink tabular-nums">{w.paceSec ? formatPaceRange(w.paceSec) : '—'}</span>
+                        {finishRange(w) && (
+                          <>
+                            {' · '}selesai <span className="font-medium text-ink tabular-nums">{finishRange(w)}</span>
+                          </>
+                        )}
+                      </p>
+                    )}
+                    {!applied && <p className="truncate text-xs text-ink-3">{w.effort}</p>}
                   </div>
                   {st === 'done' && <span className="shrink-0 rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-medium text-ok">Selesai</span>}
                   {st === 'skipped' && <span className="shrink-0 rounded-full bg-line px-2 py-0.5 text-[11px] font-medium text-ink-2">Dilewati</span>}

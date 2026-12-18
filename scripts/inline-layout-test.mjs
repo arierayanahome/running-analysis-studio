@@ -27,7 +27,7 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 
 const homeOrder = () => page.locator('[data-home-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-home-card')))
 const editOrder = () => page.locator('[data-edit-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-edit-card')))
-const DEFAULT = ['race', 'tiles', 'calendar', 'today', 'week', 'weekly', 'monthly', 'fitness', 'month']
+const DEFAULT = ['race', 'tiles', 'calendar', 'today', 'volume', 'weekly', 'fitness', 'month']
 
 await page.goto(`${BASE}/#runs/import`)
 await page.getByTestId('activity-input').setInputFiles([resolve('tests/fixtures/strava/monthly-6m.csv')])
@@ -40,8 +40,8 @@ check('Beranda: tombol "Atur Beranda" + "Daftar"', (await page.locator('[data-ho
 await page.locator('[data-home-edit-open]').click()
 await page.locator('[data-home-inline-editor]').waitFor()
 await page.waitForTimeout(300)
-check('mode atur: #dashboard/edit, 9 kartu urutan bawaan', page.url().endsWith('#dashboard/edit') && (await editOrder()).join() === DEFAULT.join(), (await editOrder()).join(','))
-check('tiap kartu punya pegangan ⠿, ▲▼, mata', (await page.locator('[data-edit-handle]').count()) === 9 && (await page.locator('[data-edit-up]').count()) === 9 && (await page.locator('[data-edit-eye]').count()) === 9)
+check('mode atur: #dashboard/edit, 8 kartu urutan bawaan', page.url().endsWith('#dashboard/edit') && (await editOrder()).join() === DEFAULT.join(), (await editOrder()).join(','))
+check('tiap kartu punya pegangan ⠿, ▲▼, mata', (await page.locator('[data-edit-handle]').count()) === 8 && (await page.locator('[data-edit-up]').count()) === 8 && (await page.locator('[data-edit-eye]').count()) === 8)
 check('isi kartu tampil sebagai pratinjau (tak bisa diketuk, maks 200 px)', await page.locator('[data-edit-preview]').first().evaluate((e) => e.inert && e.getBoundingClientRect().height <= 201))
 check('kartu tanpa data tetap bisa diatur (keterangan "belum ada isinya")', /belum ada isinya/.test(await page.locator('[data-edit-card="race"]').innerText()))
 check('satu h1 saja', (await page.locator('h1').count()) === 1)

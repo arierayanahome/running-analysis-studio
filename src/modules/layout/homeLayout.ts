@@ -11,9 +11,8 @@ export const HOME_CARDS = [
   { id: 'tiles', label: 'Prediksi waktu lomba' },
   { id: 'calendar', label: 'Kalender latihan' },
   { id: 'today', label: 'Latihan hari ini' },
-  { id: 'week', label: 'Minggu ini' },
+  { id: 'volume', label: 'Volume lari' },
   { id: 'weekly', label: 'Minggu lalu' },
-  { id: 'monthly', label: 'Mileage bulanan' },
   { id: 'fitness', label: 'Kondisi lari' },
   { id: 'month', label: 'Progres bulan lalu' },
 ] as const
@@ -30,17 +29,42 @@ export const HOME_CARD_LABEL = Object.fromEntries(HOME_CARDS.map((c) => [c.id, c
 
 export const DEFAULT_LAYOUT: HomeLayout = { order: HOME_CARDS.map((c) => c.id), hidden: [] }
 
-/** Bentuk tersimpan yang sah: dua larik id kartu yang dikenal, tanpa duplikat. */
+/** Id lama (≤ 0.10.8) → id sekarang. 10I: "Minggu ini" & "Mileage bulanan" digabung jadi "Volume lari". */
+const LEGACY: Record<string, HomeCardId> = { week: 'volume', monthly: 'volume' }
+
+/**
+ * Ubah tata letak versi lama ke id sekarang: id lama diganti (kartu gabungan menempati posisi pertama yang muncul),
+ * kartu gabungan tersembunyi hanya bila semua kartu asalnya disembunyikan. Nilai bukan tata letak dikembalikan apa adanya.
+ */
+export function migrateLayout(v: unknown): unknown {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return v
+  const r = v as Record<string, unknown>
+  if (!Array.isArray(r.order) || !Array.isArray(r.hidden)) return v
+  const o = { order: r.order as unknown[], hidden: r.hidden as unknown[] }
+  if (![...o.order, ...o.hidden].some((x) => typeof x === 'string' && x in LEGACY)) return v
+  const map = (x: unknown) => (typeof x === 'string' && x in LEGACY ? LEGACY[x]! : x)
+  const order = [...new Set(o.order.map(map))]
+  const hidden = new Set(o.hidden.filter((x) => !(typeof x === 'string' && x in LEGACY)))
+  for (const now of new Set(Object.values(LEGACY))) {
+    const sources = Object.keys(LEGACY).filter((k) => LEGACY[k] === now && o.order.includes(k))
+    if (sources.length && sources.every((k) => o.hidden.includes(k))) hidden.add(now)
+  }
+  return { order, hidden: [...hidden] }
+}
+
+/** Bentuk tersimpan yang sah: dua larik id kartu yang dikenal, tanpa duplikat (id versi lama diterima & dimigrasi). */
 export function validHomeLayout(v: unknown): v is HomeLayout {
-  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
-  const o = v as Record<string, unknown>
+  const m = migrateLayout(v)
+  if (typeof m !== 'object' || m === null || Array.isArray(m)) return false
+  const o = m as Record<string, unknown>
   const ok = (a: unknown) => Array.isArray(a) && a.length <= IDS.length && a.every(isId) && new Set(a).size === a.length
   return ok(o.order) && ok(o.hidden)
 }
 
-/** Layout lengkap dari nilai tersimpan apa pun: id tak dikenal dibuang, kartu baru (versi app lebih baru) ditambahkan di posisi bawaannya. */
-export function normalizeLayout(v: unknown): HomeLayout {
-  if (!validHomeLayout(v)) return { order: [...DEFAULT_LAYOUT.order], hidden: [] }
+/** Layout lengkap dari nilai tersimpan apa pun: id lama dimigrasi, kartu baru (versi app lebih baru) ditambahkan di posisi bawaannya. */
+export function normalizeLayout(raw: unknown): HomeLayout {
+  if (!validHomeLayout(raw)) return { order: [...DEFAULT_LAYOUT.order], hidden: [] }
+  const v = migrateLayout(raw) as HomeLayout
   const order = [...v.order]
   DEFAULT_LAYOUT.order.forEach((id, i) => {
     if (order.includes(id)) return

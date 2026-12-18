@@ -150,3 +150,19 @@ html[data-theme='light'] {
     break-inside: avoid;
   }
 }
+
+/* 10I: cincin "api" di kalender untuk hari dengan lari keras — gradasi merah-oranye-kuning + cahaya berdenyut pelan
+   (denyut dimatikan oleh prefers-reduced-motion di atas; cincinnya tetap). */
+@keyframes fire-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 3px 0 rgb(255 110 20 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 7px 1px rgb(255 150 30 / 0.75);
+  }
+}
+.cal-fire {
+  background: conic-gradient(from 200deg, #ff3b1f, #ff8a00, #ffd23f, #ff8a00, #ff3b1f, #ff6a00, #ffb020, #ff3b1f);
+  animation: fire-glow 2.4s ease-in-out infinite;
+}

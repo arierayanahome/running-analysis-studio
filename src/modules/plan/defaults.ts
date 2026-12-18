@@ -44,3 +44,10 @@ export function formatDuration(sec: number): string {
 const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
 /** [cepat, lambat] → "5:40–6:10 /km" */
 export const formatPaceRange = (p: [number, number]) => (p[0] === p[1] ? `${mmss(p[0])} /km` : `${mmss(Math.min(...p))}–${mmss(Math.max(...p))} /km`)
+
+/** Perkiraan waktu selesai = jarak × rentang pace target (10I); tanpa pace atau jarak → null (tidak ditebak). */
+export function finishRange(w: { paceSec: [number, number] | null; distanceKm: number | null }): string | null {
+  if (!w.paceSec || !w.distanceKm) return null
+  const [a, b] = [Math.min(...w.paceSec), Math.max(...w.paceSec)].map((p) => Math.round((p * w.distanceKm!) / 60))
+  return a === b ? `±${a} menit` : `±${a}–${b} menit`
+}

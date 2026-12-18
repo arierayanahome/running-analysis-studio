@@ -16,7 +16,7 @@ import { getDb, getSetting } from '../../modules/storage'
 import { HOME_LAYOUT_KEY, normalizeLayout } from '../../modules/layout'
 import { currentRecovery, hardInWindow, postRaceDays, recoveryInsights, returnReadiness, showRecovery } from '../../modules/recovery'
 import { listStrength } from '../../modules/strength'
-import { monthlyVolume, summarizeFitness } from '../../modules/training'
+import { monthlyVolume, summarizeFitness, weeklyVolume, yearlyVolume } from '../../modules/training'
 
 /** Setelan: Senin minggu yang ringkasannya sudah ditutup di Beranda. */
 export const WEEKLY_DISMISSED_KEY = 'weeklyDismissed'
@@ -75,7 +75,7 @@ export async function loadHome(today: string) {
   const raceDone = active?.plan.races.filter((r) => r.date < today && r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   const intensity = dayIntensities({ activities, types, zones: zctx.zones, maxHr: zctx.maxHr.value, reliable: zctx.reliable, streams: zctx.streamMap, loads, today })
   const calendar = { activities, strength, cross, workouts: active?.workouts ?? [], intensity }
-  return { greeting: greeting(profileName), totals: runTotals(activities.filter((a) => a.date <= today)), readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery, layout: normalizeLayout(layoutRaw), activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
+  return { greeting: greeting(profileName), totals: runTotals(activities.filter((a) => a.date <= today)), readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), weeks: weeklyVolume(activities, today), yearly: yearlyVolume(activities, today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery, layout: normalizeLayout(layoutRaw), activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
 }
 
 export type HomeData = Awaited<ReturnType<typeof loadHome>>

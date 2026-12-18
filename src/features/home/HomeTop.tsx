@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, CircleCheck, HeartPulse, TriangleAlert, Lightbulb, Lock, Settings, Timer, WifiOff } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleCheck, HeartPulse, TriangleAlert, Lightbulb, Lock, Settings, Shuttlecock, Timer, WifiOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
@@ -288,16 +288,6 @@ export const DOT_LABEL: Record<DotKind, string> = { run: 'Lari', badminton: 'Bad
 export const MARK_LABEL: Record<DayMark, string> = { hard: 'Keras', big: 'Beban besar' }
 const fill = (k: DotKind[]) => (k.length === 1 ? DOT_COLOR[k[0]!] : `conic-gradient(${k.map((x, i) => `${DOT_COLOR[x]} ${(i * 100) / k.length}% ${((i + 1) * 100) / k.length}%`).join(',')})`)
 
-/** "7 lari · 3 keras · 1 bdm" — jenis bernilai 0 tidak ditulis (kecuali lari) agar legenda tetap satu baris. */
-export function calCounts(cal: { counts: Record<DotKind, number>; marks: Record<DayMark, number> }): string {
-  const parts = [`${cal.counts.run} lari`]
-  if (cal.marks.hard) parts.push(`${cal.marks.hard} keras`)
-  if (cal.marks.big) parts.push(`${cal.marks.big} beban`)
-  if (cal.counts.badminton) parts.push(`${cal.counts.badminton} bdm`)
-  if (cal.counts.strength) parts.push(`${cal.counts.strength} str`)
-  return parts.join(' · ')
-}
-
 export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput; today: string; onDay: (date: string) => void }) {
   const [ym, setYm] = useState(today.slice(0, 7))
   const cal = monthCalendar(ym, input, today)
@@ -320,55 +310,60 @@ export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput;
         ))}
         {cal.days.map((d) => {
           const has = d.kinds.length > 0
+          const bdm = d.kinds.includes('badminton')
+          const hard = d.mark === 'hard'
           return (
             <button
               key={d.date}
               type="button"
               onClick={() => onDay(d.date)}
-              aria-label={`${formatDate(d.date)}: ${has ? d.kinds.map((k) => DOT_LABEL[k]).join(' + ') : d.planned ? 'ada rencana' : 'kosong'}${d.mark ? ` · ${MARK_LABEL[d.mark].toLowerCase()}` : ''}`}
-              className="grid h-6 w-9 place-items-center"
+              aria-label={`${formatDate(d.date)}: ${has ? d.kinds.map((k) => DOT_LABEL[k]).join(' + ') : d.planned ? 'ada rencana' : 'kosong'}${hard ? ' · lari keras' : ''}`}
+              className="grid h-9 w-10 place-items-center"
               data-day={d.date}
               data-kinds={d.kinds.join(',')}
               data-planned={d.planned ? '1' : '0'}
               data-mark={d.mark ?? undefined}
             >
               <span
-                className={cn(
-                  'size-[15px] rounded-full',
-                  has ? '' : d.planned ? 'border-[1.5px] border-ink-3' : d.future ? 'border-[1.5px] border-dashed border-line-strong' : 'bg-surface-2',
-                  d.mark === 'hard' && 'outline-2 outline-offset-[1.5px] outline-low',
-                  d.mark === 'big' && 'outline-[1.5px] outline-offset-[1.5px] outline-dashed outline-low',
-                  d.today && 'ring-[1.5px] ring-volt ring-offset-[4px] ring-offset-surface',
-                )}
-                style={has ? { background: fill(d.kinds) } : undefined}
+                className={cn('grid place-items-center rounded-full p-[2.5px]', hard && 'cal-fire', d.today && 'ring-[1.5px] ring-volt ring-offset-[3px] ring-offset-surface')}
                 data-today={d.today ? '1' : undefined}
-              />
+                data-fire={hard ? '1' : undefined}
+              >
+                <span
+                  className={cn(
+                    'relative grid size-[22px] place-items-center rounded-full',
+                    has ? '' : d.planned ? 'border-[1.5px] border-ink-3' : d.future ? 'border-[1.5px] border-dashed border-line-strong' : 'bg-surface-2',
+                  )}
+                  style={has ? { background: fill(d.kinds) } : undefined}
+                >
+                  {bdm && <Shuttlecock size={13} strokeWidth={2.4} className="text-white drop-shadow-[0_0_1px_rgba(0,0,0,0.9)]" aria-hidden data-shuttle />}
+                </span>
+              </span>
             </button>
           )
         })}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-ink-2">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-ink-2" data-cal-legend>
         {(['run', 'badminton', 'strength'] as DotKind[]).map((k) => (
           <span key={k} className="flex items-center gap-1">
-            <i className="size-2 rounded-full" style={{ background: DOT_COLOR[k] }} />
+            <i className="grid size-3 place-items-center rounded-full" style={{ background: DOT_COLOR[k] }}>
+              {k === 'badminton' && <Shuttlecock size={8} strokeWidth={3} className="text-white" aria-hidden />}
+            </i>
             {DOT_LABEL[k]}
           </span>
         ))}
         <span className="flex items-center gap-1">
-          <i className="size-2 rounded-full border border-ink-3" />
+          <i className="size-3 rounded-full border border-ink-3" />
           Rencana
         </span>
-        {cal.marks.hard > 0 && (<span className="flex items-center gap-1" data-legend="hard" title="Tempo/interval/lomba, ≥ 20 menit di Z4–Z5, atau HR rata-rata Z4+">
-          <i className="size-2 rounded-full outline-[1.5px] outline-offset-1 outline-low" style={{ background: DOT_COLOR.run }} />
-          Keras
-        </span>)}
-        {cal.marks.big > 0 && (<span className="flex items-center gap-1" data-legend="big" title="Beban hari itu ≥ 1,5× rata-rata hari lari 28 hari sebelumnya">
-          <i className="size-2 rounded-full outline-1 outline-offset-1 outline-dashed outline-low" style={{ background: DOT_COLOR.run }} />
-          Beban
-        </span>)}
-        <span className="ml-auto text-ink-3" data-cal-counts>
-          {calCounts(cal)}
-        </span>
+        {cal.marks.hard > 0 && (
+          <span className="flex items-center gap-1" data-legend="hard" title="Tempo/interval/lomba, ≥ 20 menit di Z4–Z5, atau HR rata-rata Z4+">
+            <i className="cal-fire grid rounded-full p-[1.5px]">
+              <i className="block size-2.5 rounded-full" style={{ background: DOT_COLOR.run }} />
+            </i>
+            Lari keras
+          </span>
+        )}
       </div>
     </Card>
   )
