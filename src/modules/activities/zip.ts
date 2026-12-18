@@ -86,16 +86,34 @@ export async function listZip(blob: Blob): Promise<ZipEntry[]> {
   return out
 }
 
-/** Baca satu entri sebagai teks (UTF-8). maxBytes melindungi memori HP. */
-export async function readZipText(blob: Blob, entry: ZipEntry, maxBytes = 64 * 1024 * 1024): Promise<string> {
+async function entryStream(blob: Blob, entry: ZipEntry, maxBytes: number): Promise<{ raw: Blob; inflate: boolean }> {
   if (entry.size > maxBytes) throw new ZipError(`${entry.name} terlalu besar (${Math.round(entry.size / 1048576)} MB).`)
   const lh = await view(blob, entry.localOffset, entry.localOffset + 30)
   if (u32(lh, 0) !== 0x04034b50) throw new ZipError('Header file ZIP rusak.')
   const start = entry.localOffset + 30 + u16(lh, 26) + u16(lh, 28)
-  const data = blob.slice(start, start + entry.compressedSize)
-  if (entry.method === 0) return data.text()
+  const raw = blob.slice(start, start + entry.compressedSize)
+  if (entry.method === 0) return { raw, inflate: false }
   if (entry.method !== 8) throw new ZipError(`Metode kompresi ${entry.method} tidak didukung.`)
   if (typeof DecompressionStream === 'undefined') throw new ZipError('Browser ini tidak bisa membuka ZIP. Ekstrak dulu lalu pilih activities.csv.')
-  const stream = data.stream().pipeThrough(new DecompressionStream('deflate-raw'))
-  return new Response(stream).text()
+  return { raw, inflate: true }
+}
+
+/** Baca satu entri sebagai teks (UTF-8). maxBytes melindungi memori HP. */
+export async function readZipText(blob: Blob, entry: ZipEntry, maxBytes = 64 * 1024 * 1024): Promise<string> {
+  const { raw, inflate } = await entryStream(blob, entry, maxBytes)
+  if (!inflate) return raw.text()
+  return new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()
+}
+
+/** Baca satu entri sebagai byte (10K: file rekaman per lari di folder activities/ arsip Strava). */
+export async function readZipBytes(blob: Blob, entry: ZipEntry, maxBytes = 32 * 1024 * 1024): Promise<Uint8Array> {
+  const { raw, inflate } = await entryStream(blob, entry, maxBytes)
+  if (!inflate) return new Uint8Array(await raw.arrayBuffer())
+  return new Uint8Array(await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())
+}
+
+/** Buka gzip (.fit.gz / .gpx.gz / .tcx.gz) dengan DecompressionStream bawaan browser. */
+export async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
+  if (typeof DecompressionStream === 'undefined') throw new ZipError('Browser ini tidak bisa membuka file .gz.')
+  return new Uint8Array(await new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
 }

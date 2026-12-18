@@ -65,6 +65,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
   return (
     <div className="space-y-3">
       {imp.input}
+      {imp.status}
       {q.status === 'error' && (
         <p role="alert" className="text-sm text-bad">
           Gagal membaca database: {q.error.message}
@@ -167,17 +168,19 @@ function useImport() {
   const [busy, setBusy] = useState(false)
   const [report, setReport] = useState<ImportReport | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return
     setBusy(true)
     setReport(null)
     setError(null)
     try {
-      setReport(await importActivityFiles(getDb(), [...files]))
+      setReport(await importActivityFiles(getDb(), [...files], (done, total) => setProgress({ done, total })))
     } catch (e) {
       setError(`Import gagal, tidak ada data yang berubah. ${e instanceof Error ? e.message : ''}`)
     } finally {
       setBusy(false)
+      setProgress(null)
       if (ref.current) ref.current.value = ''
     }
   }
@@ -187,20 +190,26 @@ function useImport() {
       data-testid="activity-input"
       type="file"
       multiple
-      accept=".zip,.csv,.gpx,application/zip,text/csv,application/gpx+xml,application/octet-stream"
+      accept=".zip,.csv,.gpx,.fit,.tcx,.gz,application/zip,text/csv,application/gpx+xml,application/gzip,application/octet-stream"
       className="hidden"
       onChange={(e) => void onFiles(e.target.files)}
     />
   )
-  return { input, busy, report, error, pick: () => ref.current?.click(), clear: () => setReport(null) }
+  // 10K: arsip Strava besar bisa berisi ratusan file rekaman — tampilkan kemajuan
+  const status = busy ? (
+    <p role="status" className="rounded-xl bg-surface-2 px-3 py-2 text-sm text-ink-2" data-import-progress>
+      {progress ? `Membaca rekaman HR/GPS per lari… ${progress.done}/${progress.total}` : 'Membaca file…'}
+    </p>
+  ) : null
+  return { input, busy, status, report, error, pick: () => ref.current?.click(), clear: () => setReport(null) }
 }
 
 function ImportHelp({ busy, onPick }: { busy: boolean; onPick: () => void }) {
   return (
     <div>
       <p className="text-sm text-ink-2">
-        <b>File GPX</b> per lari (mis. export dari Zepp) → rekaman detail: split, grafik, jenis lari, tren. <b>ZIP arsip Strava</b> (atau <code>activities.csv</code>) → ringkasan semua
-        lari. Bisa pilih beberapa file sekaligus; lari yang sudah ada tidak diduplikasi. Diproses di HP ini — tidak diunggah; rute/koordinat tidak disimpan.
+        <b>File GPX/FIT/TCX</b> per lari (mis. export dari Zepp) → rekaman detail: split, grafik, zona HR, jenis lari, tren. <b>ZIP arsip Strava</b> → semua lari + rekaman per lari
+        di dalamnya (HR per detik untuk zona HR); <code>activities.csv</code> saja → ringkasan. Bisa pilih beberapa file sekaligus; lari yang sudah ada tidak diduplikasi. Diproses di HP ini — tidak diunggah; rute/koordinat tidak disimpan.
       </p>
       <details className="mt-3 rounded-lg bg-surface-2 p-3 text-sm text-ink-2">
         <summary className="cursor-pointer font-medium text-ink">Cara mengambil arsip Strava</summary>
@@ -236,7 +245,7 @@ function ImportResult({ r, onClose }: { r: ImportReport; onClose: () => void }) 
       </p>
       {r.streamsAdded > 0 && (
         <p className="mt-1" data-streams-added>
-          <b>{r.streamsAdded}</b> rekaman detail (GPX) ditautkan — buka larinya untuk melihat analisis & mengonfirmasi jenis lari (app memberi saran).
+          <b>{r.streamsAdded}</b> rekaman detail (HR/pace per detik) ditautkan — zona HR & analisis per lari kini terisi; buka larinya untuk melihat analisis & mengonfirmasi jenis lari (app memberi saran).
         </p>
       )}
       {r.crossAdded > 0 && (

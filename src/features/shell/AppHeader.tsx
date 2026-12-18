@@ -73,9 +73,13 @@ function HeaderBody() {
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
+    // isi header bisa berganti (memuat → header besar) tanpa perubahan tinggi; ukur ulang saat struktur berubah
+    const mo = new MutationObserver(measure)
+    mo.observe(el, { childList: true, subtree: true })
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       ro.disconnect()
+      mo.disconnect()
       window.removeEventListener('scroll', onScroll)
       cancelAnimationFrame(frame)
     }
@@ -88,7 +92,6 @@ function HeaderBody() {
           greeting={d.greeting}
           initials={d.initials}
           dateLabel={dateLabel(today)}
-          race={d.home.race ? { name: d.home.race.name, daysLeft: d.home.race.daysLeft } : null}
           totals={d.totals}
           online={online}
           checkedIn={!!d.checkinToday}

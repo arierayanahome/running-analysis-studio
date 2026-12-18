@@ -522,6 +522,10 @@ export interface ZonePeriodStats {
   /** periode sama panjang tepat sebelumnya — untuk selisih per zona */
   prev: ZoneDistribution | null
   confidence: 'high' | 'medium' | 'low'
+  /** semua lari di periode */
+  runsInPeriod: number
+  /** 10K: lari yang hanya punya HR rata-rata (mis. dari activities.csv Strava) tanpa rekaman per detik */
+  avgHrOnly: number
 }
 
 /** Keyakinan: rendah bila zona masih perkiraan atau lari ber-HR < 3; tinggi hanya bila zona andal, ≥ 8 lari & ≥ 70% lari terekam HR. */
@@ -539,7 +543,9 @@ export function zoneStats(ctx: ReturnType<typeof zoneContext>, activities: reado
   const period = (days: number): ZonePeriodStats => {
     const from = addD(to, -days)
     const cur = zoneDistribution(runs, ctx.streamMap, z, ctx.maxHr.value, from, to)
-    return { from, to, cur, prev: zoneDistribution(runs, ctx.streamMap, z, ctx.maxHr.value, addD(from, -days), from), confidence: zoneConfidence(cur, ctx.reliable) }
+    const inP = runs.filter((a) => a.date >= from && a.date < to)
+    const avgHrOnly = inP.filter((a) => a.avgHr !== null && !ctx.streamMap.get(a.id)?.hr).length
+    return { from, to, cur, runsInPeriod: inP.length, avgHrOnly, prev: zoneDistribution(runs, ctx.streamMap, z, ctx.maxHr.value, addD(from, -days), from), confidence: zoneConfidence(cur, ctx.reliable) }
   }
   return {
     zones: z,

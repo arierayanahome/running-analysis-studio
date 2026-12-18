@@ -4,6 +4,8 @@
  */
 import { buildStream, streamTotals } from '../streams/build'
 import { parseGpxPoints } from '../streams/gpx'
+import { FIT_SPORT_RUN, FitError, parseFit, parseFitPoints } from '../streams/fit'
+import { isTcx, parseTcxPoints, tcxSport } from '../streams/tcx'
 import type { Activity, ActivitySport, ActivityStream } from '../storage/types'
 import { parseCsv } from './csv'
 import { STRAVA_CROSS, type CrossInput } from '../cross/cross'
@@ -19,6 +21,8 @@ export interface ParseResult {
   streams?: { dedupeKey: string; stream: ActivityStream }[]
   /** Aktivitas non-lari (sepeda, jalan, gym, …) yang dilewati. */
   nonRun: number
+  /** 10K: file rekaman per lari di arsip Strava (kolom Filename activities.csv, mis. "activities/123.fit.gz"). */
+  files?: { dedupeKey: string; path: string }[]
   /** Olahraga lain yang disimpan untuk kalender (Phase 9A: badminton). */
   cross?: CrossInput[]
   issues: ParseIssue[]
@@ -94,10 +98,11 @@ export function parseStravaCsv(text: string): ParseResult {
   const [cElev] = cols('Elevation Gain')
   const cMaxHr = cols('Max Heart Rate')
   const [cAvgHr] = cols('Average Heart Rate')
+  const [cFile] = cols('Filename')
   // Kolom "Distance" kedua di export Strava bersatuan meter; yang pertama mengikuti setelan unit akun.
   const distanceUnitAssumed = cDist.length < 2
 
-  const out: ParseResult = { activities: [], nonRun: 0, cross: [], issues: [], distanceUnitAssumed }
+  const out: ParseResult = { activities: [], nonRun: 0, cross: [], issues: [], distanceUnitAssumed, files: [] }
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r]!
     const where = `baris ${r + 1}`
@@ -152,8 +157,81 @@ export function parseStravaCsv(text: string): ParseResult {
       avgHr: inRange(cAvgHr !== undefined ? num(row[cAvgHr]) : null, 30, 240),
       maxHr,
     })
+    const path = cFile !== undefined ? (row[cFile] ?? '').trim() : ''
+    if (path) out.files!.push({ dedupeKey: `strava:${id}`, path })
   }
   return out
+}
+
+/** 10K: satu file FIT/TCX (boleh .gz, juga .gpx.gz) yang dipilih langsung → lari + rekaman. Non-lari dilewati. */
+export function parseTrackFile(name: string, bytes: Uint8Array): ParseResult {
+  const out: ParseResult = { activities: [], nonRun: 0, issues: [], distanceUnitAssumed: false }
+  const base = name.toLowerCase().replace(/\.gz$/, '')
+  if (base.endsWith('.gpx')) return parseGpx(new TextDecoder().decode(bytes), name.replace(/\.gz$/i, ''))
+  if (base.endsWith('.fit')) {
+    try {
+      const sport = parseFit(bytes).sport
+      if (sport !== null && sport !== FIT_SPORT_RUN) {
+        out.nonRun++
+        return out
+      }
+    } catch (e) {
+      throw new ActivityFormatError(`${name}: ${e instanceof FitError ? e.message : 'file FIT rusak'}`)
+    }
+  } else if (base.endsWith('.tcx')) {
+    const sport = tcxSport(new TextDecoder().decode(bytes))
+    if (sport && !/run/i.test(sport)) {
+      out.nonRun++
+      return out
+    }
+  }
+  const stream = streamFromTrackFile(name, bytes)
+  if (!stream) {
+    out.issues.push({ where: name, reason: 'tidak ada titik rekaman dengan waktu' })
+    return out
+  }
+  const tot = streamTotals(stream)
+  const dedupeKey = `track:${stream.startTime}:${Math.round(tot.distanceM)}`
+  out.activities.push({
+    source: 'gpx',
+    dedupeKey,
+    name: name.split('/').pop()!.replace(/\.(fit|tcx|gpx)(\.gz)?$/i, '').slice(0, 200),
+    sport: 'run',
+    sportRaw: base.endsWith('.fit') ? 'FIT' : 'TCX',
+    startTime: stream.startTime,
+    date: localDate(stream.startTime),
+    distanceKm: tot.distanceM > 0 ? Math.round(tot.distanceM) / 1000 : null,
+    movingSec: tot.movingSec > 0 ? tot.movingSec : null,
+    elapsedSec: tot.elapsedSec || null,
+    elevationGainM: tot.elevationGainM,
+    avgHr: tot.avgHr,
+    maxHr: tot.maxHr,
+  })
+  out.streams = [{ dedupeKey, stream }]
+  return out
+}
+
+/**
+ * 10K: satu file rekaman (GPX / TCX / FIT, boleh .gz) → stream tanpa koordinat. null bila tidak ada titik berwaktu.
+ * Melempar ActivityFormatError bila formatnya tidak dikenali.
+ */
+export function streamFromTrackFile(name: string, bytes: Uint8Array): ActivityStream | null {
+  const base = name.toLowerCase().replace(/\.gz$/, '')
+  const fileName = name.split('/').pop() ?? name
+  let pts
+  if (base.endsWith('.fit')) {
+    try {
+      pts = parseFitPoints(bytes)
+    } catch (e) {
+      throw new ActivityFormatError(e instanceof FitError ? e.message : 'file FIT rusak')
+    }
+  } else if (base.endsWith('.gpx') || base.endsWith('.tcx')) {
+    const text = new TextDecoder().decode(bytes)
+    if (isTcx(text)) pts = parseTcxPoints(text)
+    else if (/<gpx[\s>]/i.test(text)) pts = parseGpxPoints(text)
+    else throw new ActivityFormatError('bukan GPX/TCX')
+  } else throw new ActivityFormatError('format belum didukung')
+  return buildStream(pts, { activityId: '', fileName, importedAt: 0 })
 }
 
 const NON_RUN_GPX = /bik|cycl|ride|walk|hik|swim|^1$/i

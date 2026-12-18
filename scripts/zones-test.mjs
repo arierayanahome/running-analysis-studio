@@ -78,7 +78,7 @@ const rect = (sel) => page.evaluate((s) => { const r = document.querySelector(s)
 // 1) Header besar di posisi paling atas
 const h0 = await rect('[data-app-header]')
 check('header besar di atas: tinggi ≥ 120 px, belum ringkas', h0.height >= 120 && (await hdr.getAttribute('data-header-collapsed')) === 'false', `${Math.round(h0.height)} px`)
-check('header: tanggal, inisial, sapaan, total, chip H-29', /Sabtu, 19 Des 2026/.test(await page.locator('[data-header-date]').innerText()) && /^BU$/.test((await page.locator('[data-header-expanded] [aria-hidden]').first().innerText()).trim()) && /Hi, Budi/.test(await page.locator('h1[data-home-greeting]').innerText()) && /hari lari/.test(await page.locator('[data-home-totals]').innerText()) && /H-29 · BTN 5K/.test(await page.locator('[data-header-race]').innerText()))
+check('header: tanggal, inisial, sapaan, total — tanpa chip lomba (10K)', /Sabtu, 19 Des 2026/.test(await page.locator('[data-header-date]').innerText()) && /^BU$/.test((await page.locator('[data-header-expanded] [aria-hidden]').first().innerText()).trim()) && /Hi, Budi/.test(await page.locator('h1[data-home-greeting]').innerText()) && /hari lari/.test(await page.locator('[data-home-totals]').innerText()) && (await page.locator('[data-header-race]').count()) === 0)
 await hdr.screenshot({ path: `${outDir}/header-atas.png` })
 
 // 2) Setelah scroll: ringkas, ikon pindah ke baris ringkas, sisa tinggi ±60 px

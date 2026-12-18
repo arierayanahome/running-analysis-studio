@@ -1,0 +1,6 @@
+Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Distance,Max Heart Rate,Filename,Moving Time,Distance,Elevation Gain,Average Heart Rate
+16000000001,"Dec 13, 2026, 11:00:00 PM",Lari FIT,Run,1800,5.00,130,activities/16000000001.fit.gz,1800,5000,5,125
+16000000002,"Dec 14, 2026, 11:00:00 PM",Lari GPX,Run,1200,3.33,150,activities/16000000002.gpx.gz,1200,3333,5,145
+16000000003,"Dec 15, 2026, 11:00:00 PM",Treadmill TCX,Run,1200,3.33,165,activities/16000000003.tcx.gz,1200,3333,5,160
+16000000004,"Dec 16, 2026, 11:00:00 PM",Lari tanpa file,Run,1500,4.17,155,activities/16000000004.fit.gz,1500,4167,5,150
+16000000005,"Dec 12, 2026, 11:00:00 PM",Sepeda,Ride,3600,30.00,135,activities/16000000005.fit.gz,3600,30000,5,130

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, CircleCheck, Flag, Footprints, HeartPulse, TriangleAlert, Lightbulb, Lock, Settings, Shuttlecock, Timer, WifiOff } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleCheck, Footprints, HeartPulse, TriangleAlert, Lightbulb, Lock, Settings, Shuttlecock, Timer, WifiOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
@@ -40,14 +40,13 @@ const badgeCls = 'absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-
 const ICONS_W = 'pr-[148px]'
 
 /**
- * Isi header global. 10J (model A): besar di posisi paling atas — tanggal, lingkaran inisial, sapaan besar, total lari,
- * chip lomba berikutnya — lalu mengecil jadi satu baris saat discroll (ikon bergeser ke baris ringkas, lihat AppHeader).
+ * Isi header global. 10J (model A): besar di posisi paling atas — tanggal, lingkaran inisial, sapaan besar, total lari
+ * (10K: tanpa chip lomba — sudah ada di kartu Lomba berikutnya) — lalu mengecil jadi satu baris saat discroll (ikon bergeser ke baris ringkas, lihat AppHeader).
  */
 export function HomeHeader({
   greeting,
   initials,
   dateLabel,
-  race,
   totals,
   online,
   checkedIn,
@@ -60,7 +59,6 @@ export function HomeHeader({
   greeting: string
   initials: string | null
   dateLabel: string
-  race: { name: string; daysLeft: number } | null
   totals: { days: number; km: number; since: string | null }
   online: boolean
   checkedIn: boolean
@@ -114,14 +112,6 @@ export function HomeHeader({
                 </span>
               )}
             </p>
-            {race && (
-              <a href={hrefFor('training', 'plan')} className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full border border-volt/30 bg-volt/10 px-2 py-0.5 text-[11.5px] font-semibold text-volt" data-header-race>
-                <Flag size={12} className="shrink-0" aria-hidden />
-                <span className="truncate">
-                  {race.daysLeft === 0 ? 'Hari H' : `H-${race.daysLeft}`} · {race.name}
-                </span>
-              </a>
-            )}
           </div>
         </div>
       </div>
