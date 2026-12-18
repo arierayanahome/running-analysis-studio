@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildBackup, clearAllData, importBackup } from '../backup'
 import { newId, StudioDB } from '../storage/db'
-import { DEFAULT_LAYOUT, HOME_LAYOUT_KEY, moveCard, normalizeLayout, sameLayout, toggleHidden, validHomeLayout, type HomeLayout } from '.'
+import { DEFAULT_LAYOUT, HOME_LAYOUT_KEY, moveCard, normalizeLayout, sameLayout, shownNumbers, toggleHidden, validHomeLayout, type HomeLayout } from '.'
 
 describe('tata letak Beranda (10F)', () => {
   it('validasi: hanya id dikenal, tanpa duplikat', () => {
@@ -55,5 +55,13 @@ describe('tata letak Beranda (10F)', () => {
       d.close()
       await d.delete()
     }
+  })
+})
+
+describe('nomor tampil (10H)', () => {
+  it('kartu tersembunyi / tanpa isi tidak dinomori; nomor = posisi di Beranda', () => {
+    const avail = { race: false, tiles: true, calendar: true, today: false, week: true, weekly: true, monthly: true, fitness: true, month: true } as const
+    const nums = shownNumbers({ order: ['race', 'tiles', 'calendar', 'today', 'week', 'weekly', 'monthly', 'fitness', 'month'], hidden: ['weekly'] }, avail)
+    expect([...nums.values()]).toEqual([null, 1, 2, null, 3, null, 4, 5, 6])
   })
 })

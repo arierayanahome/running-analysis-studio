@@ -4,7 +4,7 @@ import { navigate } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { cn } from '../../lib/cn'
-import { DEFAULT_LAYOUT, HOME_CARD_LABEL, HOME_LAYOUT_KEY, moveCard, sameLayout, toggleHidden, type HomeCardId, type HomeLayout } from '../../modules/layout'
+import { DEFAULT_LAYOUT, HOME_CARD_LABEL, HOME_LAYOUT_KEY, moveCard, sameLayout, shownNumbers, toggleHidden, type HomeCardAvailability, type HomeCardId, type HomeLayout } from '../../modules/layout'
 import { getDb, setSetting } from '../../modules/storage'
 
 interface Drag {
@@ -20,12 +20,13 @@ interface Drag {
  * Mode "Atur Beranda" (10F): geser kartu lewat pegangan ⠿ (sentuh/mouse), atau tombol ▲▼; mata = tampil/sembunyi.
  * Perubahan baru tersimpan saat "Simpan". Kartu peringatan (pemulihan, cedera, ajakan mulai) tidak diatur di sini.
  */
-export function HomeLayoutEditor({ layout }: { layout: HomeLayout }) {
+export function HomeLayoutEditor({ layout, avail }: { layout: HomeLayout; avail: HomeCardAvailability }) {
   const [draft, setDraft] = useState<HomeLayout>(layout)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [busy, setBusy] = useState(false)
   const dirty = !sameLayout(draft, layout)
   const isDefault = sameLayout(draft, DEFAULT_LAYOUT)
+  const nums = shownNumbers(draft, avail)
 
   const move = (from: number, to: number) => setDraft((d) => ({ ...d, order: moveCard(d.order, from, to) }))
 
@@ -87,7 +88,7 @@ export function HomeLayoutEditor({ layout }: { layout: HomeLayout }) {
       />
       <Card>
         <p className="text-sm text-ink-2">
-          Geser <GripVertical size={14} className="inline align-[-2px]" aria-label="pegangan" /> untuk mengubah urutan, atau pakai ▲▼. Ketuk <Eye size={14} className="inline align-[-2px]" aria-label="mata" /> untuk menyembunyikan kartu. Kartu peringatan (pemulihan, cedera) selalu tampil paling atas.
+          Geser <GripVertical size={14} className="inline align-[-2px]" aria-label="pegangan" /> untuk mengubah urutan, atau pakai ▲▼. Ketuk <Eye size={14} className="inline align-[-2px]" aria-label="mata" /> untuk menyembunyikan kartu. Kartu tanpa nomor sedang tidak tampil (disembunyikan atau belum ada isinya). Kartu peringatan (pemulihan, cedera) selalu tampil paling atas.
         </p>
       </Card>
 
@@ -114,9 +115,16 @@ export function HomeLayoutEditor({ layout }: { layout: HomeLayout }) {
               >
                 <GripVertical size={20} aria-hidden />
               </button>
-              <span className={cn('min-w-0 flex-1 truncate text-sm', hidden ? 'text-ink-3 line-through' : 'font-medium text-ink')}>
-                <span className="mr-1.5 text-xs tabular-nums text-ink-3">{i + 1}.</span>
-                {HOME_CARD_LABEL[id]}
+              <span className="min-w-0 flex-1">
+                <span className={cn('block truncate text-sm', hidden ? 'text-ink-3 line-through' : 'font-medium text-ink')}>
+                  <span className="mr-1.5 inline-block min-w-4 text-xs tabular-nums text-ink-3" data-layout-num>{nums.get(id) ? `${nums.get(id)}.` : '–'}</span>
+                  {HOME_CARD_LABEL[id]}
+                </span>
+                {!hidden && !avail[id] && (
+                  <span className="block truncate pl-[1.375rem] text-[11px] text-ink-3" data-layout-unavailable>
+                    Belum tampil — belum ada isinya
+                  </span>
+                )}
               </span>
               <button type="button" aria-label={`Naikkan ${HOME_CARD_LABEL[id]}`} disabled={i === 0} onClick={() => move(i, i - 1)} className="grid size-9 place-items-center rounded-lg text-ink-2 disabled:opacity-30" data-layout-up={id}>
                 <ArrowUp size={16} aria-hidden />

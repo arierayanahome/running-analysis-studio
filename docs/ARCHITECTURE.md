@@ -536,3 +536,10 @@ Target: layar pertama Beranda (412×876 px, area aplikasi HP Android) muat satu 
 - Seret: tinggi kartu berbeda-beda, jadi tidak memakai tinggi baris tetap (beda dari daftar 10F). Kartu yang diseret diberi `translateY` = posisi jari − titik pegang − posisi alaminya (dihitung ulang dari `getBoundingClientRect` dikurangi geseran saat ini). Tukar satu langkah bila titik tengah kartu melewati titik tengah tetangga; `useLayoutEffect` setelah urutan berubah memosisikan ulang dan mengecek langkah berikutnya. Gerak & lepas dipantau di `window`; loop `requestAnimationFrame` menggulir otomatis bila jari dalam 72 px dari bawah header atau atas bilah Simpan.
 - Penyimpanan, validasi, dan cadangan memakai `homeLayout` yang sama dengan 10F; tampilan daftar 10F (`#dashboard/layout`) tetap tersedia lewat tombol "Daftar" dan tautan "Tampilan daftar".
 - Tes: `scripts/inline-layout-test.mjs` (22 cek: pegangan per kartu, pratinjau inert, seret mouse melewati kartu tinggi, seret jari CDP + gulir otomatis, ▲▼, mata, Batal, Simpan + muat ulang, bawaan, 360 px, kontras Terang).
+
+## Daftar Atur Beranda = tampilan Beranda (Phase 10H)
+
+- Masalah (uji di HP): daftar menomori 9 kartu, padahal sebagian tidak tampil di Beranda (belum ada lomba/program, dll.), dan beberapa nama beda dengan judul kartunya ("Bulan ini" padahal isinya progres bulan lalu). Urutan simpanan sendiri sudah benar.
+- `DashboardPage` menghitung `avail: HomeCardAvailability` (kartu mana yang punya isi saat ini) sekali; Beranda hanya merender kartu yang tidak disembunyikan **dan** tersedia, dan kedua mode atur memakai `shownNumbers(layout, avail)` (modul layout, dengan unit test) sehingga nomor = posisi di Beranda. Kartu tanpa nomor ditandai "–" dan, bila belum ada isinya, keterangan "Belum tampil — belum ada isinya".
+- `HOME_CARDS` label disamakan dengan judul kartu. Id tidak berubah, jadi tata letak tersimpan & cadangan lama tetap berlaku.
+- Tes: `inline-layout-test.mjs` +3 cek (nomor daftar = urutan Beranda, kartu tanpa isi tanpa nomor, nama = judul kartu).

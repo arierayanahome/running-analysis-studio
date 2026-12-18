@@ -43,7 +43,7 @@ await page.waitForTimeout(300)
 check('mode atur: #dashboard/edit, 9 kartu urutan bawaan', page.url().endsWith('#dashboard/edit') && (await editOrder()).join() === DEFAULT.join(), (await editOrder()).join(','))
 check('tiap kartu punya pegangan ⠿, ▲▼, mata', (await page.locator('[data-edit-handle]').count()) === 9 && (await page.locator('[data-edit-up]').count()) === 9 && (await page.locator('[data-edit-eye]').count()) === 9)
 check('isi kartu tampil sebagai pratinjau (tak bisa diketuk, maks 200 px)', await page.locator('[data-edit-preview]').first().evaluate((e) => e.inert && e.getBoundingClientRect().height <= 201))
-check('kartu tanpa data tetap bisa diatur (keterangan "belum ada data")', /belum ada data/.test(await page.locator('[data-edit-card="race"]').innerText()))
+check('kartu tanpa data tetap bisa diatur (keterangan "belum ada isinya")', /belum ada isinya/.test(await page.locator('[data-edit-card="race"]').innerText()))
 check('satu h1 saja', (await page.locator('h1').count()) === 1)
 check('Simpan nonaktif sebelum ada perubahan', await page.locator('[data-edit-save]').isDisabled())
 
@@ -113,6 +113,17 @@ await page.locator('[data-home-card]').first().waitFor()
 check('muat ulang: urutan tetap', (await homeOrder())[0] === 'month')
 check('tombol Atur menyebut disembunyikan', /disembunyikan/.test(await page.locator('[data-home-edit-open]').innerText()))
 await page.screenshot({ path: `${outDir}/beranda-setelah-atur.png` })
+
+// 5b) nomor di daftar = posisi kartu di Beranda (10H): kartu tersembunyi / tanpa isi tidak dinomori
+const shownHome = await homeOrder()
+await page.goto(`${BASE}/#dashboard/layout`)
+await page.locator('[data-layout-row]').first().waitFor()
+const numbered = await page.locator('[data-layout-row]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-layout-row'), e.querySelector('[data-layout-num]').textContent.trim()]))
+const listShown = numbered.filter(([, n]) => n !== '–')
+check('daftar: nomor 1..N sama persis dengan urutan kartu di Beranda', listShown.map(([id]) => id).join() === shownHome.join() && listShown.every(([, n], i) => n === `${i + 1}.`), numbered.map((x) => x.join(' ')).join(', ') + ' | home ' + shownHome.join(','))
+check('daftar: Lomba berikutnya (belum ada lomba) tanpa nomor + keterangan', numbered.find(([id]) => id === 'race')[1] === '–' && (await page.locator('[data-layout-row="race"] [data-layout-unavailable]').count()) === 1)
+check('nama di daftar = judul kartu (Progres bulan lalu, Prediksi waktu lomba)', /Progres bulan lalu/.test(await page.locator('[data-layout-row="month"]').innerText()) && /Prediksi waktu lomba/.test(await page.locator('[data-layout-row="tiles"]').innerText()))
+await page.screenshot({ path: `${outDir}/daftar-nomor.png` })
 
 // 6) tampilan daftar dari mode atur, kembali bawaan
 await page.goto(`${BASE}/#dashboard/edit`)

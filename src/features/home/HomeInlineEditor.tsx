@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, List, RotateCcw } from '
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { hrefFor, navigate } from '../../app/router'
 import { cn } from '../../lib/cn'
-import { DEFAULT_LAYOUT, HOME_CARD_LABEL, HOME_LAYOUT_KEY, moveCard, sameLayout, toggleHidden, type HomeCardId, type HomeLayout } from '../../modules/layout'
+import { DEFAULT_LAYOUT, HOME_CARD_LABEL, HOME_LAYOUT_KEY, moveCard, sameLayout, shownNumbers, toggleHidden, type HomeCardAvailability, type HomeCardId, type HomeLayout } from '../../modules/layout'
 import { getDb, setSetting } from '../../modules/storage'
 
 /** Tinggi maksimal pratinjau kartu saat mode atur, supaya kartu panjang tetap mudah digeser. */
@@ -20,12 +20,13 @@ interface DragInfo {
  * Kartu tampil sebagai pratinjau (tidak bisa diketuk) setinggi maks. 200 px. Tinggi kartu berbeda-beda, jadi posisi
  * tujuan dihitung dari titik tengah kartu tetangga, bukan dari tinggi baris tetap. Simpan/Batal di bilah bawah.
  */
-export function HomeInlineEditor({ layout, cards }: { layout: HomeLayout; cards: Record<HomeCardId, ReactNode> }) {
+export function HomeInlineEditor({ layout, cards, avail }: { layout: HomeLayout; cards: Record<HomeCardId, ReactNode>; avail: HomeCardAvailability }) {
   const [draft, setDraft] = useState<HomeLayout>(layout)
   const [drag, setDrag] = useState<DragInfo | null>(null)
   const [busy, setBusy] = useState(false)
   const dirty = !sameLayout(draft, layout)
   const isDefault = sameLayout(draft, DEFAULT_LAYOUT)
+  const nums = shownNumbers(draft, avail)
 
   const els = useRef(new Map<HomeCardId, HTMLElement>())
   const order = useRef(draft.order)
@@ -159,7 +160,7 @@ export function HomeInlineEditor({ layout, cards }: { layout: HomeLayout; cards:
                 <GripVertical size={20} aria-hidden />
               </button>
               <span className={cn('min-w-0 flex-1 truncate pl-1 text-sm', hidden ? 'text-ink-3 line-through' : 'font-medium text-ink')}>
-                <span className="mr-1.5 text-xs tabular-nums text-ink-3">{i + 1}.</span>
+                <span className="mr-1.5 inline-block min-w-4 text-xs tabular-nums text-ink-3" data-edit-num>{nums.get(id) ? `${nums.get(id)}.` : '–'}</span>
                 {HOME_CARD_LABEL[id]}
               </span>
               <button type="button" aria-label={`Naikkan ${HOME_CARD_LABEL[id]}`} disabled={i === 0} onClick={() => move(i, i - 1)} className="grid size-9 place-items-center rounded-lg text-ink-2 disabled:opacity-30" data-edit-up={id}>
@@ -181,7 +182,7 @@ export function HomeInlineEditor({ layout, cards }: { layout: HomeLayout; cards:
             </div>
             {hidden ? (
               <p className="px-3 pb-2.5 text-xs text-ink-3">Disembunyikan dari Beranda</p>
-            ) : body ? (
+            ) : avail[id] ? (
               <div
                 inert
                 className="pointer-events-none relative overflow-hidden px-1 pb-1 select-none [&_.snap-start]:snap-align-none"
@@ -191,7 +192,7 @@ export function HomeInlineEditor({ layout, cards }: { layout: HomeLayout; cards:
                 {body}
               </div>
             ) : (
-              <p className="px-3 pb-2.5 text-xs text-ink-3">Belum tampil — belum ada data untuk kartu ini</p>
+              <p className="px-3 pb-2.5 text-xs text-ink-3">Belum tampil — belum ada isinya</p>
             )}
           </div>
         )
