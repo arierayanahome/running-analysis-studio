@@ -35,8 +35,8 @@ afterEach(async () => {
 
 describe('schema', () => {
   it('memiliki seluruh tabel spesifikasi §14', () => {
-    expect(db.tables.map((t) => t.name).sort()).toEqual(['activities', 'analysisResults', 'landmarks', 'performanceJournal', 'sessions', 'settings', 'strengthSessions', 'trainingPlans', 'planWorkouts', 'activityStreams', 'checkins', 'shoes', 'crossSessions', 'battleProfiles'].sort())
-    expect(db.verno).toBe(10)
+    expect(db.tables.map((t) => t.name).sort()).toEqual(['activities', 'analysisResults', 'landmarks', 'performanceJournal', 'sessions', 'settings', 'strengthSessions', 'trainingPlans', 'planWorkouts', 'activityStreams', 'checkins', 'shoes', 'crossSessions', 'battleProfiles', 'checkups'].sort())
+    expect(db.verno).toBe(11)
   })
 
   it('menyimpan sourceFps null apa adanya (tidak mengarang nilai)', async () => {
@@ -168,7 +168,7 @@ describe('schema v2 (Phase 5)', () => {
 
     const v2 = new StudioDB(name)
     await v2.open()
-    expect(v2.verno).toBe(10)
+    expect(v2.verno).toBe(11)
     const got = await v2.sessions.get(old.id)
     expect(got?.videoName).toBe(old.videoName)
     expect(got?.dataVersion).toBe(1)

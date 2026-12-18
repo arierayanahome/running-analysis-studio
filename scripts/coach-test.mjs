@@ -76,7 +76,7 @@ await page.locator('[data-coach-toggle]').waitFor()
 const card = page.locator('section').filter({ has: page.locator('[data-coach-toggle]') })
 check('Setelan › Tanya AI: bawaan mati', (await page.locator('[data-coach-toggle]').getAttribute('data-coach-toggle')) === 'off' && /Mati/.test(await card.innerText()))
 await page.locator('[data-quick-actions]').click()
-check('aksi cepat tanpa "Tanya AI" saat mati (7 aksi)', (await page.locator('[data-quick-action]').count()) === 7)
+check('aksi cepat tanpa "Tanya AI" saat mati (8 aksi)', (await page.locator('[data-quick-action]').count()) === 8)
 await page.keyboard.press('Escape')
 await page.goto(`${BASE}/#coach`)
 await page.locator('[data-coach-setup]').waitFor()
@@ -134,7 +134,7 @@ check('file cadangan JSON tidak memuat kunci / setelan Tanya AI', !backupText.in
 
 // 5) aksi cepat → chat
 await page.locator('[data-quick-actions]').click()
-check('aksi cepat menampilkan "Tanya AI" saat aktif', (await page.locator('[data-quick-action]').count()) === 8)
+check('aksi cepat menampilkan "Tanya AI" saat aktif', (await page.locator('[data-quick-action]').count()) === 9)
 await page.locator('[data-quick-action="Tanya AI"]').click()
 await page.locator('[data-coach-suggest]').first().waitFor()
 check('halaman Tanya AI: saran pertanyaan', (await page.locator('[data-coach-suggest]').count()) === 4 && /Opus 5\.5/i.test(await page.locator('main').innerText()))

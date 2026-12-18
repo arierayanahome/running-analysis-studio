@@ -1,5 +1,5 @@
 import { hrefFor } from '../app/router'
-import { Database, Info, RefreshCw, ShieldAlert } from 'lucide-react'
+import { ChevronRight, Database, Info, RefreshCw, ShieldAlert, Stethoscope } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { AiModelCard } from '../features/ai/AiModelCard'
@@ -78,6 +78,16 @@ export default function SettingsPage() {
       <AiModelCard />
 
       <CoachSettingsCard />
+
+      <Card title="Kesehatan" icon={<Stethoscope size={14} aria-hidden />}>
+        <a href={hrefFor('health')} className="flex items-center justify-between text-sm text-ink" data-settings-health>
+          <span>
+            Medical checkup tahunan
+            <span className="block text-xs text-ink-2">Disimpan hanya di HP ini, tidak dikirim ke Tanya AI.</span>
+          </span>
+          <ChevronRight size={16} className="text-ink-3" aria-hidden />
+        </a>
+      </Card>
 
       <Card title="Penyimpanan lokal" icon={<Database size={14} aria-hidden />}>
         <dl className="space-y-2 text-sm">
