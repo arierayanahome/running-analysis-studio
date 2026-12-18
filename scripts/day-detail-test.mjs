@@ -78,7 +78,7 @@ check('tata letak 0.10.8 dimigrasi: Volume lari menggantikan Minggu ini + Mileag
 // 2) Lomba berikutnya: hari saja + target
 const race = await page.locator('[data-home-race]').innerText()
 check('Lomba berikutnya: "29 hari lagi" tanpa konversi minggu', /29 hari lagi/.test(race) && !/minggu/i.test(race), race.replace(/\n/g, ' | '))
-check('Lomba berikutnya: target 30:00 · pace 6:00 /km', /Target 30:00 · pace 6:00 \/km/.test(await page.locator('[data-home-race-target]').innerText()), await page.locator('[data-home-race-target]').innerText())
+check('Lomba berikutnya: badge target sub-30 · 6:00/km (10J)', /sub-30/.test(await page.locator('[data-home-race-target]').innerText()) && /6:00\/km/.test(await page.locator('[data-home-race-target]').innerText()), await page.locator('[data-home-race-target]').innerText())
 
 // 3) Latihan hari ini: target pace + perkiraan selesai
 const tgt = await page.locator('[data-today-target]').first().innerText()
@@ -96,7 +96,7 @@ await vol.locator('[data-volume-tab="month"]').click()
 check('Volume lari › Bulanan: 12 bulan', (await vol.locator('[data-home-monthly-km]').count()) === 1 && (await vol.locator('[data-volume-bar]').count()) === 12)
 await vol.locator('[data-volume-tab="year"]').click()
 const yr = await vol.locator('[data-home-yearly-km]').innerText()
-check('Volume lari › Tahunan: tahun 2026, vs 2025 di tanggal yang sama, Jan–Des', /Tahun 2026/.test(yr) && /vs 2025 di tanggal yang sama/.test(yr) && (await vol.locator('[data-volume-bar]').count()) === 12, yr.replace(/\n/g, ' | ').slice(0, 160))
+check('Volume lari › Tahunan: tahun 2026, vs 2025 (tanggal yang sama), Jan–Des', /Tahun 2026/.test(yr) && /km vs 2025/.test(yr) && /2025 s\.d\. 19 Des/.test(yr) && (await vol.locator('[data-volume-bar]').count()) === 12, yr.replace(/\n/g, ' | ').slice(0, 160))
 await vol.scrollIntoViewIfNeeded()
 await page.screenshot({ path: `${outDir}/volume-tahunan.png` })
 await page.reload()
@@ -154,7 +154,7 @@ await s14.waitFor({ state: 'detached' })
 await page.goto(`${BASE}/#dashboard/layout`)
 await page.locator('[data-layout-row]').first().waitFor()
 const rowsL = await page.locator('[data-layout-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layout-row')))
-check('Atur Beranda: 8 kartu, "Volume lari" menggantikan dua kartu lama', rowsL.length === 8 && rowsL.includes('volume') && /Volume lari/.test(await page.locator('[data-layout-row="volume"]').innerText()), rowsL.join(','))
+check('Atur Beranda: 9 kartu (+ Zona HR 10J), "Volume lari" menggantikan dua kartu lama', rowsL.length === 9 && rowsL.includes('volume') && /Volume lari/.test(await page.locator('[data-layout-row="volume"]').innerText()), rowsL.join(','))
 
 // 9) 360 px + Terang: popup hari
 await page.setViewportSize({ width: 360, height: 780 })

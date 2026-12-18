@@ -166,3 +166,10 @@ html[data-theme='light'] {
   background: conic-gradient(from 200deg, #ff3b1f, #ff8a00, #ffd23f, #ff8a00, #ff3b1f, #ff6a00, #ffb020, #ff3b1f);
   animation: fire-glow 2.4s ease-in-out infinite;
 }
+
+/* 10J: latar header global — kilau tipis warna aksen dari kiri atas, di atas warna latar semi-transparan */
+.hdr-glow {
+  background:
+    linear-gradient(160deg, color-mix(in oklab, var(--color-volt) 11%, transparent), transparent 58%),
+    color-mix(in oklab, var(--color-bg) 94%, transparent);
+}

@@ -185,3 +185,12 @@ export function bestSegments(streams: readonly ActivityStream[], fromMs: number)
   })
   return out
 }
+
+/** Badge target di kartu lomba (10J): menit bulat → "sub-30" / "sub-1:00"; selain itu waktu lengkap ("27:30"). */
+export function targetBadge(sec: number): string {
+  if (!(sec > 0)) return '—'
+  const s = Math.round(sec)
+  if (s % 60 !== 0) return fmt(s)
+  const m = s / 60
+  return m < 60 ? `sub-${m}` : `sub-${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
+}

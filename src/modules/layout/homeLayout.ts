@@ -12,9 +12,10 @@ export const HOME_CARDS = [
   { id: 'calendar', label: 'Kalender latihan' },
   { id: 'today', label: 'Latihan hari ini' },
   { id: 'volume', label: 'Volume lari' },
+  { id: 'zones', label: 'Zona HR' },
   { id: 'weekly', label: 'Minggu lalu' },
   { id: 'fitness', label: 'Kondisi lari' },
-  { id: 'month', label: 'Progres bulan lalu' },
+  { id: 'month', label: 'Progres bulanan' },
 ] as const
 
 export type HomeCardId = (typeof HOME_CARDS)[number]['id']
