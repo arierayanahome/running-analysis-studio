@@ -2,6 +2,7 @@ import { Download, HardDriveDownload, Share2, Trash2, Upload } from 'lucide-reac
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
+import { coachStore } from '../coach/store'
 import { backupToFile, BackupError, buildBackup, canShareFiles, clearAllData, importBackup, LAST_BACKUP_VIA_KEY, lastBackupText, shareFile, validBackupVia, TABLE_LABEL, TABLES, type BackupFile, type BackupVia, type ImportReport } from '../../modules/backup'
 import { formatBytes } from '../../lib/format'
 import { AI_TOTAL_APPROX_BYTES } from '../../modules/pose/assets'
@@ -257,6 +258,7 @@ function ClearSheet({ onClose, onDone }: { onClose: () => void; onDone: (text: s
     setBusy(true)
     try {
       await clearAllData(getDb())
+      coachStore.clearAll()
       if (model) await ai.remove()
       onDone(model ? 'Semua data lokal & model AI dihapus.' : 'Semua data lokal dihapus. Model AI tetap terpasang.')
       onClose()
@@ -269,7 +271,7 @@ function ClearSheet({ onClose, onDone }: { onClose: () => void; onDone: (text: s
     <BottomSheet open title="Hapus semua data lokal?" onClose={onClose}>
       <div className="space-y-3 text-sm">
         <p className="text-ink-2">
-          Seluruh sesi, metrik, landmark, laporan, catatan, jurnal, riwayat lari & rekaman detail, sesi strength, program latihan, dan setelan tampilan dihapus permanen dari perangkat ini. Tidak bisa dibatalkan —
+          Seluruh sesi, metrik, landmark, laporan, catatan, jurnal, riwayat lari & rekaman detail, sesi strength, program latihan, setelan tampilan, serta kunci API &amp; riwayat Tanya AI dihapus permanen dari perangkat ini. Tidak bisa dibatalkan —
           export dulu bila ingin menyimpan cadangan.
         </p>
         <label className="flex items-start gap-2 text-ink-2">

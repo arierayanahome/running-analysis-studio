@@ -1,6 +1,7 @@
-import { BookOpen, ChevronRight, Dumbbell, Feather, FileUp, Footprints, HeartPulse, House, Metronome, Plus, Video, type LucideIcon } from 'lucide-react'
+import { BookOpen, ChevronRight, Dumbbell, Feather, FileUp, Footprints, HeartPulse, House, MessageCircle, Metronome, Plus, Video, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { BottomSheet } from '../components/ui/BottomSheet'
+import { useCoach } from '../features/coach/store'
 import { cn } from '../lib/cn'
 import { hrefFor, navigate, type RouteName } from './router'
 
@@ -13,7 +14,7 @@ interface NavItem {
 }
 
 const LEFT: NavItem[] = [
-  { route: 'dashboard', label: 'Beranda', icon: House, also: ['settings'] },
+  { route: 'dashboard', label: 'Beranda', icon: House, also: ['settings', 'coach'] },
   { route: 'runs', label: 'Lari', icon: Footprints },
 ]
 const RIGHT: NavItem[] = [
@@ -30,11 +31,15 @@ const ACTIONS: { label: string; hint: string; icon: LucideIcon; go: () => void }
   { label: 'Metronom', hint: 'Ketukan cadence ke headphone', icon: Metronome, go: () => navigate('training', 'metronome') },
   { label: 'Analisa video', hint: 'Teknik lari dari video', icon: Video, go: () => navigate('analysis') },
 ]
+/** Muncul hanya bila Tanya AI sudah aktif (Setelan › Tanya AI). */
+const COACH_ACTION = { label: 'Tanya AI', hint: 'Ngobrol soal data latihan (butuh internet)', icon: MessageCircle, go: () => navigate('coach') }
 
 /** Navigasi bawah: 4 tab + tombol aksi cepat di tengah. Area sentuh ≥ 48px. */
 export function BottomNav({ active, routeKey }: { active: RouteName; routeKey: string }) {
   // menu tertutup otomatis bila rute berubah (mis. tombol kembali Android)
   const [openOn, setOpenOn] = useState<string | null>(null)
+  const { ready: coachReady } = useCoach()
+  const actions = coachReady ? [COACH_ACTION, ...ACTIONS] : ACTIONS
   const open = openOn === routeKey
   const setOpen = (v: boolean) => setOpenOn(v ? routeKey : null)
   const tab = ({ route, label, icon: Icon, also }: NavItem) => {
@@ -78,7 +83,7 @@ export function BottomNav({ active, routeKey }: { active: RouteName; routeKey: s
       </nav>
       <BottomSheet open={open} title="Aksi cepat" onClose={() => setOpen(false)}>
         <ul className="-mx-1 divide-y divide-line">
-          {ACTIONS.map(({ label, hint, icon: Icon, go }) => (
+          {actions.map(({ label, hint, icon: Icon, go }) => (
             <li key={label}>
               <button
                 type="button"

@@ -1,0 +1,162 @@
+/**
+ * Ringkasan data yang dikirim ke Claude (9G). HANYA angka ringkasan:
+ * - tidak ada video, koordinat GPS, nama pengguna, nama aktivitas, catatan bebas check-in/jurnal,
+ *   data Battle (milik orang lain), maupun data medis.
+ * Nilai yang tidak diketahui ditulis null — AI diminta menulisnya sebagai "—".
+ */
+import type { Acwr } from '../load'
+import type { Prediction } from '../insights/predict'
+import type { ReadinessSummary } from '../readiness'
+import type { Activity, Checkin, CrossSession, PlanRace, PlanWorkout, RunType, StrengthSession } from '../storage/types'
+import type { FitnessSummary } from '../training'
+
+export type TypeSource = 'confirmed' | 'suggested'
+
+export interface CoachContextInput {
+  today: string
+  activities: readonly Activity[]
+  types: ReadonlyMap<string, { type: RunType; source: TypeSource }>
+  /** cadence rata-rata (spm) per aktivitas dari rekaman GPX, bila ada */
+  cadence: ReadonlyMap<string, number>
+  fitness: FitnessSummary
+  load: Acwr | null
+  readiness: ReadinessSummary
+  checkins: readonly Checkin[]
+  races: readonly PlanRace[]
+  predictions: readonly { raceId: string; p: Prediction }[]
+  workouts: readonly PlanWorkout[]
+  strength: readonly StrengthSession[]
+  cross: readonly CrossSession[]
+}
+
+const DAY = 86_400_000
+const ms = (d: string) => Date.parse(`${d}T00:00:00Z`)
+const shift = (d: string, n: number) => new Date(ms(d) + n * DAY).toISOString().slice(0, 10)
+const r1 = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? null : Math.round(v * 10) / 10)
+
+export function clock(sec: number | null | undefined): string | null {
+  if (sec === null || sec === undefined || !Number.isFinite(sec) || sec <= 0) return null
+  const s = Math.round(sec)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const ss = String(s % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
+}
+const pace = (sec: number | null, km: number | null) => (sec && km && km > 0.2 ? `${clock(sec / km)}/km` : null)
+
+const CONF: Record<string, string> = { high: 'tinggi', medium: 'sedang', low: 'rendah', insufficient: 'tidak cukup' }
+
+export const RECENT_RUNS = 20
+
+export function buildCoachContext(i: CoachContextInput) {
+  const { today, fitness: f } = i
+  const runs = i.activities.filter((a) => a.date <= today).sort((a, b) => b.startTime - a.startTime)
+  const since28 = shift(today, -27)
+  const strength28 = i.strength.filter((s) => s.finishedAt !== null && s.date >= since28 && s.date <= today)
+  const cross28 = i.cross.filter((c) => c.date >= since28 && c.date <= today)
+  const crossMin = cross28.reduce((s, c) => s + (c.durationSec ?? 0), 0)
+  const checkins = i.checkins.filter((c) => c.date >= shift(today, -13) && c.date <= today).sort((a, b) => a.date.localeCompare(b.date))
+
+  return {
+    tanggal_hari_ini: today,
+    catatan: 'Nilai null = tidak diketahui. Jenis lari "saran" = tebakan otomatis aplikasi, belum dikonfirmasi pengguna.',
+    ringkasan_lari: {
+      total_lari: f.totalRuns,
+      lari_pertama: f.firstDate,
+      lari_terakhir: f.lastDate,
+      hari_sejak_lari_terakhir: f.daysSinceLast,
+      minggu_ini: { senin: f.thisWeek.start, km: f.thisWeek.km, lari: f.thisWeek.runs },
+      rata_km_per_minggu_4: r1(f.avg4Km),
+      rata_km_per_minggu_8: r1(f.avg8Km),
+      perubahan_4_vs_4_minggu_sebelumnya_pct: r1(f.change4Pct),
+      lari_per_minggu_4: r1(f.runsPerWeek4),
+      minggu_aktif_dari_8: f.activeWeeks8,
+      terpanjang_8_minggu: f.longest8 ? { km: f.longest8.km, tanggal: f.longest8.date } : null,
+      pace_tipikal_8_minggu: clock(f.typicalPaceSec),
+      lari_dengan_hr_pct: r1(f.hrCoveragePct),
+      kecukupan_data: f.level === 'ok' ? 'cukup' : f.level === 'limited' ? 'terbatas' : 'tidak ada',
+    },
+    km_per_minggu_12: f.weeks.map((w) => ({ senin: w.start, km: w.km, lari: w.runs, terpanjang_km: w.longestKm })),
+    lari_terakhir: runs.slice(0, RECENT_RUNS).map((a) => {
+      const t = i.types.get(a.id)
+      return {
+        tanggal: a.date,
+        jenis: t?.type ?? null,
+        jenis_sumber: t ? (t.source === 'confirmed' ? 'dikonfirmasi' : 'saran') : null,
+        medan: a.sport === 'trail-run' ? 'trail' : a.sport === 'virtual-run' ? 'treadmill/virtual' : 'jalan',
+        km: r1(a.distanceKm),
+        waktu_bergerak: clock(a.movingSec),
+        pace: pace(a.movingSec, a.distanceKm),
+        hr_rata: a.avgHr,
+        hr_maks: a.maxHr,
+        naik_m: a.elevationGainM === null ? null : Math.round(a.elevationGainM),
+        cadence_spm: i.cadence.has(a.id) ? Math.round(i.cadence.get(a.id)!) : null,
+      }
+    }),
+    beban_latihan: i.load
+      ? {
+          akut_7_hari: Math.round(i.load.acute),
+          kronis_rata_mingguan_28_hari: Math.round(i.load.chronic),
+          rasio_akut_kronis: i.load.ratio,
+          confidence: CONF[i.load.confidence],
+          alasan_rasio_kosong: i.load.missing,
+          porsi_dari_hr_terukur_pct: i.load.measuredPct,
+        }
+      : null,
+    kesiapan_hari_ini: {
+      sudah_checkin_pagi: i.readiness.hasMorning,
+      metrik: i.readiness.metrics.map((m) => ({ nama: m.label, nilai: m.value, baseline_7_hari: m.baseline, n_baseline: m.n, selisih: r1(m.delta), tidak_biasa: m.unusual })),
+      status: i.readiness.status ? { teks: i.readiness.status.text, confidence: CONF[i.readiness.status.confidence] ?? i.readiness.status.confidence } : null,
+    },
+    checkin_14_hari: checkins.map((c) => ({
+      tanggal: c.date,
+      tidur_jam: c.sleepHours,
+      kualitas_tidur_1_5: c.sleepQuality,
+      lelah_1_5: c.fatigue,
+      pegal_1_5: c.soreness,
+      rhr: c.rhr ?? null,
+      hrv_ms: c.hrv ?? null,
+      lelah_zepp: c.zeppFatigue ?? null,
+      fitness_zepp: c.zeppFitness ?? null,
+      nyeri: c.pain.map((p) => ({ area: p.area, sisi: p.side, skor_0_10: p.score })),
+    })),
+    lomba: [...i.races]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((r) => {
+        const p = i.predictions.find((x) => x.raceId === r.id)?.p ?? null
+        return {
+          nama: r.name,
+          tanggal: r.date,
+          hari_lagi: Math.round((ms(r.date) - ms(today)) / DAY),
+          jarak_km: r.distanceKm,
+          target: clock(r.targetSec),
+          tujuan: r.goal === 'fun' ? 'santai/fun' : 'PB',
+          prediksi: p
+            ? { waktu: clock(p.timeSec), rentang: p.range ? [clock(p.range[0]), clock(p.range[1])] : null, confidence: CONF[p.confidence], dasar_usaha: p.considered, catatan: p.notes }
+            : null,
+        }
+      }),
+    rencana_7_hari: i.workouts
+      .filter((w) => w.date >= today && w.date <= shift(today, 6))
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((w) => ({
+        tanggal: w.date,
+        fase: w.phase,
+        jenis: w.kind,
+        judul: w.title,
+        km: w.distanceKm,
+        menit: w.durationMin,
+        pace: w.paceSec ? `${clock(Math.min(...w.paceSec))}–${clock(Math.max(...w.paceSec))}/km` : null,
+        effort: w.effort || null,
+        status: w.status,
+        penyesuaian: w.adjustment ? `${w.adjustment.decision}:${w.adjustment.to}` : null,
+      })),
+    strength_28_hari: { sesi: strength28.length, terakhir: strength28.map((s) => s.date).sort().at(-1) ?? null },
+    badminton_28_hari: { sesi: cross28.length, total_menit: crossMin ? Math.round(crossMin / 60) : null },
+  }
+}
+
+export type CoachContext = ReturnType<typeof buildCoachContext>
+
+/** Teks yang benar-benar dikirim (juga ditampilkan di "Lihat data yang akan dikirim"). */
+export const contextText = (c: CoachContext): string => JSON.stringify(c, null, 1)

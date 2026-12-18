@@ -13,6 +13,7 @@ const PAGES: Record<RouteName, ComponentType | LazyExoticComponent<ComponentType
   history: lazy(() => import('../pages/HistoryPage')),
   training: lazy(() => import('../pages/TrainingPage')),
   settings: lazy(() => import('../pages/SettingsPage')),
+  coach: lazy(() => import('../pages/CoachPage')),
 }
 
 const TITLES: Record<RouteName, string> = {
@@ -22,6 +23,7 @@ const TITLES: Record<RouteName, string> = {
   history: 'Riwayat video',
   training: 'Latihan',
   settings: 'Setelan',
+  coach: 'Tanya AI',
 }
 
 export function App() {
