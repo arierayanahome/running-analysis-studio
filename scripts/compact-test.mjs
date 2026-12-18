@@ -128,7 +128,7 @@ const cal = page.locator('[data-calendar="2026-12"]')
 check('kalender: 31 titik Desember, minggu mulai Senin (1 Des = Selasa)', (await cal.locator('[data-day]').count()) === 31)
 check('kalender: lari hijau, badminton biru, lari+strength terbelah', (await cal.locator('[data-day="2026-12-14"]').getAttribute('data-kinds')) === 'run' && (await cal.locator('[data-day="2026-12-04"]').getAttribute('data-kinds')) === 'badminton' && (await cal.locator('[data-day="2026-12-16"]').getAttribute('data-kinds')) === 'run,strength')
 check('kalender: rencana ke depan = outline; hari ini bercincin', (await cal.locator('[data-day="2026-12-19"]').getAttribute('data-planned')) === '1' && (await cal.locator('[data-day="2026-12-17"] [data-today]').count()) === 1)
-check('kalender: hitungan bulan', /\d+ lari · 2 bdm · 2 str/.test(await page.locator('[data-cal-counts]').innerText()), await page.locator('[data-cal-counts]').innerText())
+check('kalender: hitungan bulan', /\d+ lari( · \d+ (keras|beban))* · 2 bdm · 2 str/.test(await page.locator('[data-cal-counts]').innerText()), await page.locator('[data-cal-counts]').innerText())
 
 // 9) Satu layar: header → minggu ini muat di 876 px dikurangi nav bawah
 const fit = await page.evaluate(() => {

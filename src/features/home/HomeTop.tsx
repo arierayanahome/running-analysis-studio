@@ -5,7 +5,7 @@ import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
-import { monthCalendar, shiftMonth, type CalendarInput, type DotKind } from '../../modules/calendar'
+import { monthCalendar, shiftMonth, type CalendarInput, type DayMark, type DotKind } from '../../modules/calendar'
 import { formatSleep } from '../../modules/checkin'
 import { formatRaceTime, type Insight, type RaceTile } from '../../modules/insights'
 import type { ReadinessMetric, ReadinessSummary } from '../../modules/readiness'
@@ -236,7 +236,18 @@ export function RaceTilesCard({ tiles }: { tiles: RaceTile[] }) {
 
 export const DOT_COLOR: Record<DotKind, string> = { run: 'var(--color-ok)', badminton: 'var(--color-badminton)', strength: 'var(--color-bad)' }
 export const DOT_LABEL: Record<DotKind, string> = { run: 'Lari', badminton: 'Badminton', strength: 'Strength' }
+export const MARK_LABEL: Record<DayMark, string> = { hard: 'Keras', big: 'Beban besar' }
 const fill = (k: DotKind[]) => (k.length === 1 ? DOT_COLOR[k[0]!] : `conic-gradient(${k.map((x, i) => `${DOT_COLOR[x]} ${(i * 100) / k.length}% ${((i + 1) * 100) / k.length}%`).join(',')})`)
+
+/** "7 lari · 3 keras · 1 bdm" — jenis bernilai 0 tidak ditulis (kecuali lari) agar legenda tetap satu baris. */
+export function calCounts(cal: { counts: Record<DotKind, number>; marks: Record<DayMark, number> }): string {
+  const parts = [`${cal.counts.run} lari`]
+  if (cal.marks.hard) parts.push(`${cal.marks.hard} keras`)
+  if (cal.marks.big) parts.push(`${cal.marks.big} beban`)
+  if (cal.counts.badminton) parts.push(`${cal.counts.badminton} bdm`)
+  if (cal.counts.strength) parts.push(`${cal.counts.strength} str`)
+  return parts.join(' · ')
+}
 
 export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput; today: string; onDay: (date: string) => void }) {
   const [ym, setYm] = useState(today.slice(0, 7))
@@ -265,17 +276,20 @@ export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput;
               key={d.date}
               type="button"
               onClick={() => onDay(d.date)}
-              aria-label={`${formatDate(d.date)}: ${has ? d.kinds.map((k) => DOT_LABEL[k]).join(' + ') : d.planned ? 'ada rencana' : 'kosong'}`}
+              aria-label={`${formatDate(d.date)}: ${has ? d.kinds.map((k) => DOT_LABEL[k]).join(' + ') : d.planned ? 'ada rencana' : 'kosong'}${d.mark ? ` · ${MARK_LABEL[d.mark].toLowerCase()}` : ''}`}
               className="grid h-6 w-9 place-items-center"
               data-day={d.date}
               data-kinds={d.kinds.join(',')}
               data-planned={d.planned ? '1' : '0'}
+              data-mark={d.mark ?? undefined}
             >
               <span
                 className={cn(
                   'size-[15px] rounded-full',
                   has ? '' : d.planned ? 'border-[1.5px] border-ink-3' : d.future ? 'border-[1.5px] border-dashed border-line-strong' : 'bg-surface-2',
-                  d.today && 'ring-[1.5px] ring-volt ring-offset-2 ring-offset-surface',
+                  d.mark === 'hard' && 'outline-2 outline-offset-[1.5px] outline-low',
+                  d.mark === 'big' && 'outline-[1.5px] outline-offset-[1.5px] outline-dashed outline-low',
+                  d.today && 'ring-[1.5px] ring-volt ring-offset-[4px] ring-offset-surface',
                 )}
                 style={has ? { background: fill(d.kinds) } : undefined}
                 data-today={d.today ? '1' : undefined}
@@ -295,8 +309,16 @@ export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput;
           <i className="size-2 rounded-full border border-ink-3" />
           Rencana
         </span>
+        {cal.marks.hard > 0 && (<span className="flex items-center gap-1" data-legend="hard" title="Tempo/interval/lomba, ≥ 20 menit di Z4–Z5, atau HR rata-rata Z4+">
+          <i className="size-2 rounded-full outline-[1.5px] outline-offset-1 outline-low" style={{ background: DOT_COLOR.run }} />
+          Keras
+        </span>)}
+        {cal.marks.big > 0 && (<span className="flex items-center gap-1" data-legend="big" title="Beban hari itu ≥ 1,5× rata-rata hari lari 28 hari sebelumnya">
+          <i className="size-2 rounded-full outline-1 outline-offset-1 outline-dashed outline-low" style={{ background: DOT_COLOR.run }} />
+          Beban
+        </span>)}
         <span className="ml-auto text-ink-3" data-cal-counts>
-          {cal.counts.run} lari · {cal.counts.badminton} bdm · {cal.counts.strength} str
+          {calCounts(cal)}
         </span>
       </div>
     </Card>
