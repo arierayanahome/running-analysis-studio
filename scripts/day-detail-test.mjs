@@ -82,7 +82,8 @@ check('Lomba berikutnya: badge target sub-30 · 6:00/km (10J)', /sub-30/.test(aw
 
 // 3) Latihan hari ini: target pace + perkiraan selesai
 const tgt = await page.locator('[data-today-target]').first().innerText()
-check('Latihan hari ini: target pace 6:30–7:00 /km · selesai ±33–35 menit', /Target pace 6:30–7:00 \/km/.test(tgt) && /selesai ±33–35 menit/.test(tgt), tgt)
+const tdur = await page.locator('[data-today-duration]').first().innerText()
+check('Latihan hari ini (10M): target pace 6:30–7:00 di kanan · durasi ±33–35 menit', /6:30–7:00\s*target pace \/km/.test(tgt) && /Durasi ±33–35 menit/.test(tdur), `${tgt.replace(/\n/g, ' ')} | ${tdur}`)
 
 await page.evaluate(() => document.querySelector('[data-home-card="race"]').scrollIntoView({ block: 'center' }))
 await page.waitForTimeout(300)

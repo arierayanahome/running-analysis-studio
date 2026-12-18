@@ -173,3 +173,16 @@ html[data-theme='light'] {
     linear-gradient(160deg, color-mix(in oklab, var(--color-volt) 11%, transparent), transparent 58%),
     color-mix(in oklab, var(--color-bg) 94%, transparent);
 }
+
+/* 10M: popup hari — transisi saat pindah hari (geser / ‹ ›) */
+@keyframes day-in-next {
+  from { opacity: 0; transform: translateX(28px); }
+}
+@keyframes day-in-prev {
+  from { opacity: 0; transform: translateX(-28px); }
+}
+.day-in-next { animation: day-in-next 180ms ease-out; }
+.day-in-prev { animation: day-in-prev 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .day-in-next, .day-in-prev { animation: none; }
+}

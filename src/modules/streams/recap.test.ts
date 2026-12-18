@@ -56,6 +56,13 @@ describe('rekap', () => {
     expect(r.extras).toHaveLength(0)
     expect(r.plannedKm).toBeNull()
     expect(r.runs).toHaveLength(5)
-    expect(r.headline).toBe('5 lari · porsi santai 45%')
+    // 10M: hanya 11 dari 27,3 km berjenis (< 50%) → porsi santai tidak ditampilkan
+    expect(r.mix).toMatchObject({ easyPct: null, typedRuns: 2, totalRuns: 5 })
+    expect(r.headline).toBe('5 lari')
+  })
+  it('10M: porsi santai muncul bila ≥ 50% km berjenis', () => {
+    const r = buildRecap({ from: '2026-12-01', to: '2027-01-01', today: '2026-12-17', activities: acts, workouts: null, types: types([['a1', 'easy', 'confirmed'], ['a2', 'interval', 'confirmed'], ['x', 'easy', 'suggested']]) })
+    expect(r.mix).toMatchObject({ easyPct: 68, typedRuns: 3, totalRuns: 5 })
+    expect(r.headline).toBe('5 lari · porsi santai 68%')
   })
 })

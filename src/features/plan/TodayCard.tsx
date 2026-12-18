@@ -34,6 +34,11 @@ async function load(today: string) {
   return { todays, nextDay, matches, suggestions, checkedIn }
 }
 
+/** 10M: durasi rekomendasi — jarak × rentang target pace, atau durasi sesi bila program memakai menit */
+function durationOf(w: PlanWorkout): string | null {
+  return finishRange(w) ?? (w.durationMin ? `±${w.durationMin} menit` : null)
+}
+
 const save = (w: PlanWorkout, s: AdjustSuggestion, decision: 'applied' | 'kept') =>
   void setAdjustment(getDb(), w.id, { decision, to: s.to, km: s.km, reason: s.reason, at: Date.now() })
 
@@ -65,7 +70,8 @@ export function TodayCard() {
             const sug = !adj && st === 'planned' ? suggestions.get(w.id) : undefined
             return (
               <li key={w.id} data-today-workout={w.kind}>
-                <div className="flex items-start justify-between gap-2">
+                {/* 10M: kiri = sesi + durasi rekomendasi; kanan = target pace besar. Keterangan usaha ("Santai — masih bisa ngobrol") ada di Jadwal. */}
+                <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     {applied && (
                       <p className="font-medium text-ink" data-today-adjusted>
@@ -77,20 +83,20 @@ export function TodayCard() {
                       {w.distanceKm !== null ? ` · ${w.distanceKm.toLocaleString('id-ID')} km` : ''}
                     </p>
                     {!applied && w.kind !== 'strength' && (
-                      <p className="text-xs text-ink-2" data-today-target>
-                        Target pace <span className="font-medium text-ink tabular-nums">{w.paceSec ? formatPaceRange(w.paceSec) : '—'}</span>
-                        {finishRange(w) && (
-                          <>
-                            {' · '}selesai <span className="font-medium text-ink tabular-nums">{finishRange(w)}</span>
-                          </>
-                        )}
+                      <p className="text-xs text-ink-2" data-today-duration>
+                        Durasi <span className="font-medium text-ink tabular-nums">{durationOf(w) ?? '—'}</span>
                       </p>
                     )}
-                    {!applied && <p className="truncate text-xs text-ink-3">{w.effort}</p>}
+                    {st === 'done' && <span className="mt-1 inline-block rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-medium text-ok">Selesai</span>}
+                    {st === 'skipped' && <span className="mt-1 inline-block rounded-full bg-line px-2 py-0.5 text-[11px] font-medium text-ink-2">Dilewati</span>}
+                    {applied && <span className="mt-1 inline-block rounded-full bg-line px-2 py-0.5 text-[11px] font-medium text-ink-2">Disesuaikan</span>}
                   </div>
-                  {st === 'done' && <span className="shrink-0 rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-medium text-ok">Selesai</span>}
-                  {st === 'skipped' && <span className="shrink-0 rounded-full bg-line px-2 py-0.5 text-[11px] font-medium text-ink-2">Dilewati</span>}
-                  {applied && <span className="shrink-0 rounded-full bg-line px-2 py-0.5 text-[11px] font-medium text-ink-2">Disesuaikan</span>}
+                  {!applied && w.kind !== 'strength' && (
+                    <div className="shrink-0 text-right" data-today-target>
+                      <p className="text-lg font-semibold leading-tight tabular-nums text-ink">{w.paceSec ? formatPaceRange(w.paceSec).replace(/\s*\/km$/, '') : '—'}</p>
+                      <p className="text-[11px] text-ink-3">{w.paceSec ? 'target pace /km' : 'target pace'}</p>
+                    </div>
+                  )}
                 </div>
 
                 {sug && (

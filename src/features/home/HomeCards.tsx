@@ -83,13 +83,19 @@ function Row({ label, value, sub, pct }: { label: string; value: ReactNode; sub?
   )
 }
 
-function Mini({ label, value }: { label: string; value: string }) {
+/** sub: baris keterangan kecil (10M); undefined = tanpa baris, null = baris kosong (supaya tinggi kotak antar-tab sama) */
+function Mini({ label, value, sub }: { label: string; value: string; sub?: string | null }) {
   return (
     <div className="rounded-xl bg-surface-2 px-1 py-2">
       <p className="truncate text-[10px] text-ink-3" title={label}>
         {label}
       </p>
       <p className="truncate text-sm font-medium tabular-nums text-ink">{value}</p>
+      {sub !== undefined && (
+        <p className="truncate text-[10px] text-ink-3" title={sub ?? undefined} data-mini-sub>
+          {sub ?? '\u00a0'}
+        </p>
+      )}
     </div>
   )
 }
@@ -337,9 +343,18 @@ function WeekView({ home, fitness, hasPlan, weeks }: { home: HomeReport; fitness
         </p>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
-        <Mini label="Sesi lari" value={hasPlan && c.planned > 0 ? `${c.done}/${c.planned}` : String(recap.runs.length)} />
-        <Mini label="Strength" value={strengthTarget ? `${strengthDone}/${strengthTarget}` : String(strengthDone)} />
-        <Mini label="Porsi santai" value={recap.mix.easyPct !== null ? `${recap.mix.easyPct}%` : '—'} />
+        {/* 10M: jumlah lari nyata + sesi program terpisah (lari di hari tanpa jadwal tetap terhitung); porsi santai hanya bila ≥ 50% km berjenis */}
+        <div data-week-runs={recap.runs.length}>
+          <Mini label="Lari" value={String(recap.runs.length)} sub={hasPlan && c.planned > 0 ? `jadwal ${c.done}/${c.planned}${c.upcoming ? ` · ${c.upcoming} nanti` : ''}` : null} />
+        </div>
+        <Mini label="Strength" value={strengthTarget ? `${strengthDone}/${strengthTarget}` : String(strengthDone)} sub={strengthTarget ? 'sesi program' : null} />
+        <div data-week-easy={recap.mix.easyPct ?? ''}>
+          <Mini
+            label="Porsi santai"
+            value={recap.mix.easyPct !== null ? `${recap.mix.easyPct}%` : '—'}
+            sub={recap.mix.totalRuns ? `${recap.mix.easyPct !== null ? 'dari' : 'jenis diketahui'} ${recap.mix.typedRuns}/${recap.mix.totalRuns} lari` : null}
+          />
+        </div>
       </div>
       <Bars
         label="Mileage 12 minggu terakhir"
@@ -368,9 +383,9 @@ function MonthView({ v }: { v: MonthlyVolume }) {
         </p>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
-        <Mini label={`${mon(v.lastSameDay.ym)} s.d. tgl ${v.dayOfMonth}`} value={`${n1(v.lastSameDay.km)} km`} />
-        <Mini label={`${mon(v.lastFull.ym)} penuh`} value={`${n1(v.lastFull.km)} km`} />
-        <Mini label="Rata-rata 3 bln" value={v.avg3Km !== null ? `${n1(v.avg3Km)} km` : '—'} />
+        <Mini label={`${mon(v.lastSameDay.ym)} s.d. tgl ${v.dayOfMonth}`} value={`${n1(v.lastSameDay.km)} km`} sub={null} />
+        <Mini label={`${mon(v.lastFull.ym)} penuh`} value={`${n1(v.lastFull.km)} km`} sub={null} />
+        <Mini label="Rata-rata 3 bln" value={v.avg3Km !== null ? `${n1(v.avg3Km)} km` : '—'} sub={null} />
       </div>
       <Bars
         label="Mileage 12 bulan terakhir"
@@ -399,9 +414,9 @@ function YearView({ y, today }: { y: YearlyVolume; today: string }) {
         </p>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
-        <Mini label={`${Number(y.year) - 1} s.d. ${day}`} value={y.lastSameDay ? `${n1(y.lastSameDay.km)} km` : '—'} />
-        <Mini label={`${Number(y.year) - 1} penuh`} value={y.lastFull ? `${n1(y.lastFull.km)} km` : '—'} />
-        <Mini label="Rata-rata / bln" value={avgMonth !== null ? `${n1(avgMonth)} km` : '—'} />
+        <Mini label={`${Number(y.year) - 1} s.d. ${day}`} value={y.lastSameDay ? `${n1(y.lastSameDay.km)} km` : '—'} sub={null} />
+        <Mini label={`${Number(y.year) - 1} penuh`} value={y.lastFull ? `${n1(y.lastFull.km)} km` : '—'} sub={null} />
+        <Mini label="Rata-rata / bln" value={avgMonth !== null ? `${n1(avgMonth)} km` : '—'} sub={null} />
       </div>
       <Bars
         label={`Mileage per bulan ${y.year}`}
