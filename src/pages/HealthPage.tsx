@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { hrefFor, useRoute } from '../app/router'
 import { PageHeader } from '../components/ui/PageHeader'
 import { CheckupEditor } from '../features/health/CheckupEditor'
-import { CheckupOverview } from '../features/health/CheckupOverview'
+import { CheckupDetail, CheckupOverview } from '../features/health/CheckupOverview'
 import { InjuryPanel } from '../features/health/InjuryPanel'
 import { ParqPanel } from '../features/health/ParqPanel'
 import { localDate } from '../modules/activities'
@@ -31,16 +31,19 @@ export default function HealthPage() {
   const d = q.status === 'ready' ? q.data : null
   const tab: Tab = params[0] === 'parq' || params[0] === 'injury' ? params[0] : 'checkup'
   const sub = params.slice(1)
-  const editId = tab === 'checkup' && params[0] === 'checkup' ? (params[1] ?? null) : null
+  // #health/checkup/new → form baru · #health/checkup/<id> → detail · #health/checkup/<id>/edit → ubah
+  const ckId = tab === 'checkup' && params[0] === 'checkup' ? (params[1] ?? null) : null
+  const editId = ckId === 'new' || params[2] === 'edit' ? ckId : null
+  const detailId = ckId && !editId ? ckId : null
   const editing = editId && editId !== 'new' ? (d?.checkups.find((c) => c.id === editId) ?? null) : null
   const deep = sub.length > 0
-  const back = deep ? hrefFor('health', ...(tab === 'checkup' ? [] : [tab])) : hrefFor('dashboard')
+  const back = editing ? hrefFor('health', 'checkup', editing.id) : deep ? hrefFor('health', ...(tab === 'checkup' ? [] : [tab])) : hrefFor('dashboard')
 
   return (
     <div className="space-y-3">
       <PageHeader
-        eyebrow="Kesehatan"
-        title={tab === 'checkup' ? (editId ? 'Medical checkup' : 'Kesehatan') : tab === 'parq' ? 'PAR-Q+' : 'Riwayat cedera'}
+        eyebrow={deep ? 'Kesehatan' : undefined}
+        title={tab === 'checkup' ? (editId ? (editing ? 'Ubah checkup' : 'Checkup baru') : detailId ? 'Hasil checkup' : 'Kesehatan') : tab === 'parq' ? 'PAR-Q+' : 'Riwayat cedera'}
         action={
           <a href={back} className="text-sm text-ink-2">
             ← {deep ? 'Kembali' : 'Beranda'}
@@ -68,6 +71,8 @@ export default function HealthPage() {
           ) : (
             <CheckupEditor key={editId} editing={editing} prev={d.checkups.filter((c) => c.id !== editing?.id).at(-1) ?? null} today={today} />
           )
+        ) : detailId ? (
+          <CheckupDetail checkups={d.checkups} id={detailId} />
         ) : (
           <CheckupOverview checkups={d.checkups} today={today} />
         ))}

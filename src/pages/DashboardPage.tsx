@@ -1,5 +1,8 @@
-import { useCallback, useState } from 'react'
-import { navigate, useRoute } from '../app/router'
+import { LayoutList } from 'lucide-react'
+import { useCallback, useState, type ReactNode } from 'react'
+import { hrefFor, navigate, useRoute } from '../app/router'
+import { HomeLayoutEditor } from '../features/home/HomeLayoutEditor'
+import type { HomeCardId } from '../modules/layout'
 import { DaySheet } from '../features/home/DaySheet'
 import { FitnessCard, InjuryChip, MonthCard, MonthlyVolumeCard, RaceChip, RaceDoneChip, StartCard, WeekCard } from '../features/home/HomeCards'
 import { DotCalendarCard, RaceTilesCard } from '../features/home/HomeTop'
@@ -25,6 +28,9 @@ export default function DashboardPage() {
   }, [])
   const checkin = () => navigate('dashboard', 'checkin')
 
+  if (params[0] === 'layout')
+    return d ? <HomeLayoutEditor layout={d.layout} /> : null
+
   return (
     <div className="space-y-2.5 [&>*]:snap-start">
       {q.status === 'error' && (
@@ -39,16 +45,30 @@ export default function DashboardPage() {
           {!d.hasRuns && !d.hasPlan && <StartCard />}
           {d.recovery ? <RecoveryCard r={d.recovery.r} readiness={d.recovery.readiness} checkedInToday={!!d.checkinToday} onCheckin={checkin} /> : d.raceDone && <RaceDoneChip race={d.raceDone} />}
           {d.activeInjuries.length > 0 && <InjuryChip injuries={d.activeInjuries} />}
-          {d.home.race && <RaceChip race={d.home.race} />}
-          {d.hasRuns && <RaceTilesCard tiles={d.home.tiles} />}
-          <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />
-          <TodayCard />
-          {(d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />}
-          {/* Di bawah layar pertama: grafik progres */}
-          {d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />}
-          {d.hasRuns && <MonthlyVolumeCard v={d.monthly} />}
-          {d.hasRuns && <FitnessCard s={d.fitness} />}
-          <MonthCard home={d.home} />
+          {/* Kartu lain mengikuti tata letak yang disimpan (10F): urutan & yang disembunyikan */}
+          {d.layout.order
+            .filter((id) => !d.layout.hidden.includes(id))
+            .map((id) => {
+              const card: Record<HomeCardId, ReactNode> = {
+                race: d.home.race && <RaceChip race={d.home.race} />,
+                tiles: d.hasRuns && <RaceTilesCard tiles={d.home.tiles} />,
+                calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
+                today: <TodayCard />,
+                week: (d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />,
+                weekly: d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />,
+                monthly: d.hasRuns && <MonthlyVolumeCard v={d.monthly} />,
+                fitness: d.hasRuns && <FitnessCard s={d.fitness} />,
+                month: <MonthCard home={d.home} />,
+              }
+              return card[id] ? (
+                <div key={id} data-home-card={id}>
+                  {card[id]}
+                </div>
+              ) : null
+            })}
+          <a href={hrefFor('dashboard', 'layout')} className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong py-2.5 text-sm text-ink-2" data-home-layout-open>
+            <LayoutList size={15} aria-hidden /> Atur Beranda{d.layout.hidden.length ? ` · ${d.layout.hidden.length} disembunyikan` : ''}
+          </a>
         </>
       )}
 

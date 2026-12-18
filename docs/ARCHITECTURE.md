@@ -512,3 +512,19 @@ Target: layar pertama Beranda (412×876 px, area aplikasi HP Android) muat satu 
 - **scroll-padding-top** = `--app-header-h` + 8 px (diisi `AppHeader` lewat `ResizeObserver`, termasuk safe-area), agar `scrollIntoView`/fokus tidak menaruh elemen di bawah header. `history.scrollRestoration = 'manual'`: muat ulang selalu mulai dari atas.
 - **Versi** 0.10.5.
 - **Uji:** `scripts/header-test.mjs` (44 cek) menambah: tinggi header 68–84 px, kartu dipaskan 8 px di bawah header di Beranda/Lari/Latihan, scroll roda sampai ujung halaman tetap bisa.
+
+## Daftar checkup & atur Beranda (Phase 10F)
+
+### Checkup: daftar + detail
+- **Rute:** `#health` = pengingat + daftar checkup (terbaru di atas) · `#health/checkup/<id>` = detail satu checkup · `#health/checkup/<id>/edit` = ubah · `#health/checkup/new` = baru. Simpan ubahan kembali ke detail checkup itu.
+- **Ringkasan:** `checkupSummary(c, prev)` di `modules/health/checkup.ts` — murni & diuji unit. Menghitung item terisi, item yang bisa dibandingkan dengan rujukan laporan, item di luar rujukan (low/high/differs), indikator per kelompok `SUMMARY_GROUPS` (darah, hati, ginjal, lemak, gula, urin) dan jumlah item berubah vs checkup sebelumnya.
+- **Indikator** `ok | warn | none`: hijau = semua item berujukan di dalam rujukan; kuning (+ jumlah) = ada yang di luar; abu-abu = tidak ada item berujukan. Ini hitungan, bukan skor kesehatan — tidak ada label "sehat/sakit", dan rujukan LDL/non-HDL yang bergantung risiko disimpan sebagai teks (tidak ditandai).
+- **Detail:** item checkup itu saja (`compareCheckups` atas checkup s.d. tanggal itu, disaring `latest.checkupId`), filter Semua / Di luar rujukan / Berubah, catatan dokter checkup itu, popup tren per item.
+
+### Atur Beranda
+- **Modul** `src/modules/layout/homeLayout.ts`: `HOME_CARDS` (9 kartu: lomba berikutnya, prediksi 4 jarak, kalender, latihan hari ini, minggu ini, ringkasan minggu lalu, mileage bulanan, kondisi lari, bulan ini), `normalizeLayout` (nilai rusak → bawaan; kartu baru dari versi app berikutnya disisipkan di posisi bawaannya), `validHomeLayout`, `moveCard`, `toggleHidden`.
+- **Simpan:** setelan `homeLayout` `{ order, hidden }` di IndexedDB; dimuat sekali di `loadHome` (`HomeData.layout`). Ikut cadangan JSON; saat impor hanya dipulihkan bila perangkat belum mengatur tata letaknya.
+- **Kartu peringatan** (pemulihan pasca-lomba / lomba selesai, cedera aktif, ajakan mulai) tidak diatur — selalu paling atas.
+- **Editor** `#dashboard/layout` (`HomeLayoutEditor`): pegangan ⠿ untuk seret (Pointer Events; gerak dipantau di `window` karena baris yang dipindah di DOM kehilangan pointer capture; `touch-action: none` hanya di pegangan sehingga halaman tetap bisa di-scroll di luar pegangan), tombol ▲▼ sebagai alternatif aksesibel, tombol mata untuk sembunyi/tampil, Kembalikan ke bawaan, Simpan (nonaktif bila tak ada perubahan), Batal.
+- **Versi** 0.10.6.
+- **Uji:** `scripts/layout-test.mjs` (25 cek: seret mouse & sentuhan jari, ▲▼, sembunyikan, batal, simpan, muat ulang, cadangan & pulihkan, bawaan, 360 px, kontras Terang); `scripts/checkup-test.mjs` (61 cek, kini dengan daftar, ikon, titik kelompok, detail); unit `layout.test.ts` & `health.test.ts`.

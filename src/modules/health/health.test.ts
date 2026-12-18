@@ -8,6 +8,7 @@ import {
   checkupDraftError,
   checkupDue,
   checkupInsight,
+  checkupSummary,
   compareCheckups,
   customKey,
   deleteCheckup,
@@ -194,5 +195,36 @@ describe('repo & cadangan', () => {
     expect(await dst.checkups.count()).toBe(0)
     dst.close()
     await dst.delete()
+  })
+})
+
+describe('ringkasan daftar checkup (10F)', () => {
+  it('checkup pertama: hitungan di luar rujukan, titik per kelompok, tanpa pembanding', () => {
+    const sm = checkupSummary(y1, null)
+    expect(sm.filled).toBe(7)
+    // berujukan: chol, hdl, hb, u-protein (teks = rujukan teks)
+    expect(sm.withRef).toBe(4)
+    expect(sm.outside.map((o) => `${o.key}:${o.status}`)).toEqual(['chol:high', 'hdl:low'])
+    expect(sm.indicator).toBe('warn')
+    const g = Object.fromEntries(sm.groups.map((x) => [x.key, x.indicator]))
+    expect(g).toEqual({ blood: 'ok', liver: 'none', kidney: 'none', lipid: 'warn', glucose: 'none', urine: 'ok' })
+    expect(sm.groups.find((x) => x.key === 'lipid')).toMatchObject({ outside: 2, total: 2 })
+    expect(sm.changed).toBeNull()
+  })
+  it('checkup kedua: teks beda dari rujukan dihitung; jumlah item berubah vs sebelumnya', () => {
+    const sm = checkupSummary(y2, y1)
+    expect(sm.outside.map((o) => `${o.key}:${o.status}`)).toEqual(['u-protein:differs'])
+    expect(sm.groups.find((x) => x.key === 'lipid')!.indicator).toBe('ok')
+    expect(sm.groups.find((x) => x.key === 'urine')!.indicator).toBe('warn')
+    // berubah: weight, chol, hdl, u-protein, ecg (vit D beda satuan, hb sama, fpg baru)
+    expect(sm.changed).toBe(5)
+  })
+  it('semua dalam rujukan → ok; tanpa rujukan sama sekali → none (bukan "sehat")', () => {
+    const ok = checkup('ck-ok-00001', '2026-05-01', [item('hb', { value: 15, refLow: 13, refHigh: 17 }), item('weight', { value: 70 })])
+    expect(checkupSummary(ok, null).indicator).toBe('ok')
+    const none = checkup('ck-none-0001', '2026-05-01', [item('weight', { value: 70 }), item('ecg', { text: 'Normal' })])
+    const sm = checkupSummary(none, null)
+    expect(sm.indicator).toBe('none')
+    expect(sm.groups.every((x) => x.indicator === 'none')).toBe(true)
   })
 })

@@ -53,7 +53,7 @@ function HeaderBody() {
           insights={d.home.insights}
           hasRuns={d.hasRuns}
           onCheckin={() => setSheet(true)}
-          h1={route.name === 'dashboard'}
+          h1={route.name === 'dashboard' && route.params[0] !== 'layout'}
         />
       ) : (
         <div className="flex min-h-[72px] items-center gap-2 py-3" aria-busy="true" aria-label="Memuat header">

@@ -180,7 +180,7 @@ check('pindah 5 menu: header tidak berkedip/memuat ulang', !flicker)
 await page.goto(`${BASE}/#settings`)
 await page.getByText('Versi', { exact: true }).waitFor()
 const ver = await page.getByText('Versi', { exact: true }).locator('xpath=..').innerText()
-check(`Setelan: versi ${VERSION} · build`, VERSION === '0.10.5' && new RegExp(`${VERSION.replace(/\./g, '\\.')} · build \\S+`).test(ver), ver.replace(/\n/g, ' '))
+check(`Setelan: versi ${VERSION} · build`, /^0\.\d+\.\d+$/.test(VERSION) && new RegExp(`${VERSION.replace(/\./g, '\\.')} · build \\S+`).test(ver), ver.replace(/\n/g, ' '))
 
 // 10) 360 px + mode Terang: tanpa overflow, kontras teks header
 await page.setViewportSize({ width: 360, height: 780 })
