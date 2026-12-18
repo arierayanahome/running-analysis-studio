@@ -59,7 +59,7 @@ const order = await page.evaluate(() => ['[data-calendar]', '[data-home-week]', 
 // 10I: Volume lari — Bulanan & Tahunan dalam satu kartu
 await page.locator('[data-volume-tab="month"]').click()
 const mk = page.locator('[data-home-monthly-km]')
-check('Volume › Bulanan: bulan berjalan + 12 bulan', (await mk.count()) === 1 && (await page.locator('[data-home-week]').count()) === 0 && /km/.test(await mk.locator('[data-month-km]').innerText()) && (await mk.locator('[data-volume-bar]').count()) === 12 && /vs Nov di tanggal yang sama/.test(await mk.innerText()), (await mk.innerText()).replace(/\n/g, ' | '))
+check('Volume › Bulanan: bulan berjalan + 12 bulan', (await mk.count()) === 1 && (await page.locator('[data-home-week]').count()) === 0 && /km/.test(await mk.locator('[data-month-km]').innerText()) && (await mk.locator('[data-volume-bar]').count()) === 12 && /km vs Nov/.test(await mk.innerText()) && /Nov s\.d\. tgl/.test(await mk.innerText()), (await mk.innerText()).replace(/\n/g, ' | '))
 await page.locator('[data-volume-tab="week"]').click()
 check('Beranda tanpa kartu kesiapan, prediksi lomba & strength', (await page.locator('section[data-home-readiness], [data-home-prediction], [data-home-strength]').count()) === 0)
 check('urutan Beranda: kalender → volume → kondisi lari → progres', order.every((y, i) => y >= 0 && (i === 0 || y > order[i - 1])), order.map(Math.round).join(','))
@@ -82,7 +82,7 @@ await page.evaluate(() => new Promise((res) => {
 await page.reload()
 await page.locator('[data-home-race]').waitFor()
 check('hitung mundur lomba: 10K April 109 hari lagi', /10K April/.test(await page.locator('[data-home-race]').innerText()) && /109 hari lagi/.test(await page.locator('[data-home-race]').innerText()))
-check('minggu ini: 0 / 24 km rencana', /0 \/ 24 km/.test(await page.locator('[data-home-week]').innerText()))
+check('minggu ini: 0 km · 0% dari 24 km rencana', /0% dari 24 km rencana program/.test(await page.locator('[data-home-week]').innerText()))
 await page.locator('[data-insight-icon]').click()
 await page.locator('[data-insight-sheet]').waitFor()
 check('insight: 1 sesi terlewat', /1 sesi terlewat/.test(await page.locator('[data-insight="plan-missed"]').innerText()))

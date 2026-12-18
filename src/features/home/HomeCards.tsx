@@ -1,11 +1,11 @@
 import { ArrowRight, Bandage, BarChart3, Flag, Gauge, Rocket, TrendingUp } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { hrefFor, type RouteName } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
 import { formatPace } from '../../modules/journal'
-import { formatRaceTime, type HomeReport, type HomeRace, type Insight } from '../../modules/insights'
-import { CONFIDENCE_LABEL, LOAD_LABEL, type Confidence } from '../../modules/streams'
+import { formatRaceTime, targetBadge, type HomeReport, type HomeRace, type Insight } from '../../modules/insights'
+import { CONFIDENCE_LABEL, LOAD_LABEL, type Confidence, type MonthlyReport } from '../../modules/streams'
 import type { FitnessSummary, MonthlyVolume, WeekVolume, YearlyVolume } from '../../modules/training'
 
 const r1d = (v: number) => Math.round(v * 10) / 10
@@ -34,27 +34,18 @@ export function RaceDoneChip({ race }: { race: { id: string; name: string; date:
 }
 
 export function RaceChip({ race }: { race: HomeRace }) {
-  // 10I: tetap dalam hari (tanpa konversi ke minggu) + target finish & pace target bila lomba punya target
+  // 10J: dua baris di kiri (nama · jarak, hari lagi · tanggal) + badge target di kanan ("sub-30" & pace)
   const pace = race.targetSec ? race.targetSec / race.distanceKm : null
+  const fun = race.goal === 'fun'
   return (
-    <a href={race.daysLeft <= 14 ? hrefFor('training', 'plan', 'race', race.id) : hrefFor('training', 'plan')} className="flex items-center gap-3 rounded-2xl border border-volt/30 bg-volt/10 px-3 py-2" data-home-race>
+    <a href={race.daysLeft <= 14 ? hrefFor('training', 'plan', 'race', race.id) : hrefFor('training', 'plan')} className="flex items-center gap-3 rounded-2xl border border-volt/30 bg-volt/10 py-2 pl-3 pr-2" data-home-race>
       <Flag size={18} className="shrink-0 text-volt" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">
           {race.name} · {n1(race.distanceKm)} km
         </p>
-        <p className="text-xs text-ink-2">
+        <p className="truncate text-xs text-ink-2">
           {race.daysLeft === 0 ? 'Hari ini' : `${race.daysLeft} hari lagi`} · {formatDate(race.date)}
-        </p>
-        <p className="text-xs text-ink-2" data-home-race-target>
-          {race.targetSec && pace ? (
-            <>
-              Target <span className="font-medium text-ink tabular-nums">{formatRaceTime(race.targetSec)}</span> · pace <span className="font-medium text-ink tabular-nums">{formatPace(pace)} /km</span>
-              {race.goal === 'fun' ? ' · santai' : ''}
-            </>
-          ) : (
-            'Target —'
-          )}
         </p>
         {race.daysLeft <= 14 && (
           <p className="text-xs font-medium text-volt" data-home-race-plan>
@@ -62,7 +53,15 @@ export function RaceChip({ race }: { race: HomeRace }) {
           </p>
         )}
       </div>
-      <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
+      <div
+        className={`shrink-0 rounded-xl border bg-surface px-2.5 py-1 text-center ${race.targetSec && !fun ? 'border-volt/50' : 'border-line'}`}
+        data-home-race-target={race.targetSec ? targetBadge(race.targetSec) : 'none'}
+        data-goal={race.goal}
+        aria-label={race.targetSec && pace ? `Target ${formatRaceTime(race.targetSec)}, pace ${formatPace(pace)} per km${fun ? ', santai' : ''}` : 'Target belum diisi'}
+      >
+        <p className={`text-[15px] font-semibold leading-tight tabular-nums ${race.targetSec && !fun ? 'text-volt' : 'text-ink'}`}>{race.targetSec ? targetBadge(race.targetSec) : '—'}</p>
+        <p className="text-[10px] leading-tight text-ink-2 tabular-nums">{pace ? `${formatPace(pace)}/km${fun ? ' · santai' : ''}` : 'target'}</p>
+      </div>
     </a>
   )
 }
@@ -87,8 +86,10 @@ function Row({ label, value, sub, pct }: { label: string; value: ReactNode; sub?
 function Mini({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-surface-2 px-1 py-2">
-      <p className="text-[10px] text-ink-3">{label}</p>
-      <p className="text-sm font-medium tabular-nums text-ink">{value}</p>
+      <p className="truncate text-[10px] text-ink-3" title={label}>
+        {label}
+      </p>
+      <p className="truncate text-sm font-medium tabular-nums text-ink">{value}</p>
     </div>
   )
 }
@@ -179,15 +180,57 @@ export function FitnessCard({ s }: { s: FitnessSummary }) {
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const mon = (ym: string) => MON[Number(ym.slice(5, 7)) - 1]!
 
-/** Mileage bulanan: bulan berjalan vs bulan lalu di tanggal yang sama, rata-rata 3 bulan, 12 bulan terakhir. */
-export function MonthCard({ home }: { home: HomeReport }) {
-  const m = home.lastMonth
-  if (!m) return null
+const MONTH_KEY = 'rt40-month-pick'
+const MONTH_FULL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+
+/** Bulan bawaan kartu Progres: pilihan tersimpan bila masih ada di daftar, lalu bulan lalu, lalu bulan terbaru yang ada larinya. */
+function defaultMonth(months: readonly string[], today: string): string | null {
+  const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(MONTH_KEY) : null
+  if (saved && months.includes(saved)) return saved
+  const y = Number(today.slice(0, 4))
+  const m = Number(today.slice(5, 7))
+  const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+  return months.includes(prev) ? prev : (months[0] ?? null)
+}
+
+/** Progres bulanan (10J): pilih bulan lewat dropdown — jarak, volume vs 3 bulan, aerobic base. */
+export function MonthCard({ months, report, today }: { months: readonly string[]; report: (ym: string) => MonthlyReport; today: string }) {
+  const [ym, setYm] = useState<string | null>(() => defaultMonth(months, today))
+  const pick = ym && months.includes(ym) ? ym : defaultMonth(months, today)
+  const m = useMemo(() => (pick ? report(pick) : null), [pick, report])
+  if (!m || !pick) return null
   const v = m.aerobic.verdict
+  const choose = (next: string) => {
+    setYm(next)
+    try {
+      localStorage.setItem(MONTH_KEY, next)
+    } catch {
+      /* hanya berlaku sesi ini */
+    }
+  }
+  const title = (
+    <span className="flex items-center gap-1">
+      Progres
+      <select
+        value={pick}
+        onChange={(e) => choose(e.target.value)}
+        aria-label="Pilih bulan"
+        className="-my-1.5 h-8 rounded-lg border border-line bg-surface-2 px-1.5 text-[13px] font-semibold normal-case tracking-normal text-ink"
+        data-month-select
+      >
+        {months.map((x) => (
+          <option key={x} value={x}>
+            {MONTH_FULL[Number(x.slice(5, 7)) - 1]} {x.slice(0, 4)}
+            {x === today.slice(0, 7) ? ' (berjalan)' : ''}
+          </option>
+        ))}
+      </select>
+    </span>
+  )
   return (
-    <Card title={`Progres ${m.label}`} icon={<TrendingUp size={14} aria-hidden />} action={more(['runs', 'progress'])}>
-      <div className="space-y-2 text-sm" data-home-month>
-        <Row label="Jarak" value={`${n1(m.current.km)} km · ${m.current.runs} lari`} />
+    <Card title={title} icon={<TrendingUp size={14} aria-hidden />} action={more(['runs', 'progress'])}>
+      <div className="space-y-2 text-sm" data-home-month={pick}>
+        <Row label="Jarak" value={`${n1(m.current.km)} km · ${m.current.runs} lari`} sub={m.partial ? 'Bulan masih berjalan' : undefined} />
         <Row label="Volume vs 3 bln" value={m.load.status ? `${LOAD_LABEL[m.load.status]} (×${m.load.ratio?.toLocaleString('id-ID')})` : 'Belum bisa dinilai'} />
         <Row label="Aerobic base" value={v === 'better' ? 'Tampak meningkat' : v === 'worse' ? 'Tampak menurun' : v === 'mixed' ? 'Belum terlihat jelas' : 'Data belum cukup'} />
       </div>
@@ -263,7 +306,7 @@ function Bars({ items, label, note, highlight }: { items: { key: string; km: num
       </div>
       <p className="mt-1 flex justify-between text-[10px] text-ink-3">
         {items.map((m) => (
-          <span key={m.key} className="flex-1 text-center">
+          <span key={m.key} className="flex-1 whitespace-nowrap text-center">
             {m.tick}
           </span>
         ))}
@@ -278,17 +321,21 @@ function WeekView({ home, fitness, hasPlan, weeks }: { home: HomeReport; fitness
   const end = new Date(Date.parse(`${to}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
   const c = recap.counts
   const ref = recap.plannedKm ?? fitness.avg4Km
+  const pct = ref ? Math.round((recap.actualKm / ref) * 100) : null
+  // 10J: susunan sama dengan Bulanan/Tahunan (angka besar · satu baris keterangan · 3 kotak · 12 batang) supaya tinggi kartu tetap
   return (
     <div className="space-y-3" data-home-week>
-      <p className="text-xs text-ink-2">
-        Minggu ini · {dd(from)}–{dd(end)}
-      </p>
-      <Row
-        label="Jarak lari"
-        value={`${n1(recap.actualKm)}${ref ? ` / ${n1(ref)}` : ''} km`}
-        sub={recap.plannedKm !== null ? 'Aktual / rencana program' : fitness.avg4Km !== null ? 'Aktual / rata-rata 4 minggu terakhir' : undefined}
-        pct={ref ? (recap.actualKm / ref) * 100 : null}
-      />
+      <div>
+        <p className="text-xs text-ink-2">
+          Minggu ini · {dd(from)}–{dd(end)}
+        </p>
+        <p className="text-2xl font-semibold tabular-nums text-ink" data-week-km>
+          {n1(recap.actualKm)} km
+        </p>
+        <p className="truncate text-xs text-ink-2" data-week-ref>
+          {ref ? `${pct}% dari ${n1(ref)} km ${recap.plannedKm !== null ? 'rencana program' : 'rata-rata 4 minggu'}` : `${recap.runs.length} lari · belum ada pembanding`}
+        </p>
+      </div>
       <div className="grid grid-cols-3 gap-2 text-center">
         <Mini label="Sesi lari" value={hasPlan && c.planned > 0 ? `${c.done}/${c.planned}` : String(recap.runs.length)} />
         <Mini label="Strength" value={strengthTarget ? `${strengthDone}/${strengthTarget}` : String(strengthDone)} />
@@ -315,9 +362,9 @@ function MonthView({ v }: { v: MonthlyVolume }) {
         <p className="text-2xl font-semibold tabular-nums text-ink" data-month-km>
           {n1(v.current.km)} km
         </p>
-        <p className="text-xs text-ink-2">
-          {v.current.runs} lari · s.d. tanggal {v.dayOfMonth}
-          {v.lastSameDay.runs > 0 || v.lastFull.runs > 0 ? ` · ${signed(diff)} vs ${mon(v.lastSameDay.ym)} di tanggal yang sama` : ''}
+        <p className="truncate text-xs text-ink-2">
+          {v.current.runs} lari · s.d. tgl {v.dayOfMonth}
+          {v.lastSameDay.runs > 0 || v.lastFull.runs > 0 ? ` · ${signed(diff)} vs ${mon(v.lastSameDay.ym)}` : ''}
         </p>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
@@ -346,9 +393,9 @@ function YearView({ y, today }: { y: YearlyVolume; today: string }) {
         <p className="text-2xl font-semibold tabular-nums text-ink" data-year-km>
           {n1(y.current.km)} km
         </p>
-        <p className="text-xs text-ink-2">
+        <p className="truncate text-xs text-ink-2">
           {y.current.runs} lari · s.d. {day}
-          {y.lastSameDay ? ` · ${signed(r1d(y.current.km - y.lastSameDay.km))} vs ${Number(y.year) - 1} di tanggal yang sama` : ''}
+          {y.lastSameDay ? ` · ${signed(r1d(y.current.km - y.lastSameDay.km))} vs ${Number(y.year) - 1}` : ''}
         </p>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
@@ -385,6 +432,7 @@ export function VolumeCard(p: { home: HomeReport; fitness: FitnessSummary; hasPl
           </button>
         ))}
       </div>
+      {/* 10J: ketiga tampilan bersusunan sama (keterangan satu baris, label kotak satu baris) → tinggi kartu tidak berubah saat ganti tab */}
       <div data-volume-view={view}>
         {view === 'week' && <WeekView home={p.home} fitness={p.fitness} hasPlan={p.hasPlan} weeks={p.weeks} />}
         {view === 'month' && <MonthView v={p.monthly} />}

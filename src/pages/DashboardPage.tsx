@@ -10,6 +10,7 @@ import { DotCalendarCard, RaceTilesCard } from '../features/home/HomeTop'
 import { WEEKLY_DISMISSED_KEY } from '../features/home/homeData'
 import { useHomeData } from '../features/home/useHomeData'
 import { WeeklyCard } from '../features/home/WeeklySummary'
+import { ZonesCard } from '../features/home/ZonesCard'
 import { TodayCard } from '../features/plan/TodayCard'
 import { RecoveryCard } from '../features/recovery/RecoveryCard'
 import { formatDate } from '../lib/format'
@@ -35,9 +36,10 @@ export default function DashboardPage() {
     calendar: true,
     today: d.hasPlan,
     volume: d.hasRuns || d.hasPlan,
+    zones: d.hasRuns,
     weekly: !!d.weekly,
     fitness: d.hasRuns,
-    month: !!d.home.lastMonth,
+    month: d.runMonths.length > 0,
   }
   // Isi tiap kartu yang bisa diatur; dipakai di Beranda biasa & mode atur langsung (10G, #dashboard/edit)
   const cards: Record<HomeCardId, ReactNode> | null = d && {
@@ -46,9 +48,10 @@ export default function DashboardPage() {
     calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
     today: <TodayCard />,
     volume: <VolumeCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} monthly={d.monthly} weeks={d.weeks} yearly={d.yearly} today={today} />,
+    zones: <ZonesCard stats={d.zoneStats} />,
     weekly: d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />,
     fitness: <FitnessCard s={d.fitness} />,
-    month: <MonthCard home={d.home} />,
+    month: <MonthCard months={d.runMonths} report={d.monthReport} today={today} />,
   }
 
   if (params[0] === 'layout') return d && avail ? <HomeLayoutEditor layout={d.layout} avail={avail} /> : null

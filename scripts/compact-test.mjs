@@ -145,7 +145,14 @@ const fit = await page.evaluate(() => {
   return { nav, race: q('[data-home-race]')?.bottom, tiles: q('[data-race-tiles]')?.bottom, ready: q('[data-home-readiness]')?.bottom, cal: q('[data-cal-legend]')?.bottom, today: q('[data-today-card]')?.bottom, week: q('[data-home-week]')?.top }
 })
 check('layar pertama: lomba, prediksi, kesiapan, kalender, latihan hari ini muat', fit.today !== undefined && fit.today <= fit.nav && fit.cal <= fit.nav, JSON.stringify(fit))
-check('layar pertama: kartu minggu ini mulai terlihat', fit.week !== undefined && fit.week < fit.nav, `week top ${Math.round(fit.week)} / nav ${Math.round(fit.nav)}`)
+// 10J: header besar di atas; setelah header mengecil (scroll sejauh data-collapse) kartu Volume lari mulai terlihat
+const weekTop = await page.evaluate(async () => {
+  window.scrollTo(0, Number(document.querySelector('[data-app-header]').dataset.collapse))
+  await new Promise((r) => setTimeout(r, 200))
+  return document.querySelector('[data-home-week]')?.getBoundingClientRect().top
+})
+check('setelah header mengecil: kartu Volume lari mulai terlihat', weekTop !== undefined && weekTop < fit.nav, `week top ${Math.round(weekTop)} / nav ${Math.round(fit.nav)}`)
+await page.evaluate(() => window.scrollTo(0, 0))
 await page.screenshot({ path: `${outDir}/beranda-9a.png` })
 check('grafik progres tetap ada di bawah', (await page.locator('[data-home-card="volume"] [data-volume-bar]').count()) === 12 && (await page.locator('[data-home-volume] > span').count()) === 12)
 await page.screenshot({ path: `${outDir}/beranda-9a-full.png`, fullPage: true })
@@ -214,7 +221,8 @@ for (const [hash, name] of [['#runs', 'Lari'], ['#training', 'Latihan'], ['#hist
   await page.getByRole('heading', { level: 1 }).first().waitFor()
   // 10D: header global (sapaan) di atas + judul halaman kecil; total keduanya tetap ringkas
   const h = await page.getByRole('heading', { level: 1 }).first().evaluate((e) => e.closest('header').getBoundingClientRect().bottom)
-  check(`tab ${name}: header global + judul ringkas (≤ 120 px)`, h <= 120, `${Math.round(h)} px`)
+  // 10J: header global besar di atas (±155 px, mengecil saat scroll) + judul halaman kecil
+  check(`tab ${name}: header global + judul ringkas (≤ 220 px)`, h <= 220, `${Math.round(h)} px`)
   await page.screenshot({ path: `${outDir}/tab-${name.toLowerCase()}.png` })
 }
 

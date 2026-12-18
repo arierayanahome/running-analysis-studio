@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, CircleCheck, HeartPulse, TriangleAlert, Lightbulb, Lock, Settings, Shuttlecock, Timer, WifiOff } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleCheck, Flag, Footprints, HeartPulse, TriangleAlert, Lightbulb, Lock, Settings, Shuttlecock, Timer, WifiOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
@@ -36,9 +36,18 @@ function IconBtn({ label, onClick, href, badge, children, data, className }: { l
 
 const badgeCls = 'absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-bg px-1 text-[10px] font-bold leading-none'
 
-/** Isi header global (10D): sapaan + total lari, ikon check-in, insight (popup), setelan. */
+/** Lebar 3 ikon header (3 × 44 px + 2 × 8 px jarak) — ruang kosong di kanan baris yang berbagi tempat dengan ikon. */
+const ICONS_W = 'pr-[148px]'
+
+/**
+ * Isi header global. 10J (model A): besar di posisi paling atas — tanggal, lingkaran inisial, sapaan besar, total lari,
+ * chip lomba berikutnya — lalu mengecil jadi satu baris saat discroll (ikon bergeser ke baris ringkas, lihat AppHeader).
+ */
 export function HomeHeader({
   greeting,
+  initials,
+  dateLabel,
+  race,
   totals,
   online,
   checkedIn,
@@ -49,6 +58,9 @@ export function HomeHeader({
   h1 = true,
 }: {
   greeting: string
+  initials: string | null
+  dateLabel: string
+  race: { name: string; daysLeft: number } | null
   totals: { days: number; km: number; since: string | null }
   online: boolean
   checkedIn: boolean
@@ -63,46 +75,75 @@ export function HomeHeader({
   const [open, setOpen] = useState(false)
   const [ready, setReady] = useState(false)
   const warn = insights.some((i) => i.tone === 'warn')
+  const avatar = (size: string) => (
+    <span className={cn('grid shrink-0 place-items-center rounded-full bg-volt/10 font-bold text-volt ring-2 ring-volt', size)} aria-hidden>
+      {initials ?? <Footprints size={18} />}
+    </span>
+  )
   return (
-    <div className="flex min-h-[72px] items-center gap-2 py-3">
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <Greet className="truncate text-[19px] font-semibold leading-tight tracking-tight text-ink" data-home-greeting>
-          {greeting} 👋
-        </Greet>
-        <p className="truncate text-[13px] text-ink-2" data-home-totals>
-          {totals.since ? (
-            <>
-              <b className="font-semibold text-volt" data-total-days>
-                {totals.days.toLocaleString('id-ID')}
-              </b>{' '}
-              hari lari ·{' '}
-              <b className="font-semibold text-volt" data-total-km>
-                {n1(totals.km)}
-              </b>{' '}
-              km · sejak {totals.since}
-            </>
-          ) : (
-            'Total lari: — (belum ada riwayat)'
-          )}
-          {!online && (
-            <span className="ml-1.5 inline-flex items-center gap-0.5 text-ink-3" data-offline>
-              <WifiOff size={11} aria-hidden /> offline
-            </span>
-          )}
+    <div className="relative" data-header-body>
+      {/* Bentuk besar: tingginya tetap; saat discroll sebagian besar ikut bergulir ke atas & memudar */}
+      <div className="pb-3 pt-3" data-header-expanded>
+        <p className={cn('flex h-11 items-center text-xs tracking-wide text-ink-3', ICONS_W)} data-header-date>
+          {dateLabel}
         </p>
+        <div className="mt-2 flex items-center gap-3">
+          {avatar('size-14 text-lg')}
+          <div className="min-w-0 flex-1">
+            <Greet className="truncate text-[23px] font-bold leading-tight tracking-tight text-ink" data-home-greeting>
+              {greeting} 👋
+            </Greet>
+            <p className="mt-0.5 text-[13px] leading-snug text-ink-2" data-home-totals>
+              {totals.since ? (
+                <>
+                  <b className="font-semibold text-volt" data-total-days>
+                    {totals.days.toLocaleString('id-ID')}
+                  </b>{' '}
+                  hari lari ·{' '}
+                  <b className="font-semibold text-volt" data-total-km>
+                    {n1(totals.km)}
+                  </b>{' '}
+                  km · sejak {totals.since}
+                </>
+              ) : (
+                'Total lari: — (belum ada riwayat)'
+              )}
+              {!online && (
+                <span className="ml-1.5 inline-flex items-center gap-0.5 text-ink-3" data-offline>
+                  <WifiOff size={11} aria-hidden /> offline
+                </span>
+              )}
+            </p>
+            {race && (
+              <a href={hrefFor('training', 'plan')} className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full border border-volt/30 bg-volt/10 px-2 py-0.5 text-[11.5px] font-semibold text-volt" data-header-race>
+                <Flag size={12} className="shrink-0" aria-hidden />
+                <span className="truncate">
+                  {race.daysLeft === 0 ? 'Hari H' : `H-${race.daysLeft}`} · {race.name}
+                </span>
+              </a>
+            )}
+          </div>
+        </div>
       </div>
-      <ReadinessIcon r={readiness} checkedIn={checkedIn} onOpen={() => (checkedIn ? setReady(true) : onCheckin())} />
-      <IconBtn
-        label={`Insight (${insights.length})`}
-        onClick={() => setOpen(true)}
-        data={{ 'data-insight-icon': String(insights.length) }}
-        badge={insights.length > 0 && <span className={cn(badgeCls, warn ? 'bg-warn text-bg' : 'bg-line-strong text-ink')} data-insight-count>{insights.length}</span>}
-      >
-        <Lightbulb size={20} aria-hidden />
-      </IconBtn>
-      <IconBtn label="Setelan" href={hrefFor('settings')} data={{ 'data-settings-link': '' }}>
-        <Settings size={20} aria-hidden />
-      </IconBtn>
+      {/* Bentuk ringkas (muncul saat header mengecil) — duplikat visual saja, disembunyikan dari pembaca layar */}
+      <div className={cn('pointer-events-none absolute inset-x-0 bottom-0 flex h-[60px] items-center gap-2.5 opacity-0', ICONS_W)} aria-hidden data-header-compact>
+        {avatar('size-9 text-xs')}
+        <span className="truncate text-base font-semibold text-ink">{greeting} 👋</span>
+      </div>
+      <div className="absolute right-0 top-3 flex gap-2 will-change-transform" data-header-icons>
+        <ReadinessIcon r={readiness} checkedIn={checkedIn} onOpen={() => (checkedIn ? setReady(true) : onCheckin())} />
+        <IconBtn
+          label={`Insight (${insights.length})`}
+          onClick={() => setOpen(true)}
+          data={{ 'data-insight-icon': String(insights.length) }}
+          badge={insights.length > 0 && <span className={cn(badgeCls, warn ? 'bg-warn text-bg' : 'bg-line-strong text-ink')} data-insight-count>{insights.length}</span>}
+        >
+          <Lightbulb size={20} aria-hidden />
+        </IconBtn>
+        <IconBtn label="Setelan" href={hrefFor('settings')} data={{ 'data-settings-link': '' }}>
+          <Settings size={20} aria-hidden />
+        </IconBtn>
+      </div>
       <BottomSheet open={ready} title="Kesiapan pagi" onClose={() => setReady(false)}>
         <ReadinessDetail
           r={readiness}

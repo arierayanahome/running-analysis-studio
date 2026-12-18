@@ -1,0 +1,127 @@
+import { Activity } from 'lucide-react'
+import { useState } from 'react'
+import { hrefFor } from '../../app/router'
+import { Card } from '../../components/ui/Card'
+import { MIX_LOW_TARGET, ZONE_LABEL, ZONE_METHOD_LABEL, zoneDelta, type ZonePeriod, type ZoneStats } from '../../modules/physio'
+import { ConfPill } from '../physio/PhysioPanel'
+
+const VIEW_KEY = 'rt40-zones-view'
+const LABEL: Record<ZonePeriod, string> = { week: 'Mingguan', month: 'Bulanan', year: 'Tahunan' }
+const SPAN: Record<ZonePeriod, string> = { week: '7 hari terakhir', month: '30 hari terakhir', year: '365 hari terakhir' }
+/** Warna Z1..Z5: dingin → panas. */
+const ZONE_BAR = ['bg-sky', 'bg-ok', 'bg-warn', 'bg-low', 'bg-bad'] as const
+
+const readView = (): ZonePeriod => {
+  const v = typeof localStorage !== 'undefined' ? localStorage.getItem(VIEW_KEY) : null
+  return v === 'month' || v === 'year' ? v : 'week'
+}
+
+/** "4 j 12 m" / "38 m" */
+function fmtDur(sec: number): string {
+  const m = Math.round(sec / 60)
+  return m >= 60 ? `${Math.floor(m / 60)} j ${m % 60} m` : `${m} m`
+}
+
+/**
+ * Zona HR (10J): waktu di Z1–Z5 dari rekaman HR per detik, dijumlah per periode (7/30/365 hari).
+ * Tidak ada angka tanpa rekaman: bila belum ada lari ber-HR → "—". Keyakinan rendah bila zona masih perkiraan.
+ */
+export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
+  const [view, setView] = useState<ZonePeriod>(readView)
+  const pick = (v: ZonePeriod) => {
+    setView(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      /* hanya berlaku sesi ini */
+    }
+  }
+  const p = stats?.periods[view] ?? null
+  const d = p?.cur ?? null
+  const delta = p ? zoneDelta(p) : null
+  const max = d ? Math.max(1, ...d.pct) : 1
+  return (
+    <Card
+      title="Zona HR"
+      icon={<Activity size={14} aria-hidden />}
+      action={
+        <a href={hrefFor('runs', 'progress')} className="text-xs font-medium text-volt">
+          Detail
+        </a>
+      }
+    >
+      <div role="tablist" aria-label="Periode zona HR" className="mb-3 flex rounded-xl bg-surface-2 p-0.5" data-zones-tabs>
+        {(['week', 'month', 'year'] as ZonePeriod[]).map((v) => (
+          <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => pick(v)} className={`h-9 flex-1 rounded-lg text-xs font-medium ${view === v ? 'bg-volt text-volt-ink' : 'text-ink-2'}`} data-zones-tab={v}>
+            {LABEL[v]}
+          </button>
+        ))}
+      </div>
+      <div data-home-zones={view} data-zones-confidence={p?.confidence ?? 'none'}>
+        {!stats ? (
+          <p className="py-3 text-sm text-ink-2" data-zones-none="no-zones">
+            Zona HR: — · HR maks belum diketahui. Isi HR maks/LTHR di Lari › Progres › Fisiologi, atau import lari yang punya rekaman HR.
+          </p>
+        ) : !d ? (
+          <p className="py-3 text-sm text-ink-2" data-zones-none="no-hr">
+            — · Belum ada lari dengan rekaman HR dalam {SPAN[view]}. Import GPX dari Zepp/Strava yang menyertakan detak jantung.
+          </p>
+        ) : (
+          <>
+            <p className="truncate text-xs text-ink-2" data-zones-coverage>
+              {SPAN[view]} · <b className="font-medium text-ink">{fmtDur(d.totalSec)}</b> terekam HR · {d.runs} dari {d.totalRuns} lari
+            </p>
+            <ul className="mt-2 space-y-1.5" aria-label="Waktu di tiap zona">
+              {[4, 3, 2, 1, 0].map((i) => (
+                <li key={i} className="grid grid-cols-[4.6rem_3.6rem_1fr_4.2rem] items-center gap-1.5 text-[11px]" data-zone-row={i + 1} data-zone-pct={d.pct[i]}>
+                  <span className="truncate font-medium text-ink">{ZONE_LABEL[i]}</span>
+                  <span className="truncate tabular-nums text-ink-3" data-zone-range>
+                    {stats.ranges[i]}
+                  </span>
+                  <span className="h-3 overflow-hidden rounded-full bg-surface-2">
+                    <span className={`block h-full rounded-full ${ZONE_BAR[i]}`} style={{ width: `${d.pct[i] ? Math.max(3, (d.pct[i] / max) * 100) : 0}%` }} />
+                  </span>
+                  <span className="text-right tabular-nums text-ink">
+                    <b className="font-semibold">{d.pct[i]}%</b>
+                    {delta && delta[i] !== 0 && (
+                      <span className={`ml-1 text-[10px] ${delta[i]! > 0 ? 'text-ink-2' : 'text-ink-3'}`} data-zone-delta={delta[i]}>
+                        {delta[i]! > 0 ? '+' : '−'}
+                        {Math.abs(delta[i]!)}
+                      </span>
+                    )}
+                    <span className="block text-[10px] text-ink-3">{fmtDur(d.sec[i]!)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3" data-zones-easy={d.easyPct}>
+              <div className="flex justify-between text-[11px]">
+                <span className="text-ink-2">
+                  Mudah (Z1–2) <b className="font-semibold text-ink">{d.easyPct}%</b>
+                </span>
+                <span className="text-ink-2">
+                  Keras (Z3–5) <b className="font-semibold text-ink">{100 - d.easyPct}%</b>
+                </span>
+              </div>
+              <div className="relative mt-1 h-2.5 rounded-full bg-bad/50" aria-hidden>
+                <span className="block h-full rounded-l-full bg-ok" style={{ width: `${d.easyPct}%` }} />
+                <span className="absolute -top-1 h-[18px] w-0.5 rounded bg-ink" style={{ left: `${MIX_LOW_TARGET}%` }} title={`Pola umum ±${MIX_LOW_TARGET}/20`} />
+              </div>
+              <p className="mt-1 text-[10px] text-ink-3">Garis = pola umum pelari jarak jauh ±{MIX_LOW_TARGET}% waktu di Z1–2 (patokan, bukan target wajib).</p>
+            </div>
+          </>
+        )}
+        {stats && (
+          <p className="mt-2 flex items-center gap-1.5 text-[10px] text-ink-3" data-zones-method={stats.zones.method}>
+            <span className="min-w-0 flex-1">
+              Batas zona {ZONE_METHOD_LABEL[stats.zones.method]}
+              {stats.reliable ? '' : ' · masih perkiraan (isi HR maks/LTHR agar akurat)'}
+              {delta ? ' · angka kecil = selisih poin vs periode sebelumnya' : ''}
+            </span>
+            {p && <ConfPill c={p.confidence} />}
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}

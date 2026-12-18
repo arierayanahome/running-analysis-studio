@@ -96,3 +96,15 @@ describe('target & deret', () => {
     expect(s.map((x) => x.timeSec)).toEqual([4000, null, 3600]) // akhir Nov: lari Okt di luar 6 minggu
   })
 })
+
+describe('badge target kartu lomba (10J)', () => {
+  it('menit bulat → sub-N / sub-J:MM, selain itu waktu lengkap', async () => {
+    const { targetBadge } = await import('./predict')
+    expect(targetBadge(1800)).toBe('sub-30')
+    expect(targetBadge(2700)).toBe('sub-45')
+    expect(targetBadge(3600)).toBe('sub-1:00')
+    expect(targetBadge(4800)).toBe('sub-1:20')
+    expect(targetBadge(1650)).toBe('27:30')
+    expect(targetBadge(0)).toBe('—')
+  })
+})

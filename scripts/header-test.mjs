@@ -86,9 +86,10 @@ for (const [hash, name] of [['#runs', 'Lari'], ['#dashboard', 'Beranda']]) {
   await page.waitForTimeout(300)
   await page.evaluate(() => window.scrollTo(0, 900))
   await page.waitForTimeout(300)
-  const r = await page.locator('[data-app-header]').evaluate((e) => ({ top: e.getBoundingClientRect().top, h: e.getBoundingClientRect().height, y: window.scrollY, pos: getComputedStyle(e).position, blur: getComputedStyle(e).backdropFilter }))
-  check(`${name}: header menempel di atas saat scroll`, r.y > 300 && Math.abs(r.top) < 1 && r.pos === 'sticky', JSON.stringify(r))
-  check(`${name}: latar semi-transparan + blur, tinggi lega 68–84 px (10E)`, /blur/.test(r.blur) && r.h >= 68 && r.h <= 84, `${r.blur} · ${Math.round(r.h)} px`)
+  const r = await page.locator('[data-app-header]').evaluate((e) => ({ top: e.getBoundingClientRect().top, h: e.getBoundingClientRect().height, collapse: Number(e.dataset.collapse), y: window.scrollY, pos: getComputedStyle(e).position, blur: getComputedStyle(e).backdropFilter }))
+  // 10J: header besar (≥ 120 px) yang menempel dengan top negatif — sisa terlihat = baris ringkas ±60 px
+  check(`${name}: header menempel di atas saat scroll (mengecil jadi baris ringkas)`, r.y > 300 && r.pos === 'sticky' && r.collapse > 0 && Math.abs(r.top + r.collapse) < 1, JSON.stringify(r))
+  check(`${name}: latar semi-transparan + blur, besar ≥ 120 px, ringkas 56–72 px (10J)`, /blur/.test(r.blur) && r.h >= 120 && r.top + r.h >= 56 && r.top + r.h <= 72, `${r.blur} · ${Math.round(r.h)} → ${Math.round(r.top + r.h)} px`)
   if (name === 'Lari') await page.screenshot({ path: `${outDir}/lari-scroll.png` })
 }
 
@@ -107,8 +108,9 @@ for (const [hash, name] of [['#dashboard', 'Beranda'], ['#runs', 'Lari'], ['#tra
     const gaps = [...document.querySelectorAll('main .snap-start')].map((e) => e.getBoundingClientRect().top - hb)
     return { y: scrollY, snapped: gaps.some((g) => Math.abs(g - 8) <= 2), near: gaps.filter((g) => Math.abs(g - 8) > 2 && Math.abs(g - 8) <= 96).length, pad: getComputedStyle(document.documentElement).scrollPaddingTop }
   })
+  // 10J: Beranda kini punya header besar, jadi posisi setelah 4 putaran roda bisa jatuh di tengah kartu panjang (dibiarkan bebas)
   // aturan: ada atas kartu dalam ±96 px → dipaskan 8 px di bawah header; tidak ada → di tengah kartu panjang, dibiarkan bebas
-  check(`${name}: setelah scroll, atas kartu mendarat 8 px di bawah header (atau bebas di tengah kartu panjang)`, r.y > 100 && (r.snapped || r.near === 0) && (name === 'Latihan' || r.snapped), JSON.stringify(r))
+  check(`${name}: setelah scroll, atas kartu mendarat 8 px di bawah header (atau bebas di tengah kartu panjang)`, r.y > 100 && (r.snapped || r.near === 0) && (name !== 'Lari' || r.snapped), JSON.stringify(r))
   if (name === 'Beranda') await page.screenshot({ path: `${outDir}/beranda-snap.png` })
 }
 // kartu panjang tetap bisa di-scroll sampai bawah halaman

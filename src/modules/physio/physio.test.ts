@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, ActivityStream } from '../storage/types'
 import type { StreamAnalysis } from '../streams/analyze'
-import { buildZones, EMPTY_PHYSIO, lastFourWeeksMix, mixAdvice, mixByWeek, mixInsight, validatePhysioForm, zoneContext, estimateHrVo2, estimateLthr, estimateVdot, intensityMix, lthrFromTest, paceAt, timeInZones, vdotOf, zoneOf } from './physio'
+import { buildZones, EMPTY_PHYSIO, lastFourWeeksMix, mixAdvice, mixByWeek, mixInsight, validatePhysioForm, zoneContext, estimateHrVo2, estimateLthr, estimateVdot, intensityMix, lthrFromTest, paceAt, timeInZones, vdotOf, zoneOf, zoneConfidence, zoneDelta, zoneDistribution, zoneRanges, zoneStats } from './physio'
 
 let seq = 0
 const act = (date: string, km: number, sec: number, o: Partial<Activity> = {}): Activity => ({ id: `act-${String(++seq).padStart(4, '0')}`, source: 'gpx', dedupeKey: `k${seq}`, name: `Lari ${seq}`, sport: 'run', sportRaw: 'run', startTime: Date.parse(`${date}T06:00:00Z`), date, distanceKm: km, movingSec: sec, elapsedSec: sec, elevationGainM: 0, avgHr: null, maxHr: null, importedAt: 0, ...o })
@@ -142,5 +142,49 @@ describe('distribusi intensitas & insight', () => {
     const noMax = zoneContext(EMPTY_PHYSIO, acts, runs.map((r) => r.s), () => null, T)
     expect(noMax.zones).toBeNull()
     expect(lastFourWeeksMix(noMax, acts, T)).toBeNull()
+  })
+})
+
+describe('distribusi zona HR per periode (10J)', () => {
+  const z = buildZones(null, 190, null)! // % HR maks: 114 / 133 / 152 / 171
+  it('waktu per zona dijumlah atas semua lari (ditimbang durasi), lari tanpa rekaman dihitung di totalRuns saja', () => {
+    const a1 = act('2026-12-15', 6, 2400)
+    const a2 = act('2026-12-17', 5, 1500)
+    const a3 = act('2026-12-16', 5, 1800) // tanpa rekaman
+    const streams = new Map([[a1.id, stream(a1.id, [[30, 420, 125], [10, 380, 160]])], [a2.id, stream(a2.id, [[20, 400, 120], [5, 330, 175]])]])
+    const d = zoneDistribution([a1, a2, a3], streams, z, 190, '2026-12-13', '2026-12-20')!
+    expect(d.runs).toBe(2)
+    expect(d.totalRuns).toBe(3)
+    expect(d.sec.map((s) => Math.round(s / 60))).toEqual([0, 50, 0, 10, 5])
+    expect(d.pct).toEqual([0, 77, 0, 15, 8])
+    expect(d.easyPct).toBe(77)
+    expect(zoneDistribution([a3], streams, z, 190, '2026-12-13', '2026-12-20')).toBeNull()
+  })
+  it('rentang bpm & keyakinan', () => {
+    expect(zoneRanges(z)).toEqual(['< 114', '114–132', '133–151', '152–170', '≥ 171'])
+    const d = { sec: [0, 1, 0, 0, 0], pct: [0, 100, 0, 0, 0], totalSec: 1, runs: 2, totalRuns: 2, easyPct: 100 } as const
+    expect(zoneConfidence({ ...d, sec: [...d.sec], pct: [...d.pct] } as never, true)).toBe('low') // < 3 lari
+    expect(zoneConfidence({ ...d, runs: 5, totalRuns: 6 } as never, true)).toBe('medium')
+    expect(zoneConfidence({ ...d, runs: 8, totalRuns: 10 } as never, true)).toBe('high')
+    expect(zoneConfidence({ ...d, runs: 8, totalRuns: 20 } as never, true)).toBe('medium') // cakupan < 70%
+    expect(zoneConfidence({ ...d, runs: 12, totalRuns: 12 } as never, false)).toBe('low') // zona perkiraan
+    expect(zoneConfidence(null, true)).toBe('low')
+  })
+  it('periode 7/30/365 hari + selisih vs periode sebelumnya hanya bila keduanya ≥ 2 lari', () => {
+    const runs = [act('2026-12-08', 4, 1800), act('2026-12-10', 5, 2160), act('2026-12-15', 6, 2400), act('2026-12-17', 5, 1500)]
+    const segs: [number, number, number][][] = [[[30, 420, 128]], [[36, 400, 140]], [[30, 420, 125], [10, 380, 160]], [[20, 400, 120], [5, 330, 175]]]
+    const streams = runs.map((a, i) => stream(a.id, segs[i]!))
+    const ctx = zoneContext({ ...EMPTY_PHYSIO, maxHr: 190 }, runs, streams, () => 'easy', T)
+    const st = zoneStats(ctx, runs, T)!
+    expect(st.periods.week.from).toBe('2026-12-11')
+    expect(st.periods.week.to).toBe('2026-12-18')
+    expect(st.periods.week.cur!.runs).toBe(2)
+    expect(st.periods.week.prev!.runs).toBe(2)
+    expect(zoneDelta(st.periods.week)![1]).toBe(77 - 45)
+    expect(st.periods.month.prev).toBeNull()
+    expect(zoneDelta(st.periods.month)).toBeNull()
+    expect(st.periods.year.cur!.runs).toBe(4)
+    const none = zoneContext(EMPTY_PHYSIO, [], [], () => null, T)
+    expect(zoneStats(none, [], T)).toBeNull()
   })
 })

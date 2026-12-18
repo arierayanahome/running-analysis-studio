@@ -469,3 +469,89 @@ export function lastFourWeeksMix(ctx: ReturnType<typeof zoneContext>, activities
 }
 export const weekMix = (ctx: ReturnType<typeof zoneContext>, activities: readonly Activity[], week: string) =>
   ctx.zones ? intensityMix(activities, ctx.streamMap, ctx.zones, ctx.maxHr.value, week, addD(week, 7)) : null
+
+// ---------- Distribusi zona HR per periode (Phase 10J, kartu "Zona HR" di Beranda) ----------
+
+export type ZonePeriod = 'week' | 'month' | 'year'
+/** Panjang periode bergulir (hari) s.d. hari ini. */
+export const ZONE_PERIOD_DAYS: Record<ZonePeriod, number> = { week: 7, month: 30, year: 365 }
+
+export interface ZoneDistribution {
+  /** detik di Z1..Z5 (hanya lari dengan rekaman HR ≥ 60% terisi) */
+  sec: [number, number, number, number, number]
+  /** persen Z1..Z5 (dibulatkan; jumlah bisa 99–101) */
+  pct: [number, number, number, number, number]
+  totalSec: number
+  /** lari yang dihitung */
+  runs: number
+  /** semua lari di periode */
+  totalRuns: number
+  /** porsi Z1–2 (mudah) dari total waktu */
+  easyPct: number
+}
+
+/** Waktu di tiap zona, dijumlah atas semua lari ber-HR dalam [from, to). Ditimbang durasi, bukan rata-rata per lari. */
+export function zoneDistribution(activities: readonly Activity[], streams: ReadonlyMap<string, ActivityStream>, z: Zones, maxHr: number | null, from: string, to: string): ZoneDistribution | null {
+  const inRange = activities.filter((a) => a.date >= from && a.date < to)
+  const sec: ZoneDistribution['sec'] = [0, 0, 0, 0, 0]
+  let runs = 0
+  for (const a of inRange) {
+    const s = streams.get(a.id)
+    const t = s ? timeInZones(s, z, maxHr) : null
+    if (!t || t.coveragePct < 60) continue
+    runs++
+    t.sec.forEach((v, i) => (sec[i as 0] += v))
+  }
+  const totalSec = sec.reduce((x, y) => x + y, 0)
+  if (!runs || !totalSec) return null
+  const pct = sec.map((v) => Math.round((v / totalSec) * 100)) as ZoneDistribution['pct']
+  return { sec, pct, totalSec, runs, totalRuns: inRange.length, easyPct: Math.round(((sec[0] + sec[1]) / totalSec) * 100) }
+}
+
+/** Rentang bpm tiap zona untuk label: "< 144", "144–152", …, "≥ 171". */
+export function zoneRanges(z: Zones): [string, string, string, string, string] {
+  const b = z.bounds
+  return [`< ${b[0]}`, `${b[0]}–${b[1] - 1}`, `${b[1]}–${b[2] - 1}`, `${b[2]}–${b[3] - 1}`, `≥ ${b[3]}`]
+}
+
+export interface ZonePeriodStats {
+  from: string
+  /** eksklusif (besok) */
+  to: string
+  cur: ZoneDistribution | null
+  /** periode sama panjang tepat sebelumnya — untuk selisih per zona */
+  prev: ZoneDistribution | null
+  confidence: 'high' | 'medium' | 'low'
+}
+
+/** Keyakinan: rendah bila zona masih perkiraan atau lari ber-HR < 3; tinggi hanya bila zona andal, ≥ 8 lari & ≥ 70% lari terekam HR. */
+export function zoneConfidence(d: ZoneDistribution | null, reliable: boolean): 'high' | 'medium' | 'low' {
+  if (!d || !reliable || d.runs < 3) return 'low'
+  return d.runs >= 8 && d.runs / Math.max(1, d.totalRuns) >= 0.7 ? 'high' : 'medium'
+}
+
+/** Statistik zona 7/30/365 hari terakhir (+ periode sebelumnya). null bila zona belum bisa ditentukan (HR maks belum diketahui). */
+export function zoneStats(ctx: ReturnType<typeof zoneContext>, activities: readonly Activity[], today: string) {
+  const z = ctx.zones
+  if (!z) return null
+  const runs = activities.filter((a) => a.date <= today)
+  const to = addD(today, 1)
+  const period = (days: number): ZonePeriodStats => {
+    const from = addD(to, -days)
+    const cur = zoneDistribution(runs, ctx.streamMap, z, ctx.maxHr.value, from, to)
+    return { from, to, cur, prev: zoneDistribution(runs, ctx.streamMap, z, ctx.maxHr.value, addD(from, -days), from), confidence: zoneConfidence(cur, ctx.reliable) }
+  }
+  return {
+    zones: z,
+    ranges: zoneRanges(z),
+    reliable: ctx.reliable,
+    periods: { week: period(ZONE_PERIOD_DAYS.week), month: period(ZONE_PERIOD_DAYS.month), year: period(ZONE_PERIOD_DAYS.year) } as Record<ZonePeriod, ZonePeriodStats>,
+  }
+}
+export type ZoneStats = NonNullable<ReturnType<typeof zoneStats>>
+
+/** Selisih poin persen per zona vs periode sebelumnya; null bila salah satu periode < 2 lari ber-HR. */
+export function zoneDelta(p: ZonePeriodStats): number[] | null {
+  if (!p.cur || !p.prev || p.cur.runs < 2 || p.prev.runs < 2) return null
+  return p.cur.pct.map((v, i) => v - p.prev!.pct[i]!)
+}

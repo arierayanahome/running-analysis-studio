@@ -6,7 +6,7 @@ import { raceTiles } from '../insights/tiles'
 import { emptyCheckin, formatSleep, parseSleep, toCheckinForm, validateCheckin, validCheckinRow } from '../checkin/checkin'
 import { addManualCross, listCross, saveCrossInputs, validateManualCross, validCrossRow } from '../cross/cross'
 import { parseStravaCsv } from '../activities/parse'
-import { cleanName, greeting, validProfileName } from '../profile/profile'
+import { cleanName, greeting, initialsOf, validProfileName } from '../profile/profile'
 import { StudioDB } from '../storage/db'
 import type { Activity, Checkin } from '../storage/types'
 
@@ -181,5 +181,16 @@ describe('cadangan 9A', () => {
     await importBackup(dst2, JSON.stringify(file))
     expect((await dst2.settings.get('profileName'))?.value).toBe('Ani')
     ;[src, dst, dst2].forEach((d) => d.close())
+  })
+})
+
+describe('inisial avatar header (10J)', () => {
+  it('dua kata pertama; satu kata → dua huruf; tanpa nama → null', () => {
+    expect(initialsOf('Budi Santoso')).toBe('BS')
+    expect(initialsOf('Budi')).toBe('BU')
+    expect(initialsOf('budi santoso putra')).toBe('BS')
+    expect(initialsOf(null)).toBeNull()
+    expect(initialsOf('')).toBeNull()
+    expect(initialsOf('  x  ')).toBeNull() // tidak valid (belum dibersihkan)
   })
 })

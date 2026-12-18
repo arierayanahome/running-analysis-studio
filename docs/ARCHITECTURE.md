@@ -554,3 +554,39 @@ Target: layar pertama Beranda (412×876 px, area aplikasi HP Android) muat satu 
 - **Lomba berikutnya**: hitung mundur dalam hari saja; `HomeRace` membawa `targetSec`/`goal` → "Target 30:00 · pace 6:00 /km" atau "Target —".
 - **Latihan hari ini/berikutnya**: "Target pace … · selesai ±a–b menit" (`finishRange` di modul plan = jarak × rentang pace target); tanpa pace → "—", tidak ditebak.
 - Tes: `scripts/day-detail-test.mjs` (24 cek); `compact`, `home`, `intensity`, `layout`, `inline-layout` disesuaikan.
+
+## Header besar, Zona HR & Progres per bulan (Phase 10J)
+
+**Header global (model "besar → ringkas").** `HomeHeader` (`features/home/HomeTop.tsx`) menggambar bentuk besar: tanggal, lingkaran
+inisial (`initialsOf` di `modules/profile` dari nama di Setelan › Profil; tanpa nama → ikon), sapaan 23 px, total lari, dan chip
+"H-N · lomba berikutnya". `AppHeader` membuat header `sticky` dengan **top negatif** sebesar `D = tinggi isi − 60 px`: bagian atas ikut
+bergulir sejauh D lalu menempel, sehingga yang tersisa baris ringkas 60 px. Tinggi elemen tidak pernah berubah (tidak ada lompatan
+tata letak); skrip (rAF pada `scroll`) hanya memudarkan bentuk besar, memunculkan baris ringkas (duplikat visual, `aria-hidden`) dan
+menggeser ikon kesiapan/insight/setelan ke baris ringkas. `data-collapse` = D, `data-header-collapsed` = sudah ringkas,
+`--app-header-h` = tinggi ringkas (scroll-padding & paskan kartu). `useCardSnap` tidak membiarkan header berhenti setengah mengecil
+(dipaskan ke 0 atau D). Mode atur langsung memakai `--app-header-h` untuk zona gulir otomatis dan mematikan *scroll anchoring*
+(`overflow-anchor: none`) — tanpa itu browser menggeser scroll mengikuti kartu yang diseret sampai kartu "meluncur" ke paling atas.
+
+**Kartu lomba.** Dua baris di kiri + badge di kanan: `targetBadge(sec)` (`modules/insights/predict.ts`) — menit bulat → "sub-30" /
+"sub-1:00", selain itu waktu lengkap ("27:30"); di bawahnya pace/km. Lomba santai: badge netral + "santai". Tanpa target: "—".
+
+**Volume lari.** Ketiga tampilan bersusunan sama (keterangan satu baris, label kotak & tick sumbu tidak membungkus) sehingga tinggi kartu
+tidak berubah saat ganti tab. Mingguan kini memakai angka besar km + "N% dari X km rencana program / rata-rata 4 minggu".
+
+**Zona HR** (`features/home/ZonesCard.tsx`, kartu `zones` di tata letak Beranda — tata letak tersimpan lama mendapatkannya tepat
+setelah Volume lari lewat `normalizeLayout`). `zoneStats(zctx, activities, today)` (`modules/physio`) menghitung untuk periode bergulir
+7/30/365 hari + periode sama panjang sebelumnya: `zoneDistribution` menjumlah detik di Z1–Z5 dari `timeInZones` setiap lari yang
+rekaman HR-nya ≥ 60% terisi (ditimbang durasi, bukan rata-rata per lari), `pct`, `easyPct` (Z1–2), `runs`/`totalRuns` (cakupan).
+Rentang bpm dari `zoneRanges(zones)` (metode LTHR / HRR / % HR maks yang sama dengan halaman Fisiologi). Keyakinan (`zoneConfidence`):
+rendah bila zona masih perkiraan (HR maks/LTHR tidak diisi) atau < 3 lari ber-HR; tinggi hanya bila zona andal, ≥ 8 lari & ≥ 70% lari
+terekam HR. Selisih per zona (`zoneDelta`) hanya bila kedua periode ≥ 2 lari ber-HR. Tanpa zona → "—" + petunjuk mengisi HR maks; tanpa
+rekaman di periode → "—" + petunjuk import GPX ber-HR. Garis 80% adalah patokan umum, bukan target wajib; tidak ada skor gabungan.
+
+**Progres bulanan.** `loadHome` mengembalikan `runMonths` (bulan yang ada larinya, terbaru dulu, maks. 24) dan `monthReport(ym)`
+(memo `buildMonthly`). `MonthCard` punya dropdown bulan (pilihan disimpan di `localStorage` `rt40-month-pick`; bila bulan tersimpan
+tidak ada lagi → bulan lalu → bulan terbaru); bulan berjalan diberi keterangan.
+
+**Prediksi waktu lomba** tetap dinamis: dihitung ulang setiap data dimuat dari lari 42 hari terakhir + segmen terbaik, dengan keyakinan.
+
+Uji: `scripts/zones-test.mjs` (28 cek, data sintetis; screenshot header atas/ringkas/terang, kartu lomba, Zona HR mingguan/bulanan/terang,
+progres bulan); unit di `physio.test.ts`, `predict.test.ts`, `compact9a.test.ts`, `layout.test.ts`.

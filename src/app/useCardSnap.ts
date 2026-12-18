@@ -21,7 +21,14 @@ export function useCardSnap(enabled: boolean) {
     const settle = () => {
       if (!user) return
       user = false
-      const header = document.querySelector('[data-app-header]')
+      const header = document.querySelector<HTMLElement>('[data-app-header]')
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      // 10J: jangan berhenti dengan header setengah mengecil — paskan ke besar penuh (atas) atau ringkas penuh
+      const collapse = Number(header?.dataset.collapse ?? 0)
+      if (collapse > 0 && window.scrollY > 0 && window.scrollY < collapse - 1) {
+        window.scrollTo({ top: window.scrollY < collapse / 2 ? 0 : collapse, behavior: reduce ? 'auto' : 'smooth' })
+        return
+      }
       const target = (header?.getBoundingClientRect().bottom ?? 0) + SNAP_GAP
       const maxY = document.documentElement.scrollHeight - window.innerHeight
       if (window.scrollY < 4 || window.scrollY >= maxY - 2) return
@@ -31,7 +38,6 @@ export function useCardSnap(enabled: boolean) {
         if (Math.abs(d) <= SNAP_RANGE && (best === null || Math.abs(d) < Math.abs(best))) best = d
       }
       if (best === null || Math.abs(best) < 1) return
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
       window.scrollBy({ top: best, behavior: reduce ? 'auto' : 'smooth' })
     }
     const hasEnd = 'onscrollend' in window

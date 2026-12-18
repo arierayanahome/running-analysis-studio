@@ -10,6 +10,10 @@ import { useOnlineStatus } from '../../modules/pwa/useOnlineStatus'
  * Menempel di atas saat scroll di semua menu. Data dari HomeDataProvider (dimuat sekali di shell),
  * jadi angka sama di semua menu dan tidak dihitung ulang saat pindah menu.
  */
+/** Tinggi baris ringkas header setelah discroll (px). */
+const COMPACT_H = 60
+const dateLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+
 export function AppHeader() {
   const route = useRoute()
   // Header tidak di-unmount saat pindah menu; key per rute menutup popup/form yang masih terbuka.
@@ -28,24 +32,63 @@ function HeaderBody() {
     if (window.location.hash.startsWith('#dashboard/checkin')) navigate('dashboard')
   }, [])
   const d = q.status === 'ready' ? q.data : null
-  // Tinggi header (termasuk safe-area) → --app-header-h, dipakai scroll-padding agar kartu mendarat di bawah header
+  // 10J: header besar di atas → mengecil saat discroll. Header sticky dengan top negatif (−D): bagian atasnya ikut
+  // bergulir sejauh D lalu menempel, sehingga yang tersisa hanya baris ringkas 60 px — tinggi elemen tidak pernah berubah
+  // (tidak ada lompatan tata letak). Skrip hanya mengatur pudar/geser ikon sesuai progres p = scrollY / D.
   const ref = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = ref.current
     if (!el) return
     const root = document.documentElement
-    const set = () => root.style.setProperty('--app-header-h', `${Math.round(el.getBoundingClientRect().height)}px`)
-    set()
-    const ro = new ResizeObserver(set)
+    let d = 0
+    let shift = 0
+    let frame = 0
+    const paint = () => {
+      frame = 0
+      const p = d ? Math.min(1, Math.max(0, window.scrollY / d)) : 0
+      const exp = el.querySelector<HTMLElement>('[data-header-expanded]')
+      const cmp = el.querySelector<HTMLElement>('[data-header-compact]')
+      const ico = el.querySelector<HTMLElement>('[data-header-icons]')
+      if (exp) exp.style.opacity = String(Math.max(0, 1 - p * 1.4))
+      if (cmp) cmp.style.opacity = String(Math.min(1, Math.max(0, (p - 0.55) / 0.45)))
+      if (ico) ico.style.transform = p ? `translateY(${(p * shift).toFixed(1)}px)` : ''
+      el.dataset.headerCollapsed = p >= 1 ? 'true' : 'false'
+    }
+    const measure = () => {
+      const safe = parseFloat(getComputedStyle(el).paddingTop) || 0
+      const body = el.querySelector<HTMLElement>('[data-header-body]')
+      const h = el.getBoundingClientRect().height
+      // jarak gulir sampai ringkas: tinggi isi − baris ringkas (60 px); 0 = tidak ada bentuk besar (mis. saat memuat)
+      d = body ? Math.max(0, Math.round(h - safe - COMPACT_H)) : 0
+      // ikon: dari baris atas (top 12 px) ke tengah baris ringkas
+      shift = body ? body.offsetHeight - COMPACT_H + (COMPACT_H - 44) / 2 - 12 : 0
+      el.style.top = d ? `-${d}px` : ''
+      el.dataset.collapse = String(d)
+      root.style.setProperty('--app-header-h', `${Math.round(h - d)}px`)
+      paint()
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(paint)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
     ro.observe(el)
-    return () => ro.disconnect()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+    }
   }, [])
 
   return (
-    <header ref={ref} className="pt-safe sticky top-0 z-30 -mx-3 border-b border-line/60 bg-bg/85 px-3 backdrop-blur-md" data-app-header>
+    <header ref={ref} className="hdr-glow pt-safe sticky top-0 z-30 -mx-3 border-b border-line/60 px-3 backdrop-blur-md" data-app-header>
       {d ? (
         <HomeHeader
           greeting={d.greeting}
+          initials={d.initials}
+          dateLabel={dateLabel(today)}
+          race={d.home.race ? { name: d.home.race.name, daysLeft: d.home.race.daysLeft } : null}
           totals={d.totals}
           online={online}
           checkedIn={!!d.checkinToday}
@@ -56,7 +99,7 @@ function HeaderBody() {
           h1={route.name === 'dashboard' && route.params[0] !== 'layout'}
         />
       ) : (
-        <div className="flex min-h-[72px] items-center gap-2 py-3" aria-busy="true" aria-label="Memuat header">
+        <div className="flex min-h-[132px] items-center gap-2 py-3" aria-busy="true" aria-label="Memuat header">
           <div className="flex-1 space-y-1.5">
             <div className="h-4 w-32 animate-pulse rounded bg-surface-2" />
             <div className="h-3 w-44 animate-pulse rounded bg-surface-2" />

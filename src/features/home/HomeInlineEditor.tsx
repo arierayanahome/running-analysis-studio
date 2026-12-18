@@ -81,7 +81,9 @@ export function HomeInlineEditor({ layout, cards, avail }: { layout: HomeLayout;
     const { id, pointer } = drag
     let raf = 0
     const tick = () => {
-      const top = (document.querySelector('[data-app-header]')?.getBoundingClientRect().bottom ?? 0) + EDGE
+      // 10J: patokan tinggi header ringkas (--app-header-h), bukan tepi header saat ini — header membesar lagi di dekat
+      // puncak halaman sehingga zona gulir otomatis ikut melebar dan kartu terseret sampai paling atas
+      const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-header-h')) || 0) + EDGE
       const bottom = (document.querySelector('[data-inline-bar]')?.getBoundingClientRect().top ?? window.innerHeight) - EDGE
       const y = pointerY.current
       const speed = y < top ? -Math.min(18, (top - y) / 3 + 2) : y > bottom ? Math.min(18, (y - bottom) / 3 + 2) : 0
@@ -124,8 +126,10 @@ export function HomeInlineEditor({ layout, cards, avail }: { layout: HomeLayout;
     navigate('dashboard')
   }
 
+  // 10J: tanpa scroll anchoring — saat kartu yang diseret pindah di DOM, browser bisa menggeser scroll mengikutinya
+  // sehingga kartu "meluncur" sampai paling atas
   return (
-    <div className="space-y-2.5" data-home-inline-editor>
+    <div className="space-y-2.5 [overflow-anchor:none]" data-home-inline-editor>
       <div className="rounded-2xl border border-volt/40 bg-volt/10 p-3 text-sm text-ink-2">
         <p className="font-medium text-ink">Mode atur Beranda</p>
         <p className="mt-0.5">
