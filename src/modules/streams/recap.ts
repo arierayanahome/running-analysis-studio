@@ -49,9 +49,15 @@ export interface RecapMix {
   moderateKm: number
   hardKm: number
   unknownKm: number
-  /** % santai dari km yang jenisnya diketahui; null bila tidak ada */
+  /** % santai dari km yang jenisnya diketahui; null bila tidak ada ATAU (10M) km berjenis < MIX_MIN_KNOWN dari total */
   easyPct: number | null
+  /** 10M: lari berjenis / semua lari (untuk keterangan "dari N/M lari") */
+  typedRuns: number
+  totalRuns: number
 }
+
+/** 10M: porsi santai hanya ditampilkan bila ≥ 50% km periode itu jenisnya diketahui — 1 dari 3 lari tidak mewakili minggu itu */
+export const MIX_MIN_KNOWN = 0.5
 
 export interface Recap {
   from: string
@@ -87,7 +93,10 @@ function mixOf(runs: readonly { km: number; type: RunType | null }[]): RecapMix 
     else m.unknownKm += r.km
   }
   const known = m.easyKm + m.moderateKm + m.hardKm
-  return { easyKm: r1(m.easyKm), moderateKm: r1(m.moderateKm), hardKm: r1(m.hardKm), unknownKm: r1(m.unknownKm), easyPct: known > 0 ? Math.round((m.easyKm / known) * 100) : null }
+  const total = known + m.unknownKm
+  const enough = known > 0 && known / total >= MIX_MIN_KNOWN
+  const typedRuns = runs.filter((r) => r.type && INTENSITY_OF[r.type]).length
+  return { easyKm: r1(m.easyKm), moderateKm: r1(m.moderateKm), hardKm: r1(m.hardKm), unknownKm: r1(m.unknownKm), easyPct: enough ? Math.round((m.easyKm / known) * 100) : null, typedRuns, totalRuns: runs.length }
 }
 
 /** Jenis yang direncanakan → intensitas (untuk porsi rencana). */

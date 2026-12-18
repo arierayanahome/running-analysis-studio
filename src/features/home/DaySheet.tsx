@@ -1,5 +1,5 @@
-import { ChevronRight, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { formatDate } from '../../lib/format'
@@ -10,7 +10,7 @@ import { getDb } from '../../modules/storage'
 import { useLiveQuery } from '../../modules/storage/useLiveQuery'
 import { analyzeStream } from '../../modules/streams'
 import type { Activity, CrossSession, PlanWorkout, RunType, StrengthSession } from '../../modules/storage/types'
-import { dataStatus, dataStatusText, setRunType, type StreamChannels } from '../../modules/activities'
+import { dataStatus, dataStatusText, deleteActivity, setRunType, type StreamChannels } from '../../modules/activities'
 import type { TypeSource } from '../../modules/streams'
 import { DOT_COLOR, MARK_LABEL } from './HomeTop'
 import type { DayIntensity, IntensityReason } from '../../modules/calendar'
@@ -50,12 +50,83 @@ export interface DayData {
   streamInfo?: ReadonlyMap<string, StreamChannels>
 }
 
-/** Detail satu hari di kalender titik (10I: statistik lari + split per km; catat badminton lewat ＋ › Catat badminton). */
-export function DaySheet({ date, data, today, onClose }: { date: string | null; data: DayData; today: string; onClose: () => void }) {
+const shiftDay = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+const WEEKDAY = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
+const SWIPE_MIN = 60
+
+/**
+ * Detail satu hari di kalender titik (10I: statistik lari + split per km; catat badminton lewat ＋ › Catat badminton).
+ * 10M: geser kiri = hari berikutnya, geser kanan = hari sebelumnya (juga tombol ‹ ›).
+ */
+export function DaySheet({ date, data, today, onClose, onNavigate }: { date: string | null; data: DayData; today: string; onClose: () => void; onNavigate?: (date: string) => void }) {
+  const [dir, setDir] = useState<1 | -1 | 0>(0)
+  const go = (n: 1 | -1) => {
+    if (!date || !onNavigate) return
+    setDir(n)
+    onNavigate(shiftDay(date, n))
+  }
+  const title = date ? `${WEEKDAY[new Date(`${date}T00:00:00Z`).getUTCDay()]}, ${formatDate(date)}` : ''
+  const nav = onNavigate ? (
+    <span className="flex shrink-0 items-center" data-day-nav>
+      <button type="button" aria-label="Hari sebelumnya" onClick={() => go(-1)} className="grid size-9 place-items-center rounded-full text-ink-2" data-day-prev>
+        <ChevronLeft size={18} aria-hidden />
+      </button>
+      <button type="button" aria-label="Hari berikutnya" onClick={() => go(1)} className="grid size-9 place-items-center rounded-full text-ink-2" data-day-next>
+        <ChevronRight size={18} aria-hidden />
+      </button>
+    </span>
+  ) : undefined
   return (
-    <BottomSheet open={date !== null} title={date ? formatDate(date) : ''} onClose={onClose}>
-      {date && <DayBody key={date} date={date} data={data} today={today} />}
+    <BottomSheet open={date !== null} title={title} onClose={onClose} titleAddon={nav}>
+      {date && (
+        <Swipe onSwipe={onNavigate ? go : undefined}>
+          <div key={date} className={dir === 1 ? 'day-in-next' : dir === -1 ? 'day-in-prev' : ''}>
+            <DayBody date={date} data={data} today={today} />
+          </div>
+        </Swipe>
+      )}
     </BottomSheet>
+  )
+}
+
+/**
+ * Deteksi geser horizontal. Sentuhan lewat touch events (pointer event sentuhan bisa dibatalkan browser saat menggulir);
+ * mouse lewat pointer events. touch-action pan-y supaya gulir vertikal tetap milik browser.
+ */
+function Swipe({ onSwipe, children }: { onSwipe?: (n: 1 | -1) => void; children: ReactNode }) {
+  const start = useRef<{ x: number; y: number } | null>(null)
+  const end = (x: number, y: number) => {
+    const s = start.current
+    start.current = null
+    if (!s || !onSwipe) return
+    const dx = x - s.x
+    const dy = y - s.y
+    if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy) * 1.5) onSwipe(dx < 0 ? 1 : -1)
+  }
+  return (
+    <div
+      className="min-h-[40dvh] touch-pan-y"
+      data-day-swipe
+      onTouchStart={(e) => {
+        const t = e.touches[0]
+        start.current = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null
+      }}
+      onTouchEnd={(e) => {
+        const t = e.changedTouches[0]
+        if (t) end(t.clientX, t.clientY)
+      }}
+      onTouchCancel={() => {
+        start.current = null
+      }}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse') start.current = { x: e.clientX, y: e.clientY }
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerType === 'mouse') end(e.clientX, e.clientY)
+      }}
+    >
+      {children}
+    </div>
   )
 }
 
@@ -147,6 +218,16 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /** Statistik satu lari di popup hari: ringkasan + split per km (pace & HR) bila rekaman GPX ada. Tanpa GPX → "—", bukan angka karangan. */
 function RunStats({ a, data }: { a: Activity; data: DayData }) {
+  const [ask, setAsk] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const remove = async () => {
+    setBusy(true)
+    try {
+      await deleteActivity(getDb(), a.id)
+    } finally {
+      setBusy(false)
+    }
+  }
   const q = useLiveQuery(() => getDb().activityStreams.get(a.id), [a.id])
   const stream = q.status === 'ready' ? (q.data ?? null) : null
   const an = useMemo(() => (stream ? analyzeStream(stream) : null), [stream])
@@ -163,13 +244,33 @@ function RunStats({ a, data }: { a: Activity; data: DayData }) {
   const hasEle = splits.some((x) => x.gainM !== null)
   return (
     <div className="rounded-xl bg-surface-2 p-3" data-day-item="run" data-day-run={a.id}>
-      <a href={hrefFor('runs', a.id)} className="flex items-center gap-2" data-day-run-link>
-        <Dot c={DOT_COLOR.run} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{a.name}</span>
-        <span className="flex shrink-0 items-center text-xs text-volt">
-          Detail <ChevronRight size={14} aria-hidden />
-        </span>
-      </a>
+      <div className="flex items-center gap-1">
+        <a href={hrefFor('runs', a.id)} className="flex min-w-0 flex-1 items-center gap-2" data-day-run-link>
+          <Dot c={DOT_COLOR.run} />
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{a.name}</span>
+          <span className="flex shrink-0 items-center text-xs text-volt">
+            Detail <ChevronRight size={14} aria-hidden />
+          </span>
+        </a>
+        <button type="button" aria-label="Hapus lari ini" onClick={() => setAsk(true)} className="-mr-1 grid size-8 shrink-0 place-items-center text-ink-3" data-day-run-delete>
+          <Trash2 size={15} aria-hidden />
+        </button>
+      </div>
+      {ask && (
+        <div className="mt-2 rounded-lg border border-bad/40 bg-bad/10 p-2.5" data-day-run-delete-ask>
+          <p className="text-xs text-ink">
+            Hapus lari ini? Rekaman HR/pace per detik ikut terhapus. Tidak bisa dibatalkan — lari akan masuk lagi bila file/ZIP yang sama diimpor ulang.
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button type="button" disabled={busy} onClick={() => void remove()} className="h-9 rounded-lg border border-bad/60 text-xs font-semibold text-bad" data-day-run-delete-confirm>
+              Hapus lari
+            </button>
+            <button type="button" onClick={() => setAsk(false)} className="h-9 rounded-lg border border-line text-xs text-ink-2" data-day-run-delete-cancel>
+              Batal
+            </button>
+          </div>
+        </div>
+      )}
       <div className="mt-2 grid grid-cols-3 gap-1.5" data-day-stats>
         <Stat label="Jarak" value={km !== null ? `${n1(km)} km` : '—'} />
         <Stat label="Waktu bergerak" value={moving ? formatDuration(moving) : '—'} />

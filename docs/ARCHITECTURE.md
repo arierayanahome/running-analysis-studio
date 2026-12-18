@@ -609,3 +609,11 @@ progres bulan); unit di `physio.test.ts`, `predict.test.ts`, `compact9a.test.ts`
 - **Status data**: `activities/status.ts` — `streamChannels` (nama file + ada HR/cadence/elevasi), `dataStatus` (ringkasan: strava/zepp/file; rekaman: asal + format FIT/GPX/TCX), `dataStatusText`. Nama file asli tidak ditampilkan. `calendar.streamInfo` dihitung di `homeData`.
 - **Klasifikasi**: `classifyRun` — bila cakupan HR ≥ 60% dan < separuh dorongan menaikkan HR ≥ `SURGE_HR_RISE` (6 bpm; HR puncak termasuk lag ±40 dtk vs rata-rata 60 dtk sebelumnya), dorongan tidak dihitung sebagai fartlek/interval (alasan ditulis). Tanpa rekaman HR, fartlek/interval keyakinannya turun satu tingkat.
 - **Uji**: unit (intensity 10L, streams fartlek/interval dengan HR mengikuti usaha + HR datar + tanpa HR, status data), e2e `scripts/runtype-test.mjs` (19 cek).
+
+## Geser hari, hapus lari, Volume & Latihan hari ini (Phase 10M)
+
+- **Popup hari**: `DaySheet` menerima `onNavigate` (Dashboard → `setDay`). Komponen `Swipe` mendeteksi geser horizontal (≥ 60 px, |dx| > 1,5·|dy|) lewat **touch events** untuk sentuhan (pointer event sentuhan bisa dibatalkan browser) dan pointer events untuk mouse; `touch-pan-y` + `min-h-[40dvh]` supaya area geser tetap besar di hari kosong. Tombol ‹ › lewat `BottomSheet.titleAddon`. Transisi `.day-in-next/.day-in-prev` (index.css, mati bila prefers-reduced-motion).
+- **Hapus lari**: `RunStats` → `deleteActivity` (lari + rekaman), konfirmasi inline yang menyebut bahwa lari masuk lagi bila file/ZIP yang sama diimpor ulang.
+- **Volume mingguan**: `RecapMix` kini punya `typedRuns`/`totalRuns`; `easyPct` null bila km berjenis < `MIX_MIN_KNOWN` (50%) — berlaku juga untuk Rekap & headline. Kotak "Lari" menampilkan jumlah lari nyata; sesi program jadi keterangan ("jadwal 0/2 · 2 nanti"), karena pencocokan sesi hanya per tanggal. `Mini.sub` (null = baris kosong) menjaga tinggi kartu sama antar-tab.
+- **Latihan hari ini**: kiri = sesi + "Durasi ±a–b menit" (`finishRange` atau `durationMin`), kanan = target pace besar; baris `effort` dihapus dari kartu (tetap di Jadwal).
+- **Uji**: unit recap (ambang porsi santai), e2e `scripts/dayswipe-test.mjs` (19 cek, termasuk geser sentuhan via CDP).

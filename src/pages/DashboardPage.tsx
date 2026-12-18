@@ -98,7 +98,7 @@ export default function DashboardPage() {
         </p>
       )}
 
-      {d && <DaySheet date={day} data={d.calendar} today={today} onClose={closeDay} />}
+      {d && <DaySheet date={day} data={d.calendar} today={today} onClose={closeDay} onNavigate={setDay} />}
       <BadmintonSheet open={params[0] === 'badminton'} today={today} onClose={closeBadminton} />
     </div>
   )
