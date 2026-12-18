@@ -104,6 +104,8 @@ export const WALK_CAD = 128
 const SURGE_X = 1.2
 const SURGE_PEAK_X = 1.25
 const MAX_SURGE_SEC = 8 * 60
+/** 10L: dorongan sungguhan menaikkan HR; kenaikan < ini (bpm) di sebagian besar dorongan = bukan fartlek/interval */
+export const SURGE_HR_RISE = 6
 
 export interface Bin {
   /** detik sejak mulai (waktu jam) */
@@ -246,7 +248,27 @@ export function classifyRun(s: ActivityStream, ref: PaceRef | null): RunClassifi
   const reasons: string[] = []
   const noteCad = useCad && Number.isFinite(baseCad) ? `, cadence dasar ${Math.round(baseCad)} spm` : ''
 
-  if (surges.length >= 3 && !isStrides) {
+  // 10L: cek respons HR — dorongan tanpa kenaikan HR biasanya percepatan selepas berhenti/menyeberang atau lonjakan GPS
+  const hrCover = bs.filter((b) => b.hr !== null).length / bs.length
+  const hasHr = hrCover >= 0.6
+  let flatHr = false
+  if (hasHr && surges.length >= 3 && !isStrides) {
+    const rises = surgeGroups.map(([a], k) => {
+      const pre = bs.slice(Math.max(0, a - 6), a).flatMap((x) => (x.hr !== null ? [x.hr] : []))
+      const peak = surges[k]!.hrPeak
+      return pre.length && peak !== null ? peak - pre.reduce((p, c) => p + c, 0) / pre.length : null
+    })
+    const known = rises.filter((r): r is number => r !== null)
+    flatHr = known.length >= 3 && known.filter((r) => r >= SURGE_HR_RISE).length < known.length / 2
+    if (flatHr) {
+      const hrs = bs.flatMap((b) => (b.hr !== null ? [b.hr] : []))
+      reasons.push(
+        `${surges.length} percepatan pendek tanpa kenaikan HR berarti (HR ${Math.round(Math.min(...hrs))}–${Math.round(Math.max(...hrs))} bpm) — kemungkinan selepas berhenti/menyeberang atau lonjakan GPS, tidak dihitung sebagai fartlek/interval.`,
+      )
+    }
+  }
+
+  if (surges.length >= 3 && !isStrides && !flatHr) {
     const durs = surges.map((x) => x.durSec)
     const recs = surges.flatMap((x) => (x.recoverySec !== null ? [x.recoverySec] : []))
     const regular = surges.length >= 4 && cv(durs) <= 0.3 && recs.length >= 3 && cv(recs) <= 0.35
@@ -259,7 +281,10 @@ export function classifyRun(s: ActivityStream, ref: PaceRef | null): RunClassifi
     if (recKinds.length) reasons.push(walkRec > recKinds.length / 2 ? 'Recovery di antaranya umumnya jalan kaki.' : 'Recovery di antaranya umumnya jogging.')
     reasons.push(regular ? 'Durasi dorongan & recovery teratur → pola interval.' : 'Durasi/recovery tidak seragam → pola fartlek.')
     const sure = surges.length >= 4 && useCad
-    return { ...base, type: regular ? 'interval' : 'fartlek', confidence: sure ? 'high' : 'medium', reasons, alternatives: [regular ? 'fartlek' : 'interval'] }
+    // 10L: tanpa rekaman HR, dorongan tidak bisa dipastikan sungguhan → keyakinan turun satu tingkat
+    if (!hasHr) reasons.push('Tanpa rekaman HR — belum bisa dipastikan dorongan ini usaha sungguhan, keyakinan diturunkan.')
+    const confidence: RunClassification['confidence'] = hasHr ? (sure ? 'high' : 'medium') : sure ? 'medium' : 'low'
+    return { ...base, type: regular ? 'interval' : 'fartlek', confidence, reasons, alternatives: [regular ? 'fartlek' : 'interval'] }
   }
 
   if (walkPct >= 15) {

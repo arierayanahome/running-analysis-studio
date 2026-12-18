@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { newId, StudioDB } from '../storage/db'
-import { ActivityFormatError, gunzip, importActivityFiles, parseActivityFile, parseTrackFile, readZipBytes, listActivities, listZip, parseCsv, parseGpx, parseStravaCsv, parseStravaDate, readZipText, sameRun, saveActivities } from '.'
+import { ActivityFormatError, dataStatus, dataStatusText, gunzip, importActivityFiles, parseActivityFile, parseTrackFile, readZipBytes, listActivities, listZip, parseCsv, parseGpx, parseStravaCsv, parseStravaDate, readZipText, sameRun, saveActivities } from '.'
 
 const fx = (n: string) => new URL(`../../../tests/fixtures/strava/${n}`, import.meta.url)
 const text = (n: string) => readFileSync(fx(n), 'utf8')
@@ -214,5 +214,25 @@ describe('rekaman per lari di arsip Strava & file FIT/TCX (10K)', () => {
     const ride = (await listZip(z)).find((e) => e.name.endsWith('16000000005.fit.gz'))!
     expect(parseTrackFile('ride.fit', await gunzip(await readZipBytes(z, ride))).nonRun).toBe(1)
     expect(() => parseTrackFile('x.fit', new Uint8Array(20))).toThrow(ActivityFormatError)
+  })
+})
+
+describe('10L status data per lari', () => {
+  const ch = (fileName: string, hr = true, cad = true, ele = true) => ({ fileName, hr, cad, ele })
+  it('Strava ringkasan saja → tidak lengkap + saran impor ulang', () => {
+    const st = dataStatus({ source: 'strava', name: 'Morning Run', sportRaw: 'Run' }, null)
+    expect(st).toEqual({ summary: 'strava', track: null })
+    expect(dataStatusText(st)).toMatchObject({ full: false, source: 'Strava (arsip ZIP)' })
+    expect(dataStatusText(st).detail).toMatch(/activities\.csv.*Impor ulang ZIP/)
+  })
+  it('Strava + FIT dari arsip; Zepp GPX; kanal yang tidak ada disebut', () => {
+    const s1 = dataStatus({ source: 'strava', name: 'Morning Run', sportRaw: 'Run' }, ch('16000000001.fit.gz', true, false, true))
+    expect(s1.track).toMatchObject({ origin: 'strava', format: 'FIT' })
+    expect(dataStatusText(s1).detail).toMatch(/FIT dari arsip Strava.*HR, elevasi · tanpa cadence/)
+    const s2 = dataStatus({ source: 'gpx', name: 'Outdoor running', sportRaw: 'GPX' }, ch('Zepp20261201070000.gpx'))
+    expect(s2).toMatchObject({ summary: 'zepp', track: { origin: 'zepp', format: 'GPX' } })
+    expect(dataStatusText(s2)).toMatchObject({ full: true, source: 'GPX Zepp' })
+    const s3 = dataStatus({ source: 'strava', name: 'Lari', sportRaw: 'Run' }, ch('Zepp2026.gpx'))
+    expect(s3).toMatchObject({ summary: 'strava', track: { origin: 'zepp' } })
   })
 })

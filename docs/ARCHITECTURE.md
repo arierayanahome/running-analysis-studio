@@ -601,3 +601,11 @@ progres bulan); unit di `physio.test.ts`, `predict.test.ts`, `compact9a.test.ts`
 - **Zona HR**: `ZonePeriodStats.runsInPeriod`/`avgHrOnly` → pesan kosong menyebut berapa lari yang hanya punya HR rata-rata dan cara mengisinya.
 - **Header**: chip lomba berikutnya dihapus (info lomba tetap di kartu Beranda). AppHeader kini juga mengukur ulang lewat MutationObserver — tinggi header saat memuat bisa sama dengan header besar sehingga ResizeObserver tidak terpicu dan jarak ringkas tetap 0.
 - **Uji**: `scripts/make-track-fixtures.mjs` membuat fixture sintetis (FIT/GPX/TCX/ZIP), `scripts/tracks-test.mjs` (13 cek), unit test activities (10K).
+
+## Edit jenis lari & status data di popup hari (Phase 10L)
+
+- **Edit jenis**: `RunTypeRow` di `DaySheet.tsx` memakai `setRunType` (activities/repo) — Konfirmasi saran, Ubah (11 jenis), Kembalikan ke saran app. Disimpan di `Activity.runType`, jadi Detail lari, rekap, beban & tren ikut. `runTypes()` kini juga mengembalikan `suggestions` (saran app untuk tiap lari berekaman, termasuk yang sudah dikonfirmasi) → `calendar.typeHints`.
+- **Pilihan pengguna vs HR**: `runReasons` (calendar/intensity) — bila jenis dikonfirmasi santai/sedang (`confirmedLight`: easy, recovery, long, lari-jalan, moderate, progresif; bukan "Lainnya"), alasan HR/HR rata-rata lari itu tidak dipakai untuk tanda keras. `hrNoteOf` mengembalikan alasan itu sebagai catatan (`calendar.hrNotes`) — "bisa karena panas, kurang tidur, atau batas zona belum tepat", bukan diagnosis. Tanda beban besar tetap.
+- **Status data**: `activities/status.ts` — `streamChannels` (nama file + ada HR/cadence/elevasi), `dataStatus` (ringkasan: strava/zepp/file; rekaman: asal + format FIT/GPX/TCX), `dataStatusText`. Nama file asli tidak ditampilkan. `calendar.streamInfo` dihitung di `homeData`.
+- **Klasifikasi**: `classifyRun` — bila cakupan HR ≥ 60% dan < separuh dorongan menaikkan HR ≥ `SURGE_HR_RISE` (6 bpm; HR puncak termasuk lag ±40 dtk vs rata-rata 60 dtk sebelumnya), dorongan tidak dihitung sebagai fartlek/interval (alasan ditulis). Tanpa rekaman HR, fartlek/interval keyakinannya turun satu tingkat.
+- **Uji**: unit (intensity 10L, streams fartlek/interval dengan HR mengikuti usaha + HR datar + tanpa HR, status data), e2e `scripts/runtype-test.mjs` (19 cek).

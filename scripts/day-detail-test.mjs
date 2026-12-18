@@ -146,7 +146,7 @@ await sheet.waitFor({ state: 'detached' })
 await cal.locator('[data-day="2026-12-14"]').click()
 const s14 = page.locator('[data-day-sheet="2026-12-14"]')
 await s14.locator('[data-day-splits-none]').waitFor()
-check('lari Strava tanpa GPX: split tidak dikarang, ada petunjuk import GPX', (await s14.locator('[data-day-splits]').count()) === 0 && /Import GPX/.test(await s14.locator('[data-day-splits-none]').innerText()) && /—/.test(await s14.locator('[data-day-stats]').innerText()))
+check('lari Strava tanpa GPX: split tidak dikarang, ada petunjuk impor ulang ZIP / GPX Zepp (10L)', (await s14.locator('[data-day-splits]').count()) === 0 && /impor ulang ZIP arsip Strava, atau GPX dari Zepp/.test(await s14.locator('[data-day-splits-none]').innerText()) && /—/.test(await s14.locator('[data-day-stats]').innerText()))
 await page.keyboard.press('Escape')
 await s14.waitFor({ state: 'detached' })
 
