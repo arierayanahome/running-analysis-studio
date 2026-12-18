@@ -44,7 +44,7 @@ export function DataCard() {
 
   const summary = (data: BackupFile, size: number) => {
     const c = data.counts
-    return `${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal, ${c.activities} lari, ${c.strengthSessions} sesi strength, ${c.trainingPlans} program, ${c.activityStreams} rekaman detail lari, ${c.checkins} check-in, ${c.crossSessions} badminton, ${c.shoes} sepatu${c.checkups ? `, ${c.checkups} medical checkup (data kesehatan — bagikan dengan hati-hati)` : ''}${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(size / 1024).toFixed(0)} KB). Video tidak ikut.`
+    return `${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal, ${c.activities} lari, ${c.strengthSessions} sesi strength, ${c.trainingPlans} program, ${c.activityStreams} rekaman detail lari, ${c.checkins} check-in, ${c.crossSessions} badminton, ${c.shoes} sepatu${c.checkups ? `, ${c.checkups} medical checkup` : ''}${c.parq ? `, ${c.parq} PAR-Q+` : ''}${c.injuries ? `, ${c.injuries} catatan cedera` : ''}${c.checkups || c.parq || c.injuries ? ' (data kesehatan — bagikan dengan hati-hati)' : ''}${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(size / 1024).toFixed(0)} KB). Video tidak ikut.`
   }
 
   const markDone = async (via: BackupVia) => {
@@ -271,7 +271,7 @@ function ClearSheet({ onClose, onDone }: { onClose: () => void; onDone: (text: s
     <BottomSheet open title="Hapus semua data lokal?" onClose={onClose}>
       <div className="space-y-3 text-sm">
         <p className="text-ink-2">
-          Seluruh sesi, metrik, landmark, laporan, catatan, jurnal, riwayat lari & rekaman detail, sesi strength, program latihan, hasil medical checkup, setelan tampilan, serta kunci API &amp; riwayat Tanya AI dihapus permanen dari perangkat ini. Tidak bisa dibatalkan —
+          Seluruh sesi, metrik, landmark, laporan, catatan, jurnal, riwayat lari & rekaman detail, sesi strength, program latihan, hasil medical checkup, PAR-Q+, riwayat cedera, setelan tampilan, serta kunci API &amp; riwayat Tanya AI dihapus permanen dari perangkat ini. Tidak bisa dibatalkan —
           export dulu bila ingin menyimpan cadangan.
         </p>
         <label className="flex items-start gap-2 text-ink-2">

@@ -30,7 +30,7 @@ const ACTIONS: { label: string; hint: string; icon: LucideIcon; go: () => void }
   { label: 'Tulis jurnal', hint: 'Catatan latihan, rasa badan', icon: BookOpen, go: () => navigate('training', 'journal') },
   { label: 'Metronom', hint: 'Ketukan cadence ke headphone', icon: Metronome, go: () => navigate('training', 'metronome') },
   { label: 'Analisa video', hint: 'Teknik lari dari video', icon: Video, go: () => navigate('analysis') },
-  { label: 'Kesehatan', hint: 'Medical checkup tahunan', icon: Stethoscope, go: () => navigate('health') },
+  { label: 'Kesehatan', hint: 'Checkup, PAR-Q+, riwayat cedera', icon: Stethoscope, go: () => navigate('health') },
 ]
 /** Muncul hanya bila Tanya AI sudah aktif (Setelan › Tanya AI). */
 const COACH_ACTION = { label: 'Tanya AI', hint: 'Ngobrol soal data latihan (butuh internet)', icon: MessageCircle, go: () => navigate('coach') }

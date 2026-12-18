@@ -50,7 +50,7 @@ describe('export', () => {
   it('berisi sesi, metrik, jurnal; landmark hanya bila diminta; tanpa video & setelan', async () => {
     await seed(db)
     const without = await buildBackup(db, { landmarks: false })
-    expect(without.counts).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, strengthSessions: 1, trainingPlans: 1, planWorkouts: 1, activityStreams: 0, checkins: 1, shoes: 0, crossSessions: 0, checkups: 0, landmarks: 0 })
+    expect(without.counts).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, strengthSessions: 1, trainingPlans: 1, planWorkouts: 1, activityStreams: 0, checkins: 1, shoes: 0, crossSessions: 0, checkups: 0, parq: 0, injuries: 0, landmarks: 0 })
     expect(without.data.landmarks).toBeUndefined()
     expect(JSON.stringify(without)).not.toMatch(/blob:|pose\.view/)
     const withLm = await buildBackup(db, { landmarks: true })
@@ -69,7 +69,7 @@ describe('import', () => {
     await src.delete()
 
     const r = await importBackup(db, text)
-    expect(r.added).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, strengthSessions: 1, trainingPlans: 1, planWorkouts: 1, activityStreams: 0, checkins: 1, shoes: 0, crossSessions: 0, checkups: 0, landmarks: 1 })
+    expect(r.added).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, strengthSessions: 1, trainingPlans: 1, planWorkouts: 1, activityStreams: 0, checkins: 1, shoes: 0, crossSessions: 0, checkups: 0, parq: 0, injuries: 0, landmarks: 1 })
     const lm = (await db.landmarks.toArray())[0]!
     expect(lm.landmarkData).toBeInstanceOf(Float32Array)
     expect(Number.isNaN(lm.landmarkData[3])).toBe(true)
@@ -79,8 +79,8 @@ describe('import', () => {
     await seed(db)
     const text = JSON.stringify(await buildBackup(db, { landmarks: true }))
     const r = await importBackup(db, text)
-    expect(r.added).toEqual({ sessions: 0, analysisResults: 0, performanceJournal: 0, activities: 0, strengthSessions: 0, trainingPlans: 0, planWorkouts: 0, activityStreams: 0, checkins: 0, shoes: 0, crossSessions: 0, checkups: 0, landmarks: 0 })
-    expect(r.skipped).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, strengthSessions: 1, trainingPlans: 1, planWorkouts: 1, activityStreams: 0, checkins: 1, shoes: 0, crossSessions: 0, checkups: 0, landmarks: 1 })
+    expect(r.added).toEqual({ sessions: 0, analysisResults: 0, performanceJournal: 0, activities: 0, strengthSessions: 0, trainingPlans: 0, planWorkouts: 0, activityStreams: 0, checkins: 0, shoes: 0, crossSessions: 0, checkups: 0, parq: 0, injuries: 0, landmarks: 0 })
+    expect(r.skipped).toEqual({ sessions: 1, analysisResults: 1, performanceJournal: 1, activities: 1, strengthSessions: 1, trainingPlans: 1, planWorkouts: 1, activityStreams: 0, checkins: 1, shoes: 0, crossSessions: 0, checkups: 0, parq: 0, injuries: 0, landmarks: 1 })
     expect(await db.sessions.count()).toBe(1)
   })
 

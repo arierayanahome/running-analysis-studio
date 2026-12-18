@@ -498,3 +498,29 @@ export interface Checkup {
   createdAt: number
   updatedAt: number
 }
+
+// ---------- Kesehatan: PAR-Q+ & riwayat cedera (Phase 10B) ----------
+
+/** Satu pengisian PAR-Q+ (7 pertanyaan umum). answers[i] = jawaban pertanyaan ke-i (true = Ya). */
+export interface ParqRecord {
+  id: string
+  /** yyyy-mm-dd (tanggal lokal) */
+  date: string
+  answers: boolean[]
+  createdAt: number
+}
+
+/** Riwayat cedera — diisi pengguna; aplikasi tidak mendiagnosis. */
+export interface Injury {
+  id: string
+  area: PainArea
+  side: Side | null
+  /** keterangan singkat dari pengguna/dokter, mis. "Nyeri lutut pelari" */
+  label: string
+  startDate: string
+  /** null = masih aktif */
+  recoveredDate: string | null
+  notes: string
+  createdAt: number
+  updatedAt: number
+}

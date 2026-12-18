@@ -8,10 +8,10 @@ import { listCross } from '../modules/cross'
 import { greeting, PROFILE_NAME_KEY } from '../modules/profile'
 import { readinessSummary } from '../modules/readiness'
 import { LAST_BACKUP_KEY } from '../modules/backup'
-import { listCheckins } from '../modules/checkin'
-import { checkupDue, checkupInsight, listCheckups } from '../modules/health'
+import { listCheckins, painKey } from '../modules/checkin'
+import { checkupDue, checkupInsight, injuryDay, injuryInsights, injuryName, injurySuggestions, isActive, listCheckups, listInjuries, listParq, parqDue, parqInsight } from '../modules/health'
 import { listShoes } from '../modules/shoes'
-import { FitnessCard, MonthCard, MonthlyVolumeCard, RaceChip, RaceDoneChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
+import { FitnessCard, InjuryChip, MonthCard, MonthlyVolumeCard, RaceChip, RaceDoneChip, StartCard, StrengthCard, WeekCard } from '../features/home/HomeCards'
 import { PredictionCard } from '../features/home/PredictionCard'
 import { TodayCard } from '../features/plan/TodayCard'
 import { formatDate } from '../lib/format'
@@ -36,7 +36,7 @@ const WEEKLY_DISMISSED_KEY = 'weeklyDismissed'
 async function load(today: string) {
   const db = getDb()
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
-  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups] = await Promise.all([
+  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
@@ -51,6 +51,8 @@ async function load(today: string) {
     listCross(db),
     getSetting<string | null>(db, PROFILE_NAME_KEY, null),
     listCheckups(db),
+    listParq(db),
+    listInjuries(db),
   ])
   const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
   const byId = new Map(activities.map((a) => [a.id, a]))
@@ -77,8 +79,12 @@ async function load(today: string) {
   const readiness = rec ? returnReadiness(rec, checkins, activities, today) : null
   const recIns = rec ? recoveryInsights(rec, postRaceDays(rec.race.date, checkins, today), hardInWindow(rec, active!.workouts, today)) : []
   const recovery = rec && readiness && showRecovery(rec, readiness.ready) ? { r: rec, readiness } : null
-  const extra = [hrLow, loadIns, ...recIns, activities.length ? checkupInsight(checkupDue(checkups, today)) : null].filter((x): x is NonNullable<typeof x> => x !== null)
-  const home = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra })
+  const suggestions = injurySuggestions(checkins, injuries, today)
+  const extra = [hrLow, loadIns, ...recIns, ...injuryInsights(injuries, suggestions, today), activities.length ? checkupInsight(checkupDue(checkups, today)) : null, activities.length || parq.length ? parqInsight(parqDue(parq, today)) : null].filter((x): x is NonNullable<typeof x> => x !== null)
+  const home0 = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra })
+  // ajakan catat cedera menggantikan insight nyeri untuk area+sisi yang sama (nasihatnya sama, tidak dobel)
+  const dupPain = new Set(suggestions.map((g) => `pain-${painKey(g)}`))
+  const home = { ...home0, insights: home0.insights.filter((i) => !dupPain.has(i.id)) }
   const lastWeek = lastWeekOf(today)
   const weekly =
     showWeeklyOnHome(today) && weeklyDismissed !== lastWeek && activities.some((a) => a.date < today)
@@ -91,7 +97,7 @@ async function load(today: string) {
   const lastStrength = strength.filter((s) => s.finishedAt !== null).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   const intensity = dayIntensities({ activities, types, zones: zctx.zones, maxHr: zctx.maxHr.value, reliable: zctx.reliable, streams: zctx.streamMap, loads, today })
   const calendar = { activities, strength, cross, workouts: active?.workouts ?? [], intensity }
-  return { greeting: greeting(profileName), totals: runTotals(activities.filter((a) => a.date <= today)), readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery }
+  return { greeting: greeting(profileName), totals: runTotals(activities.filter((a) => a.date <= today)), readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), lastStrength, hasRuns: activities.length > 0, hasPlan: !!active, hasTarget: !!nextRace?.targetSec, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery, activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
 }
 
 /** Beranda (9A): layar pertama ringkas untuk tangkapan layar; insight di popup 💡, check-in di ikon 🫀. Teknik lari video ada di tab Video. */
@@ -134,6 +140,7 @@ export default function DashboardPage() {
           {/* Layar pertama (±1 tangkapan layar): lomba → prediksi → kesiapan → kalender → latihan hari ini → minggu ini */}
           {!d.hasRuns && !d.hasPlan && <StartCard />}
           {d.recovery ? <RecoveryCard r={d.recovery.r} readiness={d.recovery.readiness} checkedInToday={!!d.checkinToday} onCheckin={() => setSheet(true)} /> : d.raceDone && <RaceDoneChip race={d.raceDone} />}
+          {d.activeInjuries.length > 0 && <InjuryChip injuries={d.activeInjuries} />}
           {d.home.race && <RaceChip race={d.home.race} />}
           {d.hasRuns && <RaceTilesCard tiles={d.home.tiles} />}
           <ReadinessCard r={d.readiness} onOpen={() => setSheet(true)} />

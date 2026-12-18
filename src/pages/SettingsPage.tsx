@@ -82,7 +82,7 @@ export default function SettingsPage() {
       <Card title="Kesehatan" icon={<Stethoscope size={14} aria-hidden />}>
         <a href={hrefFor('health')} className="flex items-center justify-between text-sm text-ink" data-settings-health>
           <span>
-            Medical checkup tahunan
+            Medical checkup, PAR-Q+ & riwayat cedera
             <span className="block text-xs text-ink-2">Disimpan hanya di HP ini, tidak dikirim ke Tanya AI.</span>
           </span>
           <ChevronRight size={16} className="text-ink-3" aria-hidden />

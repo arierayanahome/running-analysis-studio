@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, CalendarRange, Dumbbell, Flag, Gauge, Rocket, TrendingUp } from 'lucide-react'
+import { ArrowRight, Bandage, CalendarDays, CalendarRange, Dumbbell, Flag, Gauge, Rocket, TrendingUp } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { hrefFor, type RouteName } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -286,5 +286,23 @@ export function StartCard() {
         ))}
       </ol>
     </Card>
+  )
+}
+
+/** Penanda cedera aktif (10B) — dicatat pengguna di Kesehatan › Cedera. */
+export function InjuryChip({ injuries }: { injuries: { id: string; name: string; day: number }[] }) {
+  const first = injuries[0]!
+  return (
+    <a href={injuries.length === 1 ? hrefFor('health', 'injury', first.id) : hrefFor('health', 'injury')} className="flex items-center gap-3 rounded-2xl border border-warn/40 bg-warn/10 px-3 py-2" data-home-injury>
+      <Bandage size={18} className="shrink-0 text-warn" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-ink">
+          Cedera aktif: {first.name} · hari ke-{first.day}
+          {injuries.length > 1 ? ` (+${injuries.length - 1})` : ''}
+        </p>
+        <p className="text-xs text-ink-2">Ikuti saran dokter/fisio · lihat grafik nyeri</p>
+      </div>
+      <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
+    </a>
   )
 }
