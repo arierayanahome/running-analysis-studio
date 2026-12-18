@@ -443,3 +443,24 @@ export interface Shoe {
   retired: boolean
   createdAt: number
 }
+
+// ---------- Battle mode (Phase 9F) ----------
+
+/** Satu lari profil pembanding: hanya angka yang perlu untuk perbandingan (tanpa nama aktivitas, rute, HR). */
+export interface BattleRun {
+  /** yyyy-mm-dd (tanggal lokal) */
+  date: string
+  distanceKm: number
+  movingSec: number | null
+  elapsedSec: number | null
+}
+/** Profil pembanding dari ZIP Strava orang lain — terpisah dari data sendiri, tidak ikut cadangan. */
+export interface BattleProfile {
+  id: string
+  name: string
+  createdAt: number
+  /** urut tanggal */
+  runs: BattleRun[]
+  /** jumlah aktivitas non-lari yang diabaikan saat import */
+  skipped: number
+}

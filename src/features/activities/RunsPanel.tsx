@@ -21,12 +21,14 @@ import { ShoesCard } from '../shoes/ShoesCard'
 import { WeeklyPanel } from '../home/WeeklySummary'
 
 const ProgressCard = lazy(() => import('./ProgressCard'))
+const BattlePanel = lazy(() => import('../battle/BattlePanel'))
 
-export type RunsView = 'summary' | 'history' | 'progress'
+export type RunsView = 'summary' | 'history' | 'progress' | 'battle'
 const VIEWS: { id: RunsView; label: string; param: string | null }[] = [
   { id: 'summary', label: 'Ringkasan', param: null },
   { id: 'history', label: 'Riwayat', param: 'history' },
   { id: 'progress', label: 'Progres', param: 'progress' },
+  { id: 'battle', label: 'Battle', param: 'battle' },
 ]
 const viewHref = (v: RunsView, ...rest: string[]) => {
   const p = VIEWS.find((x) => x.id === v)!.param
@@ -44,7 +46,7 @@ const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
 /**
- * Tab "Lari": Ringkasan (rekap, kondisi, lari terakhir) · Riwayat (per bulan + filter) · Progres (tren, tercepat, volume).
+ * Tab "Lari": Ringkasan (rekap, kondisi, lari terakhir) · Riwayat (per bulan + filter) · Progres (tren, tercepat, volume) · Battle (9F).
  * Import lewat tombol "+ Import" (panel bawah); bila belum ada data, kartu import tampil penuh.
  */
 export function RunsPanel({ view = 'summary', filter, openImport = false }: { view?: RunsView; filter?: string; openImport?: boolean }) {
@@ -81,8 +83,8 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
               </a>
             ))}
           </nav>
-          <button type="button" onClick={() => setSheet(true)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-volt px-3 py-1.5 text-sm font-semibold text-volt-ink" data-import-open>
-            <Plus size={15} aria-hidden /> Import
+          <button type="button" onClick={() => setSheet(true)} aria-label="Import" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-volt px-3 py-1.5 text-sm font-semibold text-volt-ink max-[380px]:px-2" data-import-open>
+            <Plus size={15} aria-hidden /> <span className="max-[380px]:hidden">Import</span>
           </button>
         </div>
       )}
@@ -115,6 +117,11 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
           </Card>
           <ShoesCard />
         </>
+      )}
+      {q.status === 'ready' && view === 'battle' && (
+        <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
+          <BattlePanel />
+        </Suspense>
       )}
       {q.status === 'ready' && hasData && view === 'history' && <History list={list} streams={streams} filter={filter ?? 'all'} />}
       {q.status === 'ready' && hasData && view === 'progress' && (
