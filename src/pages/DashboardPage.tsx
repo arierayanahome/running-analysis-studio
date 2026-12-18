@@ -1,6 +1,7 @@
-import { LayoutList } from 'lucide-react'
+import { List, Move } from 'lucide-react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { hrefFor, navigate, useRoute } from '../app/router'
+import { HomeInlineEditor } from '../features/home/HomeInlineEditor'
 import { HomeLayoutEditor } from '../features/home/HomeLayoutEditor'
 import type { HomeCardId } from '../modules/layout'
 import { DaySheet } from '../features/home/DaySheet'
@@ -31,6 +32,21 @@ export default function DashboardPage() {
   if (params[0] === 'layout')
     return d ? <HomeLayoutEditor layout={d.layout} /> : null
 
+  // Isi tiap kartu yang bisa diatur; dipakai di Beranda biasa & mode atur langsung (10G, #dashboard/edit)
+  const cards: Record<HomeCardId, ReactNode> | null = d && {
+    race: d.home.race && <RaceChip race={d.home.race} />,
+    tiles: d.hasRuns && <RaceTilesCard tiles={d.home.tiles} />,
+    calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
+    today: <TodayCard />,
+    week: (d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />,
+    weekly: d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />,
+    monthly: d.hasRuns && <MonthlyVolumeCard v={d.monthly} />,
+    fitness: d.hasRuns && <FitnessCard s={d.fitness} />,
+    month: <MonthCard home={d.home} />,
+  }
+
+  if (params[0] === 'edit') return d && cards ? <HomeInlineEditor layout={d.layout} cards={cards} /> : null
+
   return (
     <div className="space-y-2.5 [&>*]:snap-start">
       {q.status === 'error' && (
@@ -49,26 +65,20 @@ export default function DashboardPage() {
           {d.layout.order
             .filter((id) => !d.layout.hidden.includes(id))
             .map((id) => {
-              const card: Record<HomeCardId, ReactNode> = {
-                race: d.home.race && <RaceChip race={d.home.race} />,
-                tiles: d.hasRuns && <RaceTilesCard tiles={d.home.tiles} />,
-                calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
-                today: <TodayCard />,
-                week: (d.hasRuns || d.hasPlan) && <WeekCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} />,
-                weekly: d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />,
-                monthly: d.hasRuns && <MonthlyVolumeCard v={d.monthly} />,
-                fitness: d.hasRuns && <FitnessCard s={d.fitness} />,
-                month: <MonthCard home={d.home} />,
-              }
-              return card[id] ? (
+              return cards?.[id] ? (
                 <div key={id} data-home-card={id}>
-                  {card[id]}
+                  {cards[id]}
                 </div>
               ) : null
             })}
-          <a href={hrefFor('dashboard', 'layout')} className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong py-2.5 text-sm text-ink-2" data-home-layout-open>
-            <LayoutList size={15} aria-hidden /> Atur Beranda{d.layout.hidden.length ? ` · ${d.layout.hidden.length} disembunyikan` : ''}
-          </a>
+          <div className="flex gap-2">
+            <a href={hrefFor('dashboard', 'edit')} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong py-2.5 text-sm text-ink-2" data-home-edit-open>
+              <Move size={15} aria-hidden /> Atur Beranda{d.layout.hidden.length ? ` · ${d.layout.hidden.length} disembunyikan` : ''}
+            </a>
+            <a href={hrefFor('dashboard', 'layout')} aria-label="Atur Beranda (tampilan daftar)" className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong px-3 py-2.5 text-sm text-ink-2" data-home-layout-open>
+              <List size={15} aria-hidden /> Daftar
+            </a>
+          </div>
         </>
       )}
 
