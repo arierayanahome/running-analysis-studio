@@ -151,7 +151,7 @@ export interface CheckupDue {
   days: number | null
 }
 
-const addMonths = (d: string, m: number) => {
+export const addMonths = (d: string, m: number) => {
   const [y, mo, da] = d.split('-').map(Number) as [number, number, number]
   const x = new Date(Date.UTC(y, mo - 1 + m, 1))
   const last = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate()
