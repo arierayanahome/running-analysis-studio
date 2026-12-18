@@ -229,6 +229,15 @@ const REF: PaceRef = { source: 'plan', easy: [390, 450], tempo: [340, 355] }
 const streamOf = (o: Opts) => buildStream(parseGpxPoints(makeGpx(o)), { activityId: 'c', fileName: 'c.gpx', importedAt: 0 })!
 /** pace bergantian: [durasi, pace][] berulang */
 const reps = (n: number, on: [number, number], off: [number, number]): [number, number][] => Array.from({ length: n }, () => [on, off]).flat()
+/** HR mengikuti usaha: segmen cepat (pace < 330) naik ke 168, lainnya 138 (dengan lag ±30 dtk) */
+const hrFollows = (segs: [number, number][]) => (sec: number) => {
+  let t = 0
+  for (const [dur, p] of segs) {
+    if (sec < t + dur) return p < 330 && sec - t >= 30 ? 168 : 138
+    t += dur
+  }
+  return 138
+}
 
 describe('jenis lari', () => {
   it('easy rata → easy; tanpa patokan → easy dengan keyakinan rendah', () => {
@@ -251,18 +260,36 @@ describe('jenis lari', () => {
 
   it('fartlek: dorongan tak beraturan diselingi jog', () => {
     const segs: [number, number][] = [[600, 420], [30, 285], [90, 450], [60, 285], [150, 450], [45, 285], [60, 450], [90, 285], [120, 450], [40, 285], [200, 450], [75, 285], [480, 420]]
-    const c = classifyRun(streamOf({ segments: segs }), REF)
+    const c = classifyRun(streamOf({ segments: segs, hr: hrFollows(segs) }), REF)
     expect(c.type).toBe('fartlek')
+    expect(c.confidence).toBe('high')
     expect(c.surges).toHaveLength(6)
     expect(c.surges.every((x) => x.paceSec < 310 && x.recovery !== 'walk')).toBe(true)
     expect(c.alternatives).toContain('interval')
   })
 
   it('interval: repetisi & recovery teratur', () => {
-    const c = classifyRun(streamOf({ segments: [[600, 420], ...reps(6, [120, 270], [90, 480]), [480, 420]] }), REF)
+    const segs: [number, number][] = [[600, 420], ...reps(6, [120, 270], [90, 480]), [480, 420]]
+    const c = classifyRun(streamOf({ segments: segs, hr: hrFollows(segs) }), REF)
     expect(c.type).toBe('interval')
     expect(c.surges).toHaveLength(6)
     expect(c.surges[0]!.durSec).toBeGreaterThanOrEqual(110)
+  })
+
+  it('10L: dorongan tanpa kenaikan HR → bukan fartlek, ada alasan', () => {
+    const segs: [number, number][] = [[600, 420], [30, 285], [90, 450], [60, 285], [150, 450], [45, 285], [60, 450], [90, 285], [120, 450], [40, 285], [200, 450], [75, 285], [480, 420]]
+    const c = classifyRun(streamOf({ segments: segs, hr: (t) => 120 + (t % 3) }), REF)
+    expect(c.type).not.toBe('fartlek')
+    expect(c.type).not.toBe('interval')
+    expect(c.reasons.some((r) => /tanpa kenaikan HR/.test(r))).toBe(true)
+  })
+
+  it('10L: dorongan tanpa rekaman HR → tetap fartlek, keyakinan turun', () => {
+    const segs: [number, number][] = [[600, 420], [30, 285], [90, 450], [60, 285], [150, 450], [45, 285], [60, 450], [90, 285], [120, 450], [40, 285], [200, 450], [75, 285], [480, 420]]
+    const c = classifyRun(streamOf({ segments: segs, hr: () => null }), REF)
+    expect(c.type).toBe('fartlek')
+    expect(c.confidence).toBe('medium')
+    expect(c.reasons.some((r) => /Tanpa rekaman HR/.test(r))).toBe(true)
   })
 
   it('progresif: makin cepat tiap bagian', () => {

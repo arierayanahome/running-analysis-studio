@@ -9,17 +9,19 @@ import { formatDuration } from '../../modules/plan'
 import { getDb } from '../../modules/storage'
 import { useLiveQuery } from '../../modules/storage/useLiveQuery'
 import { analyzeStream } from '../../modules/streams'
-import type { Activity, CrossSession, PlanWorkout, StrengthSession } from '../../modules/storage/types'
+import type { Activity, CrossSession, PlanWorkout, RunType, StrengthSession } from '../../modules/storage/types'
+import { dataStatus, dataStatusText, setRunType, type StreamChannels } from '../../modules/activities'
+import type { TypeSource } from '../../modules/streams'
 import { DOT_COLOR, MARK_LABEL } from './HomeTop'
 import type { DayIntensity, IntensityReason } from '../../modules/calendar'
-import { RUN_TYPE_LABEL } from '../../modules/streams/classify'
+import { RUN_TYPE_LABEL, RUN_TYPES } from '../../modules/streams/classify'
 
 const CONF_LABEL = { high: 'keyakinan tinggi', medium: 'keyakinan sedang' } as const
 function reasonText(r: IntensityReason, many: boolean, names: ReadonlyMap<string, string>): string {
   const who = many && 'activityId' in r ? `${names.get(r.activityId) ?? 'Lari'}: ` : ''
   switch (r.kind) {
     case 'type':
-      return `${who}${RUN_TYPE_LABEL[r.type]} (${r.source === 'confirmed' ? 'dikonfirmasi' : 'saran dari GPX'})`
+      return `${who}${RUN_TYPE_LABEL[r.type]} (${r.source === 'confirmed' ? 'dikonfirmasi' : 'saran app dari rekaman'})`
     case 'hr':
       return `${who}${r.min} menit di Z4–Z5 (rekaman HR)`
     case 'avgHr':
@@ -38,6 +40,14 @@ export interface DayData {
   strength: readonly StrengthSession[]
   workouts: readonly PlanWorkout[]
   intensity?: ReadonlyMap<string, DayIntensity>
+  /** 10L: jenis efektif per lari (dikonfirmasi / saran) */
+  types?: ReadonlyMap<string, { type: RunType; source: TypeSource }>
+  /** 10L: saran app per lari berekaman (juga yang sudah dikonfirmasi) */
+  typeHints?: ReadonlyMap<string, { type: RunType; confidence: 'high' | 'medium' | 'low' }>
+  /** 10L: alasan HR yang tidak dipakai untuk tanda karena jenis ringan dikonfirmasi */
+  hrNotes?: ReadonlyMap<string, IntensityReason>
+  /** 10L: kanal rekaman per lari (sumber data) */
+  streamInfo?: ReadonlyMap<string, StreamChannels>
 }
 
 /** Detail satu hari di kalender titik (10I: statistik lari + split per km; catat badminton lewat ＋ › Catat badminton). */
@@ -82,7 +92,7 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
       <ul className="space-y-2">
         {runs.map((a) => (
           <li key={a.id}>
-            <RunStats a={a} />
+            <RunStats a={a} data={data} />
           </li>
         ))}
         {cross.map((c) => (
@@ -136,7 +146,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** Statistik satu lari di popup hari: ringkasan + split per km (pace & HR) bila rekaman GPX ada. Tanpa GPX → "—", bukan angka karangan. */
-function RunStats({ a }: { a: Activity }) {
+function RunStats({ a, data }: { a: Activity; data: DayData }) {
   const q = useLiveQuery(() => getDb().activityStreams.get(a.id), [a.id])
   const stream = q.status === 'ready' ? (q.data ?? null) : null
   const an = useMemo(() => (stream ? analyzeStream(stream) : null), [stream])
@@ -168,6 +178,8 @@ function RunStats({ a }: { a: Activity }) {
         <Stat label="Cadence" value={an?.cad ? `${Math.round(an.cad.avg)} spm` : '—'} />
         <Stat label="Elevasi naik" value={gain !== null && gain !== undefined ? `${Math.round(gain)} m` : '—'} />
       </div>
+      <DataSource a={a} ch={data.streamInfo?.get(a.id) ?? null} />
+      <RunTypeRow a={a} data={data} />
       {an?.halves.type && (
         <p className="mt-2 text-xs text-ink-2" data-day-halves={an.halves.type}>
           {HALF_LABEL[an.halves.type]}: {formatPace(an.halves.first!)} → {formatPace(an.halves.second!)} /km
@@ -204,9 +216,99 @@ function RunStats({ a }: { a: Activity }) {
       ) : (
         q.status === 'ready' && (
           <p className="mt-2 text-[11px] text-ink-3" data-day-splits-none>
-            Split per km belum ada — butuh rekaman GPX lari ini (Lari › Import GPX).
+            Split per km belum ada — butuh rekaman per detik lari ini (impor ulang ZIP arsip Strava, atau GPX dari Zepp).
           </p>
         )
+      )}
+    </div>
+  )
+}
+
+const HINT_CONF = { high: 'keyakinan tinggi', medium: 'keyakinan sedang', low: 'keyakinan rendah' } as const
+const nowMs = () => Date.now()
+
+/** 10L: sumber data lari — ringkasan dari mana & apakah ada rekaman per detik (kanal apa saja). */
+function DataSource({ a, ch }: { a: Activity; ch: StreamChannels | null }) {
+  const st = dataStatus(a, ch)
+  const t = dataStatusText(st)
+  return (
+    <p className="mt-2 text-[11px] leading-snug text-ink-3" data-day-source={st.summary} data-day-track={st.track ? st.track.format : 'none'}>
+      <span className="font-medium text-ink-2">Sumber: {t.source}</span> · <span className={t.full ? 'text-ok' : 'text-warn'}>{t.detail}</span>
+    </p>
+  )
+}
+
+/** 10L: jenis lari bisa dikonfirmasi/diubah langsung dari popup hari. Pilihan pengguna dipakai di seluruh app. */
+function RunTypeRow({ a, data }: { a: Activity; data: DayData }) {
+  const [picking, setPicking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const confirmed = a.runType?.type ?? null
+  const hint = data.typeHints?.get(a.id) ?? null
+  const effective = confirmed ?? data.types?.get(a.id)?.type ?? hint?.type ?? null
+  const note = data.hrNotes?.get(a.id) ?? null
+  const save = async (t: RunType | null) => {
+    setBusy(true)
+    try {
+      await setRunType(getDb(), a.id, t, nowMs())
+      setPicking(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="mt-2 rounded-lg bg-surface px-2.5 py-2" data-day-type={effective ?? ''} data-day-type-source={confirmed ? 'confirmed' : hint ? 'suggested' : 'none'}>
+      <p className="text-xs text-ink-2">
+        Jenis: <b className="text-ink">{effective ? RUN_TYPE_LABEL[effective] : '—'}</b>{' '}
+        {confirmed ? (
+          <span className="text-ok">· dikonfirmasi{hint && hint.type !== confirmed ? ` (saran app: ${RUN_TYPE_LABEL[hint.type]})` : ''}</span>
+        ) : hint ? (
+          <span>· saran app ({HINT_CONF[hint.confidence]})</span>
+        ) : (
+          <span>· belum ada rekaman untuk disarankan</span>
+        )}
+      </p>
+      {note && (
+        <p className="mt-1 text-[11px] leading-snug text-ink-3" data-day-hr-note={note.kind}>
+          Catatan: {note.kind === 'hr' ? `${note.min} menit di Z4–Z5` : note.kind === 'avgHr' ? `HR rata-rata ${note.avgHr} bpm (Z${note.zone})` : ''} walau dikonfirmasi {confirmed ? RUN_TYPE_LABEL[confirmed] : ''} — bisa karena
+          panas, kurang tidur, atau batas zona belum tepat. Tidak dipakai untuk tanda keras.
+        </p>
+      )}
+      {!picking ? (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {!confirmed && hint && (
+            <button type="button" disabled={busy} onClick={() => void save(hint.type)} className="rounded-full bg-volt px-3 py-1 text-xs font-medium text-volt-ink" data-day-type-confirm>
+              Konfirmasi {RUN_TYPE_LABEL[hint.type]}
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={() => setPicking(true)} className="rounded-full border border-line px-3 py-1 text-xs text-ink" data-day-type-edit>
+            Ubah jenis
+          </button>
+          {confirmed && (
+            <button type="button" disabled={busy} onClick={() => void save(null)} className="rounded-full px-2 py-1 text-xs text-ink-3 underline" data-day-type-reset>
+              Kembalikan ke saran app
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="mt-1.5" data-day-type-picker>
+          <div className="flex flex-wrap gap-1.5">
+            {RUN_TYPES.map((t) => (
+              <button
+                key={t}
+                type="button"
+                disabled={busy}
+                onClick={() => void save(t)}
+                className={`rounded-full border px-2.5 py-1 text-xs ${t === effective ? 'border-volt bg-volt/15 text-volt' : 'border-line text-ink'}`}
+                data-day-type-option={t}
+              >
+                {RUN_TYPE_LABEL[t]}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => setPicking(false)} className="mt-1.5 text-xs text-ink-3" data-day-type-cancel>
+            Batal
+          </button>
+        </div>
       )}
     </div>
   )

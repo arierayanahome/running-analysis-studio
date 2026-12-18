@@ -8,6 +8,8 @@
  * "Beban besar" bila beban hari itu ≥ 1,5× rata-rata beban hari lari 28 hari sebelumnya
  *  (≥ 4 hari lari pembanding; beban hari itu tidak boleh dari asumsi "santai") — sedang.
  * Lari tanpa data (beban diasumsikan) tidak ditandai. Tidak ada skor, tidak ada rekomendasi.
+ * 10L: jenis ringan yang dikonfirmasi pengguna mengalahkan aturan HR lari itu (HR → catatan via hrNoteOf);
+ * aturan beban besar tetap berlaku karena soal jumlah, bukan jenis.
  */
 import type { RunLoad } from '../load/load'
 import { timeInZones, zoneOf, type Zones } from '../physio/physio'
@@ -54,6 +56,28 @@ export function runReasons(a: Pick<Activity, 'id' | 'avgHr'>, input: Pick<Intens
   const out: IntensityReason[] = []
   const t = input.types.get(a.id)
   if (t && INTENSITY_OF[t.type] === 'hard') out.push({ kind: 'type', activityId: a.id, type: t.type, source: t.source, confidence: t.source === 'confirmed' ? 'high' : 'medium' })
+  // 10L: jenis ringan yang DIKONFIRMASI pengguna menang atas aturan HR → HR jadi catatan (hrNoteOf), bukan tanda keras
+  if (confirmedLight(t)) return out
+  return [...out, ...hrReasons(a, input)]
+}
+
+/** Jenis dikonfirmasi pengguna yang santai/sedang (easy, recovery, long, lari-jalan, moderate, progresif). "Lainnya" tidak. */
+export function confirmedLight(t: { type: RunType; source: TypeSource } | undefined): boolean {
+  const i = t ? INTENSITY_OF[t.type] : null
+  return !!t && t.source === 'confirmed' && (i === 'easy' || i === 'moderate')
+}
+
+/**
+ * 10L: alasan HR yang TIDAK dipakai untuk tanda karena pengguna mengonfirmasi jenis ringan —
+ * ditampilkan sebagai catatan saja (bisa karena panas, kurang tidur, atau batas zona belum tepat). null = tidak ada.
+ */
+export function hrNoteOf(a: Pick<Activity, 'id' | 'avgHr'>, input: Pick<IntensityInput, 'types' | 'zones' | 'maxHr' | 'reliable' | 'streams'>): IntensityReason | null {
+  if (!confirmedLight(input.types.get(a.id))) return null
+  return hrReasons(a, input)[0] ?? null
+}
+
+function hrReasons(a: Pick<Activity, 'id' | 'avgHr'>, input: Pick<IntensityInput, 'zones' | 'maxHr' | 'reliable' | 'streams'>): IntensityReason[] {
+  const out: IntensityReason[] = []
   if (!input.zones) return out
   const s = input.streams.get(a.id)
   const zt = s ? timeInZones(s, input.zones, input.maxHr) : null

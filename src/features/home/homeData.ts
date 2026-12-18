@@ -1,5 +1,5 @@
 import { runTypes } from './runTypes'
-import { dayIntensities, runTotals } from '../../modules/calendar'
+import { dayIntensities, hrNoteOf, runTotals, type IntensityReason } from '../../modules/calendar'
 import { listCross } from '../../modules/cross'
 import { greeting, initialsOf, PROFILE_NAME_KEY } from '../../modules/profile'
 import { readinessSummary } from '../../modules/readiness'
@@ -7,7 +7,7 @@ import { LAST_BACKUP_KEY } from '../../modules/backup'
 import { listCheckins, painKey } from '../../modules/checkin'
 import { checkupDue, checkupInsight, injuryDay, injuryInsights, injuryName, injurySuggestions, isActive, listCheckups, listInjuries, listParq, parqDue, parqInsight } from '../../modules/health'
 import { listShoes } from '../../modules/shoes'
-import { localDate } from '../../modules/activities'
+import { localDate, streamChannels } from '../../modules/activities'
 import { EMPTY_PHYSIO, lastFourWeeksMix, mixInsight, PHYSIO_KEY, weekMix, zoneContext, zoneStats, type PhysioSettings } from '../../modules/physio'
 import { acwr, computeLoads, loadInsight, rpeByDate, weekLoad } from '../../modules/load'
 import { bestSegments, buildHome, buildWeekly, lastWeekOf, showWeeklyOnHome } from '../../modules/insights'
@@ -45,7 +45,7 @@ export async function loadHome(today: string) {
     listInjuries(db),
     getSetting<unknown>(db, HOME_LAYOUT_KEY, null),
   ])
-  const { types, pending } = runTypes(activities, streams, active, Date.now())
+  const { types, pending, suggestions: typeHints } = runTypes(activities, streams, active, Date.now())
   const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
   const lastBackupDate = lastBackupAt ? localDate(lastBackupAt) : null
@@ -75,7 +75,15 @@ export async function loadHome(today: string) {
   const weeklyLoad = weekly ? weekLoad(loads, lastWeek, firstRun) : null
   const raceDone = active?.plan.races.filter((r) => r.date < today && r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   const intensity = dayIntensities({ activities, types, zones: zctx.zones, maxHr: zctx.maxHr.value, reliable: zctx.reliable, streams: zctx.streamMap, loads, today })
-  const calendar = { activities, strength, cross, workouts: active?.workouts ?? [], intensity }
+  // 10L: catatan HR untuk lari yang dikonfirmasi ringan + sumber rekaman per lari (popup hari)
+  const hrNotes = new Map<string, IntensityReason>()
+  const intIn = { types, zones: zctx.zones, maxHr: zctx.maxHr.value, reliable: zctx.reliable, streams: zctx.streamMap }
+  for (const a of activities) {
+    const n = hrNoteOf(a, intIn)
+    if (n) hrNotes.set(a.id, n)
+  }
+  const streamInfo = new Map(streams.map((s) => [s.activityId, streamChannels(s)]))
+  const calendar = { activities, strength, cross, workouts: active?.workouts ?? [], intensity, types, typeHints, hrNotes, streamInfo }
   // 10J: Progres bulanan bisa pilih bulan — daftar bulan yang ada larinya (terbaru dulu, maks. 24) + laporan dihitung saat dipilih
   const pastRuns = activities.filter((a) => a.date <= today)
   const runMonths = [...new Set(pastRuns.filter((a) => (a.distanceKm ?? 0) > 0).map((a) => a.date.slice(0, 7)))].sort().reverse().slice(0, 24)

@@ -4,7 +4,7 @@ import type { Zones } from '../physio/physio'
 import type { ActivityStream, RunType } from '../storage/types'
 import type { TypeSource } from '../streams/recap'
 import { monthCalendar } from './calendar'
-import { dayIntensities, type IntensityInput } from './intensity'
+import { dayIntensities, hrNoteOf, type IntensityInput } from './intensity'
 
 const zones: Zones = { method: 'hrmax', bounds: [114, 133, 152, 171] } // maks 190: Z4 ≥ 152
 /** stream 1 dtk/titik: `hrFor(i)` → HR, semua bergerak */
@@ -67,3 +67,28 @@ describe('9D tanda intensitas kalender', () => {
     expect(cal.marks).toEqual({ hard: 1, big: 0 })
   })
 })
+
+describe('10L pilihan jenis lari pengguna vs aturan HR', () => {
+  const hard = stream('h', 3000, (i) => (i < 1440 ? 160 : 130)) // 24 mnt Z4
+  const acts = [{ id: 'h', date: '2026-12-17', avgHr: null }]
+  it('dikonfirmasi Easy → HR tidak menandai keras, jadi catatan', () => {
+    const input = base({ activities: acts, streams: new Map([['h', hard]]), types: types([['h', 'easy', 'confirmed']]) })
+    expect(dayIntensities(input).has('2026-12-17')).toBe(false)
+    expect(hrNoteOf(acts[0]!, input)).toMatchObject({ kind: 'hr', min: 24 })
+  })
+  it('saran Fartlek (belum dikonfirmasi) → tetap keras; tanpa catatan', () => {
+    const input = base({ activities: acts, streams: new Map([['h', hard]]), types: types([['h', 'fartlek', 'suggested']]) })
+    expect(dayIntensities(input).get('2026-12-17')).toMatchObject({ mark: 'hard' })
+    expect(hrNoteOf(acts[0]!, input)).toBeNull()
+  })
+  it('dikonfirmasi Tempo → keras keyakinan tinggi; "Lainnya" tidak mengalahkan HR', () => {
+    expect(dayIntensities(base({ activities: acts, streams: new Map([['h', hard]]), types: types([['h', 'tempo', 'confirmed']]) })).get('2026-12-17')).toMatchObject({ mark: 'hard', confidence: 'high' })
+    expect(dayIntensities(base({ activities: acts, streams: new Map([['h', hard]]), types: types([['h', 'other', 'confirmed']]) })).get('2026-12-17')).toMatchObject({ mark: 'hard' })
+  })
+  it('dikonfirmasi Easy tetap bisa "beban besar" (soal jumlah)', () => {
+    const loads = [load('2026-12-01', 50), load('2026-12-05', 50), load('2026-12-09', 50), load('2026-12-13', 50), { ...load('2026-12-17', 120), activityId: 'h' }]
+    const m = dayIntensities(base({ activities: acts, streams: new Map([['h', hard]]), types: types([['h', 'easy', 'confirmed']]), loads }))
+    expect(m.get('2026-12-17')).toMatchObject({ mark: 'big' })
+  })
+})
+
