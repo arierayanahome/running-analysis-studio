@@ -45,7 +45,7 @@ await today.waitFor()
 check('sesi berat tanpa check-in → ajakan check-in dulu', (await page.locator('[data-adjust-checkin-hint]').count()) === 1 && (await page.locator('[data-adjust-suggestion]').count()) === 0)
 
 // 2) Check-in: lelah 4, tidur 5,5 jam → saran easy 5 km
-await page.locator('[data-checkin-open]').click()
+await page.locator('[data-checkin-icon]').click()
 await page.locator('[data-checkin-sleep]').fill('5,5')
 await page.locator('[data-scale="fatigue"] [data-value="4"]').click()
 await page.getByRole('button', { name: 'Simpan check-in' }).click()

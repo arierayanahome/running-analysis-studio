@@ -51,7 +51,7 @@ await page.goto(`${BASE}/`)
 await page.locator('[data-home-greeting]').waitFor()
 check('kosong: sapaan "Hi, Pelari" & total —', /Hi, Pelari/.test(await page.locator('[data-home-greeting]').innerText()) && /—/.test(await page.locator('[data-home-totals]').innerText()))
 check('kosong: ikon insight tanpa angka', (await page.locator('[data-insight-count]').count()) === 0)
-check('kosong: kartu kesiapan mengajak isi', (await page.locator('[data-home-readiness="todo"]').count()) === 1)
+check('kosong: ikon kesiapan "belum diisi" (hati + titik)', (await page.locator('[data-readiness-icon="todo"]').count()) === 1)
 
 // 2) Nama di Setelan
 await page.locator('[data-settings-link]').click()
@@ -105,8 +105,12 @@ check('popup insight: isi = angka badge', String(await page.locator('[data-insig
 await page.screenshot({ path: `${outDir}/popup-insight.png` })
 await page.keyboard.press('Escape')
 
-// 6) Kesiapan pagi
-const rd = page.locator('[data-home-readiness="done"]')
+// 6) Kesiapan pagi: ikon status di header → popup detail
+check('ikon kesiapan: segitiga "ada yang beda" (warn)', (await page.locator('[data-readiness-icon="warn"]').count()) === 1 && /beda dari biasanya/.test(await page.locator('[data-readiness-icon]').getAttribute('aria-label')))
+check('Beranda: kartu kesiapan tidak lagi di halaman', (await page.locator('section[data-home-readiness]').count()) === 0)
+await page.locator('[data-readiness-icon]').click()
+const rd = page.locator('[data-readiness-sheet]')
+await rd.waitFor()
 const val = async (k) => (await rd.locator(`[data-readiness="${k}"]`).innerText()).replace(/\n/g, ' ')
 check('kesiapan: 5 angka urut Zepp', (await rd.locator('[data-readiness]').evaluateAll((e) => e.map((x) => x.getAttribute('data-readiness')).join(','))) === 'sleep,hrv,rhr,zeppFatigue,zeppFitness')
 check('kesiapan: tidur 6:18 ↓42m', /6:18/.test(await val('sleep')) && /↓42m/.test(await val('sleep')), await val('sleep'))
@@ -115,7 +119,10 @@ check('kesiapan: RHR 58 ↑5 (tidak biasa)', /58/.test(await val('rhr')) && /↑
 check('kesiapan: angka Zepp tidak ditandai', (await rd.locator('[data-readiness="zeppFatigue"]').getAttribute('data-unusual')) === '0' && /43/.test(await val('zeppFatigue')))
 const st = rd.locator('[data-readiness-status]')
 check('kesiapan: status aturan terbuka, keyakinan tinggi', (await st.getAttribute('data-readiness-status')) === 'warn' && /HRV turun & RHR naik/.test(await st.innerText()) && (await st.getAttribute('data-confidence')) === 'high', await st.innerText())
-check('kesiapan: tanpa skor gabungan', !/skor|score|\/100/i.test(await rd.innerText()))
+check('kesiapan: tanpa skor gabungan', !/skor[^ ]* [0-9]|score|\/100/i.test((await rd.innerText()).replace('tanpa skor gabungan', '')))
+await page.screenshot({ path: `${outDir}/popup-kesiapan.png` })
+await page.keyboard.press('Escape')
+await rd.waitFor({ state: 'detached' })
 
 // 7) Prediksi 4 jarak
 const tile = (k) => page.locator(`[data-tile="${k}"]`)
@@ -169,8 +176,9 @@ await page.locator('[data-day-sheet="2026-12-17"]').waitFor()
 check('aksi cepat ＋ → catat badminton hari ini', (await page.locator('[data-badminton-form]').count()) === 1)
 await page.keyboard.press('Escape')
 
-// 12) Ikon check-in → form Zepp terisi, urutan Core metrics
+// 12) Ikon kesiapan → Ubah check-in → form Zepp terisi, urutan Core metrics
 await page.locator('[data-checkin-icon]').click()
+await page.locator('[data-checkin-open]').click()
 await page.locator('[data-checkin-zepp]').waitFor()
 const fields = await page.locator('[data-checkin-field]').evaluateAll((e) => e.map((x) => `${x.getAttribute('data-checkin-field')}=${x.value}`).join(','))
 check('form check-in: urutan & nilai dari Zepp', fields === 'sleepHours=6:18,hrv=45,rhr=58,zeppFatigue=43,zeppFitness=47', fields)
@@ -180,11 +188,18 @@ check('form check-in: RHR di luar batas ditolak', /Resting heart rate: Isi 25–
 await page.locator('[data-checkin-field="rhr"]').fill('55')
 await page.locator('[data-checkin-form] button[type=submit]').click()
 await page.locator('[data-checkin-form]').waitFor({ state: 'detached' })
+await page.locator('[data-readiness-icon]').click()
+await rd.waitFor()
 check('simpan → status kesiapan diperbarui (RHR tidak lagi tidak biasa)', (await rd.locator('[data-readiness="rhr"]').getAttribute('data-unusual')) === '0' && /HRV turun/.test(await st.innerText()))
-await page.locator('[data-checkin-icon]').click()
+await page.locator('[data-checkin-open]').click()
 await page.locator('[data-checkin-zepp]').waitFor()
 await page.screenshot({ path: `${outDir}/form-checkin.png` })
-await page.keyboard.press('Escape')
+await page.locator('[data-checkin-field="hrv"]').fill('54')
+await page.locator('[data-checkin-form] button[type=submit]').click()
+await page.locator('[data-checkin-form]').waitFor({ state: 'detached' })
+await page.locator('[data-readiness-icon="ok"]').waitFor({ timeout: 5000 }).catch(() => {})
+check('semua dalam kisaran biasanya → ikon lingkaran centang hijau', (await page.locator('[data-readiness-icon="ok"]').count()) === 1 && /kisaran biasanya/.test(await page.locator('[data-readiness-icon]').getAttribute('aria-label')), await page.locator('[data-readiness-icon]').getAttribute('data-readiness-icon'))
+await page.screenshot({ path: `${outDir}/header-ok.png`, clip: { x: 0, y: 0, width: 412, height: 80 } })
 
 // 13) Tab lain ringkas: judul halaman tidak memakan banyak tinggi
 for (const [hash, name] of [['#runs', 'Lari'], ['#training', 'Latihan'], ['#history', 'Video']]) {
