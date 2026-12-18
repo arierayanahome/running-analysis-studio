@@ -93,7 +93,7 @@ await page.locator('[data-home-card="calendar"]').waitFor()
 const saved = await homeOrder()
 const visibleWant = want.filter((id) => id !== 'fitness' && saved.includes(id))
 check('Simpan: Beranda mengikuti urutan baru, Kondisi lari tersembunyi', saved.join() === visibleWant.join() && saved[0] === 'calendar' && !saved.includes('fitness'), saved.join(','))
-check('tombol Atur menyebut 1 disembunyikan', /1 disembunyikan/.test(await page.locator('[data-home-layout-open]').innerText()))
+check('tombol Atur menyebut 1 disembunyikan', /1 disembunyikan/.test(await page.locator('[data-home-edit-open]').innerText()))
 check('kartu kalender di posisi teratas layar Beranda', await page.evaluate(() => { const c = document.querySelector('[data-home-card="calendar"]'); const t = document.querySelector('[data-home-card]'); return c === t }))
 await page.screenshot({ path: `${outDir}/beranda-urutan-baru.png` })
 

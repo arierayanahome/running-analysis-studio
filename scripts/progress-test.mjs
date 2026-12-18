@@ -124,7 +124,9 @@ check('metrik Low tidak dibandingkan', (await page.locator('[data-compare="caden
 
 // ---- Bandingkan: tidak sebanding ----
 await page.goto(`${BASE}/#history/compare/${seed[4]}/${seed[5]}`)
-await page.locator('[data-comparability]').waitFor()
+// Hanya hash yang berubah: tunggu pasangan baru dirender (elemen pasangan sebelumnya masih "partial").
+await page.locator('[data-comparability="not-comparable"]').waitFor({ timeout: 5000 }).catch(() => {})
+await page.waitForTimeout(300)
 check('samping vs depan → Tidak sebanding, tanpa angka dibandingkan', (await page.locator('[data-comparability]').getAttribute('data-comparability')) === 'not-comparable' && (await page.locator('[data-compare]').count()) === 0)
 
 // ---- Progres (Recharts lazy) ----
