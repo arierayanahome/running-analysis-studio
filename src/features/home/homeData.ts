@@ -1,0 +1,79 @@
+import { runTypes } from './runTypes'
+import { dayIntensities, runTotals } from '../../modules/calendar'
+import { listCross } from '../../modules/cross'
+import { greeting, PROFILE_NAME_KEY } from '../../modules/profile'
+import { readinessSummary } from '../../modules/readiness'
+import { LAST_BACKUP_KEY } from '../../modules/backup'
+import { listCheckins, painKey } from '../../modules/checkin'
+import { checkupDue, checkupInsight, injuryDay, injuryInsights, injuryName, injurySuggestions, isActive, listCheckups, listInjuries, listParq, parqDue, parqInsight } from '../../modules/health'
+import { listShoes } from '../../modules/shoes'
+import { localDate } from '../../modules/activities'
+import { EMPTY_PHYSIO, lastFourWeeksMix, mixInsight, PHYSIO_KEY, weekMix, zoneContext, type PhysioSettings } from '../../modules/physio'
+import { acwr, computeLoads, loadInsight, rpeByDate, weekLoad } from '../../modules/load'
+import { bestSegments, buildHome, buildWeekly, lastWeekOf, showWeeklyOnHome } from '../../modules/insights'
+import { getActivePlan } from '../../modules/plan'
+import { getDb, getSetting } from '../../modules/storage'
+import { currentRecovery, hardInWindow, postRaceDays, recoveryInsights, returnReadiness, showRecovery } from '../../modules/recovery'
+import { listStrength } from '../../modules/strength'
+import { monthlyVolume, summarizeFitness } from '../../modules/training'
+
+/** Setelan: Senin minggu yang ringkasannya sudah ditutup di Beranda. */
+export const WEEKLY_DISMISSED_KEY = 'weeklyDismissed'
+
+/** Semua data Beranda + header global (dimuat sekali di kerangka app). */
+export async function loadHome(today: string) {
+  const db = getDb()
+  const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
+  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries] = await Promise.all([
+    db.activities.toArray(),
+    db.activityStreams.toArray(),
+    getActivePlan(db),
+    listStrength(db),
+    listCheckins(db, since),
+    getSetting<number | null>(db, LAST_BACKUP_KEY, null),
+    Promise.all([db.sessions.count(), db.performanceJournal.count()]).then(([a, b]) => a + b > 0),
+    listShoes(db),
+    getSetting<string | null>(db, WEEKLY_DISMISSED_KEY, null),
+    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
+    db.performanceJournal.toArray(),
+    listCross(db),
+    getSetting<string | null>(db, PROFILE_NAME_KEY, null),
+    listCheckups(db),
+    listParq(db),
+    listInjuries(db),
+  ])
+  const { types, pending } = runTypes(activities, streams, active, Date.now())
+  const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
+  const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
+  const lastBackupDate = lastBackupAt ? localDate(lastBackupAt) : null
+  const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => types.get(id)?.type ?? null, today)
+  const hrLow = mixInsight(lastFourWeeksMix(zctx, activities, today), zctx.reliable)
+  const plainTypes = new Map([...types].map(([k, v]) => [k, v.type]))
+  const loads = computeLoads(activities, { zones: zctx.zones, maxHr: zctx.maxHr.value, streams: zctx.streamMap, types: plainTypes, rpeByDate: rpeByDate(journal, activities) })
+  const firstRun = activities.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)
+  const raceNext = active?.plan.races.filter((r) => r.date >= today && r.goal !== 'fun').sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
+  const loadIns = loadInsight(acwr(loads, firstRun, today), raceNext ? Math.round((Date.parse(`${raceNext.date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null)
+  const rec = active ? currentRecovery(active.plan.races, today) : null
+  const readiness = rec ? returnReadiness(rec, checkins, activities, today) : null
+  const recIns = rec ? recoveryInsights(rec, postRaceDays(rec.race.date, checkins, today), hardInWindow(rec, active!.workouts, today)) : []
+  const recovery = rec && readiness && showRecovery(rec, readiness.ready) ? { r: rec, readiness } : null
+  const suggestions = injurySuggestions(checkins, injuries, today)
+  const extra = [hrLow, loadIns, ...recIns, ...injuryInsights(injuries, suggestions, today), activities.length ? checkupInsight(checkupDue(checkups, today)) : null, activities.length || parq.length ? parqInsight(parqDue(parq, today)) : null].filter((x): x is NonNullable<typeof x> => x !== null)
+  const home0 = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra })
+  // ajakan catat cedera menggantikan insight nyeri untuk area+sisi yang sama (nasihatnya sama, tidak dobel)
+  const dupPain = new Set(suggestions.map((g) => `pain-${painKey(g)}`))
+  const home = { ...home0, insights: home0.insights.filter((i) => !dupPain.has(i.id)) }
+  const lastWeek = lastWeekOf(today)
+  const weekly =
+    showWeeklyOnHome(today) && weeklyDismissed !== lastWeek && activities.some((a) => a.date < today)
+      ? buildWeekly({ week: lastWeek, today, activities, types, strength, plan: active ? { settings: active.plan.settings, workouts: active.workouts, holds: active.plan.holds } : null, checkins, shoes })
+      : null
+  const weeklyMix = weekly ? weekMix(zctx, activities, lastWeek) : null
+  const weeklyLoad = weekly ? weekLoad(loads, lastWeek, firstRun) : null
+  const raceDone = active?.plan.races.filter((r) => r.date < today && r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
+  const intensity = dayIntensities({ activities, types, zones: zctx.zones, maxHr: zctx.maxHr.value, reliable: zctx.reliable, streams: zctx.streamMap, loads, today })
+  const calendar = { activities, strength, cross, workouts: active?.workouts ?? [], intensity }
+  return { greeting: greeting(profileName), totals: runTotals(activities.filter((a) => a.date <= today)), readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery, activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
+}
+
+export type HomeData = Awaited<ReturnType<typeof loadHome>>

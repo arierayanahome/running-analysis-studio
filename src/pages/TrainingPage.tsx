@@ -24,7 +24,7 @@ export default function TrainingPage() {
   const tab: TabKey = isTab(params[0]) ? params[0] : 'plan'
   return (
     <div className="space-y-3">
-      <PageHeader eyebrow="Road To 40" title="Latihan" />
+      <PageHeader title="Latihan" />
       <Tabs items={TABS} value={tab} onChange={(k) => navigate('training', k)} label="Bagian latihan" />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'plan' && (params[1] === 'race' && params[2] ? <RacePlanView raceId={params[2]} /> : params[1] === 'season' ? <SeasonView /> : <PlanPanel />)}
