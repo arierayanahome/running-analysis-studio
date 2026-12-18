@@ -1,22 +1,24 @@
-import { BookOpen, CalendarDays, Dumbbell } from 'lucide-react'
+import { BookOpen, CalendarDays, Dumbbell, Metronome } from 'lucide-react'
 import { navigate, useRoute } from '../app/router'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Tabs, type TabItem } from '../components/ui/Tabs'
 import { JournalPanel } from '../features/journal/JournalPanel'
+import { MetronomePanel } from '../features/metronome/MetronomePanel'
 import { PlanPanel } from '../features/plan/PlanPanel'
 import { RacePlanView } from '../features/race/RacePlanView'
 import { SeasonView } from '../features/season/SeasonView'
 import { StrengthPanel } from '../features/strength/StrengthPanel'
 
-type TabKey = 'plan' | 'strength' | 'journal'
+type TabKey = 'plan' | 'strength' | 'journal' | 'metronome'
 const TABS: TabItem<TabKey>[] = [
   { key: 'plan', label: 'Jadwal', icon: <CalendarDays size={15} aria-hidden /> },
   { key: 'strength', label: 'Strength', icon: <Dumbbell size={15} aria-hidden /> },
   { key: 'journal', label: 'Jurnal', icon: <BookOpen size={15} aria-hidden /> },
+  { key: 'metronome', label: 'Metronom', icon: <Metronome size={15} aria-hidden /> },
 ]
 const isTab = (v: string | undefined): v is TabKey => TABS.some((t) => t.key === v)
 
-/** Latihan: program (Jadwal), strength, jurnal. Lari punya tab sendiri di navigasi bawah. */
+/** Latihan: program (Jadwal), strength, jurnal, metronom. Lari punya tab sendiri di navigasi bawah. */
 export default function TrainingPage() {
   const { params } = useRoute()
   const tab: TabKey = isTab(params[0]) ? params[0] : 'plan'
@@ -28,6 +30,7 @@ export default function TrainingPage() {
         {tab === 'plan' && (params[1] === 'race' && params[2] ? <RacePlanView raceId={params[2]} /> : params[1] === 'season' ? <SeasonView /> : <PlanPanel />)}
         {tab === 'strength' && <StrengthPanel />}
         {tab === 'journal' && <JournalPanel />}
+        {tab === 'metronome' && <MetronomePanel />}
       </div>
     </div>
   )

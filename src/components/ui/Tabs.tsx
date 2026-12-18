@@ -29,7 +29,7 @@ export function Tabs<K extends string>({ items, value, onChange, label }: { item
               on ? 'bg-volt text-volt-ink' : 'text-ink-2',
             )}
           >
-            {t.icon}
+            {t.icon && <span className="contents max-[380px]:hidden">{t.icon}</span>}
             {t.label}
             {t.badge}
           </button>

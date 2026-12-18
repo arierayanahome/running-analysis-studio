@@ -38,6 +38,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | 9B — Tema terang | Pilihan Gelap (bawaan) / Terang / Ikuti sistem di Setelan › Tampilan; tersimpan di HP ini saja, langsung dipasang sebelum aplikasi tampil (tanpa kedip), warna grafik ikut tema, kontras teks ≥ 4,5 diuji di semua tab — docs/ARCHITECTURE.md | ✅ Selesai |
 | 9C — Cadangan ke Google Drive | Tombol "Simpan ke Drive / bagikan" di Setelan membuka menu share Android untuk file JSON cadangan (pilih Drive); tanpa login/API Google, video tidak pernah ikut. Bila menu share tidak ada → unduh biasa. Pulihkan lewat Import JSON (pemilih file bisa membuka Drive). Status "cadangan terakhir" jujur: dibagikan ≠ pasti tersimpan — docs/ARCHITECTURE.md | ✅ Selesai |
 | 9D — Tanda intensitas di kalender | Titik lari diberi cincin oranye "Keras" (tempo/interval/fartlek/lomba, ≥ 20 menit di Z4–Z5 dari rekaman HR, atau HR rata-rata Strava Z4+) atau cincin putus-putus "Beban besar" (≥ 1,5× rata-rata hari lari 28 hari). Lari tanpa data tidak ditandai. Tap hari → alasan + keyakinan, tanpa skor — docs/ARCHITECTURE.md | ✅ Selesai |
+| 9E — Metronom lari | Latihan › Metronom (+ aksi cepat ➕): 120–220 spm, aksen tiap 2/4, bunyi klik/beep/kayu, volume, berhenti otomatis, layar tetap nyala. Pembanding = rata-rata cadence 4 minggu dari GPX (≥ 3 lari) + tombol +3%/+5%. Suara ke speaker/headphone Bluetooth yang tersambung; mode "Bersama musik" (Web Audio) atau "Kontrol notifikasi" (Media Session). Layar mati & musik belum diuji di HP — docs/ARCHITECTURE.md | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").
@@ -71,6 +72,7 @@ NODE_PATH=$(npm root -g) node scripts/compact-test.mjs out/                  # B
 NODE_PATH=$(npm root -g) node scripts/theme-test.mjs out/                    # Tema terang/gelap + kontras 9B
 NODE_PATH=$(npm root -g) node scripts/share-test.mjs out/                    # Cadangan via menu share 9C (share dipalsukan)
 NODE_PATH=$(npm root -g) node scripts/intensity-test.mjs out/                # Tanda intensitas kalender 9D
+NODE_PATH=$(npm root -g) node scripts/metronome-test.mjs out/                # Metronom 9E
 NODE_PATH=$(npm root -g) node scripts/predict-test.mjs out/                  # prediksi lomba
 NODE_PATH=$(npm root -g) node scripts/checkin-test.mjs out/                  # check-in pemulihan
 NODE_PATH=$(npm root -g) node scripts/adjust-test.mjs out/                   # penyesuaian latihan & sepatu
