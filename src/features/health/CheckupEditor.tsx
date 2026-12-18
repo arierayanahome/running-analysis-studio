@@ -116,7 +116,9 @@ export function CheckupEditor({ editing, prev, today }: { editing: Checkup | nul
     setBusy(true)
     try {
       await saveCheckup(getDb(), input, editing?.id ?? null)
-      navigate('health')
+      // ubah → kembali ke detail checkup itu; baru → daftar
+      if (editing) navigate('health', 'checkup', editing.id)
+      else navigate('health')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal menyimpan.')
       setBusy(false)
@@ -218,7 +220,7 @@ export function CheckupEditor({ editing, prev, today }: { editing: Checkup | nul
         <button type="button" disabled={busy} onClick={() => void save()} className="h-11 flex-1 rounded-xl bg-volt text-sm font-medium text-volt-ink disabled:opacity-50" data-checkup-save>
           {busy ? 'Menyimpan…' : `Simpan (${nFilled} item)`}
         </button>
-        <a href={hrefFor('health')} className="px-2 text-sm font-medium text-ink-2">
+        <a href={editing ? hrefFor('health', 'checkup', editing.id) : hrefFor('health')} className="px-2 text-sm font-medium text-ink-2">
           Batal
         </a>
       </div>

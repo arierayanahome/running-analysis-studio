@@ -247,3 +247,48 @@ export function customKey(label: string, taken: ReadonlySet<string>): string {
   for (let i = 2; taken.has(k); i++) k = `custom-${slug}-${i}`
   return k
 }
+
+// ---------- ringkasan per checkup untuk daftar (Phase 10F) ----------
+
+/** Kelompok yang ditampilkan sebagai titik di daftar checkup. */
+export const SUMMARY_GROUPS = ['blood', 'liver', 'kidney', 'lipid', 'glucose', 'urine'] as const
+export const SUMMARY_GROUP_SHORT: Record<(typeof SUMMARY_GROUPS)[number], string> = { blood: 'Darah', liver: 'Hati', kidney: 'Ginjal', lipid: 'Lemak', glucose: 'Gula', urine: 'Urin' }
+
+/** ok = semua item berujukan di dalam rujukan · warn = ada yang di luar · none = tidak ada item berujukan. */
+export type Indicator = 'ok' | 'warn' | 'none'
+
+export interface CheckupSummary {
+  filled: number
+  /** item yang bisa dibandingkan dengan rujukan laporan */
+  withRef: number
+  outside: { key: string; label: string; status: Exclude<RefStatus, 'in' | null> }[]
+  indicator: Indicator
+  groups: { key: (typeof SUMMARY_GROUPS)[number]; label: string; indicator: Indicator; outside: number; total: number }[]
+  /** item yang berubah dibanding checkup sebelumnya (null untuk checkup pertama) */
+  changed: number | null
+}
+
+const isOut = (s: RefStatus): s is 'low' | 'high' | 'differs' => s === 'low' || s === 'high' || s === 'differs'
+
+/**
+ * Ringkasan faktual satu checkup: hitungan item di luar rujukan laporan per kelompok.
+ * Bukan skor kesehatan dan bukan penilaian — hanya angka vs rujukan yang diketik dari laporan lab.
+ */
+export function checkupSummary(c: Checkup, prev: Checkup | null): CheckupSummary {
+  const filled = c.items.filter(hasResult)
+  const rated = filled.map((i) => ({ i, s: refStatus(i) })).filter((x) => x.s !== null)
+  const outside = rated.filter((x) => isOut(x.s)).map((x) => ({ key: x.i.key, label: x.i.label, status: x.s as 'low' | 'high' | 'differs' }))
+  const ind = (total: number, out: number): Indicator => (total === 0 ? 'none' : out > 0 ? 'warn' : 'ok')
+  const groupOf = (i: CheckupItem) => CATALOG_ITEM.get(i.key)?.group ?? i.group
+  const groups = SUMMARY_GROUPS.map((g) => {
+    const inG = rated.filter((x) => groupOf(x.i) === g)
+    const out = inG.filter((x) => isOut(x.s)).length
+    return { key: g, label: SUMMARY_GROUP_SHORT[g], indicator: ind(inG.length, out), outside: out, total: inG.length }
+  })
+  let changed: number | null = null
+  if (prev) {
+    const rows = compareCheckups([prev, c]).filter((r) => r.latest.checkupId === c.id && r.previous)
+    changed = rows.filter((r) => (r.delta !== null && r.delta !== 0) || r.textChanged).length
+  }
+  return { filled: filled.length, withRef: rated.length, outside, indicator: ind(rated.length, outside.length), groups, changed }
+}

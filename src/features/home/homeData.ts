@@ -13,6 +13,7 @@ import { acwr, computeLoads, loadInsight, rpeByDate, weekLoad } from '../../modu
 import { bestSegments, buildHome, buildWeekly, lastWeekOf, showWeeklyOnHome } from '../../modules/insights'
 import { getActivePlan } from '../../modules/plan'
 import { getDb, getSetting } from '../../modules/storage'
+import { HOME_LAYOUT_KEY, normalizeLayout } from '../../modules/layout'
 import { currentRecovery, hardInWindow, postRaceDays, recoveryInsights, returnReadiness, showRecovery } from '../../modules/recovery'
 import { listStrength } from '../../modules/strength'
 import { monthlyVolume, summarizeFitness } from '../../modules/training'
@@ -24,7 +25,7 @@ export const WEEKLY_DISMISSED_KEY = 'weeklyDismissed'
 export async function loadHome(today: string) {
   const db = getDb()
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
-  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries] = await Promise.all([
+  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries, layoutRaw] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
@@ -41,6 +42,7 @@ export async function loadHome(today: string) {
     listCheckups(db),
     listParq(db),
     listInjuries(db),
+    getSetting<unknown>(db, HOME_LAYOUT_KEY, null),
   ])
   const { types, pending } = runTypes(activities, streams, active, Date.now())
   const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
@@ -73,7 +75,7 @@ export async function loadHome(today: string) {
   const raceDone = active?.plan.races.filter((r) => r.date < today && r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
   const intensity = dayIntensities({ activities, types, zones: zctx.zones, maxHr: zctx.maxHr.value, reliable: zctx.reliable, streams: zctx.streamMap, loads, today })
   const calendar = { activities, strength, cross, workouts: active?.workouts ?? [], intensity }
-  return { greeting: greeting(profileName), totals: runTotals(activities.filter((a) => a.date <= today)), readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery, activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
+  return { greeting: greeting(profileName), totals: runTotals(activities.filter((a) => a.date <= today)), readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery, layout: normalizeLayout(layoutRaw), activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
 }
 
 export type HomeData = Awaited<ReturnType<typeof loadHome>>
