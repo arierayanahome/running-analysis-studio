@@ -5,7 +5,27 @@ import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
 import { listActivities } from '../../modules/activities'
 import { listCheckins } from '../../modules/checkin'
-import { adjustedLabel, DAY_LONG, dayOfWeek, effectiveStatus, finishRange, formatPaceRange, getActivePlan, matchWorkouts, setAdjustment, suggestAdjustment, type AdjustSuggestion } from '../../modules/plan'
+import {
+  adjustedLabel,
+  DAY_LONG,
+  dayActual,
+  dayOfWeek,
+  effectiveStatus,
+  finishRange,
+  formatDuration,
+  formatPaceRange,
+  getActivePlan,
+  kmDiff,
+  matchWorkouts,
+  PACE_VS_LABEL,
+  paceVsTarget,
+  setAdjustment,
+  suggestAdjustment,
+  type AdjustSuggestion,
+  type DayActual,
+} from '../../modules/plan'
+import { formatPace } from '../../modules/journal'
+import { zoneOf, type Zones } from '../../modules/physio'
 import { currentRecovery } from '../../modules/recovery'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { PlanWorkout } from '../../modules/storage/types'
@@ -31,7 +51,7 @@ async function load(today: string) {
     const s = suggestAdjustment(w, checkins, today, recovery)
     if (s) suggestions.set(w.id, s)
   }
-  return { todays, nextDay, matches, suggestions, checkedIn }
+  return { todays, nextDay, matches, suggestions, checkedIn, actual: dayActual(activities, today) }
 }
 
 /** 10M: durasi rekomendasi — jarak × rentang target pace, atau durasi sesi bila program memakai menit */
@@ -43,15 +63,16 @@ const save = (w: PlanWorkout, s: AdjustSuggestion, decision: 'applied' | 'kept')
   void setAdjustment(getDb(), w.id, { decision, to: s.to, km: s.km, reason: s.reason, at: Date.now() })
 
 /** Kartu Beranda: latihan hari ini (atau berikutnya) dari program aktif + saran penyesuaian dari check-in. */
-export function TodayCard() {
+export function TodayCard({ zones = null }: { zones?: Zones | null }) {
   const today = useToday()
   const q = useLiveQuery(() => load(today), [today])
   if (q.status !== 'ready' || !q.data) return null
-  const { todays, nextDay, matches, suggestions, checkedIn } = q.data
+  const { todays, nextDay, matches, suggestions, checkedIn, actual } = q.data
   const list = todays.length ? todays : nextDay
+  const runPlan = todays.find((w) => w.kind !== 'strength' && w.adjustment?.decision !== 'applied') ?? null
   return (
     <Card
-      title={todays.length ? 'Latihan hari ini' : 'Latihan berikutnya'}
+      title={todays.length ? 'Latihan hari ini' : actual ? 'Lari hari ini' : 'Latihan berikutnya'}
       icon={<CalendarDays size={14} aria-hidden />}
       action={
         <a href={hrefFor('training', 'plan')} className="text-xs font-medium text-volt">
@@ -60,8 +81,9 @@ export function TodayCard() {
       }
     >
       <div data-today-card>
+        {!todays.length && actual && <ActualBlock actual={actual} plan={null} zones={zones} offPlan />}
         {!list.length && <p className="text-sm text-ink-2">{todays.length === 0 && !nextDay.length ? 'Tidak ada latihan terjadwal lagi.' : 'Hari ini istirahat.'}</p>}
-        {!todays.length && list.length > 0 && <p className="mb-2 text-xs text-ink-3">Hari ini istirahat. Berikutnya {DAY_LONG[dayOfWeek(list[0]!.date)]}, {formatDate(list[0]!.date)}:</p>}
+        {!todays.length && list.length > 0 && <p className={`mb-2 text-xs text-ink-3${actual ? ' mt-3' : ''}`}>{actual ? 'Di jadwal hari ini istirahat.' : 'Hari ini istirahat.'} Berikutnya {DAY_LONG[dayOfWeek(list[0]!.date)]}, {formatDate(list[0]!.date)}:</p>}
         <ul className="space-y-2">
           {list.map((w) => {
             const st = effectiveStatus(w, matches.get(w.id), today)
@@ -135,7 +157,74 @@ export function TodayCard() {
             )
           })}
         </ul>
+        {todays.length > 0 && actual && <ActualBlock actual={actual} plan={runPlan} zones={zones} offPlan={!runPlan} />}
       </div>
     </Card>
+  )
+}
+
+/** 10Q: hasil lari hari ini dari rekaman, dibanding rencana sesi (bila ada). */
+function ActualBlock({ actual, plan, zones, offPlan }: { actual: DayActual; plan: PlanWorkout | null; zones: Zones | null; offPlan: boolean }) {
+  const pv = paceVsTarget(actual.paceSec, plan?.paceSec ?? null)
+  const dk = kmDiff(actual.km, plan?.distanceKm ?? null)
+  const zone = actual.avgHr !== null && zones ? `Z${zoneOf(actual.avgHr, zones) + 1}` : null
+  const one = actual.runs.length === 1 ? actual.runs[0]! : null
+  const rows: { k: string; plan: string; act: string; note?: string | null; key: string }[] = [
+    { key: 'km', k: 'Jarak', plan: plan?.distanceKm != null ? `${plan.distanceKm.toLocaleString('id-ID')} km` : '—', act: actual.km !== null ? `${actual.km.toLocaleString('id-ID', { maximumFractionDigits: 2 })} km` : '—', note: dk !== null && dk !== 0 ? `${dk > 0 ? '+' : ''}${dk.toLocaleString('id-ID')} km` : null },
+    { key: 'pace', k: 'Pace', plan: plan?.paceSec ? formatPaceRange(plan.paceSec).replace(/\s*\/km$/, '') : '—', act: actual.paceSec !== null ? `${formatPace(actual.paceSec)} /km` : '—', note: pv ? PACE_VS_LABEL[pv] : null },
+    { key: 'time', k: 'Durasi', plan: plan ? (durationOf(plan) ?? '—') : '—', act: actual.sec !== null ? formatDuration(actual.sec) : '—' },
+    { key: 'hr', k: 'HR rata-rata', plan: '—', act: actual.avgHr !== null ? `${actual.avgHr} bpm${zone ? ` (${zone})` : ''}` : '—' },
+  ]
+  return (
+    <section className="mt-3 rounded-xl bg-surface-2 p-3" data-today-actual={offPlan ? 'off-plan' : 'plan'}>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <h3 className="text-xs font-medium text-ink-2">{offPlan ? 'Lari hari ini (di luar jadwal)' : 'Hasil lari hari ini'}</h3>
+        <span className="text-[11px] text-ink-3">{actual.runs.length > 1 ? `${actual.runs.length} lari · total` : 'dari rekaman'}</span>
+      </div>
+      <table className="w-full table-fixed text-left text-xs">
+        {!offPlan && (
+          <thead>
+            <tr className="text-[11px] text-ink-3">
+              <th className="w-[30%] pb-1 font-normal" />
+              <th className="pb-1 font-normal">Rencana</th>
+              <th className="pb-1 font-normal">Aktual</th>
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} className="align-top" data-actual-row={r.key}>
+              <td className="py-0.5 text-ink-3">{r.k}</td>
+              {!offPlan && <td className="py-0.5 tabular-nums text-ink-2">{r.plan}</td>}
+              <td className="py-0.5" data-actual-value>
+                <span className="font-semibold tabular-nums text-ink">{r.act}</span>
+                {r.note && (
+                  <span className={`block text-[11px] ${r.key === 'pace' && pv && pv !== 'in' ? 'text-warn' : 'text-ink-3'}`} data-actual-note>
+                    {r.note}
+                  </span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {actual.runs.length > 1 && (
+        <ul className="mt-2 space-y-0.5 text-[11px] text-ink-3" data-actual-runs>
+          {actual.runs.map((r) => (
+            <li key={r.id}>
+              <a href={hrefFor('runs', r.id)} className="text-volt">
+                {r.name}
+              </a>{' '}
+              · {r.km !== null ? `${r.km.toLocaleString('id-ID', { maximumFractionDigits: 2 })} km` : '—'} · {r.paceSec !== null ? `${formatPace(r.paceSec)} /km` : '—'}
+            </li>
+          ))}
+        </ul>
+      )}
+      {one && (
+        <a href={hrefFor('runs', one.id)} className="mt-2 inline-block text-xs font-medium text-volt" data-actual-detail>
+          Lihat detail lari →
+        </a>
+      )}
+    </section>
   )
 }
