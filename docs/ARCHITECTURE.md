@@ -671,3 +671,33 @@ progres bulan); unit di `physio.test.ts`, `predict.test.ts`, `compact9a.test.ts`
 - **UI** `src/features/share/ShareSheet.tsx`: pratinjau di latar kotak-kotak, pilih template/warna/statistik/judul sesi; Simpan PNG (unduhan `<a download>`), Bagikan (`navigator.share({ files })`, nonaktif bila `canShare` tidak ada). Tidak ada nama, data kesehatan, atau rute; tidak ada unggahan.
 - **Uji**: unit `actual.test.ts` (cadence), `sticker.test.ts`; e2e `todayrun-test.mjs` (29 cek: cadence, tombol timbul, 5 template, kanvas transparan, tambah baris, unduhan PNG RGBA, menu bagikan menerima file).
 
+
+## Tanggal lahir & kirim ke widget Android (Phase 10U)
+
+**Profil tubuh** — `src/modules/profile/body.ts`, kunci setelan `profileBody` = `{ birthDate: 'YYYY-MM-DD', sex: 'L' | 'P' }`.
+Diisi di Setelan › Profil (`BodyForm`), divalidasi `validateBody` (umur 10–100 tahun, jenis kelamin wajib bila tanggal diisi; kosong = hapus).
+Ikut file cadangan (`profileBody`, dipulihkan hanya bila HP belum punya). Tidak pernah masuk konteks Tanya AI (dijaga tes unit: berkas konteks coach tidak boleh menyebut `BODY_KEY`/`profileBody`/`birthDate`/`ageOn`).
+
+- `vo2Class(vo2, umur, jk)` — kategori VO2max (Sangat kurang … Unggul), norma Cooper Institute (via Heyward), kelompok umur 20–29 … 60+; `null` di bawah 20 tahun.
+  Dipakai untuk VO2max **dari HR** (`estimateHrVo2`), dan hanya bila keyakinannya bukan rendah.
+- `ageGrade5k(detik, umur, jk)` — age-grade 5 km = (standar terbuka ÷ faktor umur) ÷ waktu × 100, tabel Alan Jones Road Age Standards 2025 (CC0), umur 18–90 (di luar rentang dijepit).
+  Waktu 5K setara dari VDOT lewat `timeAtVdot` (bisection, `src/modules/physio/physio.ts`). Kelas: < 60 Rekreasi, 60 Lokal, 70 Regional, 80 Nasional, 90 Kelas dunia.
+  Alasan: norma VO2max tidak cocok untuk VDOT (VDOT = kemampuan lari efektif, bukan VO2max laboratorium), jadi VDOT dinilai lewat age-grade.
+
+**Ringkasan widget** — `src/modules/widget/summary.ts` (murni) + `src/features/widget/load.ts` (baca Dexie).
+`loadWidgetSummary(today)` merangkum: km 6 bulan (`buildMonthly`), HR rata-rata per sesi per bulan + zonanya (`zoneContext`/`zoneOf`), HR di pace easy (bulan ini vs lalu),
+VDOT sekarang & akhir bulan lalu + kelas age-grade, threshold (pace `paceAt(vdot, 0.89)`, HR `lthrApp ?? lthr`), cadence bulan ini vs lalu, prediksi 5K + target lomba 5 km berikutnya,
+VO2max dari HR + kategori, minggu ini Sen–Min (km per hari, hari keras dari `dayIntensities`, hari mendatang kosong) dan streak (minggu berturut-turut dengan ≥ 5 hari lari; minggu berjalan baru dihitung setelah tercapai).
+
+`encodeWidget` → satu baris ≤ 500 karakter, `-` = tidak diketahui:
+
+```
+RAS1;t=2026-12-19;km=…6;hr=…6;z=3;vo=now,prev,kode;vd=now,prev,kelas,pct;lt=pace,prevPace,hr;cd=now,prev;he=now,prev,pace;p5=now,prev,target;w=7 hari (h = keras, 0 = istirahat, kosong = belum);st=2;tg=5
+```
+
+Kode kategori VO2max: `vp p f g e s`; kelas age-grade: `r l rg n w`. Tanpa GPS, nama, rute, umur/tanggal lahir, catatan, atau data kesehatan.
+
+**Kirim** — kartu `WidgetCard` di Lari › Progres. `shareText` memakai `navigator.share({ text })` (menu Bagikan Android → widget "Progres Bulanan" di aplikasi Claude);
+bila tidak ada / gagal → salin ke papan klip; batal → "Dibatalkan.". Widget tidak bisa membaca IndexedDB, jadi data hanya berpindah saat pengguna menekan tombol.
+
+Tes: `body.test.ts`, `summary.test.ts`, e2e `scripts/widget10u-test.mjs`.

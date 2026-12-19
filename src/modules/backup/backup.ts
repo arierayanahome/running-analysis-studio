@@ -15,6 +15,7 @@ import { validCheckupRow } from '../health/checkup'
 import { validInjuryRow } from '../health/injury'
 import { validParqRow } from '../health/parq'
 import { PROFILE_NAME_KEY, validProfileName } from '../profile/profile'
+import { BODY_KEY, validBody, type BodyProfile } from '../profile/body'
 import { PHYSIO_KEY, validPhysio, type PhysioSettings } from '../physio/physio'
 import { HOME_LAYOUT_KEY, validHomeLayout, type HomeLayout } from '../layout/homeLayout'
 import { RACE_PLANS_KEY, validRacePlans, type RacePlans } from '../race/race'
@@ -60,6 +61,8 @@ export interface BackupFile {
     crossSessions?: CrossSession[]
     /** Phase 9A: nama sapaan Beranda */
     profileName?: string
+    /** Phase 10U: tanggal lahir & jenis kelamin (untuk kategori VO2max & age-grade) */
+    profileBody?: BodyProfile
     /** Phase 10A: medical checkup (data kesehatan, diketik manual) */
     checkups?: Checkup[]
     /** Phase 10B: PAR-Q+ & riwayat cedera (data kesehatan) */
@@ -93,7 +96,7 @@ const round = (v: number) => (Number.isFinite(v) ? Math.round(v * 1e5) / 1e5 : n
 
 export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): Promise<BackupFile> {
   return db.transaction('r', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.crossSessions, db.checkups, db.parq, db.injuries, db.landmarks, db.settings], async () => {
-    const [sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, physioRow, raceRow, nameRow, layoutRow] = await Promise.all([
+    const [sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, physioRow, raceRow, nameRow, layoutRow, bodyRow] = await Promise.all([
       db.sessions.toArray(),
       db.analysisResults.toArray(),
       db.performanceJournal.toArray(),
@@ -112,8 +115,10 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       db.settings.get(RACE_PLANS_KEY),
       db.settings.get(PROFILE_NAME_KEY),
       db.settings.get(HOME_LAYOUT_KEY),
+      db.settings.get(BODY_KEY),
     ])
     const profileName = nameRow && validProfileName(nameRow.value) ? nameRow.value : undefined
+    const profileBody = bodyRow && validBody(bodyRow.value) ? bodyRow.value : undefined
     const racePlans = raceRow && validRacePlans(raceRow.value) && Object.keys(raceRow.value).length ? raceRow.value : undefined
     const physio = physioRow && validPhysio(physioRow.value) ? physioRow.value : undefined
     const homeLayout = layoutRow && validHomeLayout(layoutRow.value) ? layoutRow.value : undefined
@@ -127,7 +132,7 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
       counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, crossSessions: crossSessions.length, checkups: checkups.length, parq: parq.length, injuries: injuries.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(racePlans ? { racePlans } : {}), ...(landmarks ? { landmarks } : {}) },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(racePlans ? { racePlans } : {}), ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -383,6 +388,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       parq: take('parq', d.parq, validParqRow),
       injuries: take('injuries', d.injuries, validInjuryRow),
       ...(validProfileName(d.profileName) ? { profileName: d.profileName } : {}),
+      ...(validBody(d.profileBody) ? { profileBody: d.profileBody } : {}),
       ...(validPhysio(d.physio) ? { physio: d.physio } : {}),
       ...(validHomeLayout(d.homeLayout) ? { homeLayout: d.homeLayout } : {}),
       ...(validRacePlans(d.racePlans) ? { racePlans: d.racePlans } : {}),
@@ -544,6 +550,7 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
 
     // nama sapaan: hanya dipulihkan bila perangkat belum punya
     if (file.data.profileName && !(await db.settings.get(PROFILE_NAME_KEY))) await db.settings.put({ id: PROFILE_NAME_KEY, key: PROFILE_NAME_KEY, value: file.data.profileName })
+    if (file.data.profileBody && !(await db.settings.get(BODY_KEY))) await db.settings.put({ id: BODY_KEY, key: BODY_KEY, value: file.data.profileBody })
 
     const lms = await newRows('landmarks', file.data.landmarks ?? [], db.landmarks)
     const okL = await known(lms.map((l) => l.sessionId))
