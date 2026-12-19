@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import type { CameraAngle } from '../../modules/storage/types'
-import { checkDecodeSupport, type DecodeSupport } from '../../modules/video/capabilities'
+import { capsText, checkDecodeSupport, probeCodecCaps, type CodecCaps, type DecodeSupport } from '../../modules/video/capabilities'
 import { describeMediaError, loadVideoFile, VideoLoadError, type LoadedVideo } from '../../modules/video/loader'
 import { evaluateQuality, isCameraMoving, type FrameSamples, type QualityReport } from '../../modules/video/quality/evaluate'
 import { analyzeBiomechanics, type BiomechanicsResult } from '../../modules/biomechanics'
@@ -81,6 +81,8 @@ export interface StudioState {
   reloading: boolean
   element: ElementMeta | null
   decode: DecodeSupport | null
+  /** 10N: kemampuan HP mendekode H.264 / HEVC 8-bit / HEVC 10-bit (null = belum ditanyakan) */
+  caps: CodecCaps | null
   segment: Segment | null
   cameraAngle: CameraAngle | null
   sessionDate: string
@@ -137,6 +139,7 @@ const initial = (): StudioState => ({
   reloading: false,
   element: null,
   decode: null,
+  caps: null,
   segment: null,
   cameraAngle: null,
   sessionDate: localIsoDate(new Date()),
@@ -337,8 +340,8 @@ export const studio = {
         sessionDate: localIsoDate(created ?? new Date(file.lastModified || Date.now())),
         dateSource: created ? 'metadata' : file.lastModified ? 'file' : 'today',
       })
-      const decode = await checkDecodeSupport(video.info, file.type.includes('quicktime') ? 'video/quicktime' : 'video/mp4')
-      if (token === loadToken) set({ decode })
+      const [decode, caps] = await Promise.all([checkDecodeSupport(video.info, file.type.includes('quicktime') ? 'video/quicktime' : 'video/mp4'), probeCodecCaps()])
+      if (token === loadToken) set({ decode, caps })
     } catch (e) {
       if (token !== loadToken) return
       set({
@@ -368,7 +371,9 @@ export const studio = {
     if (state.reloading) return
     studio.cancelQuality()
     const copyErr = state.video?.memoryCopyError
-    const errorDetail = `MediaError ${code ?? '?'} · ${detail}${copyErr ? ` · salin: ${copyErr}` : ''}`
+    const v = state.video?.info?.video
+    const fileCodec = v ? `${v.codecString ?? v.codecTag}${v.bitDepth ? ` ${v.bitDepth}-bit` : ''}` : null
+    const errorDetail = `MediaError ${code ?? '?'} · ${detail}${copyErr ? ` · salin: ${copyErr}` : ''}${fileCodec ? ` · file: ${fileCodec}` : ''}${state.caps ? ` · HP: ${capsText(state.caps)}` : ''}`
     // Satu kali pemulihan otomatis (kegagalan di Android sering terkait cara file dibaca).
     if (state.attempt === 0 && code !== 1) {
       set({ phase: 'loading', errorDetail })
@@ -377,7 +382,7 @@ export const studio = {
     }
     set({
       phase: 'error',
-      error: describeMediaError(code, state.video?.info ?? null),
+      error: describeMediaError(code, state.video?.info ?? null, { copyError: copyErr, caps: state.caps }),
       errorDetail,
     })
   },

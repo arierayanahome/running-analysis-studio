@@ -1,12 +1,26 @@
 import { FileVideo, FolderOpen, Upload } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
+import { capsText, probeCodecCaps } from '../../modules/video/capabilities'
 import { studio } from './studioStore'
 
 export function VideoPicker() {
   const input = useRef<HTMLInputElement>(null)
   const docInput = useRef<HTMLInputElement>(null)
   const [drag, setDrag] = useState(false)
+  const [caps, setCaps] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    probeCodecCaps()
+      .then((c) => {
+        if (alive) setCaps(capsText(c))
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const pick = (files: FileList | null) => {
     const f = files?.[0]
@@ -45,6 +59,11 @@ export function VideoPicker() {
         </button>
         <p className="mx-auto mt-1 max-w-xs text-xs text-ink-3">Gunakan bila video dari galeri gagal dibuka. Biasanya di folder DCIM/Camera atau Download.</p>
       </div>
+      <p className="mx-auto mt-4 max-w-xs text-xs text-ink-3" data-picker-caps>
+        Kemampuan HP ini: {caps ?? '…'}
+        <br />
+        Paling aman: rekam H.264, Video HDR/10-bit mati.
+      </p>
       <input
         ref={docInput}
         type="file"

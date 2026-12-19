@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { readIntoMemory } from './loader'
+import { codecWarning, describeMediaError, isFileUnreadable, readIntoMemory } from './loader'
+import { capsText, decideCap, type Cap, type CodecCaps } from './capabilities'
+import type { Mp4Info } from './mp4/parseMp4'
 
 /** Blob palsu: potongan pertama gagal dibaca `failTimes` kali (meniru file galeri Android yang belum siap). */
 function flaky(bytes: Uint8Array, failTimes: number) {
@@ -34,4 +36,48 @@ describe('readIntoMemory', () => {
   it('menyerah setelah batas percobaan → error asli diteruskan', async () => {
     await expect(readIntoMemory(flaky(data, 99))).rejects.toThrow('belum siap')
   }, 10_000)
+})
+
+describe('10N pesan error video & kemampuan codec', () => {
+  const info = (codecFamily: 'h264' | 'hevc', bitDepth: number | null): Mp4Info => ({
+    majorBrand: 'isom', durationSec: 10, creationTime: null, moovAtEnd: false,
+    video: { codecTag: codecFamily === 'hevc' ? 'hvc1' : 'avc1', codecFamily, codecString: codecFamily === 'hevc' ? 'hvc1.2.4.L153.90' : 'avc1.640028', profileLabel: null, bitDepth, codedWidth: 1920, codedHeight: 1080, rotation: 0, displayWidth: 1920, displayHeight: 1080, durationSec: 10, timing: null, keyframeCount: null, averageGop: null, encoderName: null },
+  })
+  const caps = (hevc8: Cap, hevc10: Cap): CodecCaps => ({ h264: 'yes', hevc8, hevc10 })
+  const NR = 'NotReadableError: The requested file could not be read, typically due to permission problems'
+
+  it('decideCap: WebCodecs/MediaCapabilities menang; canPlayType "" = tidak; selain itu tidak diketahui', () => {
+    expect(decideCap({ canPlay: '', mediaCap: true, webCodecs: null })).toBe('yes')
+    expect(decideCap({ canPlay: 'maybe', mediaCap: false, webCodecs: false })).toBe('no')
+    expect(decideCap({ canPlay: '', mediaCap: null, webCodecs: null })).toBe('no')
+    expect(decideCap({ canPlay: 'maybe', mediaCap: null, webCodecs: null })).toBe('unknown')
+  })
+  it('file tidak terbaca (NotReadableError) dilaporkan lebih dulu, bukan menyalahkan codec', () => {
+    expect(isFileUnreadable(NR)).toBe(true)
+    expect(isFileUnreadable('QuotaExceededError: x')).toBe(false)
+    const m = describeMediaError(4, info('hevc', 8), { copyError: NR, caps: caps('yes', 'no') })
+    expect(m).toMatch(/^Chrome tidak bisa membaca file video ini secara utuh/)
+    expect(m).toMatch(/Galeri\/File Manager/)
+    expect(m).not.toMatch(/HEVC/)
+  })
+  it('file tidak terbaca + HEVC 10-bit tak didukung → keduanya disebut', () => {
+    const m = describeMediaError(4, info('hevc', 10), { copyError: NR, caps: caps('yes', 'no') })
+    expect(m).toMatch(/secara utuh/)
+    expect(m).toMatch(/HEVC 10-bit yang tidak didukung HP ini/)
+  })
+  it('HEVC: tips umum kamera HP & DJI, bukan hanya DJI; didukung → bukan salah codec', () => {
+    const no = describeMediaError(4, info('hevc', 10), { caps: caps('yes', 'no') })
+    expect(no).toMatch(/tidak dapat memutar video HEVC \(H\.265\) 10-bit\./)
+    expect(no).toMatch(/kamera HP \(Realme, Samsung, Xiaomi/)
+    expect(no).toMatch(/kamera DJI/)
+    expect(describeMediaError(4, info('hevc', 8), {})).toMatch(/HEVC \(H\.265\) 8-bit \(kemungkinan\)/)
+    expect(describeMediaError(4, info('hevc', 8), { caps: caps('yes', 'no') })).toMatch(/^HP ini mendukung HEVC 8-bit, tapi Chrome gagal/)
+  })
+  it('peringatan sebelum diputar hanya bila HP menjawab tidak bisa', () => {
+    expect(codecWarning(info('hevc', 10), caps('yes', 'no'))).toMatch(/HEVC \(H\.265\) 10-bit/)
+    expect(codecWarning(info('hevc', 8), caps('yes', 'no'))).toBeNull()
+    expect(codecWarning(info('hevc', 8), caps('unknown', 'unknown'))).toBeNull()
+    expect(codecWarning(info('h264', 8), caps('no', 'no'))).toBeNull()
+    expect(capsText(caps('yes', 'no'))).toBe('H.264 ✓ · HEVC 8-bit ✓ · HEVC 10-bit ✗')
+  })
 })

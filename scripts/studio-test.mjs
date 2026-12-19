@@ -45,6 +45,13 @@ const qualityText = async () => {
   return t
 }
 
+// 0. Layar pilih video menampilkan kemampuan codec HP (10N)
+await page.goto(`${BASE}/#analysis`)
+await page.waitForFunction(() => /Kemampuan HP ini: H\.264/.test(document.querySelector('[data-picker-caps]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {})
+const pickerCaps = (await page.locator('[data-picker-caps]').innerText().catch(() => '')).replace(/\s+/g, ' ')
+check('10N: layar pilih video menampilkan kemampuan codec HP', /Kemampuan HP ini: H\.264 [✓?✗] · HEVC 8-bit [✓?✗] · HEVC 10-bit [✓?✗]/.test(pickerCaps) && /H\.264, Video HDR/.test(pickerCaps), pickerCaps)
+await page.screenshot({ path: `${outDir}/studio-picker-caps.png` })
+
 // 1. H.264 25 FPS
 await open(fx('h264-25fps.mp4'))
 await page.getByRole('slider', { name: 'Timeline video' }).waitFor()
@@ -126,11 +133,25 @@ await page.getByRole('button', { name: 'Tutup sesi ini' }).click()
 
 // 3. HEVC 10-bit: pesan jelas bila tidak dapat diputar
 await open(fx('hevc-10bit-25fps.mp4'))
+// 10N: peringatan sebelum diputar bila HP menjawab tidak bisa mendekode HEVC 10-bit
+const caps10 = await page.evaluate(async () => {
+  const c = 'hvc1.2.4.L120.90'
+  const VD = globalThis.VideoDecoder
+  const wc = VD ? (await VD.isConfigSupported({ codec: c, codedWidth: 1920, codedHeight: 1080 })).supported : null
+  return wc
+})
+if (caps10 === false) {
+  const warned = await page.locator('[data-codec-warning]').waitFor({ timeout: 8000 }).then(() => true, () => false)
+  check('10N: peringatan HEVC 10-bit muncul (atau langsung pesan error)', warned || (await page.getByText('Video tidak dapat diputar').count()) > 0)
+}
 const playable = await page.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="hvc1.2.4.L60.90"') !== '')
 if (!playable) {
   await page.getByText('Video tidak dapat diputar').waitFor({ timeout: 15000 })
   const msg = await page.getByRole('alert').innerText()
   check('HEVC tak didukung → pesan jelas + saran H.264', /HEVC/.test(msg) && /H\.264/.test(msg))
+  // 10N: tips umum kamera HP & DJI, detail teknis memuat codec file + kemampuan HP
+  check('10N: pesan HEVC 10-bit menyebut kamera HP & DJI', /HEVC \(H\.265\) 10-bit/.test(msg) && /kamera HP \(Realme, Samsung, Xiaomi/.test(msg) && /kamera DJI/.test(msg), msg.split('\n')[1])
+  check('10N: detail teknis memuat codec file + kemampuan HP', /file: hvc1\.[^ ]+ 10-bit/.test(msg) && /HP: H\.264 [✓?✗] · HEVC 8-bit [✓?✗] · HEVC 10-bit ✗/.test(msg), msg.match(/MediaError.*/)?.[0])
   await page.screenshot({ path: `${outDir}/studio-hevc-error.png` })
 } else check('HEVC didukung browser ini (jalur error tidak diuji)', true)
 await page.getByRole('button', { name: 'Tutup sesi ini' }).click()
@@ -150,7 +171,7 @@ await page.waitForTimeout(700)
 const playedAfter = await page.evaluate(() => (document.querySelector('video')?.currentTime ?? 0) > 0.2)
 await fakeError()
 await page.getByText('Video tidak dapat diputar').waitFor({ timeout: 5000 })
-const detail = await page.getByText(/^MediaError .* memori$/).count()
+const detail = await page.getByText(/^MediaError .* memori( · file: .*)?$/).count()
 await page.getByRole('button', { name: 'Coba putar lagi' }).click()
 await page.waitForFunction(() => (document.querySelector('video')?.readyState ?? 0) >= 2)
 await page.getByRole('button', { name: 'Periksa kualitas' }).click()

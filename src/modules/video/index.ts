@@ -1,6 +1,6 @@
-export { loadVideoFile, describeMediaError, isLikelyVideo, VideoLoadError } from './loader'
+export { loadVideoFile, describeMediaError, codecWarning, isFileUnreadable, isLikelyVideo, VideoLoadError } from './loader'
 export type { LoadedVideo, VideoFileMeta } from './loader'
-export { checkDecodeSupport } from './capabilities'
+export { capsText, checkDecodeSupport, probeCodecCaps, type Cap, type CodecCaps } from './capabilities'
 export type { DecodeSupport } from './capabilities'
 export { formatClock, frameToSeekTime, stepTime, timeToFrame } from './frameClock'
 export type { Mp4Info, Mp4VideoTrack } from './mp4/parseMp4'

@@ -2,6 +2,7 @@ import { AlertTriangle, BarChart3, ClipboardCheck, FileText, Info, Loader2, Rota
 import { useMemo } from 'react'
 import { hrefFor } from '../../app/router'
 import { MAX_SEGMENT_SEC } from '../../modules/pose/analyzer'
+import { codecWarning } from '../../modules/video/loader'
 import { MetadataCard } from './MetadataCard'
 import { PlayerPanel, type SkeletonOverlay } from './PlayerPanel'
 import { Tabs, TabPanel } from '../../components/ui/Tabs'
@@ -67,6 +68,13 @@ export function VideoStudio() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {s.video && s.phase !== 'error' && codecWarning(s.video.info, s.caps) && (
+        <div role="status" className="flex gap-3 rounded-2xl border border-warn/40 bg-warn/10 p-3 text-sm" data-codec-warning>
+          <AlertTriangle size={18} className="mt-0.5 shrink-0 text-warn" aria-hidden />
+          <p className="text-ink-2">{codecWarning(s.video.info, s.caps)}</p>
         </div>
       )}
 
