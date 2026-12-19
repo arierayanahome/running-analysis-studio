@@ -2,6 +2,7 @@ import { Info } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Card } from '../../components/ui/Card'
 import { formatBytes, formatDate, orUnknown } from '../../lib/format'
+import { capsText } from '../../modules/video/capabilities'
 import { formatClock } from '../../modules/video/frameClock'
 import type { StudioState } from './studioStore'
 
@@ -48,6 +49,9 @@ export function MetadataCard({ s }: { s: StudioState }) {
                 : [decode.smooth ? 'lancar' : decode.smooth === false ? 'mungkin tersendat' : null, decode.powerEfficient ? 'hardware' : null]
                     .filter(Boolean)
                     .join(' · ') || 'Didukung'}
+        </Row>
+        <Row k="Kemampuan HP">
+          <span data-codec-caps>{s.caps ? capsText(s.caps) : '…'}</span>
         </Row>
       </dl>
       {s.video?.metadataNote && <p className="mt-3 text-xs text-warn">{s.video.metadataNote}</p>}

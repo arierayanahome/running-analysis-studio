@@ -4,6 +4,7 @@
  * - dispose() mencabut object URL. Panggil saat sesi ditutup/diganti.
  */
 import { fileByteSource } from './mp4/byteSource'
+import type { Cap, CodecCaps } from './capabilities'
 import { Mp4ParseError, parseMp4, type Mp4Info } from './mp4/parseMp4'
 
 export interface VideoFileMeta {
@@ -137,13 +138,55 @@ export async function loadVideoFile(file: File): Promise<LoadedVideo> {
   return make(startsInMemory)
 }
 
-/** Terjemahkan MediaError menjadi pesan yang jelas, memakai info codec bila ada. */
-export function describeMediaError(code: number | undefined, info: Mp4Info | null): string {
+/** 10N: penyalinan awal gagal karena izin/akses file (bukan soal codec). */
+export function isFileUnreadable(copyError: string | null | undefined): boolean {
+  return !!copyError && /NotReadable|NotFound|Security|NotAllowed|could not be read/i.test(copyError)
+}
+
+/** Kemampuan HP untuk codec & bit depth file ini (dari probeCodecCaps). */
+function capFor(v: Mp4Info['video'] | undefined, caps: CodecCaps | null | undefined): Cap {
+  if (!v || !caps) return 'unknown'
+  if (v.codecFamily === 'h264') return caps.h264
+  if (v.codecFamily === 'hevc') return (v.bitDepth ?? 8) > 8 ? caps.hevc10 : caps.hevc8
+  return 'unknown'
+}
+
+const HEVC_TIPS =
+  'Atur kamera ke H.264: kamera HP (Realme, Samsung, Xiaomi, dll.) → Setelan kamera › format/codec video → H.264, matikan "Video HDR"/10-bit; ' +
+  'kamera DJI → Coding format H.264, profil warna Normal (bukan D-Log/HLG/10-bit). Lalu rekam ulang.'
+const READ_TIPS =
+  'Simpan dulu videonya ke penyimpanan HP (Google Photos: Download; DJI Mimo: Simpan ke album), lalu pilih lewat Galeri/File Manager ' +
+  '(folder DCIM) dan jangan pindah aplikasi sampai video selesai dimuat.'
+
+/**
+ * 10N: peringatan SEBELUM diputar — file HEVC sementara HP menjawab tidak bisa mendekode bit depth itu. null = tidak ada.
+ */
+export function codecWarning(info: Mp4Info | null, caps: CodecCaps | null | undefined): string | null {
   const v = info?.video
+  if (!v || v.codecFamily !== 'hevc' || capFor(v, caps) !== 'no') return null
+  const depth = (v.bitDepth ?? 8) > 8 ? `${v.bitDepth}-bit` : '8-bit'
+  return `Video ini HEVC (H.265) ${depth}, dan browser di HP ini menjawab tidak bisa mendekodenya — kemungkinan besar gagal diputar. ${HEVC_TIPS}`
+}
+
+/**
+ * Terjemahkan MediaError menjadi pesan yang jelas.
+ * 10N: urutan penyebab — (1) file tidak terbaca utuh (izin/akses) → (2) codec/bit depth yang dijawab HP tidak didukung →
+ * (3) codec didukung tapi tetap gagal. Pesan tidak lagi mengasumsikan kamera DJI.
+ */
+export function describeMediaError(code: number | undefined, info: Mp4Info | null, ctx: { copyError?: string | null; caps?: CodecCaps | null } = {}): string {
+  const v = info?.video
+  const cap = capFor(v, ctx.caps)
+  const hevc = v?.codecFamily === 'hevc'
+  const depth = hevc ? ((v.bitDepth ?? 8) > 8 ? ` ${v.bitDepth}-bit` : ' 8-bit') : ''
+  if ((code === 2 || code === 3 || code === 4) && isFileUnreadable(ctx.copyError)) {
+    const extra = hevc && cap === 'no' ? ` Selain itu, video ini HEVC${depth} yang tidak didukung HP ini — ${HEVC_TIPS}` : ''
+    return `Chrome tidak bisa membaca file video ini secara utuh (izin akses file hilang, atau file belum tersimpan penuh di HP). ${READ_TIPS}${extra}`
+  }
   if (code === 3 || code === 4) {
-    if (v?.codecFamily === 'hevc') {
-      return `Browser/HP ini tidak dapat memutar video HEVC (H.265)${v.bitDepth && v.bitDepth > 8 ? ` ${v.bitDepth}-bit` : ''}. ` +
-        'Ubah pengaturan kamera DJI ke H.264 (dan profil warna standar 8-bit), lalu rekam ulang.'
+    if (hevc) {
+      if (cap === 'yes')
+        return `HP ini mendukung HEVC${depth}, tapi Chrome gagal memutar file ini. Tekan "Coba putar lagi". Bila tetap gagal: ${READ_TIPS} Atau rekam dengan H.264.`
+      return `Browser/HP ini tidak dapat memutar video HEVC (H.265)${depth}${cap === 'unknown' ? ' (kemungkinan)' : ''}. ${HEVC_TIPS}`
     }
     if (code === 4 && v?.codecFamily === 'h264') {
       return 'Chrome di HP gagal membaca video ini, walaupun formatnya (H.264) didukung. Tekan "Coba putar lagi". ' +
@@ -155,7 +198,7 @@ export function describeMediaError(code: number | undefined, info: Mp4Info | nul
     }
     return 'Format atau codec video ini tidak didukung browser. Gunakan MP4 H.264.'
   }
-  if (code === 2) return 'Video gagal dibaca dari penyimpanan. Coba pilih ulang file dari galeri.'
+  if (code === 2) return `Video gagal dibaca dari penyimpanan. ${READ_TIPS}`
   if (code === 1) return 'Pemuatan video dibatalkan.'
   return 'Video tidak dapat dimuat.'
 }

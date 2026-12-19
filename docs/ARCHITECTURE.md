@@ -617,3 +617,11 @@ progres bulan); unit di `physio.test.ts`, `predict.test.ts`, `compact9a.test.ts`
 - **Volume mingguan**: `RecapMix` kini punya `typedRuns`/`totalRuns`; `easyPct` null bila km berjenis < `MIX_MIN_KNOWN` (50%) — berlaku juga untuk Rekap & headline. Kotak "Lari" menampilkan jumlah lari nyata; sesi program jadi keterangan ("jadwal 0/2 · 2 nanti"), karena pencocokan sesi hanya per tanggal. `Mini.sub` (null = baris kosong) menjaga tinggi kartu sama antar-tab.
 - **Latihan hari ini**: kiri = sesi + "Durasi ±a–b menit" (`finishRange` atau `durationMin`), kanan = target pace besar; baris `effort` dihapus dari kartu (tetap di Jadwal).
 - **Uji**: unit recap (ambang porsi santai), e2e `scripts/dayswipe-test.mjs` (19 cek, termasuk geser sentuhan via CDP).
+
+## Kemampuan codec & pesan error video (Phase 10N)
+
+- **Probe** (`modules/video/capabilities.ts`): `probeCodecCaps()` menguji `avc1.640028`, `hvc1.1.6.L120.90` (HEVC 8-bit), `hvc1.2.4.L120.90` (HEVC Main10) lewat `canPlayType`, `mediaCapabilities.decodingInfo` (1080p30) dan `VideoDecoder.isConfigSupported`. `decideCap` → `yes` bila salah satu API pasti mendukung, `no` bila menolak (kecuali canPlayType "probably" → `unknown`), selain itu `unknown`. Tidak ada klaim "bisa" tanpa jawaban positif dari browser.
+- **Tampilan**: baris "Kemampuan HP ini" di layar pilih video (`VideoPicker`), baris "Kemampuan HP" di kartu metadata, dan banner `codecWarning` sebelum diputar bila file HEVC dan kemampuan untuk bit-depth-nya `no`.
+- **Pesan error** (`describeMediaError(code, info, { copyError, caps })`): (1) bila salinan memori gagal dengan NotReadable/NotFound/Security → pesan "file tidak terbaca utuh" + langkah simpan ke penyimpanan & pilih dari Galeri/File Manager (ditambah saran H.264 bila HEVC juga tidak didukung); (2) HEVC + HP mendukung → sarankan coba lagi/pilih ulang; (3) HEVC tidak didukung/tidak pasti → saran kamera HP (Realme, Samsung, Xiaomi) & DJI ke H.264, HDR/10-bit mati. Detail teknis memuat `file: <codec> <bit>-bit · HP: <capsText>`.
+- **Bukan konversi**: tidak ada transcode di browser (ffmpeg.wasm ±30 MB, lambat, dan lisensi HEVC abu-abu) — solusi yang disarankan merekam ulang dengan H.264.
+- **Uji**: unit `loader.test.ts` (decideCap, prioritas pesan, codecWarning, capsText); e2e `scripts/studio-test.mjs` (22 cek, termasuk layar pilih & detail HEVC 10-bit).
