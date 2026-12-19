@@ -32,6 +32,8 @@ const sentSetting = (page) =>
 
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+// 11B: kartu detail Progres terlipat bawaan — uji ini memeriksa isinya, jadi semua bagian dibuka
+await context.addInitScript(() => localStorage.setItem('rt40-progress-open', JSON.stringify(['monthly', 'load', 'physio', 'prediction', 'intensity', 'trend', 'best', 'volume', 'habit', 'weekly', 'widget'])))
 await context.addInitScript(fakeShare)
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date('2026-12-19T07:00:00+07:00'))

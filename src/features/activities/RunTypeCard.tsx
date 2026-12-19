@@ -32,6 +32,45 @@ export function RunTypeCard({ activity, cls, planned }: { activity: Activity; cl
   const plannedRun = planned.find((w) => w.kind !== 'strength')
   const verdict = plannedRun && effective ? comparePlan(plannedRun, effective) : null
 
+  // 11B: sudah dikonfirmasi → satu baris ringkas; alasan, dorongan cepat & batalkan ada di lipatan
+  if (confirmed && !picking)
+    return (
+      <section className="snap-start rounded-2xl border border-line bg-surface px-3 py-2" data-run-type={confirmed} data-run-type-confirmed="true" data-run-type-compact>
+        <div className="flex items-center gap-2">
+          <Shapes size={14} className="shrink-0 text-ink-3" aria-hidden />
+          <p className="min-w-0 flex-1 truncate text-sm text-ink">
+            <span className="text-ink-3">Jenis: </span>
+            <b className="font-semibold">{RUN_TYPE_LABEL[confirmed]}</b> <Check size={14} className="inline text-ok" aria-label="dikonfirmasi" />
+            {plannedRun && verdict && <span className={verdict === 'match' ? 'text-ok' : 'text-warn'} data-plan-verdict={verdict}> · {VERDICT_LABEL[verdict]}</span>}
+          </p>
+          <button type="button" disabled={busy} onClick={() => setPicking(true)} className="shrink-0 rounded-full border border-line px-3 py-1 text-xs text-ink" data-change-run-type>
+            Ganti
+          </button>
+        </div>
+        <details className="mt-1 text-xs text-ink-2" data-run-type-more>
+          <summary className="cursor-pointer text-ink-3">Detail{plannedRun ? ' & jadwal' : ''}</summary>
+          {cls && cls.type !== confirmed && <p className="mt-1 text-ink-3">Saran app waktu itu: {RUN_TYPE_LABEL[cls.type]}.</p>}
+          {plannedRun && (
+            <p className="mt-1">
+              Jadwal: <b className="text-ink">{plannedRun.title}</b>
+              {plannedRun.distanceKm !== null ? ` ${plannedRun.distanceKm.toLocaleString('id-ID')} km` : ''}. Catatan saja, bukan penilaian.
+            </p>
+          )}
+          {cls && (
+            <ul className="mt-1 list-disc space-y-0.5 pl-5" data-run-type-reasons>
+              {cls.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          )}
+          {cls && cls.surges.length > 0 && <SurgeTable cls={cls} />}
+          <button type="button" disabled={busy} onClick={() => save(null)} className="mt-1 py-1 text-ink-3 underline">
+            Batalkan konfirmasi
+          </button>
+        </details>
+      </section>
+    )
+
   return (
     <Card title="Jenis lari" icon={<Shapes size={14} aria-hidden />} action={!confirmed && cls ? <ConfidenceBadge level={cls.confidence} /> : undefined}>
       <div data-run-type={effective ?? ''} data-run-type-confirmed={confirmed ? 'true' : 'false'}>

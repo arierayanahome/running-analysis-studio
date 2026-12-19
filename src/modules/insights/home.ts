@@ -169,7 +169,7 @@ export function buildHome(input: HomeInput): HomeReport {
       text: `${lastWeek.km.toLocaleString('id-ID')} km vs rata-rata 4 minggu sebelumnya ${lastWeek.baseKm.toLocaleString('id-ID')} km.`,
       confidence: 'medium',
       advice: 'Selingi dengan minggu yang lebih ringan sebelum menambah lagi.',
-      to: ['runs', 'progress'],
+      to: ['runs', 'progress', 'volume'],
     })
 
   // bulan lalu: volume & aerobic (hanya keyakinan sedang/tinggi)
@@ -177,7 +177,7 @@ export function buildHome(input: HomeInput): HomeReport {
     const lbl = lastMonth.label.split(' ')[0]
     lastMonth.findings
       .filter((f) => (f.id === 'load' || f.id === 'aerobic') && f.confidence !== 'low')
-      .forEach((f) => out.push({ id: `month-${f.id}`, tone: f.tone, title: `${lbl}: ${f.title}`, text: f.text, confidence: f.confidence, advice: f.advice, to: ['runs', 'progress'] }))
+      .forEach((f) => out.push({ id: `month-${f.id}`, tone: f.tone, title: `${lbl}: ${f.title}`, text: f.text, confidence: f.confidence, advice: f.advice, to: ['runs', 'progress', 'monthly'] }))
   }
 
   // program minggu ini
@@ -212,7 +212,7 @@ export function buildHome(input: HomeInput): HomeReport {
       text: `${target.text} Dari usaha tercepat 6 minggu terakhir; perkiraan, bukan janji hasil lomba.`,
       confidence: prediction.confidence,
       advice: null,
-      to: ['runs', 'progress'],
+      to: ['runs', 'progress', 'prediction'],
     })
 
   // insight modul lain (7E/8A); lonjakan beban tidak diulang bila lonjakan volume km sudah tampil

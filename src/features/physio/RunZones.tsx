@@ -27,7 +27,7 @@ export function RunZones({ stream }: { stream: ActivityStream }) {
         {!d.zones || !t ? (
           <p className="text-sm text-ink-2">
             HR maks belum diketahui.{' '}
-            <a href={hrefFor('runs', 'progress')} className="underline">
+            <a href={hrefFor('runs', 'progress', 'physio')} className="underline">
               Isi di Progres
             </a>
             .

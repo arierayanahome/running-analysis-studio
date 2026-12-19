@@ -572,7 +572,7 @@ export function mixInsight(m: IntensityMix | null, reliableZones: boolean): Insi
     text: `Dari ${m.runs} dari ${m.totalRuns} lari yang punya rekaman HR. Pola umum pelari jarak jauh ±${MIX_LOW_TARGET}% waktu di Z1–2.${reliableZones ? '' : ' HR maks/LTHR belum diisi, jadi batas zona masih perkiraan.'}`,
     confidence: reliableZones ? 'medium' : 'low',
     advice: reliableZones ? 'Perlambat lari easy & long sampai HR masuk Z2; sesi keras tetap seperti program.' : null,
-    to: ['runs', 'progress'],
+    to: ['runs', 'progress', 'intensity'],
   }
 }
 

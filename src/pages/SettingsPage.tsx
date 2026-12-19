@@ -1,5 +1,5 @@
 import { hrefFor } from '../app/router'
-import { ChevronRight, Database, Info, RefreshCw, ShieldAlert, Stethoscope } from 'lucide-react'
+import { ChevronDown, ChevronRight, Database, Info, RefreshCw, ShieldAlert, Stethoscope, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { AiModelCard } from '../features/ai/AiModelCard'
@@ -19,6 +19,8 @@ import {
   type StorageStatus,
 } from '../modules/pwa/storage'
 import { useReadiness } from '../modules/pwa/useReadiness'
+import { LAST_BACKUP_KEY } from '../modules/backup'
+import { getDb, getSetting, useLiveQuery } from '../modules/storage'
 
 export default function SettingsPage() {
   const { report, refresh } = useReadiness()
@@ -58,26 +60,9 @@ export default function SettingsPage() {
         }
       />
 
+      <AttentionBanner persisted={storage?.persisted ?? null} />
+
       <ProfileCard />
-
-      <ThemeCard />
-
-      <OfflineReadinessCard
-        report={report}
-        action={
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            className="inline-flex items-center gap-1 text-xs font-medium text-volt"
-          >
-            <RefreshCw size={12} aria-hidden /> Periksa ulang
-          </button>
-        }
-      />
-
-      <AiModelCard />
-
-      <CoachSettingsCard />
 
       <Card title="Kesehatan" icon={<Stethoscope size={14} aria-hidden />}>
         <a href={hrefFor('health')} className="flex items-center justify-between text-sm text-ink" data-settings-health>
@@ -89,6 +74,9 @@ export default function SettingsPage() {
         </a>
       </Card>
 
+      <Group title="Cadangan & penyimpanan" />
+      <div id="settings-backup" className="scroll-mt-20 space-y-3">
+        <DataCard />
       <Card title="Penyimpanan lokal" icon={<Database size={14} aria-hidden />}>
         <dl className="space-y-2 text-sm">
           <Row label="Terpakai">{formatBytes(storage?.usageBytes)}</Row>
@@ -137,9 +125,39 @@ export default function SettingsPage() {
         )}
       </Card>
 
-      <DataCard />
+      </div>
 
-      <DiagnosticsCard />
+      <Group title="Tampilan" />
+      <ThemeCard />
+
+      <Group title="AI" />
+      <AiModelCard />
+
+      <CoachSettingsCard />
+
+      <details className="group rounded-2xl border border-line bg-surface" data-settings-advanced>
+        <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-3 text-sm font-medium text-ink">
+          <span>
+            Lanjutan
+            <span className="block text-xs font-normal text-ink-3">Status offline & model, diagnostik, batasan analisa</span>
+          </span>
+          <ChevronDown size={16} className="text-ink-3 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="space-y-3 px-2 pb-2">
+      <OfflineReadinessCard
+        report={report}
+        action={
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="inline-flex items-center gap-1 text-xs font-medium text-volt"
+          >
+            <RefreshCw size={12} aria-hidden /> Periksa ulang
+          </button>
+        }
+      />
+
+          <DiagnosticsCard />
 
       <Card title="Batasan analisa" icon={<ShieldAlert size={14} aria-hidden />}>
         <ul className="list-disc space-y-1.5 pl-4 text-sm text-ink-2">
@@ -149,6 +167,9 @@ export default function SettingsPage() {
           <li>Aplikasi tidak mendiagnosis cedera atau penyakit.</li>
         </ul>
       </Card>
+
+        </div>
+      </details>
 
       <Card title="Tentang" icon={<Info size={14} aria-hidden />}>
         <dl className="space-y-2 text-sm">
@@ -167,6 +188,52 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
     <div className="flex items-center justify-between gap-3">
       <dt className="text-ink-2">{label}</dt>
       <dd className="text-right tabular-nums text-ink">{children}</dd>
+    </div>
+  )
+}
+
+/** Judul kelompok kecil di Setelan (11B). */
+function Group({ title }: { title: string }) {
+  return <h2 className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-ink-3">{title}</h2>
+}
+
+const DAY = 86_400_000
+/** 11B: hal yang perlu perhatian di paling atas — belum dicadangkan (> 14 hari) & penyimpanan persisten tidak aktif. */
+function AttentionBanner({ persisted }: { persisted: boolean | null }) {
+  const q = useLiveQuery(async () => {
+    const db = getDb()
+    const [at, n] = await Promise.all([getSetting<number | null>(db, LAST_BACKUP_KEY, null), db.activities.count()])
+    return { hasData: n > 0, days: at ? Math.floor((Date.now() - at) / DAY) : null }
+  }, [])
+  const b = q.status === 'ready' ? q.data : null
+  const days = b?.days ?? null
+  const backup = b?.hasData && (days === null || days > 14)
+  if (!backup && persisted !== false) return null
+  const go = () => document.getElementById('settings-backup')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  return (
+    <div className="space-y-1.5 rounded-2xl border border-warn/40 bg-warn/10 p-3" data-settings-attention>
+      {backup && (
+        <p className="flex gap-2 text-sm text-ink" data-attention="backup">
+          <TriangleAlert size={15} className="mt-0.5 shrink-0 text-warn" aria-hidden />
+          <span>
+            {days === null ? 'Data belum pernah dicadangkan.' : `Cadangan terakhir ${days} hari lalu.`} Data hanya ada di HP ini.{' '}
+            <button type="button" onClick={go} className="font-semibold text-ink underline">
+              Cadangkan sekarang
+            </button>
+          </span>
+        </p>
+      )}
+      {persisted === false && (
+        <p className="flex gap-2 text-sm text-ink" data-attention="persist">
+          <TriangleAlert size={15} className="mt-0.5 shrink-0 text-warn" aria-hidden />
+          <span>
+            Penyimpanan persisten tidak aktif — browser bisa menghapus data saat memori penuh.{' '}
+            <button type="button" onClick={go} className="font-semibold text-ink underline">
+              Lihat
+            </button>
+          </span>
+        </p>
+      )}
     </div>
   )
 }

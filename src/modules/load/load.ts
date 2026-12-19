@@ -182,7 +182,7 @@ export function loadInsight(a: Acwr, daysToRace: number | null): Insight | null 
       text: `${basis} Lonjakan di atas ±1,5× dikaitkan dengan risiko cedera berlebih yang lebih tinggi — pola umum, bukan prediksi.`,
       confidence: a.confidence,
       advice: a.confidence === 'low' ? null : 'Buat 3–4 hari ke depan lebih ringan (easy pendek atau istirahat) sebelum menambah lagi.',
-      to: ['runs', 'progress'],
+      to: ['runs', 'progress', 'load'],
     }
   if (a.ratio < ACWR_LOW && daysToRace !== null && daysToRace >= 0 && daysToRace <= 14)
     return {
@@ -192,7 +192,7 @@ export function loadInsight(a: Acwr, daysToRace: number | null): Insight | null 
       text: `${basis} Penurunan beban di 1–2 minggu sebelum lomba adalah taper yang wajar.`,
       confidence: a.confidence,
       advice: null,
-      to: ['runs', 'progress'],
+      to: ['runs', 'progress', 'load'],
     }
   return null
 }

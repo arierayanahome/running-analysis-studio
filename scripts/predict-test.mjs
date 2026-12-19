@@ -19,6 +19,8 @@ const check = (name, ok, detail = '') => {
 
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+// 11B: kartu detail Progres terlipat bawaan — uji ini memeriksa isinya, jadi semua bagian dibuka
+await context.addInitScript(() => localStorage.setItem('rt40-progress-open', JSON.stringify(['monthly', 'load', 'physio', 'prediction', 'intensity', 'trend', 'best', 'volume', 'habit', 'weekly', 'widget'])))
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date('2026-12-16T07:00:00+07:00'))
 const errors = []
@@ -38,16 +40,23 @@ await page.goto(`${BASE}/#dashboard`)
 await page.locator('[data-home-greeting]').waitFor()
 await page.locator('[data-race-tiles]').waitFor()
 check('Beranda: kartu prediksi lomba tidak lagi di Beranda (ubin 4 jarak tetap)', (await page.locator('[data-home-prediction]').count()) === 0)
+// 11B: prediksi hanya di Lari › Progres — ubin di Ringkasan progres + bagian "Prediksi waktu lomba"
 await page.goto(`${BASE}/#runs`)
-await page.locator('[data-home-prediction]').waitFor()
 await page.locator('[data-recap]').waitFor()
-check('menu Lari › Ringkasan: kartu prediksi paling atas (di atas rekap)', await page.evaluate(() => document.querySelector('[data-home-prediction]').getBoundingClientRect().top < document.querySelector('[data-recap]').getBoundingClientRect().top))
-const card = await page.locator('[data-home-prediction]').innerText()
-console.log('  kartu:', card.replace(/\n/g, ' | '))
+await page.waitForTimeout(500)
+check('Lari › Ringkasan: tanpa kartu prediksi (pindah ke Progres)', !/Prediksi/.test(await page.locator('main').innerText()))
+await page.goto(`${BASE}/#runs/progress`)
+const tile = page.locator('[data-key-number="pred"]')
+await page.waitForFunction(() => /\d:\d\d–/.test(document.querySelector('[data-key-number="pred"]')?.textContent ?? ''))
+check('Progres: ubin prediksi 10K (tanpa lomba) dengan rentang', /Prediksi 10K/.test(await tile.innerText()) && /\d+:\d\d–\d+:\d\d/.test(await tile.innerText()), (await tile.innerText()).replace(/\n/g, ' | '))
+await page.locator('[data-prediction-panel]').waitFor()
+const card = await page.locator('[data-prediction-panel]').innerText()
+console.log('  kartu:', card.replace(/\n/g, ' | ').slice(0, 200))
 check('kartu prediksi tampil dengan rentang waktu', /\d+:\d\d–\d+:\d\d/.test(card))
 check('rentang + pace + dasar perhitungan', /pace .*\/km/.test(card) && /Dasar:/.test(card))
-const conf = await page.locator('[data-home-prediction] [data-prediction]').getAttribute('data-confidence')
-check('tanpa lomba: default 10K', /Prediksi 10K/i.test(await page.locator('[data-home-prediction]').locator('xpath=ancestor::section').innerText()))
+const conf = await page.locator('[data-prediction-panel] [data-prediction]').getAttribute('data-confidence')
+check('keyakinan ubin = keyakinan kartu', (await tile.getAttribute('data-confidence')) === conf)
+check('tanpa lomba: default 10K', /Prediksi 10K/i.test(await page.locator('[data-prediction-panel]').locator('xpath=ancestor::section').innerText()))
 
 // 3) Program dengan target 10K April 50:00
 await page.evaluate(() => new Promise((res) => {
@@ -59,29 +68,31 @@ await page.evaluate(() => new Promise((res) => {
   }
 }))
 await page.reload()
-await page.locator('[data-home-prediction]').waitFor()
-const sec = await page.locator('[data-home-prediction]').locator('xpath=ancestor::section').innerText()
-check('judul kartu memakai nama lomba', /Prediksi 10K April/i.test(sec))
+await page.locator('[data-prediction-panel]').waitFor()
+await page.waitForFunction(() => /10K April/.test(document.querySelector('[data-key-number="pred"]')?.textContent ?? ''))
+const sec = await page.locator('[data-prediction-panel]').locator('xpath=ancestor::section').innerText()
+check('judul kartu & ubin memakai nama lomba', /Prediksi 10K April/i.test(sec) && /Prediksi 10K April/.test(await tile.innerText()))
 await page.goto(`${BASE}/#dashboard`)
 await page.locator('[data-insight-icon]').click()
 await page.locator('[data-insight-sheet]').waitFor()
 const insPred = await page.locator('[data-insight="prediction"]').count()
 await page.keyboard.press('Escape')
-await page.goto(`${BASE}/#runs`)
-await page.locator('[data-home-prediction]').waitFor()
+await page.goto(`${BASE}/#runs/progress`)
+await page.locator('[data-prediction-panel]').waitFor()
 if (conf === 'low') {
   check('keyakinan rendah → target tidak dibandingkan', /Keyakinan rendah/.test(sec) && (await page.locator('[data-prediction-target]').count()) === 0)
   check('keyakinan rendah → tidak ada insight prediksi', insPred === 0)
 } else {
-  check('target dibandingkan', (await page.locator('[data-home-prediction] [data-prediction-target]').count()) === 1)
+  check('target dibandingkan (kartu & ubin)', (await page.locator('[data-prediction-panel] [data-prediction-target]').count()) === 1 && (await tile.getAttribute('data-prediction-target')) !== null)
   check('insight prediksi muncul', insPred === 1)
 }
 await page.screenshot({ path: `${outDir}/lari-prediksi.png`, fullPage: false })
 
-// 4) Detail di Lari › Progres
-await page.locator('[data-home-prediction]').locator('xpath=ancestor::section').getByRole('link', { name: 'Detail' }).click()
+// 4) Detail dari ubin prediksi Beranda → Lari › Progres › Prediksi
+await page.goto(`${BASE}/#dashboard`)
+await page.locator('[data-race-tiles]').locator('xpath=ancestor::section').getByRole('link', { name: 'Detail' }).click()
 await page.locator('[data-prediction-panel]').waitFor()
-check('Detail → Lari › Progres', page.url().endsWith('#runs/progress'))
+check('Detail → Lari › Progres › Prediksi', page.url().endsWith('#runs/progress/prediction'))
 await page.locator('[data-prediction-table] summary').click()
 const rows = await page.locator('[data-prediction-table] tr').allInnerTexts()
 check('tabel 5K/10K/21,1K', rows.length === 3 && /^5 km/.test(rows[0]) && /21,1 km/.test(rows[2]), rows.join(' / '))
@@ -97,9 +108,9 @@ await page.screenshot({ path: `${outDir}/progres-prediksi.png` })
 // 5) Lebar 360 px tanpa scroll horizontal
 await page.setViewportSize({ width: 360, height: 780 })
 check('360px: tanpa overflow horizontal', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 360)
-await page.goto(`${BASE}/#runs`)
-await page.locator('[data-home-prediction]').waitFor()
-check('360px menu Lari: tanpa overflow horizontal', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 360)
+await page.goto(`${BASE}/#runs/progress`)
+await page.locator('[data-prediction-panel]').waitFor()
+check('360px Lari › Progres: tanpa overflow horizontal', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 360)
 
 check('tanpa error konsol', errors.length === 0, errors.join(' | '))
 await browser.close()

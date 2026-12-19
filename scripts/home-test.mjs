@@ -19,6 +19,8 @@ const check = (name, ok, detail = '') => {
 
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+// 11B: kartu detail Progres terlipat bawaan — uji ini memeriksa isinya, jadi semua bagian dibuka
+await context.addInitScript(() => localStorage.setItem('rt40-progress-open', JSON.stringify(['monthly', 'load', 'physio', 'prediction', 'intensity', 'trend', 'best', 'volume', 'habit', 'weekly', 'widget'])))
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date('2026-12-16T07:00:00+07:00'))
 const errors = []
@@ -96,7 +98,7 @@ await page.locator('[data-insight-icon]').click()
 await page.locator('[data-insight-sheet]').waitFor()
 await page.locator('[data-insight="month-load"] a').click()
 await page.locator('[data-monthly]').waitFor()
-check('ketuk insight volume → Lari › Progres (perkembangan bulanan)', page.url().endsWith('#runs/progress'))
+check('ketuk insight volume → Lari › Progres › Laporan bulanan', page.url().endsWith('#runs/progress/monthly'))
 
 await page.goto(`${BASE}/#dashboard`)
 await page.locator('[data-home-week]').waitFor()

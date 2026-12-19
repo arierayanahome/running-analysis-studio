@@ -155,10 +155,10 @@ export function buildWeekly(input: WeeklyInput): WeeklyReport {
   for (const f of flags.slice(0, 1))
     notes.push({ id: `w-pain-${f.key}`, tone: 'warn', title: `Nyeri ${f.label.toLowerCase()} ${f.max3 >= 5 ? `sampai ${f.max3}/10` : `berulang (${f.days} dari 5 hari)`}`, text: 'Dari check-in akhir minggu.', confidence: 'high', advice: null, to: ['training', 'journal'] })
   if (runDataComplete && baseKm !== null && baseKm >= 10 && run.changePct !== null && run.changePct >= 30)
-    notes.push({ id: 'w-volume', tone: 'warn', title: `Volume naik ${run.changePct}% dari rata-rata 3 minggu`, text: `${fmt(km)} km vs ${fmt(baseKm)} km.`, confidence: 'medium', advice: null, to: ['runs', 'progress'] })
+    notes.push({ id: 'w-volume', tone: 'warn', title: `Volume naik ${run.changePct}% dari rata-rata 3 minggu`, text: `${fmt(km)} km vs ${fmt(baseKm)} km.`, confidence: 'medium', advice: null, to: ['runs', 'progress', 'volume'] })
   const longest30 = runs.filter((a) => a.date >= shift(week, -30) && a.date < week).reduce((m, a) => Math.max(m, a.distanceKm ?? 0), 0)
   if (runDataComplete && run.longestKm !== null && longest30 >= 5 && run.longestKm > longest30 * 1.1)
-    notes.push({ id: 'w-long', tone: 'warn', title: `Lari terjauh ${fmt(run.longestKm)} km (> 10% di atas 30 hari sebelumnya)`, text: `Sebelumnya terjauh ${fmt(longest30)} km.`, confidence: 'medium', advice: null, to: ['runs', 'progress'] })
+    notes.push({ id: 'w-long', tone: 'warn', title: `Lari terjauh ${fmt(run.longestKm)} km (> 10% di atas 30 hari sebelumnya)`, text: `Sebelumnya terjauh ${fmt(longest30)} km.`, confidence: 'medium', advice: null, to: ['runs', 'progress', 'habit'] })
   const keyMissed = keySessions.filter((s) => s.status === 'missed').length
   if (runDataComplete && keyMissed > 0)
     notes.push({ id: 'w-key', tone: 'info', title: `${keyMissed} sesi kunci tidak tercatat`, text: 'Sesi kunci yang terlewat tidak perlu dikejar minggu ini.', confidence: 'high', advice: null, to: ['training', 'plan'] })

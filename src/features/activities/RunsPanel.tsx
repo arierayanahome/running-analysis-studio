@@ -1,30 +1,21 @@
-import { WidgetCard } from '../widget/WidgetCard'
 import { ImportWidgetSend } from '../widget/SendToWidget'
-import { ChevronRight, FileUp, Gauge, ListOrdered, Plus, TriangleAlert, X } from 'lucide-react'
+import { ChevronRight, FileUp, Plus, X } from 'lucide-react'
 import { useToday } from '../../lib/today'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
-import { formatDate } from '../../lib/format'
 import { activityPace, clearActivities, importActivityFiles, listActivities, runDisplayName, type ImportReport } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
 import { DAY_SHORT, dayOfWeek } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Activity, RunType } from '../../modules/storage/types'
 import { RUN_TYPE_LABEL, RUN_TYPES, streamIds } from '../../modules/streams'
-import { summarizeFitness, type FitnessSummary } from '../../modules/training'
+import { summarizeFitness } from '../../modules/training'
 import { RecapCard } from './RecapCard'
-import { WeeklyChart } from './WeeklyChart'
-import { MonthlyCard } from './MonthlyCard'
-import { PredictionPanel } from './PredictionPanel'
-import { IntensityPanel, PhysioPanel } from '../physio/PhysioPanel'
-import { LoadPanel } from '../load/LoadPanel'
+import { ProgressView } from './ProgressView'
 import { ShoesCard } from '../shoes/ShoesCard'
-import { WeeklyPanel } from '../home/WeeklySummary'
-import { RacePredictionCard } from './RacePredictionCard'
 
-const ProgressCard = lazy(() => import('./ProgressCard'))
 const BattlePanel = lazy(() => import('../battle/BattlePanel'))
 
 export type RunsView = 'summary' | 'history' | 'progress' | 'battle'
@@ -40,12 +31,6 @@ const viewHref = (v: RunsView, ...rest: string[]) => {
 }
 
 const km = (v: number | null, d = 1) => (v === null ? '—' : `${v.toLocaleString('id-ID', { maximumFractionDigits: d })} km`)
-const dur = (sec: number) => {
-  const h = Math.floor(sec / 3600)
-  const m = Math.floor((sec % 3600) / 60)
-  const s = Math.round(sec % 60)
-  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`
-}
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
@@ -102,9 +87,6 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
 
       {q.status === 'ready' && hasData && view === 'summary' && (
         <>
-          <RacePredictionCard />
-          <RecapCard compact />
-          <WeeklyPanel />
           {pending > 0 && (
             <a href={viewHref('history', 'pending')} className="flex items-center justify-between rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-ink" data-pending-confirm>
               <span>
@@ -113,7 +95,8 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
               <ChevronRight size={16} className="text-ink-3" aria-hidden />
             </a>
           )}
-          <FitnessCard s={summary} />
+          {/* 11B: satu kartu periode (minggu/bulan, bisa mundur). Prediksi, kebiasaan & ringkasan minggu lalu pindah ke Progres. */}
+          <RecapCard compact />
           <Card title="Lari terakhir" action={<a href={viewHref('history')} className="text-xs font-medium text-ink-2">Lihat semua ({list.length}) →</a>}>
             <ul className="-mx-1 divide-y divide-line" data-recent>
               {list.slice(0, 5).map((a) => (
@@ -130,27 +113,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
         </Suspense>
       )}
       {q.status === 'ready' && hasData && view === 'history' && <History list={list} streams={streams} filter={filter ?? 'all'} />}
-      {q.status === 'ready' && hasData && view === 'progress' && (
-        <>
-          <MonthlyCard />
-          <WidgetCard />
-          <LoadPanel />
-          <PhysioPanel />
-          <PredictionPanel />
-          <IntensityPanel />
-          {streams.size > 0 ? (
-            <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
-              <ProgressCard />
-            </Suspense>
-          ) : (
-            <Card title="Tren progres">
-              <p className="text-sm text-ink-2">Import file GPX per lari (mis. dari Zepp) untuk melihat pace di HR yang sama, HR di pace yang sama, decoupling, cadence, dan segmen tercepat.</p>
-            </Card>
-          )}
-          <BestCard s={summary} />
-          <VolumeCard s={summary} />
-        </>
-      )}
+      {q.status === 'ready' && hasData && view === 'progress' && <ProgressView key={filter ?? ''} summary={summary} hasStreams={streams.size > 0} section={filter} />}
 
       <BottomSheet open={sheet} title="Import lari" onClose={closeSheet}>
         <ImportHelp
@@ -377,71 +340,3 @@ function History({ list, streams, filter }: { list: Activity[]; streams: Set<str
 
 // ---------- kondisi, tercepat, volume ----------
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="rounded-xl bg-surface-2 p-3">
-      <p className="text-xs text-ink-3">{label}</p>
-      <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink">{value}</p>
-      {hint && <p className="text-xs text-ink-2">{hint}</p>}
-    </div>
-  )
-}
-
-function FitnessCard({ s }: { s: FitnessSummary }) {
-  return (
-    <Card title="Kondisi saat ini" icon={<Gauge size={14} aria-hidden />}>
-      <div data-fitness className="grid grid-cols-2 gap-2">
-        <Stat label="Rata-rata / minggu (4 mg)" value={km(s.avg4Km)} hint={s.avg8Km !== null ? `8 minggu: ${km(s.avg8Km)}` : undefined} />
-        <Stat label="Lari / minggu (4 mg)" value={s.runsPerWeek4 === null ? '—' : `${s.runsPerWeek4.toLocaleString('id-ID')}×`} hint={s.activeWeeks8 !== null ? `${s.activeWeeks8} dari 8 minggu ada lari` : undefined} />
-        <Stat label="Terpanjang (8 mg)" value={km(s.longest8?.km ?? null)} hint={s.longest8 ? formatDate(s.longest8.date) : undefined} />
-        <Stat label="Pace tipikal (8 mg)" value={s.typicalPaceSec === null ? '—' : `${formatPace(s.typicalPaceSec)} /km`} hint={s.typicalPaceSec !== null ? `median ${s.typicalPaceRuns} lari ≥ 3 km` : undefined} />
-      </div>
-      {s.notes.length > 0 && (
-        <ul className="mt-3 space-y-1.5">
-          {s.notes.map((n) => (
-            <li key={n} className="flex gap-2 text-xs text-warn">
-              <TriangleAlert size={13} className="mt-0.5 shrink-0" aria-hidden /> {n}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="mt-2 text-xs text-ink-3">Gambaran volume & kebiasaan dari ringkasan aktivitas — bukan penilaian kebugaran. Grafik volume ada di Progres.</p>
-    </Card>
-  )
-}
-
-function VolumeCard({ s }: { s: FitnessSummary }) {
-  return (
-    <Card title="Volume mingguan" icon={<Gauge size={14} aria-hidden />}>
-      {s.change4Pct !== null && (
-        <p className="mb-3 text-xs text-ink-2">
-          Volume 4 minggu terakhir {s.change4Pct === 0 ? 'sama dengan' : `${Math.abs(s.change4Pct)}% ${s.change4Pct > 0 ? 'lebih tinggi' : 'lebih rendah'} dari`} 4 minggu sebelumnya.
-        </p>
-      )}
-      <WeeklyChart weeks={s.weeks} current={s.thisWeek} />
-      <p className="mt-3 text-xs text-ink-3">HR tersedia di {s.hrCoveragePct ?? 0}% lari 8 minggu terakhir.</p>
-    </Card>
-  )
-}
-
-function BestCard({ s }: { s: FitnessSummary }) {
-  if (!s.best.length) return null
-  return (
-    <Card title="Lari tercepat per jarak (12 minggu)" icon={<ListOrdered size={14} aria-hidden />}>
-      <ul data-best className="divide-y divide-line text-sm">
-        {s.best.map((b) => (
-          <li key={b.label} className="flex items-center justify-between gap-3 py-2">
-            <div className="min-w-0">
-              <p className="font-medium text-ink">{b.label}</p>
-              <p className="text-xs tabular-nums text-ink-2">
-                {km(b.distanceKm, 2)} · {dur(b.timeSec)} · {formatDate(b.date)}
-              </p>
-            </div>
-            <span className="shrink-0 text-base font-semibold tabular-nums text-ink">{formatPace(b.paceSec)} /km</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-xs text-ink-3">Dari rata-rata seluruh aktivitas yang jaraknya mendekati, bukan segmen terbaik di dalam lari. Rute, cuaca & elevasi tidak diperhitungkan.</p>
-    </Card>
-  )
-}

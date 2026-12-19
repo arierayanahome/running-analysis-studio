@@ -20,6 +20,8 @@ const check = (name, ok, detail = '') => {
 const browser = await chromium.launch()
 const errors = []
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+// 11B: kartu detail Progres terlipat bawaan — uji ini memeriksa isinya, jadi semua bagian dibuka
+await context.addInitScript(() => localStorage.setItem('rt40-progress-open', JSON.stringify(['monthly', 'load', 'physio', 'prediction', 'intensity', 'trend', 'best', 'volume', 'habit', 'weekly', 'widget'])))
 
 async function open(clock, viewport) {
   const page = await context.newPage()
@@ -119,10 +121,11 @@ const b = await open('2027-01-25T07:00:00+07:00')
 await b.locator('[data-home-race]').waitFor()
 const homeText = await b.locator('main').innerText()
 check('Beranda: chip lomba = lomba terdekat (Depok)', /Depok Running Festival/.test(await b.locator('[data-home-race]').innerText()))
-await b.goto(`${BASE}/#runs`)
-await b.locator('[data-home-prediction]').waitFor()
-const runsText = await b.locator('main').innerText()
-check('Lari › Ringkasan: prediksi untuk lomba PB berikutnya (JIM), bukan lomba santai', /Prediksi Jakarta International Marathon 10K/i.test(runsText) && !/Prediksi Depok/i.test(runsText) && !/Prediksi Depok/i.test(homeText))
+// 11B: prediksi hanya di Lari › Progres (ubin Ringkasan progres)
+await b.goto(`${BASE}/#runs/progress`)
+await b.waitForFunction(() => /Jakarta International/.test(document.querySelector('[data-key-number="pred"]')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {})
+const runsText = await b.locator('[data-key-number="pred"]').innerText()
+check('Progres › ubin prediksi: lomba PB berikutnya (JIM), bukan lomba santai', /Prediksi Jakarta International Marathon 10K/i.test(runsText) && !/Prediksi Depok/i.test(runsText) && !/Prediksi Depok/i.test(homeText), runsText.replace(/\n/g, ' | '))
 await b.goto(`${BASE}/#dashboard`)
 await b.locator('[data-home-race]').waitFor()
 await b.goto(`${BASE}/#runs/progress`)
