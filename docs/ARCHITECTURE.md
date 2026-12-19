@@ -697,7 +697,22 @@ RAS1;t=2026-12-19;km=…6;hr=…6;z=3;vo=now,prev,kode;vd=now,prev,kelas,pct;lt=
 
 Kode kategori VO2max: `vp p f g e s`; kelas age-grade: `r l rg n w`. Tanpa GPS, nama, rute, umur/tanggal lahir, catatan, atau data kesehatan.
 
-**Kirim** — kartu `WidgetCard` di Lari › Progres. `shareText` memakai `navigator.share({ text })` (menu Bagikan Android → widget "Progres Bulanan" di aplikasi Claude);
+**Kirim** — kartu `WidgetCard` di Lari › Progres. `shareText` memakai `navigator.share({ text })` (menu Bagikan Android → widget "Progres Lari" di aplikasi Claude);
 bila tidak ada / gagal → salin ke papan klip; batal → "Dibatalkan.". Widget tidak bisa membaca IndexedDB, jadi data hanya berpindah saat pengguna menekan tombol.
 
 Tes: `body.test.ts`, `summary.test.ts`, e2e `scripts/widget10u-test.mjs`.
+
+## Kirim ke widget setelah import & pengingat (Phase 10V)
+
+Widget Android Claude bernama **"Progres Lari"** (dulu "Progres Bulanan"; isinya tetap: perbandingan bulan ini vs bulan lalu + minggu ini).
+Source widget-nya ada di `widget-progres/` (runtime widget Claude, diabaikan eslint).
+
+- **Tombol bersama** — `src/features/widget/SendToWidget.tsx`: `useWidgetLine()` menghitung ringkasan & baris RAS1 lebih dulu
+  (menu Bagikan harus dibuka langsung dari tap, jadi tidak boleh menunggu IndexedDB setelah tombol ditekan), `SendToWidgetButton` membuka menu Bagikan.
+  Hasil `shared` atau `copied` → setelan `widgetSent = { at }` (hanya di HP ini, tidak ikut cadangan).
+- **Setelah import** — hasil import di Lari (`ImportResult`) menampilkan "Kirim ke widget" bila ada lari baru atau rekaman baru (`ImportWidgetSend`): satu tap.
+- **Pengingat di Beranda** — `WidgetNudge`: `runsSinceSent(widgetSent, activities)` = lari ber-jarak dengan `importedAt` setelah pengiriman terakhir.
+  Muncul hanya bila pengguna pernah mengirim ke widget, dan hilang sendiri setelah terkirim lagi (liveQuery membaca setelan & aktivitas).
+- Tidak ada pengiriman otomatis: widget tidak bisa membaca data app, dan menu Bagikan hanya bisa dibuka dari tap pengguna. Tanpa server.
+
+Tes: `sent.test.ts`, e2e `scripts/widget10v-test.mjs`.

@@ -1,5 +1,5 @@
 /**
- * Ringkasan untuk widget Android "Progres Bulanan" (Phase 10U).
+ * Ringkasan untuk widget Android "Progres Lari" (Phase 10U; nama lama "Progres Bulanan").
  *
  * Widget tidak bisa membaca data aplikasi, jadi pengguna mengirim SATU BARIS teks lewat menu Bagikan Android.
  * Isinya hanya angka ringkasan: km & HR rata-rata 6 bulan, VO2max (dari HR), VDOT, threshold, cadence, HR di pace easy,

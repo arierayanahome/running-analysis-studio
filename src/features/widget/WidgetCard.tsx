@@ -1,36 +1,21 @@
 import { Smartphone } from 'lucide-react'
-import { useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
-import { useToday } from '../../lib/today'
 import { formatRaceTime } from '../../modules/insights'
 import { formatPace } from '../../modules/journal'
 import { AG_CLASS_LABEL, VO2_CLASS_LABEL } from '../../modules/profile'
-import { useLiveQuery } from '../../modules/storage'
-import { encodeWidget, shareText, type TextShareOutcome } from '../../modules/widget'
-import { loadWidgetSummary } from './load'
+import { SendToWidgetButton, useWidgetLine, WIDGET_NAME } from './SendToWidget'
 
 const n1 = (v: number | null) => (v === null ? '—' : v.toLocaleString('id-ID', { maximumFractionDigits: 1 }))
-const MSG: Record<TextShareOutcome, string> = {
-  shared: 'Terkirim. Pilih widget "Progres Bulanan" di menu Bagikan.',
-  cancelled: 'Dibatalkan.',
-  copied: 'Menu Bagikan tidak tersedia — teks disalin. Tempel di widget lewat tombol + di widget.',
-  failed: 'Gagal membuka menu Bagikan atau menyalin teks.',
-}
-
-/** Kirim ringkasan progres ke widget Android "Progres Bulanan" lewat menu Bagikan (Phase 10U). */
+/** Kirim ringkasan progres ke widget Android "Progres Lari" lewat menu Bagikan (Phase 10U; tombol bersama 10V). */
 export function WidgetCard() {
-  const today = useToday()
-  const q = useLiveQuery(() => loadWidgetSummary(today), [today])
-  const [out, setOut] = useState<TextShareOutcome | null>(null)
-  const s = q.status === 'ready' ? q.data : null
-  const line = s ? encodeWidget(s) : null
+  const { s, line } = useWidgetLine()
   const cur = s?.months[s.months.length - 1]
   const runsWeek = s ? s.week.filter((d) => (d.km ?? 0) > 0).length : 0
   return (
     <Card title="Widget Android" icon={<Smartphone size={14} aria-hidden />}>
       <div className="space-y-2" data-widget-card>
-        <p className="text-xs text-ink-2">Kirim ringkasan progres ke widget layar utama. Yang dikirim hanya angka di bawah — tanpa GPS, nama, rute, umur, atau data kesehatan.</p>
+        <p className="text-xs text-ink-2">Kirim ringkasan progres ke widget "{WIDGET_NAME}" di layar utama. Yang dikirim hanya angka di bawah — tanpa GPS, nama, rute, umur, atau data kesehatan.</p>
         {s && (
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs" data-widget-preview>
             <dt className="text-ink-3">Km bulan ini</dt>
@@ -66,22 +51,7 @@ export function WidgetCard() {
             sudah diisi dan estimasinya tidak berkeyakinan rendah.
           </p>
         )}
-        <button
-          type="button"
-          disabled={!line}
-          onClick={() => {
-            if (line) void shareText(navigator, line).then(setOut)
-          }}
-          className="h-10 w-full rounded-lg bg-volt text-sm font-semibold text-volt-ink disabled:opacity-50"
-          data-widget-send
-        >
-          Kirim ke widget
-        </button>
-        {out && (
-          <p className={`text-xs ${out === 'failed' ? 'text-warn' : 'text-ink-2'}`} data-widget-msg>
-            {MSG[out]}
-          </p>
-        )}
+        <SendToWidgetButton line={line} />
         {line && (
           <details className="text-[11px] text-ink-3">
             <summary className="cursor-pointer">Lihat teks yang dikirim</summary>
