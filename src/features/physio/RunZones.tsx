@@ -4,7 +4,7 @@ import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { localDate } from '../../modules/activities'
 import { runLoad } from '../../modules/load'
-import { timeInZones, ZONE_METHOD_LABEL } from '../../modules/physio'
+import { timeInZones, zoneMethodText } from '../../modules/physio'
 import type { ActivityStream } from '../../modules/storage/types'
 import { useLiveQuery } from '../../modules/storage'
 import { loadPhysioBase } from './load'
@@ -41,7 +41,7 @@ export function RunZones({ stream }: { stream: ActivityStream }) {
               </p>
             )}
             <p className="text-[11px] text-ink-3" data-zone-coverage={t.coveragePct}>
-              HR terisi {t.coveragePct}% dari waktu bergerak · zona {ZONE_METHOD_LABEL[d.zones.method]}
+              HR terisi {t.coveragePct}% dari waktu bergerak · zona {zoneMethodText(d.zones)}
               {d.maxHr.source === 'observed' ? ' (HR maks dari nilai tertinggi tercatat)' : ''}.
               {t.coveragePct < 60 ? ' Data HR kurang lengkap — lari ini tidak dihitung di distribusi intensitas.' : ''}
             </p>

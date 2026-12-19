@@ -11,6 +11,7 @@ import { effortsFor, observedMaxHr, type EffortLevel } from '../insights/predict
 import type { Activity, ActivityStream, RunType } from '../storage/types'
 import type { BestEffort, StreamAnalysis } from '../streams/analyze'
 import type { Insight } from '../insights/home'
+import { formatPace, parsePace } from '../journal/validate'
 
 export type Conf = 'high' | 'medium' | 'low'
 const DAY = 86_400_000
@@ -28,14 +29,45 @@ export interface PhysioSettings {
   lthrFrom: { activityId: string; date: string } | null
   /** VO2max versi Zepp (pembanding) */
   zeppVo2: number | null
+  /** Ambang laktat versi Zepp (10O): HR wajib, pace & tanggal opsional */
+  zeppLt: ZeppLt | null
+  /** LTHR yang dipakai untuk zona HR bila keduanya ada. Default 'zepp'. */
+  ltSource: LtSource
 }
-export const EMPTY_PHYSIO: PhysioSettings = { maxHr: null, restHr: null, lthr: null, lthrFrom: null, zeppVo2: null }
+export type LtSource = 'zepp' | 'app'
+export interface ZeppLt {
+  hr: number
+  paceSec: number | null
+  date: string | null
+}
+export const EMPTY_PHYSIO: PhysioSettings = { maxHr: null, restHr: null, lthr: null, lthrFrom: null, zeppVo2: null, zeppLt: null, ltSource: 'zepp' }
+
+const validZeppLt = (v: unknown): boolean => {
+  if (v === undefined || v === null) return true
+  if (typeof v !== 'object') return false
+  const z = v as Record<string, unknown>
+  return (
+    typeof z.hr === 'number' &&
+    z.hr >= 100 &&
+    z.hr <= 220 &&
+    (z.paceSec === null || (typeof z.paceSec === 'number' && z.paceSec >= 150 && z.paceSec <= 900)) &&
+    (z.date === null || (typeof z.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(z.date)))
+  )
+}
 
 export function validPhysio(v: unknown): v is PhysioSettings {
   if (typeof v !== 'object' || v === null) return false
   const s = v as Record<string, unknown>
   const n = (x: unknown, lo: number, hi: number) => x === null || (typeof x === 'number' && x >= lo && x <= hi)
-  return n(s.maxHr, 120, 230) && n(s.restHr, 30, 100) && n(s.lthr, 100, 220) && n(s.zeppVo2, 20, 90) && (s.lthrFrom === null || (typeof s.lthrFrom === 'object' && s.lthrFrom !== null))
+  return (
+    n(s.maxHr, 120, 230) &&
+    n(s.restHr, 30, 100) &&
+    n(s.lthr, 100, 220) &&
+    n(s.zeppVo2, 20, 90) &&
+    (s.lthrFrom === null || (typeof s.lthrFrom === 'object' && s.lthrFrom !== null)) &&
+    validZeppLt(s.zeppLt) &&
+    (s.ltSource === undefined || s.ltSource === 'zepp' || s.ltSource === 'app')
+  )
 }
 
 export interface PhysioForm {
@@ -43,16 +75,27 @@ export interface PhysioForm {
   restHr: string
   lthr: string
   zeppVo2: string
+  zeppLtHr: string
+  zeppLtPace: string
+  zeppLtDate: string
 }
 export const toPhysioForm = (s: PhysioSettings): PhysioForm => ({
   maxHr: s.maxHr?.toString() ?? '',
   restHr: s.restHr?.toString() ?? '',
   lthr: s.lthr?.toString() ?? '',
   zeppVo2: s.zeppVo2?.toString().replace('.', ',') ?? '',
+  zeppLtHr: s.zeppLt?.hr.toString() ?? '',
+  zeppLtPace: s.zeppLt?.paceSec ? formatPace(s.zeppLt.paceSec) : '',
+  zeppLtDate: s.zeppLt?.date ?? '',
 })
 
 /** Validasi isian. `lthrFrom` = sumber tes 30 menit (null bila LTHR diketik manual); diabaikan bila LTHR kosong. */
-export function validatePhysioForm(f: PhysioForm, lthrFrom: PhysioSettings['lthrFrom']): { value: PhysioSettings | null; errors: Partial<Record<keyof PhysioForm, string>> } {
+export function validatePhysioForm(
+  f: PhysioForm,
+  lthrFrom: PhysioSettings['lthrFrom'],
+  ltSource: LtSource = 'zepp',
+  today?: string,
+): { value: PhysioSettings | null; errors: Partial<Record<keyof PhysioForm, string>> } {
   const errors: Partial<Record<keyof PhysioForm, string>> = {}
   const num = (k: keyof PhysioForm, lo: number, hi: number, int = true): number | null => {
     const raw = f[k].trim().replace(',', '.')
@@ -70,8 +113,26 @@ export function validatePhysioForm(f: PhysioForm, lthrFrom: PhysioSettings['lthr
   const zeppVo2 = num('zeppVo2', 20, 90, false)
   if (maxHr && restHr && restHr > maxHr - 40) errors.restHr = 'HR istirahat terlalu dekat dengan HR maks.'
   if (maxHr && lthr && lthr >= maxHr) errors.lthr = 'LTHR harus di bawah HR maks.'
+  // Ambang laktat Zepp
+  const zHr = num('zeppLtHr', 100, 220)
+  if (maxHr && zHr && zHr >= maxHr) errors.zeppLtHr = 'HR ambang harus di bawah HR maks.'
+  const paceRaw = parsePace(f.zeppLtPace)
+  let zPace: number | null = null
+  if (paceRaw !== null) {
+    if (Number.isNaN(paceRaw) || paceRaw < 150 || paceRaw > 900) errors.zeppLtPace = 'Tulis pace seperti 5:45 (2:30–15:00 /km).'
+    else zPace = paceRaw
+  }
+  const dRaw = f.zeppLtDate.trim()
+  let zDate: string | null = null
+  if (dRaw) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dRaw) || Number.isNaN(Date.parse(dRaw))) errors.zeppLtDate = 'Tanggal tidak valid.'
+    else if (today && dRaw > today) errors.zeppLtDate = 'Tanggal tes tidak boleh di masa depan.'
+    else zDate = dRaw
+  }
+  if (!zHr && !errors.zeppLtHr && (zPace !== null || zDate !== null)) errors.zeppLtHr = 'Isi HR ambang dari Zepp (pace & tanggal opsional).'
   if (Object.keys(errors).length) return { value: null, errors }
-  return { value: { maxHr, restHr, lthr, lthrFrom: lthr !== null ? lthrFrom : null, zeppVo2 }, errors }
+  const zeppLt: ZeppLt | null = zHr ? { hr: zHr, paceSec: zPace, date: zDate } : null
+  return { value: { maxHr, restHr, lthr, lthrFrom: lthr !== null ? lthrFrom : null, zeppVo2, zeppLt, ltSource }, errors }
 }
 
 // ---------- VDOT (Daniels) ----------
@@ -271,7 +332,7 @@ export interface LthrEstimate {
   value: number | null
   range: [number, number] | null
   confidence: Conf
-  source: 'manual' | 'test' | 'auto' | 'rough'
+  source: 'manual' | 'test' | 'auto' | 'rough' | 'zepp'
   basis: { activityId: string; date: string; name: string; paceSec: number } | null
   notes: string[]
 }
@@ -325,6 +386,8 @@ export interface Zones {
   method: ZoneMethod
   /** batas bawah Z2..Z5 (bpm) */
   bounds: [number, number, number, number]
+  /** asal LTHR bila method 'lthr' (10O) */
+  lthrFrom?: 'zepp' | 'app'
 }
 export const ZONE_LABEL = ['Z1 Pemulihan', 'Z2 Aerobik', 'Z3 Tempo', 'Z4 Ambang', 'Z5 VO2max'] as const
 export const ZONE_METHOD_LABEL: Record<ZoneMethod, string> = { lthr: 'berbasis LTHR (Friel)', hrr: 'HR cadangan / Karvonen', hrmax: '% HR maks' }
@@ -334,6 +397,12 @@ export function buildZones(lthr: number | null, maxHr: number | null, restHr: nu
   if (maxHr && restHr) return { method: 'hrr', bounds: [0.6, 0.7, 0.8, 0.9].map((p) => Math.round(restHr + p * (maxHr - restHr))) as Zones['bounds'] }
   if (maxHr) return { method: 'hrmax', bounds: [0.6, 0.7, 0.8, 0.9].map((p) => Math.round(maxHr * p)) as Zones['bounds'] }
   return null
+}
+
+/** Label metode zona, termasuk asal LTHR (Zepp / analisa app). */
+export function zoneMethodText(z: Zones): string {
+  if (z.method !== 'lthr' || !z.lthrFrom) return ZONE_METHOD_LABEL[z.method]
+  return `berbasis LTHR ${z.lthrFrom === 'zepp' ? 'Zepp' : 'analisa app'} (Friel)`
 }
 
 export const zoneOf = (hr: number, z: Zones) => z.bounds.filter((b) => hr >= b).length
@@ -399,12 +468,55 @@ export function intensityMix(activities: readonly Activity[], streams: ReadonlyM
   return { lowPct: pct(acc[0]), midPct: pct(acc[1]), highPct: pct(acc[2]), runs, totalRuns: inRange.length, sec: total }
 }
 
-/** Satu pintu: HR maks efektif, LTHR, dan zona yang dipakai (LTHR hanya bila keyakinan bukan rendah). */
+/** LTHR versi Zepp sebagai estimasi (keyakinan sedang: perkiraan jam, bukan tes lab). */
+export function zeppLthr(z: ZeppLt | null | undefined): LthrEstimate | null {
+  if (!z) return null
+  return { value: z.hr, range: null, confidence: 'medium', source: 'zepp', basis: null, notes: [] }
+}
+
+/**
+ * Satu pintu: HR maks efektif, LTHR, dan zona yang dipakai (LTHR hanya bila keyakinan bukan rendah).
+ * 10O: `lthrApp` selalu dihitung app (manual/tes/otomatis/kasar); `lthrZepp` dari isian Zepp.
+ * `lthr` = yang dipilih (`ltSource`, default Zepp bila diisi; bila sumber terpilih kosong → sumber lain).
+ */
 export function resolveZones(s: PhysioSettings, activities: readonly Activity[], withStreams: readonly { activity: Activity; type: RunType | null; stream: ActivityStream }[], asOf: string) {
   const maxHr = effectiveMaxHr(s, activities, asOf)
-  const lthr = estimateLthr(s, withStreams, maxHr, asOf)
+  const lthrApp = estimateLthr(s, withStreams, maxHr, asOf)
+  const lthrZepp = zeppLthr(s.zeppLt)
+  const usedSource: LtSource = lthrZepp && (s.ltSource !== 'app' || !lthrApp) ? 'zepp' : 'app'
+  const lthr = usedSource === 'zepp' ? lthrZepp : lthrApp
   const useLthr = lthr && lthr.value && lthr.confidence !== 'low' ? lthr.value : null
-  return { maxHr, lthr, zones: buildZones(useLthr, maxHr.value, s.restHr) }
+  const base = buildZones(useLthr, maxHr.value, s.restHr)
+  const zones = base && base.method === 'lthr' ? { ...base, lthrFrom: usedSource } : base
+  return { maxHr, lthr, lthrApp, lthrZepp, usedSource, zones }
+}
+
+export interface LtCompare {
+  /** HR Zepp − HR app (bpm); null bila salah satu tidak punya angka tunggal */
+  hrDiff: number | null
+  /** jarak pace Zepp ke rentang threshold pace app (dtk/km; + = Zepp lebih lambat); 0 = di dalam rentang */
+  paceDiff: number | null
+  far: boolean
+  text: string | null
+}
+export const LT_FAR_HR = 8
+export const LT_FAR_PACE = 15
+
+/** Selisih Zepp vs analisa app. Tidak menilai mana yang benar — keduanya perkiraan. */
+export function compareLt(zepp: ZeppLt | null | undefined, app: LthrEstimate | null, appPace: [number, number] | null): LtCompare {
+  if (!zepp) return { hrDiff: null, paceDiff: null, far: false, text: null }
+  const hrDiff = app?.value ? zepp.hr - app.value : null
+  let paceDiff: number | null = null
+  if (zepp.paceSec && appPace) {
+    const [fast, slow] = appPace
+    paceDiff = zepp.paceSec < fast ? zepp.paceSec - fast : zepp.paceSec > slow ? zepp.paceSec - slow : 0
+  }
+  const parts: string[] = []
+  if (hrDiff !== null) parts.push(hrDiff === 0 ? 'HR sama' : `HR Zepp ${Math.abs(hrDiff)} bpm lebih ${hrDiff > 0 ? 'tinggi' : 'rendah'}`)
+  else if (app?.range) parts.push(zepp.hr >= app.range[0] && zepp.hr <= app.range[1] ? 'HR Zepp masuk rentang kasar app' : 'HR Zepp di luar rentang kasar app')
+  if (paceDiff !== null) parts.push(paceDiff === 0 ? 'pace Zepp masuk rentang app' : `pace Zepp ${Math.abs(paceDiff)} dtk/km lebih ${paceDiff > 0 ? 'lambat' : 'cepat'}`)
+  const far = (hrDiff !== null && Math.abs(hrDiff) > LT_FAR_HR) || (paceDiff !== null && Math.abs(paceDiff) > LT_FAR_PACE)
+  return { hrDiff, paceDiff, far, text: parts.length ? parts.join(' · ') : null }
 }
 
 // ---------- Distribusi intensitas ----------
