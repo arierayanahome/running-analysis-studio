@@ -145,6 +145,17 @@ export const vdotOf = (distM: number, timeSec: number) => {
   const t = timeSec / 60
   return vo2Cost(distM / t) / pctMax(t)
 }
+/** Waktu (detik) setara VDOT pada jarak distM — kebalikan vdotOf (bisection; VDOT turun bila waktu naik). */
+export function timeAtVdot(distM: number, vdot: number): number {
+  let lo = 60
+  let hi = 6 * 3600
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2
+    if (vdotOf(distM, mid) > vdot) lo = mid
+    else hi = mid
+  }
+  return Math.round((lo + hi) / 2)
+}
 /** Kecepatan (m/mnt) pada VO2 tertentu. */
 export const velocityAt = (vo2: number) => (-0.182258 + Math.sqrt(0.182258 ** 2 + 4 * 0.000104 * (4.6 + vo2))) / (2 * 0.000104)
 /** Pace (dtk/km) pada fraksi VDOT. */

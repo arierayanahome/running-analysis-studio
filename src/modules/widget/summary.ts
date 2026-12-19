@@ -1,0 +1,142 @@
+/**
+ * Ringkasan untuk widget Android "Progres Bulanan" (Phase 10U).
+ *
+ * Widget tidak bisa membaca data aplikasi, jadi pengguna mengirim SATU BARIS teks lewat menu Bagikan Android.
+ * Isinya hanya angka ringkasan: km & HR rata-rata 6 bulan, VO2max (dari HR), VDOT, threshold, cadence, HR di pace easy,
+ * prediksi 5K, km per hari minggu ini + tanda intensitas, dan streak minggu. Tidak ada GPS, nama, rute, umur, catatan
+ * atau data kesehatan — umur hanya dipakai di HP untuk menghitung kelas, yang dikirim cuma kelasnya.
+ *
+ * Format (≤ 500 karakter, pemisah ";"; "-" = belum ada data):
+ *   RAS1;t=<yyyy-mm-dd dikirim>;km=<6 bulan, lama→baru>;hr=<6 bulan>;z=<zona HR rata-rata bulan ini 1-5>
+ *   ;vo=<sekarang>,<bulan lalu>,<kelas>;vd=<sekarang>,<bulan lalu>,<kelas age-grade>,<persen>
+ *   ;lt=<pace detik/km>,<pace bulan lalu>,<HR>;cd=<spm>,<bulan lalu>;he=<bpm>,<bulan lalu>,<pace acuan detik/km>
+ *   ;p5=<detik>,<bulan lalu>,<target>;w=<7 hari Sen..Min: km, akhiran h = intensitas tinggi, 0 = libur, kosong = belum lewat>
+ *   ;st=<streak minggu ≥ target>;tg=<target lari per minggu>
+ */
+import type { AgClass, Vo2Class } from '../profile/body'
+
+export const WIDGET_PREFIX = 'RAS1'
+export const WIDGET_MAX = 500
+export const WEEK_TARGET = 5
+export const STREAK_MAX_WEEKS = 52
+
+const DAY = 86_400_000
+const dms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
+const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+export const shiftDay = (d: string, n: number) => iso(dms(d) + n * DAY)
+/** Senin dari minggu tanggal d. */
+export const mondayOfDay = (d: string) => shiftDay(d, -((new Date(dms(d)).getUTCDay() + 6) % 7))
+
+export interface WeekDay {
+  date: string
+  /** null = hari belum lewat */
+  km: number | null
+  hard: boolean
+}
+export interface WidgetSummary {
+  today: string
+  /** 6 bulan, lama → baru (bulan berjalan terakhir) */
+  months: { ym: string; km: number; hr: number | null }[]
+  zone: number | null
+  vo2: { now: number | null; prev: number | null; cls: Vo2Class | null }
+  vdot: { now: number | null; prev: number | null; ag: { cls: AgClass; pct: number } | null }
+  lt: { pace: number | null; prevPace: number | null; hr: number | null }
+  cad: { now: number | null; prev: number | null }
+  hrEasy: { now: number | null; prev: number | null; pace: number | null }
+  pred5k: { now: number | null; prev: number | null; target: number | null }
+  week: WeekDay[]
+  streak: number
+  target: number
+}
+
+type RunLite = { date: string; distanceKm: number | null; avgHr: number | null }
+
+/** HR rata-rata per sesi lari dalam satu bulan (rata-rata dari HR rata-rata tiap lari). */
+export function monthHr(runs: readonly RunLite[], ym: string): number | null {
+  const hs = runs.filter((a) => a.date.slice(0, 7) === ym && (a.distanceKm ?? 0) > 0 && a.avgHr).map((a) => a.avgHr!)
+  return hs.length ? Math.round(hs.reduce((s, h) => s + h, 0) / hs.length) : null
+}
+
+/** Senin–Minggu minggu ini: km per hari (null = belum lewat) + tanda intensitas tinggi. */
+export function weekDays(runs: readonly RunLite[], hardDays: ReadonlySet<string>, today: string): WeekDay[] {
+  const mon = mondayOfDay(today)
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = shiftDay(mon, i)
+    const km = runs.filter((a) => a.date === date).reduce((s, a) => s + (a.distanceKm ?? 0), 0)
+    if (date > today) return { date, km: null, hard: false }
+    return { date, km: Math.round(km * 10) / 10, hard: km > 0 && hardDays.has(date) }
+  })
+}
+
+/** Jumlah hari lari dalam minggu yang dimulai Senin mon. */
+export function runDaysInWeek(runs: readonly RunLite[], mon: string): number {
+  const end = shiftDay(mon, 6)
+  return new Set(runs.filter((a) => (a.distanceKm ?? 0) > 0 && a.date >= mon && a.date <= end).map((a) => a.date)).size
+}
+
+/**
+ * Streak: minggu berturut-turut dengan ≥ target hari lari. Minggu berjalan ikut dihitung hanya bila SUDAH tembus;
+ * kalau belum, hitungan mulai dari minggu lalu (minggu berjalan belum gagal).
+ */
+export function weekStreak(runs: readonly RunLite[], today: string, target = WEEK_TARGET): number {
+  const mon = mondayOfDay(today)
+  let n = runDaysInWeek(runs, mon) >= target ? 1 : 0
+  for (let w = 1; w <= STREAK_MAX_WEEKS; w++) {
+    if (runDaysInWeek(runs, shiftDay(mon, -7 * w)) >= target) n++
+    else break
+  }
+  return n
+}
+
+const VO2_CODE: Record<Vo2Class, string> = { 'very-poor': 'vp', poor: 'p', fair: 'f', good: 'g', excellent: 'e', superior: 's' }
+const AG_CODE: Record<AgClass, string> = { recreational: 'r', local: 'l', regional: 'rg', national: 'n', world: 'w' }
+
+const n = (v: number | null | undefined, dp = 0) => (v === null || v === undefined || !Number.isFinite(v) ? '-' : String(dp ? Math.round(v * 10 ** dp) / 10 ** dp : Math.round(v)))
+
+/** Satu baris teks untuk widget (lihat format di atas). */
+export function encodeWidget(s: WidgetSummary): string {
+  const parts = [
+    WIDGET_PREFIX,
+    `t=${s.today}`,
+    `km=${s.months.map((m) => n(m.km, 1)).join(',')}`,
+    `hr=${s.months.map((m) => n(m.hr)).join(',')}`,
+    `z=${n(s.zone)}`,
+    `vo=${n(s.vo2.now, 1)},${n(s.vo2.prev, 1)},${s.vo2.cls ? VO2_CODE[s.vo2.cls] : '-'}`,
+    `vd=${n(s.vdot.now, 1)},${n(s.vdot.prev, 1)},${s.vdot.ag ? `${AG_CODE[s.vdot.ag.cls]},${n(s.vdot.ag.pct)}` : '-,-'}`,
+    `lt=${n(s.lt.pace)},${n(s.lt.prevPace)},${n(s.lt.hr)}`,
+    `cd=${n(s.cad.now)},${n(s.cad.prev)}`,
+    `he=${n(s.hrEasy.now)},${n(s.hrEasy.prev)},${n(s.hrEasy.pace)}`,
+    `p5=${n(s.pred5k.now)},${n(s.pred5k.prev)},${n(s.pred5k.target)}`,
+    `w=${s.week.map((d) => (d.km === null ? '' : d.km > 0 ? n(d.km, 1) + (d.hard ? 'h' : '') : '0')).join(',')}`,
+    `st=${s.streak}`,
+    `tg=${s.target}`,
+  ]
+  return parts.join(';').slice(0, WIDGET_MAX)
+}
+
+export type TextShareOutcome = 'shared' | 'cancelled' | 'copied' | 'failed'
+/** Bagian navigator yang dipakai (bisa diganti di tes). */
+export interface TextShareNav {
+  share?: (data: ShareData) => Promise<void>
+  clipboard?: { writeText: (t: string) => Promise<void> }
+}
+
+/** Kirim teks lewat menu Bagikan Android; tanpa menu share → salin ke papan klip. */
+export async function shareText(nav: TextShareNav | undefined, text: string): Promise<TextShareOutcome> {
+  if (nav?.share) {
+    try {
+      await nav.share({ text })
+      return 'shared'
+    } catch (e) {
+      const name = typeof e === 'object' && e !== null && 'name' in e ? String((e as { name: unknown }).name) : ''
+      if (name === 'AbortError') return 'cancelled'
+    }
+  }
+  try {
+    if (!nav?.clipboard) return 'failed'
+    await nav.clipboard.writeText(text)
+    return 'copied'
+  } catch {
+    return 'failed'
+  }
+}

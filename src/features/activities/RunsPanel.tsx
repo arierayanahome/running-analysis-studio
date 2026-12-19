@@ -1,3 +1,4 @@
+import { WidgetCard } from '../widget/WidgetCard'
 import { ChevronRight, FileUp, Gauge, ListOrdered, Plus, TriangleAlert, X } from 'lucide-react'
 import { useToday } from '../../lib/today'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
@@ -131,6 +132,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
       {q.status === 'ready' && hasData && view === 'progress' && (
         <>
           <MonthlyCard />
+          <WidgetCard />
           <LoadPanel />
           <PhysioPanel />
           <PredictionPanel />
