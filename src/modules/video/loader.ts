@@ -97,7 +97,7 @@ export async function loadVideoFile(file: File): Promise<LoadedVideo> {
 
   // Android: file dari pemilih galeri kadang gagal dibaca ULANG oleh pemutar ("Format error").
   // Untuk file ≤ batas memori, coba salin sekali di awal (bertahap + coba ulang); pemutar,
-  // Quality Check dan analisis AI lalu membaca salinan ini (tetap sementara, hanya di memori).
+  // Quality Check dan analisa AI lalu membaca salinan ini (tetap sementara, hanya di memori).
   // Bila penyalinan gagal, tetap lanjut memakai file aslinya (jangan memblokir pengguna).
   let source: Blob = file
   let startsInMemory = false

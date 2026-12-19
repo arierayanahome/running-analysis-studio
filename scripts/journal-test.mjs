@@ -92,7 +92,7 @@ await sheet().getByRole('button', { name: 'Simpan' }).click()
 await page.locator('[data-entry]').first().waitFor()
 const row = await page.locator('[data-entry]').first().innerText()
 check('catatan tersimpan & tampil (pace mm:ss)', /10,5 km/.test(row) && /5:30 \/km/.test(row) && /HR 160\/176/.test(row) && /RPE 6/.test(row), row.replace(/\n/g, ' | '))
-check('tautan ke analisis video', /Lihat analisis video terkait/.test(row))
+check('tautan ke analisa video', /Lihat analisa video terkait/.test(row))
 
 // Catatan kedua (hanya tanggal + pace) → tren muncul
 await page.getByRole('button', { name: 'Catat', exact: true }).click()

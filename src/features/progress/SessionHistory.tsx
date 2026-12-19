@@ -65,8 +65,8 @@ export function SessionHistory() {
   return (
     <div className="space-y-3">
       <PageHeader
-        eyebrow="Analisa video"
-        title="Riwayat"
+        eyebrow="Video"
+        title="Analisa video"
         action={
           list.length >= 2 ? (
             <button
@@ -153,7 +153,7 @@ export function SessionHistory() {
             <EmptyState
               icon={<History size={22} />}
               title={filtered ? 'Tidak ada sesi untuk filter ini' : 'Belum ada sesi'}
-              description={filtered ? 'Ubah sudut kamera atau rentang tanggal.' : 'Sesi analisis yang selesai akan muncul di sini, tersimpan lokal di perangkat.'}
+              description={filtered ? 'Ubah sudut kamera atau rentang tanggal.' : 'Sesi analisa yang selesai akan muncul di sini, tersimpan lokal di perangkat.'}
             />
           ))}
       </Card>

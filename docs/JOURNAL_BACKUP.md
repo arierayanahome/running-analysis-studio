@@ -14,7 +14,7 @@ Input manual — tidak ada integrasi otomatis Zepp, Amazfit, atau Strava.
 | RPE | bulat | 1–10 |
 | Kondisi tubuh | teks | ≤ 200 karakter |
 | Catatan latihan | teks | ≤ 1000 karakter |
-| Kaitkan dengan analisis video | sesi (opsional; tanggal sama ditampilkan dulu) | — |
+| Kaitkan dengan analisa video | sesi (opsional; tanggal sama ditampilkan dulu) | — |
 
 - Kolom kosong disimpan `null` ("tidak diketahui"), tidak pernah ditebak.
 - Ubah & hapus per catatan (dengan konfirmasi).

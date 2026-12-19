@@ -84,6 +84,7 @@ export function HomeHeader({
   hasRuns,
   onCheckin,
   h1 = true,
+  compact = false,
 }: {
   greeting: string
   initials: string | null
@@ -97,6 +98,8 @@ export function HomeHeader({
   onCheckin: () => void
   /** Sapaan jadi heading level 1 hanya di Beranda; halaman lain punya judul sendiri. */
   h1?: boolean
+  /** 11A: di luar Beranda header cukup satu baris tipis (avatar + sapaan + ikon) — halaman punya judul sendiri. */
+  compact?: boolean
 }) {
   const Greet = h1 ? 'h1' : 'p'
   const [open, setOpen] = useState(false)
@@ -107,6 +110,58 @@ export function HomeHeader({
       {initials ?? <Footprints size={18} />}
     </span>
   )
+  const icons = (
+    <div className={cn('absolute right-0 flex gap-2 will-change-transform', compact ? 'top-2' : 'top-3')} data-header-icons>
+      <ReadinessIcon r={readiness} checkedIn={checkedIn} onOpen={() => (checkedIn ? setReady(true) : onCheckin())} />
+      <IconBtn
+        label={`Insight (${insights.length})`}
+        onClick={() => setOpen(true)}
+        data={{ 'data-insight-icon': String(insights.length) }}
+        badge={insights.length > 0 && <span className={cn(badgeCls, warn ? 'bg-warn text-bg' : 'bg-line-strong text-ink')} data-insight-count>{insights.length}</span>}
+      >
+        <Lightbulb size={20} aria-hidden />
+      </IconBtn>
+      <IconBtn label="Setelan" href={hrefFor('settings')} data={{ 'data-settings-link': '' }}>
+        <Settings size={20} aria-hidden />
+      </IconBtn>
+    </div>
+  )
+  const sheets = (
+    <>
+      <BottomSheet open={ready} title="Kesiapan pagi" onClose={() => setReady(false)}>
+        <ReadinessDetail
+          r={readiness}
+          onCheckin={() => {
+            setReady(false)
+            onCheckin()
+          }}
+        />
+      </BottomSheet>
+      <BottomSheet open={open} title={`Insight utama${insights.length ? ` (${insights.length})` : ''}`} onClose={() => setOpen(false)}>
+        <div data-insight-sheet>
+          <InsightList insights={insights} hasRuns={hasRuns} />
+        </div>
+      </BottomSheet>
+    </>
+  )
+  if (compact)
+    return (
+      <div className="relative" data-header-body data-header-thin>
+        <div className={cn('flex h-[60px] items-center gap-2.5', ICONS_W)}>
+          {avatar('size-9 text-xs')}
+          <p className="min-w-0 truncate text-base font-semibold text-ink" data-home-greeting>
+            {greeting} 👋
+          </p>
+          {!online && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-ink-3" data-offline>
+              <WifiOff size={11} aria-hidden /> offline
+            </span>
+          )}
+        </div>
+        {icons}
+        {sheets}
+      </div>
+    )
   return (
     <div className="relative" data-header-body>
       {/* Bentuk besar: tingginya tetap; saat discroll sebagian besar ikut bergulir ke atas & memudar */}
@@ -152,34 +207,8 @@ export function HomeHeader({
         {avatar('size-9 text-xs')}
         <span className="truncate text-base font-semibold text-ink">{greeting} 👋</span>
       </div>
-      <div className="absolute right-0 top-3 flex gap-2 will-change-transform" data-header-icons>
-        <ReadinessIcon r={readiness} checkedIn={checkedIn} onOpen={() => (checkedIn ? setReady(true) : onCheckin())} />
-        <IconBtn
-          label={`Insight (${insights.length})`}
-          onClick={() => setOpen(true)}
-          data={{ 'data-insight-icon': String(insights.length) }}
-          badge={insights.length > 0 && <span className={cn(badgeCls, warn ? 'bg-warn text-bg' : 'bg-line-strong text-ink')} data-insight-count>{insights.length}</span>}
-        >
-          <Lightbulb size={20} aria-hidden />
-        </IconBtn>
-        <IconBtn label="Setelan" href={hrefFor('settings')} data={{ 'data-settings-link': '' }}>
-          <Settings size={20} aria-hidden />
-        </IconBtn>
-      </div>
-      <BottomSheet open={ready} title="Kesiapan pagi" onClose={() => setReady(false)}>
-        <ReadinessDetail
-          r={readiness}
-          onCheckin={() => {
-            setReady(false)
-            onCheckin()
-          }}
-        />
-      </BottomSheet>
-      <BottomSheet open={open} title={`Insight utama${insights.length ? ` (${insights.length})` : ''}`} onClose={() => setOpen(false)}>
-        <div data-insight-sheet>
-          <InsightList insights={insights} hasRuns={hasRuns} />
-        </div>
-      </BottomSheet>
+      {icons}
+      {sheets}
     </div>
   )
 }

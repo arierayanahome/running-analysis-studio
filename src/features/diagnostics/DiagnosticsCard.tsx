@@ -60,8 +60,8 @@ export function DiagnosticsCard() {
   return (
     <Card title="Diagnostik & uji performa" icon={<Activity size={14} aria-hidden />}>
       <p className="text-sm text-ink-2">
-        Setiap analisis AI mencatat waktu proses, memori, dan info perangkat — tanpa video, landmark, atau nama file. Log hanya tersimpan di HP ini (maks. 30
-        analisis) dan hanya terkirim bila kamu salin sendiri.
+        Setiap analisa AI mencatat waktu proses, memori, dan info perangkat — tanpa video, landmark, atau nama file. Log hanya tersimpan di HP ini (maks. 30
+        analisa) dan hanya terkirim bila kamu salin sendiri.
       </p>
       <dl className="mt-3 space-y-1 text-xs text-ink-2">
         <div className="flex justify-between gap-3">
@@ -77,7 +77,7 @@ export function DiagnosticsCard() {
         {list === null ? (
           <p className="text-xs text-ink-3">Memuat…</p>
         ) : list.length === 0 ? (
-          <p className="text-xs text-ink-3">Belum ada analisis yang tercatat.</p>
+          <p className="text-xs text-ink-3">Belum ada analisa yang tercatat.</p>
         ) : (
           list.slice(0, 5).map((e) => (
             <div key={e.id} className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs">
@@ -97,7 +97,7 @@ export function DiagnosticsCard() {
             </div>
           ))
         )}
-        {list && list.length > 5 && <p className="text-xs text-ink-3">+{list.length - 5} analisis lain ikut di laporan.</p>}
+        {list && list.length > 5 && <p className="text-xs text-ink-3">+{list.length - 5} analisa lain ikut di laporan.</p>}
       </div>
 
       {msg && (
@@ -140,7 +140,7 @@ export function DiagnosticsCard() {
               <Cpu size={13} aria-hidden /> Paksa CPU
             </span>
             <span className="block text-xs text-ink-3">
-              Lewati GPU untuk AI pose. Biasanya lebih lambat; pakai hanya bila analisis GPU gagal atau hasilnya aneh di HP ini. Berlaku pada analisis
+              Lewati GPU untuk AI pose. Biasanya lebih lambat; pakai hanya bila analisa GPU gagal atau hasilnya aneh di HP ini. Berlaku pada analisa
               berikutnya.
             </span>
           </span>

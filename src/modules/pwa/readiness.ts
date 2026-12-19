@@ -53,7 +53,7 @@ export function buildReadinessReport(p: ReadinessProbe, now = Date.now()): Readi
     cached === null
       ? { key, label, state: 'unsupported', detail: 'Cache Storage tidak tersedia; model tidak dapat disimpan.' }
       : cached
-        ? { key, label, state: 'ready', detail: 'Tersimpan di HP. Analisis AI dapat berjalan offline.' }
+        ? { key, label, state: 'ready', detail: 'Tersimpan di HP. Analisa AI dapat berjalan offline.' }
         : { key, label, state: 'not-installed', detail: 'Belum dipasang. Tekan "Pasang model AI" (±21 MB, sekali saja).' }
 
   const items = [

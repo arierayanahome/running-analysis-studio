@@ -238,7 +238,7 @@ export function SessionReport({ id }: { id: string }) {
           {session.qualitySummary ? (
             <>
               <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-sm text-ink-2">Status saat analisis</span>
+                <span className="text-sm text-ink-2">Status saat analisa</span>
                 <QualityBadge status={session.qualitySummary.overall} />
               </div>
               <ul className="divide-y divide-line">
@@ -272,7 +272,7 @@ export function SessionReport({ id }: { id: string }) {
       <TabPanel id="metrik" active={tab === 'metrik'}>
         {metrics.length === 0 && (
           <Card>
-            <p className="text-sm text-ink-2">Belum ada metrik biomekanika tersimpan untuk sesi ini (pilih sudut kamera lalu analisis di Studio).</p>
+            <p className="text-sm text-ink-2">Belum ada metrik biomekanika tersimpan untuk sesi ini (pilih sudut kamera lalu analisa di Studio).</p>
           </Card>
         )}
         {GROUPS.map((g, i) => {
@@ -407,7 +407,7 @@ function ConfidenceSection({ session, metrics }: { session: Session; metrics: Me
       </div>
       {pose ? (
         <dl className="divide-y divide-line">
-          <KV k="Frame dianalisis AI" v={fmt(pose.analyzed)} />
+          <KV k="Frame dianalisa AI" v={fmt(pose.analyzed)} />
           <KV k="Pose terdeteksi" v={pose.poseDetectedPct === null ? 'Tidak diketahui' : `${fmt(pose.poseDetectedPct)}%`} />
           <KV k="Tubuh lengkap" v={pose.bodyCompletePct === null ? 'Tidak diketahui' : `${fmt(pose.bodyCompletePct)}%`} />
           <KV k="Frame terbaca (High+Medium)" v={pose.readablePct === null ? 'Tidak diketahui' : `${fmt(pose.readablePct)}%`} />

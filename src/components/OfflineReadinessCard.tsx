@@ -24,7 +24,7 @@ export function OfflineReadinessCard({
   const badge = !report ? (
     <StatusBadge tone="none">Memeriksa…</StatusBadge>
   ) : report.offlineAnalysisReady ? (
-    <StatusBadge tone="ok">Siap analisis offline</StatusBadge>
+    <StatusBadge tone="ok">Siap analisa offline</StatusBadge>
   ) : report.appShellOfflineReady ? (
     <StatusBadge tone="warn">Aplikasi offline · AI belum</StatusBadge>
   ) : (

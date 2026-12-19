@@ -67,7 +67,7 @@ const heapMb = (): number | null => {
   return m ? Math.round((m.usedJSHeapSize / 1048576) * 10) / 10 : null
 }
 
-/** Rekam memori & long task selama analisis. stop() mengembalikan ringkasan. */
+/** Rekam memori & long task selama analisa. stop() mengembalikan ringkasan. */
 export function startProbe(intervalMs = 1000): { stop(): { memory: MemoryTrend | null; longTasks: LongTaskSummary | null } } {
   const samples: number[] = []
   const first = heapMb()
@@ -126,7 +126,7 @@ export function diagText(list: readonly DiagEntry[]): string {
   if (!list.length) return 'Belum ada log diagnostik.'
   const d = list[0]!.device
   const out = [
-    `Running Analysis Studio — diagnostik (${list.length} analisis)`,
+    `Running Analysis Studio — diagnostik (${list.length} analisa)`,
     `Perangkat: ${d.cores ?? '?'} core · RAM ${d.deviceMemoryGb ?? '?'} GB · layar ${d.screen} @${d.dpr}x · ${d.standalone ? 'PWA terpasang' : 'browser'}`,
     `UA: ${d.userAgent}`,
     '',

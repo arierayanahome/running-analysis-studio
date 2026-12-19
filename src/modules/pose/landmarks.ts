@@ -56,7 +56,7 @@ export const POSE_CONNECTIONS: readonly (readonly [number, number])[] = [
   [27, 29], [28, 30], [29, 31], [30, 32], [27, 31], [28, 32],
 ]
 
-/** Titik kunci analisis lari per sisi tubuh: bahu, pinggul, lutut, pergelangan kaki, tumit, ujung kaki. */
+/** Titik kunci analisa lari per sisi tubuh: bahu, pinggul, lutut, pergelangan kaki, tumit, ujung kaki. */
 export const SIDE_KEYPOINTS = {
   left: [L.leftShoulder, L.leftHip, L.leftKnee, L.leftAnkle, L.leftHeel, L.leftFootIndex],
   right: [L.rightShoulder, L.rightHip, L.rightKnee, L.rightAnkle, L.rightHeel, L.rightFootIndex],

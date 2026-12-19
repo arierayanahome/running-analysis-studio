@@ -109,16 +109,41 @@ export function StrengthPanel() {
   )
 }
 
+/** 11A: library tertutup secara bawaan (22 latihan = ±4 layar) + kolom cari nama/otot. */
 function Library({ onOpen }: { onOpen: (e: Exercise) => void }) {
   const groups = Object.keys(GROUP_LABEL) as ExerciseGroup[]
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const term = q.trim().toLowerCase()
+  const shown = EXERCISES.filter((e) => !term || `${e.name} ${e.muscles}`.toLowerCase().includes(term))
   return (
     <Card title={`Library latihan (${EXERCISES.length})`} icon={<BookOpenText size={14} aria-hidden />}>
-      <div className="space-y-3" data-library>
-        {groups.map((g) => (
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex h-10 w-full items-center justify-between rounded-lg border border-line px-3 text-sm text-ink-2"
+        data-library-toggle
+      >
+        {open ? 'Tutup library' : 'Lihat semua latihan & caranya'}
+        <ChevronRight size={15} className={open ? '-rotate-90' : 'rotate-90'} aria-hidden />
+      </button>
+      {open && <div className="mt-3 space-y-3" data-library>
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Cari latihan atau otot, mis. glute"
+          aria-label="Cari latihan"
+          className="h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
+          data-library-search
+        />
+        {shown.length === 0 && <p className="text-sm text-ink-3">Tidak ada latihan yang cocok.</p>}
+        {groups.filter((g) => shown.some((e) => e.group === g)).map((g) => (
           <div key={g}>
             <p className="mb-1 text-xs font-medium uppercase tracking-wide text-ink-3">{GROUP_LABEL[g]}</p>
             <ul className="divide-y divide-line">
-              {EXERCISES.filter((e) => e.group === g).map((e) => (
+              {shown.filter((e) => e.group === g).map((e) => (
                 <li key={e.id}>
                   <button type="button" onClick={() => onOpen(e)} className="flex w-full items-center gap-2 py-2 text-left">
                     <span className="min-w-0 flex-1">
@@ -136,7 +161,7 @@ function Library({ onOpen }: { onOpen: (e: Exercise) => void }) {
             </ul>
           </div>
         ))}
-      </div>
+      </div>}
     </Card>
   )
 }

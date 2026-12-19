@@ -42,7 +42,7 @@ function subscribe(cb: () => void) {
   return () => window.removeEventListener('hashchange', cb)
 }
 
-/** Urutan tab di navigasi bawah — dipakai geser antar-tab. Analisis & Setelan tidak ikut digeser. */
+/** Urutan tab di navigasi bawah — dipakai geser antar-tab. Analisa & Setelan tidak ikut digeser. */
 export const NAV_ORDER: readonly RouteName[] = ['dashboard', 'runs', 'training', 'history']
 
 const getHash = () => window.location.hash

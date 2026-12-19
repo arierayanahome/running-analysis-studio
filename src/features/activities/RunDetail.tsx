@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/Card'
 import { CONFIDENCE, ConfidenceBadge } from '../../components/ui/ConfidenceBadge'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { formatDate } from '../../lib/format'
+import { runDisplayName } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
 import { DAY_LONG, dayOfWeek, formatDuration, formatPaceRange, getActivePlan, pacesFrom } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
@@ -66,7 +67,7 @@ export default function RunDetail({ id }: { id: string }) {
         <p className="text-xs text-ink-3">
           {DAY_LONG[dayOfWeek(activity.date)]}, {formatDate(activity.date)}
         </p>
-        <h2 className="text-lg font-semibold text-ink">{activity.name}</h2>
+        <h2 className="text-lg font-semibold text-ink">{runDisplayName(activity)}</h2>
       </div>
 
       {activity && <RunTypeCard activity={activity} cls={cls} planned={planned} />}

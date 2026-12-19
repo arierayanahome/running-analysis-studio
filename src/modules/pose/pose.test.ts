@@ -109,7 +109,7 @@ describe('ringkasan pose', () => {
   const f = (kind: PoseFrame['kind'], level: PoseFrame['level'], bodyComplete = false): PoseFrame => ({
     frameIndex: 0, timestamp: 0, kind, landmarks: null, level, score: 0, bodyComplete, duplicateOf: null,
   })
-  it('duplikat & tak terbaca tidak dihitung sebagai frame dianalisis', () => {
+  it('duplikat & tak terbaca tidak dihitung sebagai frame dianalisa', () => {
     const s = summarizePose([f('pose', 'high', true), f('pose', 'medium', true), f('no-pose', 'insufficient'), f('duplicate', 'high', true), f('unread', 'insufficient')])
     expect(s).toMatchObject({ analyzed: 3, duplicates: 1, unread: 1, poseDetected: 2 })
     expect(s.readablePct).toBeCloseTo(66.67, 1)

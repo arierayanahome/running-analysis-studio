@@ -173,7 +173,7 @@ function PoseDoneBar({ s }: { s: StudioState }) {
     <div className="rounded-2xl border border-line bg-surface p-3">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1 text-xs text-ink-2">
-          <p className="text-sm font-medium text-ink">Analisis AI selesai</p>
+          <p className="text-sm font-medium text-ink">Analisa AI selesai</p>
           <p className="tabular-nums">
             {p.summary ? `${fmt(p.summary.analyzed)} frame · pose ${p.summary.poseDetectedPct === null ? '—' : `${fmt(p.summary.poseDetectedPct)}%`}` : ''}
             {p.stats ? ` · ${fmt(p.stats.elapsedMs / 1000, 1)} s · ${p.stats.delegate ?? ''}` : ''}

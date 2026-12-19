@@ -9,8 +9,8 @@
 | `npm test` | Vitest — unit test (IndexedDB tiruan via `fake-indexeddb`) |
 | `npm run build` | Build produksi + generate service worker |
 | `scripts/studio-test.mjs` | Video Studio: metadata, frame-by-frame, slow motion, playback, segmen, laporan usang, gesture di timeline, sesi antar-tab, cleanup object URL, deteksi duplikat 25→30, HEVC tak didukung, file rusak |
-| `scripts/pose-test.mjs` | AI Pose (butuh klip pelari lokal): pasang model, Studio menawarkan pemasangan, UI responsif selama analisis (long task), pose terdeteksi, antrean ≤ 2, landmark tersimpan dengan timestamp naik, Quality Check terisi, skeleton bergerak mengikuti frame & dapat disembunyikan, batal mengembalikan hasil lama, **analisis offline**, klip tanpa manusia tidak menghasilkan landmark andal |
-| `scripts/qa-test.mjs` | QA Phase 6 (butuh klip pelari + `scripts/make-qa-fixtures.sh`): budget bundle, heap & ImageBitmap/object URL setelah analisis & buka/tutup berulang, video 4K/120 fps/5 menit, pembatalan acak tanpa data yatim, Paksa CPU, long task saat playback, salin diagnostik, persistensi setelah aplikasi ditutup, perjalanan penuh offline. Hasil di `docs/QA.md` |
+| `scripts/pose-test.mjs` | AI Pose (butuh klip pelari lokal): pasang model, Studio menawarkan pemasangan, UI responsif selama analisa (long task), pose terdeteksi, antrean ≤ 2, landmark tersimpan dengan timestamp naik, Quality Check terisi, skeleton bergerak mengikuti frame & dapat disembunyikan, batal mengembalikan hasil lama, **analisa offline**, klip tanpa manusia tidak menghasilkan landmark andal |
+| `scripts/qa-test.mjs` | QA Phase 6 (butuh klip pelari + `scripts/make-qa-fixtures.sh`): budget bundle, heap & ImageBitmap/object URL setelah analisa & buka/tutup berulang, video 4K/120 fps/5 menit, pembatalan acak tanpa data yatim, Paksa CPU, long task saat playback, salin diagnostik, persistensi setelah aplikasi ditutup, perjalanan penuh offline. Hasil di `docs/QA.md` |
 | `scripts/strength-test.mjs` | Phase 7 tahap 2: template & library, detail latihan, sesi dengan set kiri/kanan, timer istirahat, tambah set, draf setelah muat ulang, selesai (hanya set dicentang, RPE), isian dari sesi terakhir, buang sesi, saran naik level, progres per latihan, export JSON, offline, 360 px |
 | `scripts/plan-test.mjs` | Phase 7 tahap 3 (jam dipatok 16 Des 2026): form kosong & validasi, titik awal dari Strava, 2 lomba + cek realistis (ambisius/tanpa target), hari lari, simpan, countdown, minggu ini, Selesai/Lewati/Batalkan, navigasi minggu, tabel semua minggu, kartu Dashboard, susun ulang, export JSON, hapus program |
 | `scripts/weekly-test.mjs` | Phase 9 tahap 7D (jam dipatok Senin 14 Des 2026, data disuntik): tanpa data tanpa kartu, kartu minggu lalu (18/26 km, sesi kunci 1/2, −10% vs 20 km, terjauh, strength 1/2, sesi diistirahatkan), pemulihan 3/7 + nyeri, catatan nyeri berulang, fokus 14–20 Des (27 km, sesi kunci, volume ditahan, saran), Kamis tidak tampil, Detail → panel Lari + navigasi minggu, data belum di-import → ajakan import, 360 px, tutup kartu (16 cek) |
@@ -63,7 +63,7 @@ Fixture dibuat ulang dengan `scripts/make-video-fixtures.sh` (ffmpeg). Video nya
 - Penyimpanan: 450 frame berurutan, status `pose-ready`, hapus sesi membersihkan landmark.
 
 Hasil uji lokal (Chromium headless, bukan HP): klip HP 1080p 30 FPS (efektif 25), 300 frame →
-251 dianalisis + 49 duplikat dilewati, pose 100%, GPU, ±125 ms/frame, ±5,5 frame/detik,
+251 dianalisa + 49 duplikat dilewati, pose 100%, GPU, ±125 ms/frame, ±5,5 frame/detik,
 antrean maks. 2, long task maks. ±60 ms. **Angka HP nyata belum diukur.**
 
 ### Cakupan unit test Phase 4
@@ -87,7 +87,7 @@ temuan & drill, catatan pribadi, buka ulang setelah reload offline, sesi tak dik
 GCT ditahan pada 25 fps, tanpa skor/diagnosis, analysisResults + status `completed`, penanda event melompat,
 label fase, "Lihat frame", toggle label sudut, ganti sudut → frontal & tersimpan ulang.
 
-Hasil lokal (Chromium headless) klip HP 30 FPS (efektif 25): analisis pose ±46–49 s (Phase 3: ±55 s; di lokal
+Hasil lokal (Chromium headless) klip HP 30 FPS (efektif 25): analisa pose ±46–49 s (Phase 3: ±55 s; di lokal
 AI yang membatasi, ±140 ms/frame), 22–26 langkah, cadence ±179 spm (Medium), GCT ditahan. Klip ini diambil
 diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — bukan acuan akurasi.
 
@@ -102,7 +102,7 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 7. Geser kiri/kanan di area konten berpindah tab; scroll vertikal dan gesture kembali Android tidak terganggu.
 
 ### Phase 2 — Video Studio
-1. Analisis → Pilih dari galeri → file asli DJI (1080p, 2.7K, 4K; H.264 dan HEVC bila ada).
+1. Analisa → Pilih dari galeri → file asli DJI (1080p, 2.7K, 4K; H.264 dan HEVC bila ada).
 2. Video terputar lancar pada 1×, 0.75×, 0.5×, 0.25×; tombol frame ‹ › mengubah nomor frame satu per satu.
 3. Metadata: resolusi, FPS, codec, tanggal rekam sesuai pengaturan kamera.
 4. Quality Check selesai (catat waktunya untuk file 4K) dan statusnya masuk akal.
@@ -111,28 +111,28 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 7. Pindah tab lalu kembali → sesi masih ada. "Tutup sesi ini" → kembali ke pemilih video.
 
 ### Phase 3 — AI Pose
-1. Setelan → **Pasang model AI** (Wi-Fi). Progres berjalan; setelah selesai "Siap analisis offline".
-2. Analisis → buka klip → pilih sudut kamera → **Mulai analisis AI**. Catat dari "Detail teknis":
+1. Setelan → **Pasang model AI** (Wi-Fi). Progres berjalan; setelah selesai "Siap analisa offline".
+2. Analisa → buka klip → pilih sudut kamera → **Mulai analisa AI**. Catat dari "Detail teknis":
    mesin (GPU/CPU), muat model, ms/frame, frame/detik, total waktu, untuk 1080p dan 4K.
-3. Selama analisis: pindah tab & scroll tetap lancar; HP tidak macet.
+3. Selama analisa: pindah tab & scroll tetap lancar; HP tidak macet.
 4. Skeleton menempel pada tubuh saat diputar 0.25× dan saat maju/mundur per frame.
-5. **Batalkan analisis** di tengah jalan → kembali normal.
-6. Mode pesawat → tutup & buka aplikasi → analisis AI tetap berjalan.
+5. **Batalkan analisa** di tengah jalan → kembali normal.
+6. Mode pesawat → tutup & buka aplikasi → analisa AI tetap berjalan.
 7. Klip dengan kaki terpotong / cahaya gelap → Quality Check "Tubuh terlihat lengkap"/"Landmark terbaca" turun.
 
 ### Phase 4 — Biomekanika
-1. Analisis klip side view (tripod, setinggi pinggul, tegak lurus arah lari) 25 fps dan 100/120 fps.
+1. Analisa klip side view (tripod, setinggi pinggul, tegak lurus arah lari) 25 fps dan 100/120 fps.
    Catat waktu total & "Pengambilan" di Detail teknis (putar ×…, jeda, isi celah) — bandingkan dengan Phase 3 (88,7 s).
 2. Kartu "Hasil biomekanika": cadence masuk akal (hitung manual langkah dalam 10 s), GCT hanya muncul di 100/120 fps.
 3. Ketuk penanda IC/TO di bawah timeline → frame menunjukkan kaki menapak / lepas landas.
 4. Label sudut di skeleton terbaca; tombol "Sudut" menyembunyikan.
 5. Ganti sudut kamera ke Depan → metrik berubah ke metrik frontal. Klip depan/belakang: simetri & condong samping.
 6. Klip diagonal → peringatan "tidak cocok dengan sudut kamera", sudut sendi Low.
-7. Tata letak Studio: tab Hasil / Kualitas / Sesi, langkah ①②③ sebelum analisis, kartu ringkasan, chip kategori,
+7. Tata letak Studio: tab Hasil / Kualitas / Sesi, langkah ①②③ sebelum analisa, kartu ringkasan, chip kategori,
    ketuk metrik → panel bawah (tutup dengan × atau ketuk latar). Halaman tidak perlu scroll panjang.
 
 ### Phase 5 — Laporan (tahap 1)
-1. Setelah analisis → **Lihat laporan & drill** → laporan dengan tab Ringkasan / Metrik / Temuan.
+1. Setelah analisa → **Lihat laporan & drill** → laporan dengan tab Ringkasan / Metrik / Temuan.
 2. Riwayat → ketuk sesi → laporan yang sama. Mode pesawat + tutup/buka aplikasi → laporan tetap terbuka.
 3. Sesi lama (sebelum update) → bagian kualitas/confidence "Tidak tersedia (sesi dibuat sebelum Phase 5)", metrik tetap tampil.
 4. Temuan hanya dari metrik High/Medium; klip buruk (kamera goyang, kaki terpotong) → "Tidak ada rekomendasi latihan".
@@ -141,7 +141,7 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 7. Ikon share → teks ringkasan (WhatsApp dsb.). Ikon printer → semua bagian tercetak / simpan PDF.
 
 ### Phase 5 — Riwayat & progres (tahap 2)
-1. Analisis ≥ 3 video dengan sudut kamera sama (idealnya samping, tripod) di hari berbeda.
+1. Analisa ≥ 3 video dengan sudut kamera sama (idealnya samping, tripod) di hari berbeda.
 2. Riwayat: kartu menampilkan cadence/condong/simetri + titik confidence; filter Samping / Depan-belakang / 30 hari.
 3. **Bandingkan** → pilih 2 sesi → label Sebanding/Sebagian/Tidak sebanding + alasan; metrik Low "Tidak dibandingkan".
 4. Bandingkan sesi samping vs depan → "Tidak sebanding", tanpa angka.
@@ -152,7 +152,7 @@ diagonal dengan kamera bergerak, sehingga sudut sendi berstatus Medium/Low — b
 
 ### Phase 5 — Jurnal & data (tahap 3)
 1. Jurnal → **Catat** → isi pace "5:75" → pesan format; HR maks < rata-rata → pesan. Perbaiki → tersimpan.
-2. Kaitkan catatan ke sesi analisis → laporan sesi menampilkan "Jurnal latihan terkait".
+2. Kaitkan catatan ke sesi analisa → laporan sesi menampilkan "Jurnal latihan terkait".
 3. ≥ 2 catatan → tren mini pace/HR/jarak/RPE.
 4. Setelan → **Export JSON** → file terunduh (buka: tidak ada video). Simpan ke Drive.
 5. **Hapus semua data lokal** → ketik HAPUS → Riwayat & Jurnal kosong, model AI tetap terpasang.

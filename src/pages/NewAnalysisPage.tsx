@@ -18,7 +18,7 @@ export default function NewAnalysisPage() {
   const { phase } = useStudio()
   return (
     <div className="space-y-3">
-      <PageHeader eyebrow="Analisa video" title="Analisis Baru" />
+      <PageHeader eyebrow="Video" title="Analisa video" />
       <VideoNav active="analysis" />
 
       <VideoStudio />
@@ -46,7 +46,7 @@ export default function NewAnalysisPage() {
           <Card title="Privasi" icon={<ShieldCheck size={14} aria-hidden />}>
             <p className="text-sm text-ink-2">
               Video diproses langsung di perangkat dan tidak pernah diunggah atau diarsipkan. Yang disimpan hanya
-              metadata, landmark, dan hasil analisis.
+              metadata, landmark, dan hasil analisa.
             </p>
           </Card>
         </>

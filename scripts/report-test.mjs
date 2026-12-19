@@ -46,7 +46,7 @@ const sessions = () =>
         }
       }),
   )
-const poseCard = () => page.locator('section', { hasText: 'Analisis AI · pose' }).filter({ visible: true })
+const poseCard = () => page.locator('section', { hasText: 'Analisa AI · pose' }).filter({ visible: true })
 const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click()
 const section = (n) => page.locator(`[data-section="${n}"]`)
 
@@ -58,10 +58,10 @@ await page.goto(`${BASE}/#analysis`)
 await page.getByTestId('video-input').setInputFiles(runner)
 await page.getByText(/^(Ready|Warning|Insufficient Quality)$/).filter({ visible: true }).first().waitFor({ timeout: 60000 })
 await page.getByRole('radio', { name: /Samping kanan/ }).click()
-await poseCard().getByRole('button', { name: 'Mulai analisis AI' }).click()
+await poseCard().getByRole('button', { name: 'Mulai analisa AI' }).click()
 const open = page.getByTestId('open-report')
 await open.waitFor({ timeout: 240000 })
-check('tombol "Lihat laporan" muncul setelah analisis', true)
+check('tombol "Lihat laporan" muncul setelah analisa', true)
 
 // Ringkasan tersimpan di sesi (DB v2)
 await page.waitForTimeout(500)

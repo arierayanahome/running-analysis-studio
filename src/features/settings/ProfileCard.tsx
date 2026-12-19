@@ -15,21 +15,35 @@ export function ProfileCard() {
   if (q.status !== 'ready') return null
   return (
     <Card title="Profil" icon={<UserRound size={14} aria-hidden />}>
-      <ProfileForm current={q.data.name} />
-      <BodyForm current={q.data.body} />
+      <ProfileForm name0={q.data.name} body0={q.data.body} />
     </Card>
   )
 }
 
-function ProfileForm({ current }: { current: string | null }) {
-  const [name, setName] = useState(current ?? '')
-  const [saved, setSaved] = useState(false)
+/**
+ * 11A: satu formulir, satu tombol Simpan (dulu nama & tubuh punya tombol sendiri — gampang lupa salah satunya).
+ * Nama selalu tersimpan; tanggal lahir/jenis kelamin divalidasi dulu — bila keliru, tidak ada yang disimpan.
+ */
+function ProfileForm({ name0, body0 }: { name0: string | null; body0: BodyProfile | null }) {
+  const today = useToday()
+  const [name, setName] = useState(name0 ?? '')
+  const [birth, setBirth] = useState(body0?.birthDate ?? '')
+  const [sex, setSex] = useState<string>(body0?.sex ?? '')
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const edit = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v)
+    setMsg(null)
+  }
   const save = async () => {
-    const v = cleanName(name)
+    const res = validateBody(birth, sex, today)
+    if (res.error) return setMsg({ ok: false, text: res.error })
     const db = getDb()
+    const v = cleanName(name)
     if (v) await setSetting(db, PROFILE_NAME_KEY, v)
     else await db.settings.delete(PROFILE_NAME_KEY)
-    setSaved(true)
+    if (res.value) await setSetting(db, BODY_KEY, res.value)
+    else await db.settings.delete(BODY_KEY)
+    setMsg({ ok: true, text: res.value || !body0 ? 'Tersimpan.' : 'Tersimpan — tanggal lahir & jenis kelamin dihapus.' })
   }
   return (
     <form
@@ -42,54 +56,52 @@ function ProfileForm({ current }: { current: string | null }) {
       <label className="block text-sm text-ink" htmlFor="profile-name">
         Nama panggilan
       </label>
-      <div className="mt-1.5 flex gap-2">
-        <input
-          id="profile-name"
-          value={name}
-          maxLength={PROFILE_NAME_MAX}
-          onChange={(e) => {
-            setName(e.target.value)
-            setSaved(false)
-          }}
-          placeholder="mis. Budi"
-          className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
-          data-profile-name
-        />
-        <button type="submit" className="h-10 shrink-0 rounded-lg bg-volt px-4 text-sm font-semibold text-volt-ink" data-profile-save>
+      <input
+        id="profile-name"
+        value={name}
+        maxLength={PROFILE_NAME_MAX}
+        onChange={(e) => edit(setName)(e.target.value)}
+        placeholder="mis. Budi"
+        className="mt-1.5 h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
+        data-profile-name
+      />
+      <p className="mt-1.5 text-[11px] text-ink-3">Sapaan di Beranda: “{greeting(cleanName(name) || null)}”.</p>
+      <BodyFields today={today} birth={birth} sex={sex} setBirth={edit(setBirth)} setSex={edit(setSex)} />
+      <div className="mt-3 flex items-center gap-2">
+        <button type="submit" className="h-10 rounded-lg bg-volt px-5 text-sm font-semibold text-volt-ink" data-profile-save>
           Simpan
         </button>
+        {(birth || sex) && (
+          <button
+            type="button"
+            onClick={() => {
+              setBirth('')
+              setSex('')
+              setMsg(null)
+            }}
+            className="h-10 rounded-lg border border-line px-3 text-sm text-ink-2"
+            data-body-clear
+          >
+            Kosongkan tgl lahir & kelamin
+          </button>
+        )}
       </div>
+      {msg && (
+        <p className={`mt-1.5 text-xs ${msg.ok ? 'text-ok' : 'text-warn'}`} data-profile-msg={msg.ok ? 'ok' : 'error'} {...(msg.ok ? { 'data-profile-saved': '' } : {})}>
+          {msg.text}
+        </p>
+      )}
       <p className="mt-1.5 text-[11px] text-ink-3">
-        Sapaan di Beranda: “{greeting(cleanName(name) || null)}”. Disimpan hanya di HP ini dan ikut file cadangan.
-        {saved && <span className="text-ok" data-profile-saved> Tersimpan.</span>}
+        Disimpan hanya di HP ini dan ikut file cadangan. Tanggal lahir & jenis kelamin hanya untuk kategori VO2max dan kelas age-grade VDOT — tidak dikirim ke Tanya AI maupun widget (widget hanya menerima nama kelasnya).
       </p>
     </form>
   )
 }
 
 /** Tanggal lahir & jenis kelamin: hanya untuk kategori VO2max dan kelas age-grade VDOT. */
-function BodyForm({ current }: { current: BodyProfile | null }) {
-  const today = useToday()
-  const [birth, setBirth] = useState(current?.birthDate ?? '')
-  const [sex, setSex] = useState<string>(current?.sex ?? '')
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const save = async () => {
-    const res = validateBody(birth, sex, today)
-    if (res.error) return setMsg({ ok: false, text: res.error })
-    const db = getDb()
-    if (res.value) await setSetting(db, BODY_KEY, res.value)
-    else await db.settings.delete(BODY_KEY)
-    setMsg({ ok: true, text: res.value ? 'Tersimpan.' : 'Dihapus.' })
-  }
+function BodyFields({ today, birth, sex, setBirth, setSex }: { today: string; birth: string; sex: string; setBirth: (v: string) => void; setSex: (v: string) => void }) {
   return (
-    <form
-      className="mt-4 border-t border-line pt-3"
-      data-body-form
-      onSubmit={(e) => {
-        e.preventDefault()
-        void save()
-      }}
-    >
+    <div className="mt-4 border-t border-line pt-3" data-body-form>
       <label className="block text-sm text-ink" htmlFor="body-birth">
         Tanggal lahir
       </label>
@@ -98,10 +110,7 @@ function BodyForm({ current }: { current: BodyProfile | null }) {
         type="date"
         value={birth}
         max={today}
-        onChange={(e) => {
-          setBirth(e.target.value)
-          setMsg(null)
-        }}
+        onChange={(e) => setBirth(e.target.value)}
         className="mt-1.5 h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
         data-body-birth
       />
@@ -115,49 +124,12 @@ function BodyForm({ current }: { current: BodyProfile | null }) {
             ] as const
           ).map(([v, label]) => (
             <label key={v} className={`flex h-10 flex-1 cursor-pointer items-center justify-center rounded-lg border text-sm ${sex === v ? 'border-volt bg-volt/15 font-semibold text-ink' : 'border-line bg-surface-2 text-ink-2'}`}>
-              <input
-                type="radio"
-                name="body-sex"
-                value={v}
-                checked={sex === v}
-                onChange={() => {
-                  setSex(v)
-                  setMsg(null)
-                }}
-                className="sr-only"
-                data-body-sex={v}
-              />
+              <input type="radio" name="body-sex" value={v} checked={sex === v} onChange={() => setSex(v)} className="sr-only" data-body-sex={v} />
               {label}
             </label>
           ))}
         </div>
       </fieldset>
-      <div className="mt-3 flex items-center gap-2">
-        <button type="submit" className="h-10 rounded-lg bg-volt px-4 text-sm font-semibold text-volt-ink" data-body-save>
-          Simpan
-        </button>
-        {(birth || sex) && (
-          <button
-            type="button"
-            onClick={() => {
-              setBirth('')
-              setSex('')
-              setMsg(null)
-            }}
-            className="h-10 rounded-lg border border-line px-3 text-sm text-ink-2"
-          >
-            Kosongkan
-          </button>
-        )}
-        {msg && (
-          <span className={`text-xs ${msg.ok ? 'text-ok' : 'text-warn'}`} data-body-msg>
-            {msg.text}
-          </span>
-        )}
-      </div>
-      <p className="mt-1.5 text-[11px] text-ink-3">
-        Hanya untuk kategori VO2max dan kelas age-grade VDOT. Disimpan hanya di HP ini dan ikut file cadangan — tidak dikirim ke Tanya AI maupun widget (widget hanya menerima nama kelasnya).
-      </p>
-    </form>
+    </div>
   )
 }

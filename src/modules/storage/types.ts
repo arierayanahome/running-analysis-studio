@@ -12,7 +12,7 @@ export type CameraAngle = 'side-left' | 'side-right' | 'front' | 'rear' | 'unkno
 
 /**
  * 'pose-ready' = landmark tersimpan (Phase 3); metrik biomekanika belum dihitung (Phase 4).
- * 'completed' = seluruh analisis selesai.
+ * 'completed' = seluruh analisa selesai.
  */
 export type AnalysisStatus = 'draft' | 'processing' | 'pose-ready' | 'completed' | 'cancelled' | 'failed'
 
@@ -36,7 +36,7 @@ export interface Session {
   analysisStatus: AnalysisStatus
   /** epoch ms */
   createdAt: number
-  /** Segmen yang dianalisis (detik). Opsional: sesi lama/draf belum punya. */
+  /** Segmen yang dianalisa (detik). Opsional: sesi lama/draf belum punya. */
   segmentStart?: number
   segmentEnd?: number
   /**
@@ -53,7 +53,7 @@ export interface Session {
 
 export type QualityCheckStatus = 'ok' | 'warn' | 'bad' | 'pending'
 
-/** Salinan hasil Quality Check pada saat analisis (tanpa frame/video). */
+/** Salinan hasil Quality Check pada saat analisa (tanpa frame/video). */
 export interface SessionQualitySummary {
   overall: 'ready' | 'warning' | 'insufficient'
   items: {

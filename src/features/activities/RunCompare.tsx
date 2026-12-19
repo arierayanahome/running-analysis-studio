@@ -4,6 +4,7 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
+import { runDisplayName } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
 import { formatDuration, getActivePlan, pacesFrom } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
@@ -81,7 +82,7 @@ function Who({ s, tag, color }: { s: CompareSide; tag: string; color: string }) 
       <p className="text-[11px] font-medium" style={{ color }}>
         {tag}
       </p>
-      <p className="truncate text-sm font-medium text-ink">{s.activity.name}</p>
+      <p className="truncate text-sm font-medium text-ink">{runDisplayName(s.activity)}</p>
       <p className="text-xs text-ink-2">{formatDate(s.activity.date)}</p>
       <p className="mt-1 text-xs text-ink">
         {RUN_TYPE_LABEL[s.type]}

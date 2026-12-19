@@ -3,7 +3,7 @@
  *
  * - Disajikan dari domain aplikasi sendiri (tanpa CDN), lalu disimpan di Cache Storage
  *   tersendiri saat pengguna menekan "Pasang model AI" (±21 MB, sekali saja).
- * - Worker membaca aset LANGSUNG dari Cache Storage, sehingga analisis tetap jalan
+ * - Worker membaca aset LANGSUNG dari Cache Storage, sehingga analisa tetap jalan
  *   offline tanpa bergantung pada service worker.
  * - Nama cache memuat versi MediaPipe + revisi model; versi lama dihapus saat memasang.
  */

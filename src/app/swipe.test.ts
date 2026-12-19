@@ -35,7 +35,7 @@ describe('neighborRoute', () => {
     expect(neighborRoute('runs', 1)).toBe('training')
     expect(neighborRoute('history', -1)).toBe('training')
   })
-  it('tidak berputar di ujung; Analisis & Setelan tidak ikut digeser', () => {
+  it('tidak berputar di ujung; Analisa & Setelan tidak ikut digeser', () => {
     expect(neighborRoute('dashboard', -1)).toBeNull()
     expect(neighborRoute('history', 1)).toBeNull()
     expect(neighborRoute('analysis', 1)).toBeNull()

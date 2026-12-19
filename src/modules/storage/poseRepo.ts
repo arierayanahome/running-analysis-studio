@@ -48,8 +48,8 @@ export async function deleteSession(db: StudioDB, sessionId: string): Promise<vo
 }
 
 /**
- * Bersihkan sesi 'processing' yang tertinggal (aplikasi ditutup/crash di tengah analisis).
- * Hanya yang lebih tua dari `olderThanMs` agar analisis di tab lain yang masih jalan tidak tersentuh.
+ * Bersihkan sesi 'processing' yang tertinggal (aplikasi ditutup/crash di tengah analisa).
+ * Hanya yang lebih tua dari `olderThanMs` agar analisa di tab lain yang masih jalan tidak tersentuh.
  */
 export async function deleteStaleProcessing(db: StudioDB, olderThanMs = 30 * 60_000, now = Date.now()): Promise<number> {
   const stale = await db.sessions.filter((s) => s.analysisStatus === 'processing' && now - s.createdAt > olderThanMs).primaryKeys()
@@ -85,7 +85,7 @@ export interface SessionSummaryPatch {
   cameraAngle?: Session['cameraAngle']
 }
 
-/** Simpan ringkasan analisis pada sesi (dipanggil Studio setelah pose/biomekanika/Quality Check). */
+/** Simpan ringkasan analisa pada sesi (dipanggil Studio setelah pose/biomekanika/Quality Check). */
 export async function updateSessionSummary(db: StudioDB, sessionId: string, patch: SessionSummaryPatch): Promise<void> {
   const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))
   if (Object.keys(clean).length) await db.sessions.update(sessionId, clean)

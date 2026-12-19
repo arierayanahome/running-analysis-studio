@@ -1,5 +1,5 @@
 /**
- * Analisis satu lari dari rekaman detail (Phase 7 tahap 4).
+ * Analisa satu lari dari rekaman detail (Phase 7 tahap 4).
  * Setiap angka hanya dihitung bila datanya ada; selain itu null + alasan. Tidak ada skor keseluruhan.
  */
 import type { ActivityStream, ConfidenceLevel } from '../storage/types'

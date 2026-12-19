@@ -43,7 +43,7 @@ agar dapat diuji sebagai fungsi murni. UI hanya memanggil API modul.
 | Font sistem (Roboto di Android) | Nol unduhan, nol cache tambahan; angka tabular via `font-feature-settings` |
 | `useLiveQuery` sendiri di atas `liveQuery` Dexie | Menghindari dependency `dexie-react-hooks` |
 | Primary key UUID string | Import JSON (Phase 5) dapat menggabungkan data tanpa bentrok ID |
-| `registerType: 'prompt'` + `clientsClaim` | Instalasi pertama langsung offline-ready; pembaruan berikutnya menunggu persetujuan pengguna agar tidak me-reload di tengah analisis |
+| `registerType: 'prompt'` + `clientsClaim` | Instalasi pertama langsung offline-ready; pembaruan berikutnya menunggu persetujuan pengguna agar tidak me-reload di tengah analisa |
 | Workbox `maximumFileSizeToCacheInBytes` | Default 2 MB akan melewatkan file besar tanpa error. Sejak Phase 3 model/WASM sengaja **tidak** di-precache (lihat AI Pose) |
 
 ## Database (Dexie / IndexedDB)
@@ -60,7 +60,7 @@ Field baru tidak diindeks sehingga tidak perlu menaikkan versi schema.
 
 ## Offline Readiness
 
-`modules/pwa/readiness.ts` memeriksa Cache Storage secara nyata. Status "Siap analisis offline"
+`modules/pwa/readiness.ts` memeriksa Cache Storage secara nyata. Status "Siap analisa offline"
 hanya muncul bila app shell, service worker, model AI, **dan** WASM semuanya terverifikasi.
 Model & WASM diperiksa langsung di cache AI (`rt40-ai-<versi MediaPipe>-m<revisi model>`).
 
@@ -71,7 +71,7 @@ Model & WASM diperiksa langsung di cache AI (`rt40-ai-<versi MediaPipe>-m<revisi
 | V1 | HEVC/10-bit tidak selalu dapat di-decode Chrome Android | Phase 2: deteksi `canPlayType`/MediaCapabilities + pesan jelas |
 | V2 | Browser tidak memberi FPS/codec | Phase 2: parser header MP4 kecil (mvhd/stts/stsd); fallback estimasi berlabel |
 | V3 | Mode slow-motion DJI: timestamp file ≠ waktu nyata | Phase 2: verifikasi dengan file asli + faktor waktu yang dikonfirmasi pengguna |
-| V4 | Seek tidak frame-accurate | Phase 2: stepping berdasar durasi frame; analisis sekuensial via rVFC |
+| V4 | Seek tidak frame-accurate | Phase 2: stepping berdasar durasi frame; analisa sekuensial via rVFC |
 | V5 | 25 FPS = 40 ms/frame | Ground contact time ditandai Insufficient pada 25 FPS |
 | V6 | Memori ImageBitmap 4K | Resize saat `createImageBitmap`, antrean ≤ 2, `close()` wajib |
 | M1–M3 | MediaPipe di worker, GPU delegate, timestamp monoton | Phase 3: spike teknis dulu, fallback CPU otomatis |
@@ -113,7 +113,7 @@ file asli DJI.
 
 ```
 Setelan/Studio ──"Pasang model AI"──▶ fetch /ai/* (domain sendiri) ──▶ Cache Storage rt40-ai-*
-Studio "Mulai analisis AI"
+Studio "Mulai analisa AI"
   analyzer (main thread)                         pose.worker (Web Worker)
   ├ <video> tersendiri: seek frame i             ├ baca model+WASM+loader dari Cache Storage
   ├ tunggu requestVideoFrameCallback (mediaTime) │   → object URL / buffer (tanpa jaringan)
@@ -127,14 +127,14 @@ Studio "Mulai analisis AI"
 
 | Keputusan | Alasan |
 |---|---|
-| Model/WASM tidak di-precache, dipasang lewat tombol | ±21 MB; pengguna mengontrol kuota data. Status offline jujur: "Siap analisis offline" baru setelah terpasang |
+| Model/WASM tidak di-precache, dipasang lewat tombol | ±21 MB; pengguna mengontrol kuota data. Status offline jujur: "Siap analisa offline" baru setelah terpasang |
 | Worker membaca aset dari Cache Storage, bukan URL | Tidak bergantung pada service worker/HTTP cache; jalan di mode pesawat |
 | Varian WASM `module` + module worker | Varian klasik butuh `importScripts`, tidak tersedia di module worker Vite |
 | MediaPipe `@mediapipe/tasks-vision` dikunci `1.3.0` | 1.4.0 baru rilis beberapa hari; dinaikkan setelah teruji |
 | Pengambilan frame: putar pelan + pengisi celah (Phase 4) | Phase 3 memakai seek per frame (±200 ms/frame untuk seek di HP — lebih lambat dari AI). Phase 4: video diputar pelan tak terlihat, frame disalin saat dipresentasikan (`requestVideoFrameCallback`, mediaTime asli); kecepatan putar mengikuti kecepatan AI (≈ 0,85 × kemampuan AI); bila AI tertinggal video dijeda (tanpa backlog). Frame terlewat diambil lewat seek dan diproses mode IMAGE (tidak berurutan). Mode seek tetap jadi cadangan (macet > 4 s, atau rVFC tidak ada). Setiap frame unik tetap diproses tepat sekali dengan timestamp asli |
 | Duplikat dilewati | File 30 FPS hasil konversi dari 25 FPS: 1 dari 6 frame identik; memprosesnya membuang waktu dan memalsukan resolusi temporal |
-| Analisis ulang menggantikan hasil lama hanya setelah berhasil | Batal/gagal = hasil sebelumnya kembali utuh |
-| Worker dihentikan setelah analisis | Membebaskan memori model (puluhan MB) di HP |
+| Analisa ulang menggantikan hasil lama hanya setelah berhasil | Batal/gagal = hasil sebelumnya kembali utuh |
+| Worker dihentikan setelah analisa | Membebaskan memori model (puluhan MB) di HP |
 
 ### Confidence per frame (ambang awal, perlu validasi dengan rekaman nyata)
 
@@ -716,3 +716,14 @@ Source widget-nya ada di `widget-progres/` (runtime widget Claude, diabaikan esl
 - Tidak ada pengiriman otomatis: widget tidak bisa membaca data app, dan menu Bagikan hanya bisa dibuka dari tap pengguna. Tanpa server.
 
 Tes: `sent.test.ts`, e2e `scripts/widget10v-test.mjs`.
+
+## Rapikan navigasi & teks (Phase 11A — audit UX tahap A)
+
+Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
+
+- **Header tipis di luar Beranda.** `HomeHeader` punya mode `compact`: satu baris 60 px (avatar, sapaan, status offline, ikon kesiapan/insight/setelan). `AppHeader` memakai bentuk besar hanya di `#dashboard` (bukan `#dashboard/layout`). Logika mengecil saat scroll tetap sama; pada mode tipis jarak gulirnya ±0 sehingga header langsung menempel.
+- **Penamaan "Analisa".** Semua teks memakai "analisa" (bukan "analisis"). Halaman tab Video berjudul "Analisa video" dengan sub-menu "Riwayat" / "Analisa baru".
+- **Profil satu tombol Simpan.** Nama panggilan, tanggal lahir, dan jenis kelamin disimpan bersama. Bila tanggal lahir/jenis kelamin tidak valid, tidak ada yang disimpan.
+- **Nama lari otomatis (tampilan saja).** `modules/activities/displayName.ts`: `isGenericRunName` mengenali nama yang hanya berisi tanggal, jam, nomor, dan kata umum ("Lari", "Morning Run", "Zepp"…). `runDisplayName` menggantinya di tampilan dengan "<jenis terkonfirmasi atau Lari> <pagi/siang/sore/malam> · <km> km". Nama di IndexedDB tidak diubah, dan nama yang ditulis sendiri tetap dipakai.
+- **Menu ＋ = 5 aksi.** Import lari, Check-in pagi, Catat strength, Catat badminton, Analisa video. Jurnal dan Metronom dibuka dari tab Latihan; Kesehatan dan Tanya AI dari Setelan.
+- **Library strength terlipat.** Tombol "Lihat semua latihan & caranya" membuka daftar beserta kolom cari (nama atau otot).

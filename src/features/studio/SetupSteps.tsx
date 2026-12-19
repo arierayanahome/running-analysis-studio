@@ -31,7 +31,7 @@ function Step({ n, title, done, active, children }: { n: number; title: string; 
   )
 }
 
-/** Alur sebelum analisis: ① kualitas video → ② sudut kamera → ③ analisis AI. */
+/** Alur sebelum analisa: ① kualitas video → ② sudut kamera → ③ analisa AI. */
 export function SetupSteps({ s, report }: { s: StudioState; report: QualityReport | null }) {
   const q = s.quality
   const stale =
@@ -42,7 +42,7 @@ export function SetupSteps({ s, report }: { s: StudioState; report: QualityRepor
   const qualityDone = q.status === 'done' && !!report && !stale
   const angleDone = s.cameraAngle !== null
   return (
-    <ol aria-label="Langkah analisis" className="rounded-2xl border border-line bg-surface p-4">
+    <ol aria-label="Langkah analisa" className="rounded-2xl border border-line bg-surface p-4">
       <Step n={1} title="Kualitas video" done={qualityDone} active={!qualityDone}>
         <div data-testid="step-quality" className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
           {q.status === 'running' && (
@@ -71,7 +71,7 @@ export function SetupSteps({ s, report }: { s: StudioState; report: QualityRepor
       <Step n={2} title="Sudut kamera" done={angleDone} active={qualityDone && !angleDone}>
         <CameraAnglePicker s={s} compact />
       </Step>
-      <Step n={3} title="Analisis AI" done={false} active={angleDone}>
+      <Step n={3} title="Analisa AI" done={false} active={angleDone}>
         <PoseCard s={s} bare />
       </Step>
     </ol>

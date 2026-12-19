@@ -59,10 +59,11 @@ await page.evaluate(() => new Promise((res) => {
 check('sudah ada lari: insight "belum ada checkup" di popup', /checkup/i.test(await insightIds()))
 await page.goto(`${BASE}/#dashboard`)
 await page.locator('[data-home-readiness]').waitFor()
-await page.getByRole('button', { name: 'Aksi cepat' }).click()
-await page.getByRole('button', { name: /Kesehatan/ }).click()
+// 11A: Kesehatan tidak lagi di menu ➕ — dibuka dari Setelan
+await page.goto(`${BASE}/#settings`)
+await page.locator('[data-settings-health]').click()
 await page.locator('[data-checkup-due]').waitFor()
-check('quick action ➕ → halaman Kesehatan', page.url().endsWith('#health'))
+check('Setelan → halaman Kesehatan', page.url().endsWith('#health'))
 check('kosong: pengingat "none" + empty state', (await page.locator('[data-checkup-due="none"]').count()) === 1 && /Belum ada hasil checkup/.test(await page.locator('main').innerText()))
 await page.screenshot({ path: `${outDir}/kesehatan-kosong.png` })
 

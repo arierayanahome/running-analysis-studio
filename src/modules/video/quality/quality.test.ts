@@ -140,7 +140,7 @@ describe('evaluateQuality', () => {
     expect(item(cut, 'landmarks')?.status).toBe('warn')
     expect(cut.overall).toBe('insufficient')
     expect(cut.advice.join(' ')).toMatch(/seluruh tubuh/)
-    // Tidak ada frame dianalisis -> tetap pending, bukan 0% karangan.
+    // Tidak ada frame dianalisa -> tetap pending, bukan 0% karangan.
     expect(item(evaluateQuality({ ...base, pose: { analyzed: 0, bodyCompletePct: null, readablePct: null } }), 'body')?.status).toBe('pending')
   })
 

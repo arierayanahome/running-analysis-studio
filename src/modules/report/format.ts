@@ -49,7 +49,7 @@ export function formatMetricValue(m: Pick<Metric, 'value' | 'unit'>): string {
 /** Ringkasan teks untuk dibagikan (tanpa video, tanpa data pribadi selain yang tampil di laporan). */
 export function reportText(session: Session, metrics: readonly Metric[], f: ReportFindings): string {
   const lines: string[] = []
-  lines.push(`Laporan Analisis Lari — ${session.date}`)
+  lines.push(`Laporan Analisa Lari — ${session.date}`)
   lines.push(`Video: ${session.videoName}`)
   lines.push('')
   for (const c of CAT_ORDER) {

@@ -43,12 +43,12 @@ export function UpdatePrompt() {
           {needRefresh ? (
             <>
               <p className="font-medium text-ink">Versi baru tersedia</p>
-              <p className="mt-0.5 text-ink-2">Perbarui sekarang? Data analisis tetap aman.</p>
+              <p className="mt-0.5 text-ink-2">Perbarui sekarang? Data analisa tetap aman.</p>
             </>
           ) : (
             <>
               <p className="font-medium text-ink">App shell siap offline</p>
-              <p className="mt-0.5 text-ink-2">Untuk analisis AI offline, pasang model AI di Setelan.</p>
+              <p className="mt-0.5 text-ink-2">Untuk analisa AI offline, pasang model AI di Setelan.</p>
             </>
           )}
         </div>
