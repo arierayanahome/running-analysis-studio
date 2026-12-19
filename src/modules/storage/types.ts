@@ -158,6 +158,11 @@ export interface PerformanceJournalEntry {
   rpe: number | null
   bodyCondition: string
   notes: string
+  /**
+   * 11C: lari hasil import yang dicatat rasa badannya. Bila ada, jarak/pace/HR diambil dari lari itu
+   * (kolom angka di sini kosong). Tidak ada = catatan manual (lari tanpa file / catatan lama).
+   */
+  activityId?: string | null
 }
 
 export type ActivitySport = 'run' | 'trail-run' | 'virtual-run'

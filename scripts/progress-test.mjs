@@ -27,8 +27,8 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 page.on('request', (r) => requests.push(r.url()))
 
 await page.goto(`${BASE}/#history`)
-await page.locator('[data-home-video-empty]').waitFor()
-check('tab Video kosong: kartu teknik video kosong + kesiapan offline, tanpa tren karangan', (await page.locator('[data-offline-compact]').count()) === 1 && (await page.locator('[data-dashboard-trend]').count()) === 0)
+await page.locator('[data-empty-new-analysis]').waitFor()
+check('tab Video kosong (11C): ajakan analisa pertama + tawaran model AI, tanpa filter/kartu kosong/tren karangan', (await page.locator('[data-new-analysis]').count()) === 1 && (await page.locator('[data-ai-offer]').count()) === 1 && (await page.locator('[data-session-filters], [data-home-video-empty], [data-offline-compact], [data-dashboard-trend]').count()) === 0)
 check('Recharts tidak dimuat di tab Video (daftar)', !requests.some((u) => /ProgressPage/i.test(u)))
 
 // ---- Seed: 4 sesi samping kanan (100 fps), 1 sesi samping kanan 25 fps + Low, 1 sesi depan ----

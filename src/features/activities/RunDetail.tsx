@@ -15,6 +15,7 @@ import { analyzeStream, classifyRun, getStream, paceReference, RUN_TYPE_LABEL, S
 import { ComparePicker } from './ComparePicker'
 import { DeleteRun } from './DeleteRun'
 import { RunTypeCard } from './RunTypeCard'
+import { RunFeelCard } from '../journal/RunFeelCard'
 import { ShoePicker } from '../shoes/ShoePicker'
 import { RunZones } from '../physio/RunZones'
 
@@ -71,6 +72,7 @@ export default function RunDetail({ id }: { id: string }) {
       </div>
 
       {activity && <RunTypeCard activity={activity} cls={cls} planned={planned} />}
+      {activity && <RunFeelCard activityId={activity.id} />}
       {!an ? (
         <Card>
           <EmptyState

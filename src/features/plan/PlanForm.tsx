@@ -1,5 +1,5 @@
 import { CalendarPlus, Plus, Trash2, TriangleAlert } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
 import {
@@ -75,6 +75,17 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
   const [refDate] = useState(startInit.ref?.date ?? today)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Program baru: wizard 3 langkah. Susun ulang: semua bagian sekaligus (11C).
+  const wizard = !existing
+  const [step, setStepRaw] = useState<Step>(0)
+  const top = useRef<HTMLDivElement>(null)
+  const setStep = (n: Step) => {
+    setStepRaw(n)
+    // langkah baru dimulai dari atas form (tombol Lanjut ada di bawah)
+    const el = top.current
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' })
+  }
+  const shows = (n: Step) => !wizard || step === n
 
   const patchRace = (id: string, p: Partial<RaceRow>) => setRaces((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)))
   const toggleDay = (d: number) =>
@@ -85,7 +96,9 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
     })
 
   const parsed = useMemo(() => {
-    const errors: string[] = []
+    const tagged: { step: Step; msg: string }[] = []
+    let cur: Step = 0
+    const errors = { push: (msg: string) => tagged.push({ step: cur, msg }) }
     const out: PlanRace[] = []
     races.forEach((r, i) => {
       const label = r.name.trim() || `Lomba ${i + 1}`
@@ -100,7 +113,9 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
     if (!races.length) errors.push('Tambahkan minimal satu lomba.')
     const dates = out.map((r) => r.date)
     if (new Set(dates).size !== dates.length) errors.push('Ada dua lomba di tanggal yang sama.')
+    cur = 1
     if (settings.runDays.length < 2) errors.push('Pilih minimal 2 hari lari.')
+    cur = 2
     const w = weekly.trim() ? num(weekly) : 0
     const l = longest.trim() ? num(longest) : 0
     if (w === null || w < 0 || w > 250) errors.push('Volume mingguan tidak valid.')
@@ -121,7 +136,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
       source: startInit.source === 'strava' && w === startInit.weeklyKm && l === startInit.longestKm && ref?.timeSec === startInit.ref?.timeSec ? 'strava' : 'manual',
     }
     const input: PlanInput = { today, races: out.sort((a, b) => a.date.localeCompare(b.date)), settings, start }
-    return { errors, input }
+    return { errors: tagged.map((e) => e.msg), byStep: (n: Step) => tagged.filter((e) => e.step === n).map((e) => e.msg), input }
   }, [races, settings, weekly, longest, withRef, refKm, refTime, refDate, today, startInit])
 
   const preview = useMemo(() => {
@@ -144,11 +159,17 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
     }
   }
 
+  // Di wizard: pesan langkah ini saja; di langkah terakhir, semua yang masih tersisa.
+  const shownErrors = !wizard || step === 2 ? parsed.errors : parsed.byStep(step)
+  const stepOk = parsed.byStep(step).length === 0
+
   const input = 'w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-ink'
   const chip = (on: boolean) => `rounded-lg border px-2.5 py-1.5 text-sm ${on ? 'border-volt bg-volt/15 text-ink' : 'border-line text-ink-2'}`
 
   return (
-    <div className="space-y-3" data-plan-form>
+    <div ref={top} className="scroll-mt-20 space-y-3" data-plan-form data-plan-step={wizard ? step : undefined}>
+      {wizard && <StepTabs step={step} onPick={setStep} />}
+      {shows(0) && (
       <Card title="Lomba / target" icon={<CalendarPlus size={14} aria-hidden />}>
         <ul className="space-y-3">
           {races.map((r, i) => (
@@ -211,7 +232,9 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
         )}
         <p className="mt-2 text-xs text-ink-3">Jarak lomba berikutnya belum pasti? Isi perkiraan dulu — program bisa disusun ulang kapan saja.</p>
       </Card>
+      )}
 
+      {shows(1) && (
       <Card title="Hari latihan">
         <p className="text-xs text-ink-2">Hari lari</p>
         <div className="mt-1.5 grid grid-cols-7 gap-1" role="group" aria-label="Hari lari">
@@ -283,7 +306,9 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
           </fieldset>
         )}
       </Card>
+      )}
 
+      {shows(2) && (
       <Card title="Titik awal">
         <p className="text-xs text-ink-2">
           {suggestedStart.source === 'strava' ? 'Terisi dari riwayat Strava (4–8 minggu terakhir). Ubah bila tidak sesuai.' : 'Belum ada riwayat Strava — isi sendiri (boleh 0 bila baru mulai).'}
@@ -316,10 +341,11 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
           </div>
         )}
       </Card>
+      )}
 
-      {parsed.errors.length > 0 && (
+      {shownErrors.length > 0 && (
         <ul role="alert" data-plan-errors className="space-y-1 rounded-xl bg-warn/10 p-3 text-sm text-ink">
-          {parsed.errors.map((e) => (
+          {shownErrors.map((e) => (
             <li key={e} className="flex gap-2">
               <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warn" aria-hidden /> {e}
             </li>
@@ -327,14 +353,31 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
         </ul>
       )}
 
-      {preview && <PlanPreview assessment={preview.a} weeks={preview.weeks} workouts={preview.g.workouts.length} />}
+      {preview && shows(2) && <PlanPreview assessment={preview.a} weeks={preview.weeks} workouts={preview.g.workouts.length} />}
 
       {error && (
         <p role="alert" className="rounded-lg bg-bad/10 p-3 text-sm text-bad">
           {error}
         </p>
       )}
+      {wizard && step < 2 ? (
+        <div className="flex gap-2">
+          {step > 0 && (
+            <button type="button" onClick={() => setStep((step - 1) as Step)} className="flex-1 rounded-lg border border-line py-2.5 text-sm text-ink-2" data-plan-back>
+              Kembali
+            </button>
+          )}
+          <button type="button" disabled={!stepOk} onClick={() => setStep((step + 1) as Step)} className="flex-[2] rounded-lg bg-volt py-2.5 text-sm font-semibold text-volt-ink disabled:opacity-50" data-plan-next>
+            Lanjut: {STEPS[step + 1]}
+          </button>
+        </div>
+      ) : (
       <div className="flex gap-2">
+        {wizard && (
+          <button type="button" onClick={() => setStep(1)} className="flex-1 rounded-lg border border-line py-2.5 text-sm text-ink-2" data-plan-back>
+            Kembali
+          </button>
+        )}
         {onDone && existing && (
           <button type="button" onClick={onDone} className="flex-1 rounded-lg border border-line py-2.5 text-sm text-ink-2">
             Batal
@@ -344,7 +387,32 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
           {saving ? 'Menyimpan…' : existing ? 'Susun ulang mulai hari ini' : 'Simpan program'}
         </button>
       </div>
+      )}
       {existing && <p className="text-xs text-ink-3">Jadwal sebelum hari ini (beserta status Selesai/Lewati) tetap tersimpan; mulai hari ini disusun ulang.</p>}
     </div>
+  )
+}
+
+const STEPS = ['Lomba', 'Hari latihan', 'Titik awal'] as const
+type Step = 0 | 1 | 2
+
+/** Penanda langkah wizard; tiap langkah bisa diketuk untuk kembali/loncat. */
+function StepTabs({ step, onPick }: { step: Step; onPick: (s: Step) => void }) {
+  return (
+    <ol className="grid grid-cols-3 gap-1.5" aria-label="Langkah buat program">
+      {STEPS.map((label, i) => (
+        <li key={label}>
+          <button
+            type="button"
+            onClick={() => onPick(i as Step)}
+            aria-current={step === i ? 'step' : undefined}
+            data-plan-step-tab={i}
+            className={`w-full rounded-lg border px-1 py-1.5 text-xs ${step === i ? 'border-volt bg-volt/15 font-semibold text-ink' : 'border-line text-ink-3'}`}
+          >
+            {i + 1}. {label}
+          </button>
+        </li>
+      ))}
+    </ol>
   )
 }

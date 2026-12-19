@@ -1,4 +1,4 @@
-import { CheckSquare, GitCompareArrows, History, Square, Video, X } from 'lucide-react'
+import { CheckSquare, GitCompareArrows, History, Plus, Square, Video, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { hrefFor, navigate } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -11,9 +11,7 @@ import { ANALYSIS_STATUS_LABEL, CAMERA_ANGLE_LABEL } from '../../lib/labels'
 import { chronological, loadSessionsWithMetrics, type SessionFilter, type SessionWithMetrics } from '../../modules/progress'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import { HistoryNav, KEY_METRICS, MetricChip, viewOfAngle } from './shared'
-import { VideoNav } from '../studio/VideoNav'
-import { OfflineReadinessCard } from '../../components/OfflineReadinessCard'
-import { useReadiness } from '../../modules/pwa/useReadiness'
+import { AiInlineOffer } from '../ai/AiInlineOffer'
 import { LatestBiomechanics, TechniqueTrend } from '../home/VideoCards'
 
 type AngleFilter = 'all' | 'side' | 'frontal'
@@ -35,7 +33,6 @@ function fromDate(range: RangeFilter): string | null {
 }
 
 export function SessionHistory() {
-  const { report } = useReadiness()
   const [angle, setAngleState] = useState<AngleFilter>(saved.angle)
   const [range, setRangeState] = useState<RangeFilter>(saved.range)
   const setAngle = (a: AngleFilter) => {
@@ -53,6 +50,8 @@ export function SessionHistory() {
   const q = useLiveQuery(() => loadSessionsWithMetrics(getDb(), filter), [filter])
   const list = q.status === 'ready' ? q.data : []
   const filtered = angle !== 'all' || range !== 'all'
+  const tq = useLiveQuery(() => getDb().sessions.count(), [])
+  const total = tq.status === 'ready' ? tq.data : 0
 
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 2 ? [p[1]!, id] : [...p, id]))
   const compare = () => {
@@ -83,53 +82,50 @@ export function SessionHistory() {
           ) : undefined
         }
       />
-      <VideoNav active="history" />
-      <HistoryNav active="sessions" />
-      <OfflineReadinessCard
-        report={report}
-        compact
-        action={
-          <a href={hrefFor('settings')} className="text-xs font-medium text-volt">
-            Detail
-          </a>
-        }
-      />
-      <LatestBiomechanics />
-      <TechniqueTrend />
+      {/* 11C: satu halaman — tombol utama, tawaran model AI, lalu (bila sudah ada sesi) Sesi/Progres + filter */}
+      <a href={hrefFor('analysis')} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-volt font-semibold text-volt-ink" data-new-analysis>
+        <Plus size={18} aria-hidden /> Analisa video baru
+      </a>
+      <AiInlineOffer />
+      {total > 0 && <HistoryNav active="sessions" />}
+      {total > 0 && <LatestBiomechanics />}
+      {total > 0 && <TechniqueTrend />}
 
-      <div data-no-swipe className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter">
-        {(
-          [
-            ['all', 'Semua sudut'],
-            ['side', 'Samping'],
-            ['frontal', 'Depan/belakang'],
-          ] as const
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={angle === k}
-            onClick={() => setAngle(k)}
-            className={cn('h-9 rounded-full border px-3.5 text-sm', angle === k ? 'border-volt/50 bg-volt/10 text-volt' : 'border-line text-ink-2')}
+      {total > 1 && (
+        <div data-no-swipe className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter" data-session-filters>
+          {(
+            [
+              ['all', 'Semua sudut'],
+              ['side', 'Samping'],
+              ['frontal', 'Depan/belakang'],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={angle === k}
+              onClick={() => setAngle(k)}
+              className={cn('h-9 rounded-full border px-3.5 text-sm', angle === k ? 'border-volt/50 bg-volt/10 text-volt' : 'border-line text-ink-2')}
+            >
+              {label}
+            </button>
+          ))}
+          <label className="sr-only" htmlFor="range-filter">
+            Rentang tanggal
+          </label>
+          <select
+            id="range-filter"
+            value={range}
+            onChange={(e) => setRange(e.target.value as RangeFilter)}
+            className="h-9 rounded-full border border-line bg-surface px-3 text-sm text-ink-2"
           >
-            {label}
-          </button>
-        ))}
-        <label className="sr-only" htmlFor="range-filter">
-          Rentang tanggal
-        </label>
-        <select
-          id="range-filter"
-          value={range}
-          onChange={(e) => setRange(e.target.value as RangeFilter)}
-          className="h-9 rounded-full border border-line bg-surface px-3 text-sm text-ink-2"
-        >
-          <option value="all">Semua waktu</option>
-          <option value="30">30 hari terakhir</option>
-          <option value="90">90 hari terakhir</option>
-          <option value="365">1 tahun terakhir</option>
-        </select>
-      </div>
+            <option value="all">Semua waktu</option>
+            <option value="30">30 hari terakhir</option>
+            <option value="90">90 hari terakhir</option>
+            <option value="365">1 tahun terakhir</option>
+          </select>
+        </div>
+      )}
 
       {selecting && (
         <p className="rounded-xl bg-volt/10 p-3 text-sm text-volt">Pilih 2 sesi untuk dibandingkan ({picked.length}/2).</p>
@@ -153,7 +149,14 @@ export function SessionHistory() {
             <EmptyState
               icon={<History size={22} />}
               title={filtered ? 'Tidak ada sesi untuk filter ini' : 'Belum ada sesi'}
-              description={filtered ? 'Ubah sudut kamera atau rentang tanggal.' : 'Sesi analisa yang selesai akan muncul di sini, tersimpan lokal di perangkat.'}
+              description={filtered ? 'Ubah sudut kamera atau rentang tanggal.' : 'Rekam lari dari samping atau depan/belakang, lalu analisa tekniknya di HP ini. Hasil tersimpan lokal di perangkat.'}
+              action={
+                filtered ? undefined : (
+                  <a href={hrefFor('analysis')} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line px-4 text-sm font-medium text-ink" data-empty-new-analysis>
+                    <Plus size={16} aria-hidden /> Analisa video pertama
+                  </a>
+                )
+              }
             />
           ))}
       </Card>

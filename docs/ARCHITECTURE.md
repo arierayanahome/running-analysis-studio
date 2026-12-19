@@ -722,7 +722,7 @@ Tes: `sent.test.ts`, e2e `scripts/widget10v-test.mjs`.
 Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 
 - **Header tipis di luar Beranda.** `HomeHeader` punya mode `compact`: satu baris 60 px (avatar, sapaan, status offline, ikon kesiapan/insight/setelan). `AppHeader` memakai bentuk besar hanya di `#dashboard` (bukan `#dashboard/layout`). Logika mengecil saat scroll tetap sama; pada mode tipis jarak gulirnya ±0 sehingga header langsung menempel.
-- **Penamaan "Analisa".** Semua teks memakai "analisa" (bukan "analisis"). Halaman tab Video berjudul "Analisa video" dengan sub-menu "Riwayat" / "Analisa baru".
+- **Penamaan "Analisa".** Semua teks memakai "analisa" (bukan "analisis"). Halaman tab Video berjudul "Analisa video" (11C: sub-menu diganti tombol "Analisa video baru").
 - **Profil satu tombol Simpan.** Nama panggilan, tanggal lahir, dan jenis kelamin disimpan bersama. Bila tanggal lahir/jenis kelamin tidak valid, tidak ada yang disimpan.
 - **Nama lari otomatis (tampilan saja).** `modules/activities/displayName.ts`: `isGenericRunName` mengenali nama yang hanya berisi tanggal, jam, nomor, dan kata umum ("Lari", "Morning Run", "Zepp"…). `runDisplayName` menggantinya di tampilan dengan "<jenis terkonfirmasi atau Lari> <pagi/siang/sore/malam> · <km> km". Nama di IndexedDB tidak diubah, dan nama yang ditulis sendiri tetap dipakai.
 - **Menu ＋ = 5 aksi.** Import lari, Check-in pagi, Catat strength, Catat badminton, Analisa video. Jurnal dan Metronom dibuka dari tab Latihan; Kesehatan dan Tanya AI dari Setelan (11B: Kesehatan juga dari pintasan di Latihan).
@@ -741,3 +741,13 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
   - Paling atas ada banner perhatian: data belum pernah dicadangkan atau terakhir dicadangkan > 14 hari lalu (hanya bila ada data lari), dan penyimpanan persisten tidak aktif. Tombolnya menggulir ke kartu cadangan.
   - Urutan selanjutnya: Profil → Kesehatan → Cadangan & penyimpanan → Tampilan → AI (model pose, Tanya AI) → Lanjutan (terlipat: status offline & model, diagnostik, batasan analisa) → Tentang.
 - **Pintasan Kesehatan.** Latihan › Jadwal menampilkan satu baris: status checkup tahunan dan jumlah cedera aktif (warna peringatan bila checkup lewat atau ada cedera). Di halaman Kesehatan, tab Latihan yang aktif di navigasi bawah dan tombol kembali menuju Latihan.
+
+## Alur yang lebih pendek (Phase 11C — audit UX tahap C)
+
+- **Video satu halaman.** Tab Video = riwayat sesi dengan tombol besar "Analisa video baru" (`#analysis`, tombol "← Riwayat" untuk kembali). Bila model AI belum terpasang, ada baris "Pasang (±20 MB)" langsung di sini (`features/ai/AiInlineOffer.tsx`), tidak perlu ke Setelan. Filter muncul hanya bila sesi > 1; kartu teknik terbaru dan tren hanya bila ada sesi. Status offline lengkap ada di Setelan › Lanjutan. `VideoNav` dihapus.
+- **Tips perekaman.** "Persiapan perekaman" di halaman Analisa video baru jadi satu lipatan, termasuk info kamera (DJI Osmo Action 5 Pro) yang dulu kartu terpisah.
+- **Jurnal = rasa badan per lari.**
+  - `PerformanceJournalEntry.activityId` (opsional) mengaitkan catatan dengan lari hasil import. Lembar "Catat rasa badan" memilih lari (60 hari terakhir, yang belum punya catatan; bawaan = lari hari ini). Bila lari dipilih, jarak/pace/HR diambil dari file dan kolom manual disembunyikan; `validateJournal` mengosongkan angka manual agar tidak dobel. Tanpa lari → kolom manual seperti dulu. Catatan lama tetap utuh.
+  - Detail lari punya kartu "Rasa badan" (`features/journal/RunFeelCard.tsx`) yang menaut ke `#training/journal/run/<id>` (membuka catatan lari itu, atau mengubahnya bila sudah ada).
+  - Beban latihan (`modules/load`) memakai RPE catatan yang terkait lari itu; catatan tanpa lari hanya dipakai bila hari itu ada tepat satu lari.
+- **Program: wizard 3 langkah.** Latihan › Jadwal tanpa program menampilkan tombol "Buat program". Form baru dibagi Lomba → Hari latihan → Titik awal (penanda langkah bisa diketuk; Lanjut aktif bila langkah valid); pratinjau dan Simpan di langkah terakhir. "Susun ulang" program yang sudah ada tetap satu halaman.

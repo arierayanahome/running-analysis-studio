@@ -62,7 +62,7 @@ await page.getByRole('tab', { name: 'Jurnal' }).waitFor()
 check('tautan lama #journal → tab Jurnal', (await page.getByRole('tab', { name: 'Jurnal' }).getAttribute('aria-selected')) === 'true' && (await page.getByText('Belum ada catatan').count()) === 1)
 await page.getByRole('tab', { name: 'Jadwal' }).click()
 await page.getByText('Belum ada program').waitFor({ timeout: 3000 }).catch(() => {})
-check('tab Jadwal: belum ada program + form', (await page.getByText('Belum ada program').count()) === 1 && (await page.locator('[data-plan-form]').count()) === 1)
+check('tab Jadwal: belum ada program + tombol Buat program', (await page.getByText('Belum ada program').count()) === 1 && (await page.locator('[data-plan-start]').count()) === 1)
 await page.goto(`${BASE}/#runs`)
 await page.getByText('Import riwayat lari').waitFor()
 

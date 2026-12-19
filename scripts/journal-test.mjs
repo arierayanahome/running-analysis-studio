@@ -85,7 +85,7 @@ check('validasi: HR maks < rata-rata', await sheet().getByText(/tidak boleh lebi
 await page.screenshot({ path: `${outDir}/journal-validation.png` })
 await sheet().getByLabel(/^Pace rata-rata/).fill('5:30')
 await sheet().getByLabel(/^HR maksimum/).fill('176')
-await sheet().getByLabel(/^RPE/).fill('6')
+await sheet().getByLabel(/RPE/).fill('6')
 await sheet().getByLabel(/^Kondisi tubuh/).fill('segar')
 await sheet().getByLabel(/^Kaitkan/).selectOption(sid)
 await sheet().getByRole('button', { name: 'Simpan' }).click()
@@ -105,7 +105,7 @@ check('kolom kosong tidak dikarang', (await page.locator('[data-entry]').first()
 
 // Ubah catatan
 await page.locator('[data-entry]').first().getByRole('button', { name: 'Ubah catatan' }).click()
-await sheet().getByLabel(/^RPE/).fill('4')
+await sheet().getByLabel(/RPE/).fill('4')
 await sheet().getByRole('button', { name: 'Simpan' }).click()
 await page.waitForTimeout(300)
 check('ubah catatan', (await page.locator('[data-entry]').first().innerText()).includes('RPE 4'))

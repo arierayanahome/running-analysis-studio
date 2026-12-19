@@ -51,3 +51,17 @@ describe('validasi jurnal', () => {
     expect(again.ok && again.value).toEqual(r.value)
   })
 })
+
+describe('jurnal terkait lari (11C)', () => {
+  it('angka manual diabaikan bila dikaitkan ke lari hasil import', () => {
+    const r = validateJournal({ ...emptyForm('2026-12-12'), activityId: 'a1', distance: '5', pace: '5:30', rpe: '6', bodyCondition: 'betis kencang' })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.value).toMatchObject({ activityId: 'a1', distance: null, averagePace: null, rpe: 6, bodyCondition: 'betis kencang' })
+    expect(toForm({ ...r.value, id: 'x' }).activityId).toBe('a1')
+  })
+  it('catatan lama tanpa activityId tetap utuh', () => {
+    const r = validateJournal({ ...emptyForm('2026-12-12'), distance: '5' })
+    expect(r.ok && 'activityId' in r.value).toBe(false)
+  })
+})
