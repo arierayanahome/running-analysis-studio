@@ -1,5 +1,5 @@
 /**
- * Uji end-to-end Phase 10Q: hasil lari hari ini (aktual dari GPX) di kartu Latihan hari ini.
+ * Uji end-to-end Phase 10Q/10R: hasil lari hari ini (aktual dari GPX) di kartu Latihan hari ini — format ringkas + bullet bar + ✓ pojok.
  * Program & lari sintetis; GPX dari fixture dengan tanggal digeser. Tidak memakai data pribadi.
  * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/todayrun-test.mjs [outDir]
@@ -45,6 +45,7 @@ await page.evaluate(() => new Promise((res) => {
     const w = (id, date, kind, title, km, pace) => tx.objectStore('planWorkouts').put({ id, planId: 'tr-plan', date, week: '2026-12-14', phase: 'base', kind, title, distanceKm: km, durationMin: null, paceSec: pace, effort: 'Santai', description: '', key: false, strengthTemplateId: null, status: 'planned' })
     w('tr-w1', '2026-12-19', 'easy', 'Easy run', 5, [420, 450])
     w('tr-w2', '2026-12-21', 'long', 'Long run', 8, [450, 480])
+    w('tr-w3', '2026-12-22', 'easy', 'Easy run', 3, null)
     tx.oncomplete = () => { db.close(); res() }
   }
 }))
@@ -66,52 +67,56 @@ const importGpx = async (file) => {
 await importGpx(shifted('zepp-easy-run.gpx', '2026-12-10T', '2026-12-18T')) // 18 Des 22:00Z = 19 Des 05:00 WIB
 const blk = card.locator('[data-today-actual]')
 await blk.waitFor({ timeout: 5000 }).catch(() => {})
-check('setelah impor: blok "Hasil lari hari ini" muncul tanpa reload', (await blk.getAttribute('data-today-actual')) === 'plan' && /Hasil lari hari ini/.test(await txt(blk)))
-const row = (k) => blk.locator(`[data-actual-row="${k}"]`)
-const km = await txt(row('km'))
-check('Jarak: rencana 5 km vs aktual dari GPX', /^Jarak 5 km \d+(,\d+)? km/.test(km), km)
-const pace = await txt(row('pace'))
-check('Pace: rencana 7:00–7:30 vs aktual mm:ss /km + label perbandingan', /^Pace 7:00–7:30 \d:\d\d \/km (masuk target|lebih cepat dari target|lebih lambat dari target)$/.test(pace), pace)
-const dur = await txt(row('time'))
-check('Durasi: rencana ±35–38 menit vs aktual m:ss', /^Durasi ±35–38 menit \d+:\d\d/.test(dur), dur)
-const hr = await txt(row('hr'))
-check('HR rata-rata aktual + zona (HR maks 190)', /^HR rata-rata — \d{3} bpm \(Z[1-5]\)$/.test(hr), hr)
-check('label "Selesai" + tautan detail lari', /Selesai/.test(await txt(card)) && (await blk.locator('[data-actual-detail]').count()) === 1)
-await card.locator('xpath=ancestor::section[1]').screenshot({ path: `${outDir}/today-actual-plan.png` })
+const section = card.locator('xpath=ancestor::section[1]')
+check('setelah impor (tanpa reload): format ringkas — sesi + jarak aktual kiri, pace aktual kanan', (await blk.getAttribute('data-today-actual')) === 'plan' && /^Easy run · 5 km$/.test(await txt(blk.locator('[data-actual-head] p').first())) && /^7:00 pace \/km$/.test(await txt(blk.locator('[data-actual-pace]'))), await txt(blk.locator('[data-actual-head]')))
+check('baris kedua: durasi & HR aktual', /^Durasi 35:00 · HR 138$/.test(await txt(blk.locator('[data-actual-sub]'))), await txt(blk.locator('[data-actual-sub]')))
+check('status selesai = ikon ✓ di pojok (tanpa badge teks "Selesai")', (await section.locator('[data-today-done]').count()) === 1 && !/Selesai/.test(await txt(card)))
+check('tabel detail 10Q sudah tidak ada', (await card.locator('table').count()) === 0)
+const bar = (k) => blk.locator(`[data-bar="${k}"]`)
+check('bar jarak: "5 / 5 km · 100%"', /Jarak 5 \/ 5 km · 100%/.test(await txt(bar('km'))), await txt(bar('km')))
+check('bar pace: target 7:00–7:30 + "masuk target"', /Pace vs target 7:00–7:30 masuk target/.test(await txt(bar('pace'))), await txt(bar('pace')))
+check('bar HR: "138 bpm · Z3 Tempo", label batas bpm (ada rekaman per detik)', /HR rata-rata 138 bpm · Z3 Tempo/.test(await txt(bar('hr'))) && (await bar('hr').getAttribute('data-hr-labels')) === 'bpm' && /114 133 152 171/.test(await txt(bar('hr'))), await txt(bar('hr')))
+await section.screenshot({ path: `${outDir}/today-compact-plan.png` })
 
 // 2. Minggu 20 Des: istirahat di jadwal, tapi lari (fartlek) → di luar jadwal
 await page.clock.setSystemTime(new Date('2026-12-20T08:00:00+07:00'))
 await page.locator('[data-refresh]').click()
 await page.waitForFunction(() => /20 Des/.test(document.querySelector('[data-header-date]')?.textContent ?? ''))
 await page.waitForFunction(() => !document.querySelector('[data-today-actual]'), null, { timeout: 5000 }).catch(() => {})
-check('hari berikutnya tanpa lari: blok hasil hilang, kartu "Latihan berikutnya"', (await card.locator('[data-today-actual]').count()) === 0 && /Latihan berikutnya/i.test(await txt(card.locator('xpath=ancestor::section[1]'))))
+check('hari berikutnya tanpa lari: kartu "Latihan berikutnya", tanpa ✓', (await card.locator('[data-today-actual]').count()) === 0 && /Latihan berikutnya/i.test(await txt(section)) && (await section.locator('[data-today-done]').count()) === 0)
 await importGpx(shifted('zepp-fartlek.gpx', '2026-12-11T', '2026-12-19T')) // 19 Des 22:00Z = 20 Des 05:00 WIB
 await blk.waitFor({ timeout: 5000 }).catch(() => {})
-const off = await txt(card.locator('xpath=ancestor::section[1]'))
-check('hari istirahat + lari: judul "Lari hari ini", blok "di luar jadwal" tanpa kolom rencana', (await blk.getAttribute('data-today-actual')) === 'off-plan' && /^Lari hari ini/i.test(off) && /Lari hari ini \(di luar jadwal\)/.test(off) && !/Rencana/.test(await txt(blk)), off.slice(0, 120))
-check('tetap menampilkan latihan berikutnya (Long run Senin)', /Di jadwal hari ini istirahat\. Berikutnya Senin/.test(off) && /Long run/.test(off))
-await card.locator('xpath=ancestor::section[1]').screenshot({ path: `${outDir}/today-actual-offplan.png` })
+const off = await txt(section)
+check('hari istirahat + lari: judul "Lari hari ini", "Lari di luar jadwal", tanpa bar jarak/pace, ✓ pojok', (await blk.getAttribute('data-today-actual')) === 'off-plan' && /^Lari hari ini/i.test(off) && /Lari di luar jadwal · 5,15 km/.test(off) && (await bar('km').count()) === 0 && (await bar('pace').count()) === 0 && (await bar('hr').count()) === 1 && (await section.locator('[data-today-done]').count()) === 1, off.slice(0, 120))
+check('satu baris latihan berikutnya: "Berikutnya Senin, …: Long run 8 km"', /Berikutnya Senin, 21 Des 2026: Long run 8 km/.test(await txt(card.locator('[data-today-next]'))), await txt(card.locator('[data-today-next]')))
+await section.screenshot({ path: `${outDir}/today-compact-offplan.png` })
 
-// 3. Senin 21 Des: dua lari, satu tanpa HR & tanpa jarak (mis. treadmill manual) → total & "—" jujur
-await page.evaluate(() => new Promise((res) => {
+// 3. Senin 21 Des: dua lari, keduanya tanpa HR, satu tanpa jarak → total jujur, tanpa bar HR
+const inject = (rows) => page.evaluate((rows) => new Promise((res) => {
   const r = indexedDB.open('running-analysis-studio')
   r.onsuccess = () => {
     const db = r.result
     const tx = db.transaction(['activities'], 'readwrite')
-    const put = (id, h, km, sec, hr) => tx.objectStore('activities').put({ id, source: 'strava', dedupeKey: `tr:${id}`, name: id === 'tr-am' ? 'Lari pagi' : 'Treadmill', sport: 'run', sportRaw: 'Run', startTime: Date.parse(`2026-12-21T${h}:00:00+07:00`), date: '2026-12-21', distanceKm: km, movingSec: sec, elapsedSec: sec, elevationGainM: 0, avgHr: hr, maxHr: null, importedAt: 1 })
-    put('tr-am', '05', 6, 2700, null)
-    put('tr-pm', '18', null, 1200, null)
+    for (const [id, date, h, km, sec, hr] of rows) tx.objectStore('activities').put({ id, source: 'strava', dedupeKey: `tr:${id}`, name: id, sport: 'run', sportRaw: 'Run', startTime: Date.parse(`${date}T${h}:00:00+07:00`), date, distanceKm: km, movingSec: sec, elapsedSec: sec, elevationGainM: 0, avgHr: hr, maxHr: null, importedAt: 1 })
     tx.oncomplete = () => { db.close(); res() }
   }
-}))
+}), rows)
+await inject([['tr-am', '2026-12-21', '05', 6, 2700, null], ['tr-pm', '2026-12-21', '18', null, 1200, null]])
 await page.clock.setSystemTime(new Date('2026-12-21T19:00:00+07:00'))
 await page.reload()
-await card.waitFor()
 await blk.waitFor()
-const two = await txt(blk)
-check('dua lari: "2 lari · total", daftar per lari', /2 lari · total/.test(two) && (await blk.locator('[data-actual-runs] li').count()) === 2, two.slice(0, 80))
-check('tanpa HR → "—"; jarak/pace total hanya dari lari yang punya jarak', /^HR rata-rata — —$/.test(await txt(row('hr'))) && /^Jarak 8 km 6 km/.test(await txt(row('km'))) && /−2 km|-2 km/.test(await txt(row('km'))) && /^Pace 7:30–8:00 7:30 \/km masuk target$/.test(await txt(row('pace'))), `${await txt(row('km'))} | ${await txt(row('pace'))} | ${await txt(row('hr'))}`)
-check('durasi total kedua lari (45 + 20 menit)', /^Durasi ±60–64 menit 1:05:00$/.test(await txt(row('time'))), await txt(row('time')))
+check('dua lari: "· 2 lari", jarak/pace total dari lari berjarak, durasi total', /^Long run · 6 km$/.test(await txt(blk.locator('[data-actual-head] p').first())) && /^Durasi 1:05:00 · HR — · 2 lari$/.test(await txt(blk.locator('[data-actual-sub]'))), await txt(blk.locator('[data-actual-head]')))
+check('bar jarak 6 / 8 km · 75%, pace masuk target', /6 \/ 8 km · 75%/.test(await txt(bar('km'))) && /masuk target/.test(await txt(bar('pace'))))
+check('tanpa HR: bar HR tidak digambar (bukan angka tebakan)', (await bar('hr').count()) === 0)
+
+// 4. Selasa 22 Des: program tanpa target pace + lari ber-HR tanpa rekaman per detik
+await inject([['tr-tue', '2026-12-22', '06', 3.2, 1290, 154]])
+await page.clock.setSystemTime(new Date('2026-12-22T08:00:00+07:00'))
+await page.reload()
+await blk.waitFor()
+check('tanpa target pace: tanpa pita, ada tautan "isi acuan pace →"', (await bar('pace').locator('[data-pace-ref-link]').count()) === 1 && /target belum ada · isi acuan pace →/.test(await txt(bar('pace'))))
+check('HR tanpa rekaman per detik: label Z1–Z5, status "154 bpm · Z4 Ambang" tanpa keterangan tambahan', (await bar('hr').getAttribute('data-hr-labels')) === 'zone' && /^HR rata-rata 154 bpm · Z4 Ambang Z1 Z2 Z3 Z4 Z5$/.test(await txt(bar('hr'))), await txt(bar('hr')))
+await section.screenshot({ path: `${outDir}/today-compact-noref.png` })
 
 check('tanpa error halaman', errors.length === 0, errors.join(' | '))
 await browser.close()

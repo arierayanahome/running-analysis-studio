@@ -61,3 +61,39 @@ export function kmDiff(km: number | null, target: number | null): number | null 
   if (km === null || target === null) return null
   return Math.round((km - target) * 10) / 10
 }
+
+// ---------- 10R: geometri bar (persen 0–100) ----------
+
+const clampPct = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10))
+
+/** Jarak: isi = aktual, garis = rencana; skala = maks(aktual, rencana). */
+export function distBar(km: number, plan: number): { fill: number; tick: number; pct: number } {
+  const max = Math.max(km, plan)
+  return { fill: clampPct((km / max) * 100), tick: clampPct((plan / max) * 100), pct: Math.round((km / plan) * 100) }
+}
+
+/** Pace: pita = rentang target, titik = pace aktual. Kiri = lebih cepat. `diff` dtk/km (− lebih cepat, + lebih lambat, 0 di dalam pita ± toleransi). */
+export function paceBar(pace: number, target: [number, number]): { bandLeft: number; bandWidth: number; dot: number; diff: number } {
+  const fast = Math.min(...target)
+  const slow = Math.max(...target)
+  const pad = Math.max(30, (slow - fast) * 0.8)
+  const lo = Math.min(fast, pace) - pad
+  const hi = Math.max(slow, pace) + pad
+  const at = (p: number) => clampPct(((p - lo) / (hi - lo)) * 100)
+  const vs = paceVsTarget(pace, target)
+  const diff = vs === 'fast' ? Math.round(pace - fast) : vs === 'slow' ? Math.round(pace - slow) : 0
+  return { bandLeft: at(fast), bandWidth: clampPct(at(slow) - at(fast)), dot: at(pace), diff }
+}
+export const paceDiffText = (diff: number) => (diff === 0 ? 'masuk target' : `${Math.abs(diff)} dtk ${diff < 0 ? 'lebih cepat' : 'lebih lambat'}`)
+
+/** HR: posisi penanda di bar 5 zona sama lebar; di dalam zona linear antar-batas. `bounds` = batas bawah Z2..Z5. */
+export function hrPos(hr: number, bounds: readonly [number, number, number, number]): number {
+  const [b2, b3, b4, b5] = bounds
+  const edges = [b2 - (b3 - b2), b2, b3, b4, b5, b5 + (b5 - b4)]
+  for (let i = 0; i < 5; i++) {
+    const a = edges[i]!
+    const b = edges[i + 1]!
+    if (hr < b || i === 4) return clampPct((i + Math.min(1, Math.max(0, (hr - a) / (b - a)))) * 20)
+  }
+  return 100
+}

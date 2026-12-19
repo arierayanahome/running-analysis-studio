@@ -34,3 +34,32 @@ describe('10Q hasil lari hari ini', () => {
     expect(kmDiff(5, null)).toBeNull()
   })
 })
+
+describe('10R geometri bar', () => {
+  it('jarak: lebih dari rencana → isi penuh, garis di posisi rencana', async () => {
+    const { distBar } = await import('./actual')
+    expect(distBar(4.99, 3)).toEqual({ fill: 100, tick: 60.1, pct: 166 })
+    expect(distBar(2.5, 5)).toEqual({ fill: 50, tick: 100, pct: 50 })
+  })
+  it('pace: pita target, titik kiri bila lebih cepat, selisih ke batas terdekat', async () => {
+    const { paceBar, paceDiffText } = await import('./actual')
+    const b = paceBar(403, [420, 450])
+    expect(b.diff).toBe(-17)
+    expect(b.dot).toBeLessThan(b.bandLeft)
+    expect(paceDiffText(b.diff)).toBe('17 dtk lebih cepat')
+    const inBand = paceBar(432, [420, 450])
+    expect(inBand.diff).toBe(0)
+    expect(inBand.dot).toBeGreaterThan(inBand.bandLeft)
+    expect(inBand.dot).toBeLessThan(inBand.bandLeft + inBand.bandWidth)
+    expect(paceDiffText(paceBar(470, [420, 450]).diff)).toBe('20 dtk lebih lambat')
+  })
+  it('HR: posisi per zona sama lebar', async () => {
+    const { hrPos } = await import('./actual')
+    const bounds = [114, 133, 152, 171] as const
+    expect(hrPos(133, bounds)).toBe(40)
+    expect(hrPos(142.5, bounds)).toBe(50)
+    expect(hrPos(154, bounds)).toBeCloseTo(62.1, 1)
+    expect(hrPos(80, bounds)).toBe(0)
+    expect(hrPos(230, bounds)).toBe(100)
+  })
+})
