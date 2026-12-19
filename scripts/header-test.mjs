@@ -100,7 +100,7 @@ for (const [hash, name] of [['#runs/history', 'Lari'], ['#dashboard', 'Beranda']
 }
 
 // 4b) 10E: scroll berhenti pas di batas kartu (atas kartu tepat di bawah header)
-for (const [hash, name] of [['#dashboard', 'Beranda'], ['#runs/history', 'Lari'], ['#training', 'Latihan']]) {
+for (const [hash, name] of [['#dashboard', 'Beranda'], ['#runs/history', 'Lari'], ['#training/strength', 'Latihan']] /* 11C: Jadwal kosong kini pendek (hanya tombol Buat program) */) {
   await page.goto(`${BASE}/${hash}`)
   await page.locator('[data-app-header] [data-home-greeting]').waitFor()
   await page.waitForTimeout(400)

@@ -1,6 +1,6 @@
 import { HeartPulse, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
-import { hrefFor } from '../../app/router'
+import { hrefFor, navigate } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
@@ -11,7 +11,8 @@ import { formatDate } from '../../lib/format'
 import { CAMERA_ANGLE_LABEL } from '../../lib/labels'
 import { deleteJournal, emptyForm, formatPace, listJournal, saveJournal, toForm, validateJournal, type JournalErrors, type JournalForm } from '../../modules/journal'
 import { getDb, listSessions, useLiveQuery } from '../../modules/storage'
-import type { PerformanceJournalEntry } from '../../modules/storage/types'
+import type { Activity, PerformanceJournalEntry } from '../../modules/storage/types'
+import { activityPace, listActivities, runDisplayName } from '../../modules/activities'
 
 const today = () => {
   const d = new Date()
@@ -20,23 +21,52 @@ const today = () => {
 }
 const num = (v: number | null, d = 0) => (v === null ? '—' : v.toLocaleString('id-ID', { maximumFractionDigits: d }))
 
-/** Tab Jurnal di halaman Latihan: catatan manual (pace, HR, RPE, kondisi). */
-export function JournalPanel() {
-  const q = useLiveQuery(() => listJournal(getDb()), [])
-  const entries = useMemo(() => (q.status === 'ready' ? q.data : []), [q])
+/**
+ * Tab Jurnal di halaman Latihan (11C): catatan rasa badan per lari — RPE, kondisi tubuh, catatan.
+ * Angka lari (jarak, pace, HR) diambil dari lari hasil import; angka manual hanya untuk lari tanpa file.
+ * #training/journal/run/<activityId> membuka catatan untuk lari itu (dari detail lari).
+ */
+export function JournalPanel({ runId }: { runId?: string }) {
+  const q = useLiveQuery(async () => {
+    const db = getDb()
+    const [entries, runs] = await Promise.all([listJournal(db), listActivities(db)])
+    return { entries, runs }
+  }, [])
+  const entries = useMemo(() => (q.status === 'ready' ? q.data.entries : []), [q])
+  const runs = useMemo(() => (q.status === 'ready' ? q.data.runs : []), [q])
+  const runById = useMemo(() => new Map(runs.map((a) => [a.id, a])), [runs])
   const [editing, setEditing] = useState<{ id: string | null; form: JournalForm } | null>(null)
   const [removing, setRemoving] = useState<PerformanceJournalEntry | null>(null)
-  const closeEdit = useCallback(() => setEditing(null), [])
+  const closeEdit = useCallback(() => {
+    setEditing(null)
+    if (window.location.hash.includes('/journal/run/')) navigate('training', 'journal')
+  }, [])
   const closeRemove = useCallback(() => setRemoving(null), [])
+  // dibuka dari detail lari: catatan lari itu (ubah bila sudah ada)
+  const fromRun = useMemo(() => {
+    if (!runId || q.status !== 'ready') return null
+    const run = runById.get(runId)
+    if (!run) return null
+    const existing = entries.find((e) => e.activityId === runId)
+    return existing ? { id: existing.id, form: toForm(existing) } : { id: null, form: { ...emptyForm(run.date), activityId: run.id } }
+  }, [runId, q.status, runById, entries])
+  const sheet = editing ?? fromRun
+  const newForm = (): JournalForm => {
+    // bawaan: lari terbaru hari ini yang belum dicatat; tidak ada → catatan tanpa file
+    const t = today()
+    const run = runs.find((a) => a.date === t && !entries.some((e) => e.activityId === a.id))
+    return { ...emptyForm(t), activityId: run?.id ?? '' }
+  }
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-ink-2">Catatan manual: pace, HR, RPE, kondisi tubuh.</p>
+        <p className="text-sm text-ink-2">Rasa badan per lari: RPE, kondisi tubuh, catatan.</p>
         <button
           type="button"
-          onClick={() => setEditing({ id: null, form: emptyForm(today()) })}
+          onClick={() => setEditing({ id: null, form: newForm() })}
           className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-volt px-3 text-sm font-medium text-volt-ink"
+          data-journal-new
         >
           <Plus size={16} aria-hidden /> Catat
         </button>
@@ -57,23 +87,23 @@ export function JournalPanel() {
           (entries.length ? (
             <ul className="-mx-1 divide-y divide-line">
               {entries.map((e) => (
-                <EntryRow key={e.id} e={e} onEdit={() => setEditing({ id: e.id, form: toForm(e) })} onDelete={() => setRemoving(e)} />
+                <EntryRow key={e.id} e={e} run={e.activityId ? (runById.get(e.activityId) ?? null) : null} onEdit={() => setEditing({ id: e.id, form: toForm(e) })} onDelete={() => setRemoving(e)} />
               ))}
             </ul>
           ) : (
             <EmptyState
               icon={<HeartPulse size={22} />}
               title="Belum ada catatan"
-              description="Catat jarak, pace, heart rate, cadence, RPE, dan kondisi tubuh secara manual. Bisa dikaitkan dengan sesi analisa video."
+              description="Habis lari, catat seberapa berat rasanya (RPE 1–10), kondisi badan, dan catatan singkat. Angka lari diambil otomatis dari file yang di-import."
             />
           ))}
       </Card>
 
       <p className="px-1 text-xs text-ink-3">
-        Input manual — tidak ada integrasi otomatis Zepp, Amazfit, atau Strava. Data tersimpan lokal di perangkat ini.
+        Jarak, pace, dan HR diambil dari lari yang di-import (GPX Zepp/Amazfit, arsip Strava). Untuk lari tanpa file, angkanya bisa diisi manual. Tersimpan lokal di HP ini.
       </p>
 
-      {editing && <EntrySheet key={editing.id ?? 'new'} id={editing.id} initial={editing.form} onClose={closeEdit} />}
+      {sheet && <EntrySheet key={sheet.id ?? `new-${sheet.form.activityId}`} id={sheet.id} initial={sheet.form} runs={runs} entries={entries} onClose={closeEdit} />}
       <BottomSheet open={!!removing} title="Hapus catatan?" onClose={closeRemove}>
         <div className="space-y-3 text-sm">
           <p className="text-ink-2">Catatan {removing ? formatDate(removing.date) : ''} dihapus permanen.</p>
@@ -98,22 +128,36 @@ export function JournalPanel() {
   )
 }
 
-function EntryRow({ e, onEdit, onDelete }: { e: PerformanceJournalEntry; onEdit: () => void; onDelete: () => void }) {
-  const stats = [
-    e.distance !== null && `${num(e.distance, 2)} km`,
-    e.averagePace !== null && `${formatPace(e.averagePace)} /km`,
-    e.averageHeartRate !== null && `HR ${e.averageHeartRate}${e.maxHeartRate !== null ? `/${e.maxHeartRate}` : ''}`,
-    e.cadence !== null && `${e.cadence} spm`,
-    e.rpe !== null && `RPE ${e.rpe}`,
-  ].filter(Boolean) as string[]
+function EntryRow({ e, run, onEdit, onDelete }: { e: PerformanceJournalEntry; run: Activity | null; onEdit: () => void; onDelete: () => void }) {
+  const pace = run ? activityPace(run) : null
+  const stats = (
+    run
+      ? [run.distanceKm !== null && `${num(run.distanceKm, 2)} km`, pace !== null && `${formatPace(pace)} /km`, run.avgHr !== null && `HR ${run.avgHr}`, e.rpe !== null && `RPE ${e.rpe}`]
+      : [
+          e.distance !== null && `${num(e.distance, 2)} km`,
+          e.averagePace !== null && `${formatPace(e.averagePace)} /km`,
+          e.averageHeartRate !== null && `HR ${e.averageHeartRate}${e.maxHeartRate !== null ? `/${e.maxHeartRate}` : ''}`,
+          e.cadence !== null && `${e.cadence} spm`,
+          e.rpe !== null && `RPE ${e.rpe}`,
+        ]
+  ).filter(Boolean) as string[]
   return (
-    <li data-entry={e.id} className="px-1 py-3">
+    <li data-entry={e.id} data-entry-run={e.activityId ?? undefined} className="px-1 py-3">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-ink">{formatDate(e.date)}</p>
+          <p className="text-sm font-medium text-ink">
+            {formatDate(e.date)}
+            {run && <span className="font-normal text-ink-2"> · {runDisplayName(run)}</span>}
+            {e.activityId && !run && <span className="font-normal text-ink-3"> · lari sudah dihapus</span>}
+          </p>
           <p className="mt-0.5 text-sm tabular-nums text-ink-2">{stats.length ? stats.join(' · ') : 'Tanpa angka'}</p>
           {e.bodyCondition && <p className="mt-0.5 text-xs text-ink-3">Kondisi: {e.bodyCondition}</p>}
           {e.notes && <p className="mt-0.5 line-clamp-2 text-xs text-ink-3">{e.notes}</p>}
+          {run && (
+            <a href={hrefFor('runs', run.id)} className="mr-3 mt-1 inline-block text-xs font-medium text-volt">
+              Buka lari
+            </a>
+          )}
           {e.sessionId && (
             <a href={hrefFor('history', e.sessionId)} className="mt-1 inline-block text-xs font-medium text-volt">
               Lihat analisa video terkait
@@ -185,7 +229,9 @@ function Field({ id, label, hint, error, children }: { id: string; label: string
 const inputCls = (err?: string) =>
   cn('mt-1 h-11 w-full rounded-xl border bg-surface-2 px-3 text-sm text-ink placeholder:text-ink-3', err ? 'border-bad' : 'border-line')
 
-function EntrySheet({ id, initial, onClose }: { id: string | null; initial: JournalForm; onClose: () => void }) {
+const RECENT_DAYS = 60
+
+function EntrySheet({ id, initial, runs, entries, onClose }: { id: string | null; initial: JournalForm; runs: Activity[]; entries: PerformanceJournalEntry[]; onClose: () => void }) {
   const [f, setF] = useState<JournalForm>(initial)
   const [errors, setErrors] = useState<JournalErrors>({})
   const [busy, setBusy] = useState(false)
@@ -210,21 +256,51 @@ function EntrySheet({ id, initial, onClose }: { id: string | null; initial: Jour
       <input id={`j-${k}`} value={f[k]} onChange={set(k)} aria-invalid={!!errors[k]} className={inputCls(errors[k])} {...props} />
     </Field>
   )
+  // lari yang bisa dikaitkan: 60 hari terakhir, yang belum punya catatan lain (+ lari yang sedang dikaitkan)
+  const cutoff = new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10)
+  const taken = new Set(entries.filter((e) => e.id !== id && e.activityId).map((e) => e.activityId!))
+  const pickable = runs.filter((a) => a.id === f.activityId || (a.date >= cutoff && !taken.has(a.id)))
+  const run = f.activityId ? (runs.find((a) => a.id === f.activityId) ?? null) : null
+  const runPace = run ? activityPace(run) : null
+  const pickRun = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const a = runs.find((x) => x.id === e.target.value)
+    setF((x) => ({ ...x, activityId: e.target.value, date: a ? a.date : x.date }))
+    setErrors({})
+  }
   const sameDay = sessions.status === 'ready' ? sessions.data.filter((s) => s.date === f.date) : []
   const others = sessions.status === 'ready' ? sessions.data.filter((s) => s.date !== f.date) : []
 
   return (
-    <BottomSheet open title={id ? 'Ubah catatan' : 'Catat latihan'} onClose={onClose}>
+    <BottomSheet open title={id ? 'Ubah catatan' : 'Catat rasa badan'} onClose={onClose}>
       <form onSubmit={submit} noValidate className="space-y-3">
-        {input('date', 'Tanggal', { type: 'date', required: true })}
-        <div className="grid grid-cols-2 gap-3">
-          {input('distance', 'Jarak', { inputMode: 'decimal', placeholder: '10,5' }, 'km')}
-          {input('pace', 'Pace rata-rata', { inputMode: 'text', placeholder: '5:30' }, 'mnt/km')}
-          {input('averageHeartRate', 'HR rata-rata', { inputMode: 'numeric', placeholder: '150' }, 'bpm')}
-          {input('maxHeartRate', 'HR maksimum', { inputMode: 'numeric', placeholder: '172' }, 'bpm')}
-          {input('cadence', 'Cadence', { inputMode: 'numeric', placeholder: '172' }, 'spm')}
-          {input('rpe', 'RPE', { inputMode: 'numeric', placeholder: '1–10' }, '1–10')}
-        </div>
+        <Field id="j-activity" label="Lari">
+          <select id="j-activity" value={f.activityId} onChange={pickRun} className={inputCls()} data-journal-run>
+            <option value="">Tanpa file — isi angka manual</option>
+            {pickable.map((a) => (
+              <option key={a.id} value={a.id}>
+                {formatDate(a.date)} · {runDisplayName(a)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {run ? (
+          <p className="rounded-xl bg-surface-2 px-3 py-2 text-sm tabular-nums text-ink-2" data-journal-run-summary>
+            {[run.distanceKm !== null && `${num(run.distanceKm, 2)} km`, runPace !== null && `${formatPace(runPace)} /km`, run.avgHr !== null && `HR ${run.avgHr}`].filter(Boolean).join(' · ') || 'Tanpa angka'}
+            <span className="block text-[11px] text-ink-3">Dari file import — tidak perlu diisi lagi.</span>
+          </p>
+        ) : (
+          <>
+            {input('date', 'Tanggal', { type: 'date', required: true })}
+            <div className="grid grid-cols-2 gap-3" data-journal-manual>
+              {input('distance', 'Jarak', { inputMode: 'decimal', placeholder: '10,5' }, 'km')}
+              {input('pace', 'Pace rata-rata', { inputMode: 'text', placeholder: '5:30' }, 'mnt/km')}
+              {input('averageHeartRate', 'HR rata-rata', { inputMode: 'numeric', placeholder: '150' }, 'bpm')}
+              {input('maxHeartRate', 'HR maksimum', { inputMode: 'numeric', placeholder: '172' }, 'bpm')}
+              {input('cadence', 'Cadence', { inputMode: 'numeric', placeholder: '172' }, 'spm')}
+            </div>
+          </>
+        )}
+        {input('rpe', 'Seberapa berat (RPE)', { inputMode: 'numeric', placeholder: '1–10' }, '1 = sangat ringan · 10 = maksimal')}
         {input('bodyCondition', 'Kondisi tubuh', { placeholder: 'mis. segar, betis kencang', maxLength: 200 })}
         <Field id="j-notes" label="Catatan latihan" error={errors.notes}>
           <textarea id="j-notes" value={f.notes} onChange={set('notes')} rows={3} maxLength={1000} className={cn(inputCls(errors.notes), 'h-auto py-2')} />
@@ -252,7 +328,7 @@ function EntrySheet({ id, initial, onClose }: { id: string | null; initial: Jour
             )}
           </select>
         </Field>
-        <p className="text-[11px] text-ink-3">Semua kolom opsional kecuali tanggal. Kolom kosong disimpan sebagai "tidak diketahui".</p>
+        <p className="text-[11px] text-ink-3">Semua kolom opsional{run ? '' : ' kecuali tanggal'}. Kolom kosong disimpan sebagai "tidak diketahui".</p>
         <button type="submit" disabled={busy} className="h-12 w-full rounded-xl bg-volt font-medium text-volt-ink disabled:opacity-60">
           {busy ? 'Menyimpan…' : 'Simpan'}
         </button>

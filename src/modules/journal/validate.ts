@@ -15,6 +15,8 @@ export interface JournalForm {
   bodyCondition: string
   notes: string
   sessionId: string
+  /** 11C: '' = tanpa file (angka manual) */
+  activityId: string
 }
 
 export type JournalErrors = Partial<Record<keyof JournalForm, string>>
@@ -39,6 +41,7 @@ export const emptyForm = (date: string): JournalForm => ({
   bodyCondition: '',
   notes: '',
   sessionId: '',
+  activityId: '',
 })
 
 /** "5:30" / "5.30" / "5'30" → 330 detik/km. null bila kosong; NaN bila format salah. */
@@ -67,8 +70,10 @@ export function parseNum(s: string): number | null {
 
 const isIsoDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(new Date(`${s}T00:00:00`).getTime())
 
-export function validateJournal(f: JournalForm): { ok: true; value: Omit<PerformanceJournalEntry, 'id'> } | { ok: false; errors: JournalErrors } {
+export function validateJournal(input: JournalForm): { ok: true; value: Omit<PerformanceJournalEntry, 'id'> } | { ok: false; errors: JournalErrors } {
   const e: JournalErrors = {}
+  // 11C: dikaitkan ke lari hasil import → angka lari diambil dari file, kolom angka manual diabaikan
+  const f: JournalForm = input.activityId ? { ...input, distance: '', pace: '', averageHeartRate: '', maxHeartRate: '', cadence: '' } : input
   if (!isIsoDate(f.date)) e.date = 'Tanggal wajib diisi.'
 
   const range = (key: keyof JournalForm, v: number | null, min: number, max: number, unit: string, int = false) => {
@@ -118,6 +123,7 @@ export function validateJournal(f: JournalForm): { ok: true; value: Omit<Perform
       rpe,
       bodyCondition: f.bodyCondition.trim(),
       notes: f.notes.trim(),
+      ...(f.activityId ? { activityId: f.activityId } : {}),
     },
   }
 }
@@ -135,5 +141,6 @@ export function toForm(e: PerformanceJournalEntry): JournalForm {
     bodyCondition: e.bodyCondition,
     notes: e.notes,
     sessionId: e.sessionId ?? '',
+    activityId: e.activityId ?? '',
   }
 }

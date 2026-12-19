@@ -23,6 +23,7 @@ export function PlanPanel() {
   const q = useLiveQuery(loadAll, [])
   const today = useToday()
   const [editing, setEditing] = useState(false)
+  const [creating, setCreating] = useState(false)
   const data = q.status === 'ready' ? q.data : null
   const acts = data?.activities
   const suggested = useMemo(() => startFromFitness(acts?.length ? summarizeFitness(acts, today) : null), [acts, today])
@@ -46,11 +47,17 @@ export function PlanPanel() {
   if (!active)
     return (
       <div className="space-y-3">
+        {!creating && (
         <Card>
           <EmptyState
             icon={<CalendarDays size={22} />}
             title="Belum ada program"
-            description="Isi tanggal & jarak lomba, hari latihan, dan titik awal. Aplikasi menyusun jadwal mingguan yang bisa dicek dulu sebelum disimpan."
+            description="3 langkah singkat: lomba, hari latihan, titik awal. Aplikasi menyusun jadwal mingguan yang bisa dicek dulu sebelum disimpan."
+            action={
+              <button type="button" onClick={() => setCreating(true)} className="rounded-lg bg-volt px-4 py-2 text-sm font-semibold text-volt-ink" data-plan-start>
+                Buat program
+              </button>
+            }
           />
           {!activities.length && (
             <p className="mt-1 text-center text-xs text-ink-3">
@@ -58,7 +65,8 @@ export function PlanPanel() {
             </p>
           )}
         </Card>
-        <PlanForm key="new" today={today} suggestedStart={suggested} initial={null} existing={null} />
+        )}
+        {creating && <PlanForm key="new" today={today} suggestedStart={suggested} initial={null} existing={null} />}
       </div>
     )
 

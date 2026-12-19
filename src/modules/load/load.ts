@@ -58,7 +58,7 @@ export interface LoadContext {
   maxHr: number | null
   streams: ReadonlyMap<string, ActivityStream>
   types: ReadonlyMap<string, RunType>
-  /** RPE jurnal per tanggal (hanya bila hari itu satu lari) */
+  /** RPE jurnal per tanggal (hanya bila hari itu satu lari) — 11C: juga per id lari untuk catatan yang dikaitkan ke lari */
   rpeByDate: ReadonlyMap<string, number>
 }
 
@@ -77,19 +77,26 @@ export function runLoad(a: Activity, ctx: LoadContext): RunLoad | null {
     }
   }
   if (a.avgHr && ctx.zones) return { ...base, load: Math.round(min * (zoneOf(a.avgHr, ctx.zones) + 1)), method: 'avgHr' }
-  const rpe = ctx.rpeByDate.get(a.date)
+  const rpe = ctx.rpeByDate.get(a.id) ?? ctx.rpeByDate.get(a.date)
   if (rpe) return { ...base, load: Math.round(min * rpeWeight(rpe)), method: 'rpe' }
   const type = a.runType?.type ?? ctx.types.get(a.id)
   if (type) return { ...base, load: Math.round(min * TYPE_WEIGHT[type]), method: 'type' }
   return { ...base, load: Math.round(min * TYPE_WEIGHT.easy), method: 'assumed' }
 }
 
-/** RPE jurnal per tanggal, hanya untuk tanggal yang punya tepat satu lari. */
+/**
+ * RPE jurnal: catatan yang dikaitkan ke lari (11C) → kunci id lari; catatan tanpa lari → kunci tanggal,
+ * hanya untuk tanggal yang punya tepat satu lari. Id lari & tanggal (yyyy-mm-dd) tidak pernah bentrok.
+ */
 export function rpeByDate(journal: readonly PerformanceJournalEntry[], activities: readonly Activity[]): Map<string, number> {
   const runsPerDay = new Map<string, number>()
   for (const a of activities) runsPerDay.set(a.date, (runsPerDay.get(a.date) ?? 0) + 1)
   const out = new Map<string, number>()
-  for (const j of journal) if (j.rpe && runsPerDay.get(j.date) === 1) out.set(j.date, j.rpe)
+  for (const j of journal) {
+    if (!j.rpe) continue
+    if (j.activityId) out.set(j.activityId, j.rpe)
+    else if (runsPerDay.get(j.date) === 1) out.set(j.date, j.rpe)
+  }
   return out
 }
 

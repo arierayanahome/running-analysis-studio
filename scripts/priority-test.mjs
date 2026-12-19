@@ -74,6 +74,7 @@ await page.reload()
 const form = () => page.locator('[data-plan-form]')
 const shot = (p, n) => p.screenshot({ path: `${outDir}/${n}.png`, fullPage: true })
 await page.goto(`${BASE}/#training/plan`)
+await page.locator('[data-plan-start]').click()
 await form().waitFor()
 const RACES = [
   ['BTN Run', '2027-01-17', '5', '30:00', 'pb'],
@@ -94,6 +95,7 @@ for (let i = 0; i < RACES.length; i++) {
   await row.locator(`[data-race-goal="${goal}"]`).click()
 }
 check('form: tombol tujuan lomba per baris', (await page.locator('[data-race-goal="fun"][aria-pressed="true"]').count()) === 3 && (await page.locator('[data-race-goal="pb"][aria-pressed="true"]').count()) === 3)
+await page.locator('[data-plan-step-tab="2"]').click()
 await page.locator('[data-plan-preview]').waitFor()
 const verdicts = await page.locator('[data-race-assessment]').evaluateAll((els) => els.map((e) => e.getAttribute('data-race-assessment')))
 check('pratinjau: 3 lomba santai tidak dinilai', verdicts.filter((v) => v === 'fun').length === 3 && verdicts[1] === 'fun' && verdicts[2] === 'fun' && verdicts[5] === 'fun', verdicts.join(', '))

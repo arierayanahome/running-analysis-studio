@@ -38,6 +38,12 @@ describe('beban per lari', () => {
     const acts = [act('2026-12-01', 30), act('2026-12-02', 30), act('2026-12-02', 20)]
     const j = (date: string, rpe: number) => ({ id: date, sessionId: null, date, distance: null, averagePace: null, averageHeartRate: null, maxHeartRate: null, cadence: null, rpe, bodyCondition: '', notes: '' })
     expect([...rpeByDate([j('2026-12-01', 5), j('2026-12-02', 6)], acts)]).toEqual([['2026-12-01', 5]])
+    // 11C: catatan yang dikaitkan ke lari → per lari, juga di hari dengan 2 lari
+    const linked = { ...j('2026-12-02', 8), id: 'l', activityId: acts[2]!.id }
+    const m = rpeByDate([linked], acts)
+    expect([...m]).toEqual([[acts[2]!.id, 8]])
+    expect(runLoad(acts[2]!, ctx({ zones: null, rpeByDate: m }))).toMatchObject({ method: 'rpe', load: 80 })
+    expect(runLoad(acts[1]!, ctx({ zones: null, rpeByDate: m }))?.method).not.toBe('rpe')
     const st = (rpe: number | null, min: number): StrengthSession => ({ id: 's', date: '2026-12-01', startedAt: 0, finishedAt: min * 60000, templateId: null, name: '', entries: [], rpe, notes: '' })
     expect(strengthLoad(st(6, 40))).toBe(240)
     expect(strengthLoad(st(null, 40))).toBeNull()

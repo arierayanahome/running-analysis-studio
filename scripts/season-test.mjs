@@ -64,9 +64,12 @@ const page = await open('2026-12-17T07:00:00+07:00')
 const form = () => page.locator('[data-plan-form]')
 const shot = (p, n) => p.screenshot({ path: `${outDir}/${n}.png`, fullPage: true })
 await page.goto(`${BASE}/#training/plan`)
+await page.locator('[data-plan-start]').click()
 await form().waitFor()
+await page.locator('[data-plan-step-tab="2"]').click()
 await page.getByLabel('Volume per minggu').fill('20')
 await page.getByLabel('Lari terpanjang').fill('10')
+await page.locator('[data-plan-step-tab="0"]').click()
 const RACES = [
   ['BTN Run', '2027-01-17', '5', '30:00', 'pb'],
   ['Depok Running Festival', '2027-01-31', '5', '45:00', 'fun'],
@@ -85,6 +88,7 @@ for (let i = 0; i < RACES.length; i++) {
   await page.getByLabel(`Target lomba ${i + 1}`).fill(target)
   await row.locator(`[data-race-goal="${goal}"]`).click()
 }
+await page.locator('[data-plan-step-tab="2"]').click()
 await page.getByRole('button', { name: 'Simpan program' }).click()
 await page.locator('[data-plan-view]').waitFor()
 const ids = Object.fromEntries((await table(page, 'trainingPlans'))[0].races.map((r) => [r.name.split(' ')[0], r.id]))

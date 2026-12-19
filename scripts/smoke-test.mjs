@@ -31,13 +31,14 @@ page.on('pageerror', (e) => errors.push(String(e)))
 const routes = [
   ['dashboard', '#/', /^Hi, /],
   ['runs', '#/runs', 'Lari'],
-  ['analysis', '#/analysis', 'Analisa video'],
+  ['analysis', '#/analysis', 'Analisa video baru'],
   ['history', '#/history', 'Analisa video'],
   ['training', '#/training', 'Latihan'],
   ['settings', '#/settings', 'Setelan'],
 ]
-await page.goto(BASE + '/#/history')
-// Kunjungan pertama: tanpa reload, SW harus mengambil alih & readiness app shell menjadi siap (kartu kesiapan ada di tab Video).
+await page.goto(BASE + '/#/settings')
+// Kunjungan pertama: tanpa reload, SW harus mengambil alih & readiness app shell menjadi siap (Setelan › Lanjutan).
+await page.locator('[data-settings-advanced] > summary').click()
 await page.getByText('Aplikasi offline · AI belum').waitFor({ timeout: 10000 })
 check('kunjungan pertama: app shell siap offline tanpa reload', true)
 for (const [name, hash, heading] of routes) {
@@ -54,10 +55,10 @@ const nav = page.getByRole('navigation', { name: 'Navigasi utama' })
 check('navigasi bawah: 4 tab + tombol aksi cepat', (await nav.getByRole('link').allInnerTexts()).join() === 'Beranda,Lari,Latihan,Video' && (await nav.getByRole('button', { name: 'Aksi cepat' }).count()) === 1)
 await nav.getByRole('link', { name: 'Video' }).click()
 await page.getByRole('heading', { level: 1, name: 'Analisa video' }).waitFor()
-check('tab Video → riwayat analisa + sub-menu', page.url().endsWith('#history') && (await page.locator('[data-video-nav] a').count()) === 2)
-await page.locator('[data-video-nav]').getByRole('link', { name: 'Analisa baru' }).click()
-await page.locator('[data-video-nav] a[aria-current="page"]', { hasText: 'Analisa baru' }).waitFor()
-check('sub-menu Video → Analisa baru; tab Video tetap aktif', (await nav.getByRole('link', { name: 'Video' }).getAttribute('aria-current')) === 'page')
+check('tab Video → satu halaman riwayat + tombol Analisa video baru (11C)', page.url().endsWith('#history') && (await page.locator('[data-new-analysis]').count()) === 1 && (await page.locator('[data-video-nav]').count()) === 0)
+await page.locator('[data-new-analysis]').click()
+await page.getByRole('heading', { level: 1, name: 'Analisa video baru' }).waitFor()
+check('Analisa video baru: tab Video tetap aktif + tombol kembali', (await nav.getByRole('link', { name: 'Video' }).getAttribute('aria-current')) === 'page' && (await page.locator('[data-analysis-back]').count()) === 1)
 await nav.getByRole('link', { name: 'Lari' }).click()
 await page.getByRole('heading', { level: 1, name: 'Lari' }).waitFor()
 check('tab Lari → halaman Lari', page.url().endsWith('#runs'))
