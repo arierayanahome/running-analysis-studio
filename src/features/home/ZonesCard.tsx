@@ -2,7 +2,7 @@ import { Activity } from 'lucide-react'
 import { useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
-import { MIX_LOW_TARGET, ZONE_LABEL, ZONE_METHOD_LABEL, zoneDelta, type ZonePeriod, type ZoneStats } from '../../modules/physio'
+import { MIX_LOW_TARGET, ZONE_LABEL, zoneDelta, zoneMethodText, type ZonePeriod, type ZoneStats } from '../../modules/physio'
 import { ConfPill } from '../physio/PhysioPanel'
 
 const VIEW_KEY = 'rt40-zones-view'
@@ -118,7 +118,7 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
         {stats && (
           <p className="mt-2 flex items-center gap-1.5 text-[10px] text-ink-3" data-zones-method={stats.zones.method}>
             <span className="min-w-0 flex-1">
-              Batas zona {ZONE_METHOD_LABEL[stats.zones.method]}
+              Batas zona {zoneMethodText(stats.zones)}
               {stats.reliable ? '' : ' · masih perkiraan (isi HR maks/LTHR agar akurat)'}
               {delta ? ' · angka kecil = selisih poin vs periode sebelumnya' : ''}
             </span>

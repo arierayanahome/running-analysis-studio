@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, ActivityStream } from '../storage/types'
 import type { StreamAnalysis } from '../streams/analyze'
-import { buildZones, EMPTY_PHYSIO, lastFourWeeksMix, mixAdvice, mixByWeek, mixInsight, validatePhysioForm, zoneContext, estimateHrVo2, estimateLthr, estimateVdot, intensityMix, lthrFromTest, paceAt, timeInZones, vdotOf, zoneOf, zoneConfidence, zoneDelta, zoneDistribution, zoneRanges, zoneStats } from './physio'
+import { buildZones, compareLt, EMPTY_PHYSIO, resolveZones, validPhysio, zoneMethodText, lastFourWeeksMix, mixAdvice, mixByWeek, mixInsight, validatePhysioForm, zoneContext, estimateHrVo2, estimateLthr, estimateVdot, intensityMix, lthrFromTest, paceAt, timeInZones, vdotOf, zoneOf, zoneConfidence, zoneDelta, zoneDistribution, zoneRanges, zoneStats } from './physio'
 
 let seq = 0
 const act = (date: string, km: number, sec: number, o: Partial<Activity> = {}): Activity => ({ id: `act-${String(++seq).padStart(4, '0')}`, source: 'gpx', dedupeKey: `k${seq}`, name: `Lari ${seq}`, sport: 'run', sportRaw: 'run', startTime: Date.parse(`${date}T06:00:00Z`), date, distanceKm: km, movingSec: sec, elapsedSec: sec, elevationGainM: 0, avgHr: null, maxHr: null, importedAt: 0, ...o })
@@ -94,18 +94,20 @@ describe('LTHR & zona', () => {
   })
 })
 
+const Z0 = { zeppLtHr: '', zeppLtPace: '', zeppLtDate: '' }
+
 describe('isian profil', () => {
   const from = { activityId: 'a', date: '2026-12-01' }
   it('valid: koma desimal, kosong = null, sumber tes ikut tersimpan; LTHR kosong → sumber dibuang', () => {
-    const r = validatePhysioForm({ maxHr: '188', restHr: '', lthr: '170', zeppVo2: '47,5' }, from)
-    expect(r.value).toEqual({ maxHr: 188, restHr: null, lthr: 170, lthrFrom: from, zeppVo2: 47.5 })
-    expect(validatePhysioForm({ maxHr: '', restHr: '', lthr: '', zeppVo2: '' }, from).value?.lthrFrom).toBeNull()
+    const r = validatePhysioForm({ maxHr: '188', restHr: '', lthr: '170', zeppVo2: '47,5', ...Z0 }, from)
+    expect(r.value).toEqual({ maxHr: 188, restHr: null, lthr: 170, lthrFrom: from, zeppVo2: 47.5, zeppLt: null, ltSource: 'zepp' })
+    expect(validatePhysioForm({ maxHr: '', restHr: '', lthr: '', zeppVo2: '', ...Z0 }, from).value?.lthrFrom).toBeNull()
   })
   it('menolak angka di luar rentang & kombinasi tidak masuk akal', () => {
-    expect(validatePhysioForm({ maxHr: '300', restHr: '', lthr: '', zeppVo2: '' }, null).errors.maxHr).toBeTruthy()
-    expect(validatePhysioForm({ maxHr: '180', restHr: '150', lthr: '', zeppVo2: '' }, null).errors.restHr).toBeTruthy()
-    expect(validatePhysioForm({ maxHr: '180', restHr: '', lthr: '185', zeppVo2: '' }, null).errors.lthr).toBeTruthy()
-    expect(validatePhysioForm({ maxHr: '180.5', restHr: '', lthr: '', zeppVo2: '' }, null).value).toBeNull()
+    expect(validatePhysioForm({ maxHr: '300', restHr: '', lthr: '', zeppVo2: '', ...Z0 }, null).errors.maxHr).toBeTruthy()
+    expect(validatePhysioForm({ maxHr: '180', restHr: '150', lthr: '', zeppVo2: '', ...Z0 }, null).errors.restHr).toBeTruthy()
+    expect(validatePhysioForm({ maxHr: '180', restHr: '', lthr: '185', zeppVo2: '', ...Z0 }, null).errors.lthr).toBeTruthy()
+    expect(validatePhysioForm({ maxHr: '180.5', restHr: '', lthr: '', zeppVo2: '', ...Z0 }, null).value).toBeNull()
   })
 })
 
@@ -186,5 +188,58 @@ describe('distribusi zona HR per periode (10J)', () => {
     expect(st.periods.year.cur!.runs).toBe(4)
     const none = zoneContext(EMPTY_PHYSIO, [], [], () => null, T)
     expect(zoneStats(none, [], T)).toBeNull()
+  })
+})
+
+describe('10O ambang laktat Zepp vs analisa app', () => {
+  const F = { maxHr: '186', restHr: '', lthr: '', zeppVo2: '' }
+  it('isian Zepp: HR wajib, pace mm:ss & tanggal opsional, sumber ikut tersimpan', () => {
+    const r = validatePhysioForm({ ...F, zeppLtHr: '168', zeppLtPace: '5:45', zeppLtDate: '2026-12-10' }, null, 'app', '2026-12-19')
+    expect(r.value?.zeppLt).toEqual({ hr: 168, paceSec: 345, date: '2026-12-10' })
+    expect(r.value?.ltSource).toBe('app')
+    expect(validatePhysioForm({ ...F, zeppLtHr: '168', zeppLtPace: '', zeppLtDate: '' }, null).value?.zeppLt).toEqual({ hr: 168, paceSec: null, date: null })
+  })
+  it('isian Zepp: menolak pace salah, tanggal masa depan, HR ≥ HR maks, pace tanpa HR', () => {
+    expect(validatePhysioForm({ ...F, zeppLtHr: '168', zeppLtPace: '5:75', zeppLtDate: '' }, null).errors.zeppLtPace).toBeTruthy()
+    expect(validatePhysioForm({ ...F, zeppLtHr: '168', zeppLtPace: '', zeppLtDate: '2027-01-01' }, null, 'zepp', '2026-12-19').errors.zeppLtDate).toBeTruthy()
+    expect(validatePhysioForm({ ...F, zeppLtHr: '190', zeppLtPace: '', zeppLtDate: '' }, null).errors.zeppLtHr).toBeTruthy()
+    expect(validatePhysioForm({ ...F, zeppLtHr: '', zeppLtPace: '5:45', zeppLtDate: '' }, null).errors.zeppLtHr).toBeTruthy()
+  })
+  it('validPhysio menerima setelan lama (tanpa field 10O) & menolak zeppLt rusak', () => {
+    expect(validPhysio({ maxHr: 186, restHr: null, lthr: null, lthrFrom: null, zeppVo2: null })).toBe(true)
+    expect(validPhysio({ ...EMPTY_PHYSIO, zeppLt: { hr: 168, paceSec: 345, date: '2026-12-10' }, ltSource: 'app' })).toBe(true)
+    expect(validPhysio({ ...EMPTY_PHYSIO, zeppLt: { hr: 20, paceSec: null, date: null } })).toBe(false)
+    expect(validPhysio({ ...EMPTY_PHYSIO, ltSource: 'lab' })).toBe(false)
+  })
+  it('zona: default Zepp, bisa pilih analisa app; analisa app tetap dihitung', () => {
+    const zepp = { hr: 168, paceSec: 345, date: null }
+    const z = resolveZones({ ...EMPTY_PHYSIO, maxHr: 186, lthr: 160, zeppLt: zepp }, [], [], T)
+    expect(z.usedSource).toBe('zepp')
+    expect(z.lthr?.value).toBe(168)
+    expect(z.lthrApp).toMatchObject({ value: 160, source: 'manual' })
+    expect(z.zones).toMatchObject({ method: 'lthr', lthrFrom: 'zepp', bounds: [143, 151, 160, 168] })
+    expect(zoneMethodText(z.zones!)).toBe('berbasis LTHR Zepp (Friel)')
+    const a = resolveZones({ ...EMPTY_PHYSIO, maxHr: 186, lthr: 160, zeppLt: zepp, ltSource: 'app' }, [], [], T)
+    expect(a.usedSource).toBe('app')
+    expect(a.zones).toMatchObject({ method: 'lthr', lthrFrom: 'app', bounds: [136, 144, 152, 160] })
+  })
+  it('zona: pilih app tapi keyakinan rendah → tidak pakai LTHR; tanpa Zepp → perilaku lama', () => {
+    const a = resolveZones({ ...EMPTY_PHYSIO, maxHr: 186, restHr: 50, zeppLt: { hr: 168, paceSec: null, date: null }, ltSource: 'app' }, [], [], T)
+    expect(a.lthrApp?.source).toBe('rough')
+    expect(a.zones?.method).toBe('hrr')
+    const old = resolveZones({ ...EMPTY_PHYSIO, maxHr: 186, lthr: 165 }, [], [], T)
+    expect(old.usedSource).toBe('app')
+    expect(old.zones?.lthrFrom).toBe('app')
+  })
+  it('selisih: HR & pace terhadap rentang app; "jauh" bila > 8 bpm atau > 15 dtk/km', () => {
+    const app = { value: 165, range: null, confidence: 'medium' as const, source: 'auto' as const, basis: null, notes: [] }
+    const near = compareLt({ hr: 168, paceSec: 345, date: null }, app, [338, 352])
+    expect(near).toMatchObject({ hrDiff: 3, paceDiff: 0, far: false })
+    expect(near.text).toBe('HR Zepp 3 bpm lebih tinggi · pace Zepp masuk rentang app')
+    const far = compareLt({ hr: 155, paceSec: 380, date: null }, app, [338, 352])
+    expect(far).toMatchObject({ hrDiff: -10, paceDiff: 28, far: true })
+    expect(compareLt(null, app, null).text).toBeNull()
+    const rough = compareLt({ hr: 168, paceSec: null, date: null }, { ...app, value: null, range: [158, 171], source: 'rough', confidence: 'low' }, null)
+    expect(rough.text).toBe('HR Zepp masuk rentang kasar app')
   })
 })

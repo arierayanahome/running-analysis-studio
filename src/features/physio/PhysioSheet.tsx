@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { formatPace } from '../../modules/journal'
-import { lthrFromTest, PHYSIO_KEY, toPhysioForm, validatePhysioForm, type PhysioForm, type PhysioSettings } from '../../modules/physio'
+import { localDate } from '../../modules/activities'
+import { lthrFromTest, PHYSIO_KEY, toPhysioForm, validatePhysioForm, type LtSource, type PhysioForm, type PhysioSettings } from '../../modules/physio'
 import { getDb, setSetting } from '../../modules/storage'
 import type { Activity, ActivityStream, RunType } from '../../modules/storage/types'
 import { dd } from '../home/PredictionCard'
@@ -11,7 +12,7 @@ type Run = { activity: Activity; type: RunType | null; stream: ActivityStream }
 const FIELDS: { k: keyof PhysioForm; label: string; unit: string; hint: string; ph: string }[] = [
   { k: 'maxHr', label: 'HR maksimal', unit: 'bpm', hint: 'Dari tes/lomba yang benar-benar maksimal. Kosongkan bila tidak tahu — aplikasi memakai HR tertinggi yang tercatat.', ph: 'mis. 186' },
   { k: 'restHr', label: 'HR istirahat', unit: 'bpm', hint: 'Pagi hari setelah bangun, sebelum turun dari kasur (rata-rata beberapa hari).', ph: 'mis. 52' },
-  { k: 'lthr', label: 'LTHR', unit: 'bpm', hint: 'Isi bila sudah tahu (dari tes lab/lapangan), atau pakai tes 30 menit di bawah.', ph: 'mis. 168' },
+  { k: 'lthr', label: 'LTHR manual / tes', unit: 'bpm', hint: 'Dari tes lab atau tes 30 menit. Kosongkan agar app menghitung sendiri dari rekaman lari. Angka dari Zepp isi di bagian bawah.', ph: 'mis. 168' },
   { k: 'zeppVo2', label: 'VO2max dari jam (Zepp)', unit: '', hint: 'Opsional, hanya sebagai pembanding.', ph: 'mis. 48' },
 ]
 
@@ -29,6 +30,8 @@ function PhysioFormView({ settings, runs, onDone }: { settings: PhysioSettings; 
   const [errors, setErrors] = useState<Partial<Record<keyof PhysioForm, string>>>({})
   const [busy, setBusy] = useState(false)
   const [pick, setPick] = useState(false)
+  const [src, setSrc] = useState<LtSource>(settings.ltSource ?? 'zepp')
+  const [today] = useState(() => localDate(Date.now()))
   // kandidat tes: lari ber-HR dengan ≥ 30 menit bergerak, terbaru dulu
   const candidates = useMemo(
     () =>
@@ -41,7 +44,7 @@ function PhysioFormView({ settings, runs, onDone }: { settings: PhysioSettings; 
   )
 
   const save = async () => {
-    const res = validatePhysioForm(f, from)
+    const res = validatePhysioForm(f, from, src, today)
     setErrors(res.errors)
     if (!res.value) return
     setBusy(true)
@@ -123,6 +126,74 @@ function PhysioFormView({ settings, runs, onDone }: { settings: PhysioSettings; 
           )}
         </label>
       ))}
+      <fieldset className="space-y-2.5 rounded-xl border border-line p-3" data-zepp-lt-form>
+        <legend className="px-1 text-sm font-medium text-ink">Ambang laktat dari Zepp</legend>
+        <p className="text-[11px] text-ink-3">Salin dari aplikasi Zepp (Ambang laktat). Dipakai sebagai pembanding hasil analisa app.</p>
+        <div className="flex flex-wrap gap-3">
+          <label className="block">
+            <span className="block text-xs text-ink-2">HR</span>
+            <div className="mt-1 flex items-center gap-1.5">
+              <input
+                inputMode="numeric"
+                value={f.zeppLtHr}
+                onChange={(e) => setF((x) => ({ ...x, zeppLtHr: e.target.value }))}
+                placeholder="mis. 168"
+                className="h-10 w-24 rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
+                data-physio-input="zeppLtHr"
+                aria-invalid={!!errors.zeppLtHr}
+              />
+              <span className="text-sm text-ink-3">bpm</span>
+            </div>
+          </label>
+          <label className="block">
+            <span className="block text-xs text-ink-2">Pace</span>
+            <div className="mt-1 flex items-center gap-1.5">
+              <input
+                inputMode="text"
+                value={f.zeppLtPace}
+                onChange={(e) => setF((x) => ({ ...x, zeppLtPace: e.target.value }))}
+                placeholder="5:45"
+                className="h-10 w-20 rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
+                data-physio-input="zeppLtPace"
+                aria-invalid={!!errors.zeppLtPace}
+              />
+              <span className="text-sm text-ink-3">/km</span>
+            </div>
+          </label>
+          <label className="block">
+            <span className="block text-xs text-ink-2">Tanggal (opsional)</span>
+            <input
+              type="date"
+              value={f.zeppLtDate}
+              max={today}
+              onChange={(e) => setF((x) => ({ ...x, zeppLtDate: e.target.value }))}
+              className="mt-1 h-10 rounded-lg border border-line bg-surface-2 px-2 text-sm text-ink"
+              data-physio-input="zeppLtDate"
+              aria-invalid={!!errors.zeppLtDate}
+            />
+          </label>
+        </div>
+        {(['zeppLtHr', 'zeppLtPace', 'zeppLtDate'] as const).map((k) => errors[k] && <p key={k} className="text-xs text-bad">{errors[k]}</p>)}
+        <div role="radiogroup" aria-label="LTHR untuk zona HR" className="space-y-1" data-lt-source-form>
+          <p className="text-xs text-ink-2">Dipakai untuk zona HR</p>
+          <div className="flex gap-2">
+            {(['zepp', 'app'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={src === k}
+                onClick={() => setSrc(k)}
+                className={`h-9 rounded-full border px-3 text-xs font-medium ${src === k ? 'border-volt bg-volt/15 text-volt' : 'border-line text-ink-2'}`}
+                data-lt-source-form-opt={k}
+              >
+                {k === 'zepp' ? 'Zepp' : 'Analisa app'}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-ink-3">Bila pilihan ini belum punya angka, app memakai yang tersedia.</p>
+        </div>
+      </fieldset>
       <button type="submit" disabled={busy} className="h-11 w-full rounded-xl bg-volt text-sm font-semibold text-volt-ink disabled:opacity-60" data-physio-save>
         Simpan
       </button>

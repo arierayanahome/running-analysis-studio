@@ -6,6 +6,7 @@ import { localDate } from '../../modules/activities'
 import { bestSegments, mondayOf } from '../../modules/insights'
 import { formatPace } from '../../modules/journal'
 import {
+  compareLt,
   estimateHrVo2,
   estimateVdot,
   intensityMix,
@@ -15,11 +16,13 @@ import {
   vdotSeries,
   ZONE_LABEL,
   ZONE_METHOD_LABEL,
+  zoneMethodText,
+  PHYSIO_KEY,
   type Conf,
   type IntensityMix,
   type Zones,
 } from '../../modules/physio'
-import { useLiveQuery } from '../../modules/storage'
+import { getDb, setSetting, useLiveQuery } from '../../modules/storage'
 import { analyzeStream, CONFIDENCE_LABEL, shiftMonth } from '../../modules/streams'
 import { CONF_TONE, dd } from '../home/PredictionCard'
 import { loadPhysioBase } from './load'
@@ -60,7 +63,9 @@ export function PhysioPanel() {
   }, [d, today])
   if (!d || !view) return null
   const { vdot, series, hrVo2 } = view
-  const { settings, maxHr, lthr, zones } = d
+  const { settings, maxHr, lthr, lthrApp, usedSource, zones } = d
+  const zepp = settings.zeppLt
+  const cmp = compareLt(zepp, lthrApp, vdot?.thresholdPace ?? null)
 
   return (
     <Card
@@ -117,43 +122,107 @@ export function PhysioPanel() {
           </ul>
         </section>
 
-        {/* Threshold */}
+        {/* Threshold: Zepp vs analisa app (10O) */}
         <section className="space-y-1.5" data-physio-threshold>
           <h3 className="text-xs font-medium text-ink-3">Ambang laktat</h3>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-surface-2 p-3" data-threshold-pace>
-              <p className="text-xs text-ink-3">Threshold pace</p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink">{vdot ? `${formatPace(vdot.thresholdPace[0])}–${formatPace(vdot.thresholdPace[1])}` : '—'}</p>
-              <p className="text-[11px] text-ink-2">{vdot ? `/km · dari VDOT (${CONFIDENCE_LABEL[vdot.confidence].toLowerCase()})` : 'butuh VDOT'}</p>
-            </div>
-            <div className="rounded-xl bg-surface-2 p-3" data-lthr data-lthr-source={lthr?.source ?? 'none'}>
-              <div className="flex items-start justify-between gap-1">
-                <p className="text-xs text-ink-3">LTHR</p>
-                {lthr && <ConfPill c={lthr.confidence} />}
-              </div>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink" data-lthr-value>
-                {lthr?.value ? `${lthr.value}` : lthr?.range ? `${lthr.range[0]}–${lthr.range[1]}` : '—'}
-                {lthr && <span className="text-xs font-normal text-ink-2"> bpm</span>}
-              </p>
-              <p className="text-[11px] text-ink-2">
-                {!lthr
-                  ? 'isi HR maks dulu'
-                  : lthr.source === 'manual'
-                    ? 'isian manual'
-                    : lthr.source === 'test'
-                      ? `tes 30 menit${settings.lthrFrom ? ` · ${dd(settings.lthrFrom.date)}` : ''}`
-                      : lthr.source === 'auto' && lthr.basis
-                        ? `usaha stabil 20 mnt · ${dd(lthr.basis.date)} · ${formatPace(lthr.basis.paceSec)}/km`
-                        : 'perkiraan kasar 85–92% HR maks'}
-              </p>
-            </div>
+          <div className="overflow-hidden rounded-xl bg-surface-2" data-lt-compare>
+            <table className="w-full table-fixed text-left text-xs">
+              <thead>
+                <tr className="text-ink-3">
+                  <th className="w-[22%] px-3 pb-1 pt-2.5 font-medium" />
+                  <th className="px-2 pb-1 pt-2.5 font-medium">
+                    Zepp{usedSource === 'zepp' && zones?.method === 'lthr' && <span className="ml-1 rounded-full bg-volt/15 px-1.5 py-0.5 text-[10px] text-volt">zona</span>}
+                  </th>
+                  <th className="px-2 pb-1 pt-2.5 font-medium">
+                    Analisa app{usedSource === 'app' && zones?.method === 'lthr' && <span className="ml-1 rounded-full bg-volt/15 px-1.5 py-0.5 text-[10px] text-volt">zona</span>}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="align-top">
+                <tr data-lt-row="hr">
+                  <td className="px-3 py-1 text-ink-3">HR</td>
+                  <td className="px-2 py-1" data-lt-zepp-hr>
+                    <span className="text-base font-semibold tabular-nums text-ink">{zepp ? zepp.hr : '—'}</span>
+                    {zepp && <span className="text-ink-2"> bpm</span>}
+                  </td>
+                  <td className="px-2 py-1" data-lthr data-lthr-source={lthrApp?.source ?? 'none'}>
+                    <span className="text-base font-semibold tabular-nums text-ink" data-lthr-value>
+                      {lthrApp?.value ? `${lthrApp.value}` : lthrApp?.range ? `${lthrApp.range[0]}–${lthrApp.range[1]}` : '—'}
+                    </span>
+                    {lthrApp && <span className="text-ink-2"> bpm</span>}
+                    {lthrApp && (
+                      <span className="mt-0.5 block">
+                        <ConfPill c={lthrApp.confidence} />
+                      </span>
+                    )}
+                  </td>
+                </tr>
+                <tr data-lt-row="pace">
+                  <td className="px-3 py-1 text-ink-3">Pace</td>
+                  <td className="px-2 py-1" data-lt-zepp-pace>
+                    <span className="text-base font-semibold tabular-nums text-ink">{zepp?.paceSec ? formatPace(zepp.paceSec) : '—'}</span>
+                    {zepp?.paceSec && <span className="text-ink-2"> /km</span>}
+                  </td>
+                  <td className="px-2 py-1" data-threshold-pace>
+                    <span className="text-base font-semibold tabular-nums text-ink">{vdot ? `${formatPace(vdot.thresholdPace[0])}–${formatPace(vdot.thresholdPace[1])}` : '—'}</span>
+                    {vdot && <span className="text-ink-2"> /km</span>}
+                  </td>
+                </tr>
+                <tr data-lt-row="basis">
+                  <td className="px-3 pb-2.5 pt-1 text-ink-3">Dasar</td>
+                  <td className="px-2 pb-2.5 pt-1 text-[11px] text-ink-2" data-lt-zepp-basis>
+                    {zepp ? `perkiraan jam Zepp${zepp.date ? ` · ${dd(zepp.date)}` : ''}` : 'belum diisi'}
+                  </td>
+                  <td className="px-2 pb-2.5 pt-1 text-[11px] text-ink-2" data-lt-app-basis>
+                    {!lthrApp
+                      ? 'isi HR maks dulu'
+                      : lthrApp.source === 'manual'
+                        ? 'HR: isian manual'
+                        : lthrApp.source === 'test'
+                          ? `HR: tes 30 menit${settings.lthrFrom ? ` · ${dd(settings.lthrFrom.date)}` : ''}`
+                          : lthrApp.source === 'auto' && lthrApp.basis
+                            ? `HR: usaha stabil 20 mnt · ${dd(lthrApp.basis.date)} · ${formatPace(lthrApp.basis.paceSec)}/km`
+                            : 'HR: perkiraan kasar 85–92% HR maks'}
+                    {' · '}
+                    {vdot ? `pace: VDOT (${CONFIDENCE_LABEL[vdot.confidence].toLowerCase()})` : 'pace: butuh VDOT'}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-          {lthr?.notes.map((n) => (
+          {cmp.text && (
+            <p className={`text-[11px] ${cmp.far ? 'text-warn' : 'text-ink-2'}`} data-lt-diff data-lt-far={cmp.far ? '1' : '0'}>
+              Selisih: {cmp.text}.{cmp.far ? ' Beda cukup jauh — keduanya perkiraan; tes 30 menit bisa jadi penengah.' : ''}
+            </p>
+          )}
+          {!zepp && <p className="text-[11px] text-ink-3" data-lt-zepp-empty>Punya angka ambang laktat dari Zepp? Isi lewat “Ubah” untuk dibandingkan.</p>}
+          {zepp && lthrApp && (
+            <div className="flex flex-wrap items-center gap-2 pt-0.5" role="radiogroup" aria-label="LTHR untuk zona HR" data-lt-source>
+              <span className="text-[11px] text-ink-3">Dipakai untuk zona HR:</span>
+              {(['zepp', 'app'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.ltSource === k}
+                  onClick={() => void setSetting(getDb(), PHYSIO_KEY, { ...settings, ltSource: k })}
+                  className={`h-8 rounded-full border px-3 text-xs font-medium ${settings.ltSource === k ? 'border-volt bg-volt/15 text-volt' : 'border-line text-ink-2'}`}
+                  data-lt-source-opt={k}
+                >
+                  {k === 'zepp' ? 'Zepp' : 'Analisa app'}
+                </button>
+              ))}
+            </div>
+          )}
+                    {lthr && lthr.confidence === 'low' && zones && zones.method !== 'lthr' && (
+            <p className="text-[11px] text-ink-3" data-lt-low>LTHR analisa app masih perkiraan kasar (keyakinan rendah), jadi zona memakai {ZONE_METHOD_LABEL[zones.method]}.</p>
+          )}
+          {lthrApp?.notes.map((n) => (
             <p key={n} className="text-[11px] text-ink-3">
               • {n}
             </p>
           ))}
-          {(!lthr || lthr.source === 'rough' || lthr.source === 'auto') && (
+          {(!lthrApp || lthrApp.source === 'rough' || lthrApp.source === 'auto') && (
             <details className="rounded-xl border border-line px-3 py-2" data-lthr-guide>
               <summary className="cursor-pointer text-xs font-medium text-ink-2">Cara tes LTHR 30 menit</summary>
               <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs text-ink-2">
@@ -180,7 +249,7 @@ export function PhysioPanel() {
             <>
               <ZoneTable zones={zones} maxHr={maxHr.value} />
               <p className="text-[11px] text-ink-3" data-zone-method={zones.method}>
-                Metode: {ZONE_METHOD_LABEL[zones.method]}.{zones.method !== 'lthr' ? ' Zona berbasis LTHR dipakai otomatis begitu LTHR diketahui (tes / usaha stabil).' : ''}
+                Metode: {zoneMethodText(zones)}.{zones.method !== 'lthr' ? ' Zona berbasis LTHR dipakai otomatis begitu LTHR diketahui (tes / usaha stabil).' : ''}
                 {maxHr.source === 'observed' ? ' HR maks belum diisi — memakai nilai tertinggi yang tercatat, bisa lebih rendah dari sebenarnya.' : ''}
               </p>
             </>
