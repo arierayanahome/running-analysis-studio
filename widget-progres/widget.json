@@ -1,0 +1,18 @@
+{"harness": "2.0", "platform": "android", 
+  "name": "Progres Bulanan",
+  "prompt": "Widget Progres Bulanan untuk aplikasi lari Running Analysis, sesuai mockup: km bulan ini vs bulan lalu dengan persen, batang km 6 bulan, HR rata-rata per bulan, VO2max dengan kategori, VDOT dengan kelas age-grade, lactate threshold, HR rata-rata per sesi dengan zona, cadence, HR di pace easy, prediksi 5K vs target, minggu ini Sen-Min dengan km per hari dan cincin api untuk intensitas tinggi, target 5x lari per minggu dan streak. Hijau = membaik, oranye = menurun. Data masuk lewat tombol Kirim ke widget di aplikasi (menu Bagikan Android), satu baris RAS1.",
+  "look": {
+    "level": 3,
+    "style": "Mockup progres",
+    "move": "bars",
+    "idea": "Berapa km bulan ini dan apa yang membaik",
+    "hero": "Km bulan ini dengan persen naik atau turun",
+    "archetype": "chart",
+    "palette": "kartu gelap, aksen peach, hijau membaik, oranye menurun, chip zona berwarna",
+    "type": "default, hero 34 Bold, baris 15 dan 13"
+  },
+  "hosts": [],
+  "connector": null,
+  "updates": [{"kind": "clock", "origin": "inferred", "every": 1440}],
+  "input": {"action": "kirim", "hint": "Tempel baris RAS1 dari aplikasi", "sample": "RAS1;t=2026-12-19;km=48.2,55,57.3,58,60.6,82;hr=158,157,156,153,155,152;z=3;vo=41.6,40.7,g;vd=31.4,30.2,l,61;lt=400,412,165;cd=168,164;he=142,149,450;p5=1900,1975,1800;w=5.2,0,6h,4.1,0,8,;st=3;tg=5", "share": true}
+}

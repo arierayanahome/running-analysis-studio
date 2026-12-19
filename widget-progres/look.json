@@ -1,0 +1,56 @@
+{
+  "level": 3,
+  "use": "personal",
+  "core": "km bulan ini vs bulan lalu (persen), km 6 bulan, HR rata-rata per bulan dengan zona, VO2max + kategori, VDOT + kelas age-grade, lactate threshold pace dan HR, HR rata-rata per sesi, cadence, HR di pace easy, prediksi 5K vs target, minggu ini Sen-Min km per hari dengan tanda intensitas tinggi, target 5 lari per minggu, streak minggu",
+  "asked": "ikuti mockup: kartu gelap, angka km besar, delta hijau = membaik oranye = menurun, batang km peach dengan bulan ini paling terang, batang HR kuning-emas, chip zona Z1 biru Z2 hijau Z3 kuning Z4 oranye Z5 merah, badge kategori bergaris hijau, minggu ini lingkaran berisi km, cincin api untuk intensitas tinggi, pil target 5x, badge streak oranye",
+  "theme": null,
+  "manner": null,
+  "play": false,
+  "build": "pushups",
+  "ideas": [
+    {
+      "name": "Mockup progres",
+      "body": "count: km bulan ini besar + delta, batang km 6 bulan, baris metrik dengan delta di kanan, minggu ini 7 lingkaran",
+      "move": "bars",
+      "holds": "batang = km per bulan, lingkaran = km per hari, cincin api = hari keras",
+      "own": true,
+      "ground": "#141414 #262626 #FDBA8C #4ADE80 #FB923C, gelap juga di mode malam: #141414",
+      "rows": "nama metrik 15 SemiBold, nilai 13 lembut di bawah, delta hijau/oranye di kanan",
+      "fit": 5,
+      "calm": false
+    },
+    {
+      "name": "Lajur minggu",
+      "body": "next: lingkaran 7 hari sebagai hero, km bulan kecil di atas",
+      "move": "dots",
+      "holds": "tiap lingkaran = satu hari, isi = km",
+      "own": true,
+      "ground": "#141414 #262626 #FDBA8C",
+      "rows": "tanpa baris",
+      "fit": 3,
+      "calm": false
+    },
+    {
+      "name": "Kurva HR",
+      "body": "chart: garis HR rata-rata 6 bulan, km sebagai angka",
+      "move": "curve",
+      "holds": "garis = HR per bulan",
+      "own": true,
+      "ground": "#141414 #262626 #FACC15",
+      "rows": "metrik dua kolom",
+      "fit": 2,
+      "calm": false
+    },
+    {
+      "name": "Angka saja",
+      "body": "count: km besar dan delta, daftar metrik polos",
+      "move": "digits",
+      "holds": "angka km",
+      "own": true,
+      "ground": "#141414 #262626 #FDBA8C",
+      "rows": "nama dan nilai satu baris",
+      "fit": 3,
+      "calm": true
+    }
+  ]
+}
