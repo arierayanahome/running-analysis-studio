@@ -1,11 +1,12 @@
 import { ArrowLeft, Check, ClipboardList, Flag, HeartPulse, Timer, Trophy } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useToday } from '../../lib/today'
+import { useMemo } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { formatDate } from '../../lib/format'
 import { cn } from '../../lib/cn'
-import { localDate, setRunType } from '../../modules/activities'
+import { setRunType } from '../../modules/activities'
 import { listCheckins } from '../../modules/checkin'
 import { bestSegments, formatRaceTime, predict } from '../../modules/insights'
 import { formatPace } from '../../modules/journal'
@@ -63,7 +64,7 @@ async function load(raceId: string, today: string) {
 
 /** Halaman rencana hari lomba: waktu acuan, pacing per km, checklist race week, hasil setelah lomba. */
 export function RacePlanView({ raceId }: { raceId: string }) {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const q = useLiveQuery(() => load(raceId, today), [raceId, today])
   const back = (
     <a href={hrefFor('training', 'plan')} className="inline-flex items-center gap-1 text-sm text-ink-2">

@@ -1,10 +1,11 @@
 import { ChevronRight, FileUp, Gauge, ListOrdered, Plus, TriangleAlert, X } from 'lucide-react'
+import { useToday } from '../../lib/today'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
-import { activityPace, clearActivities, importActivityFiles, listActivities, localDate, type ImportReport } from '../../modules/activities'
+import { activityPace, clearActivities, importActivityFiles, listActivities, type ImportReport } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
 import { DAY_SHORT, dayOfWeek } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
@@ -54,7 +55,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
   const q = useLiveQuery(async () => ({ list: await listActivities(getDb()), streams: await streamIds(getDb()) }), [])
   const list = useMemo(() => (q.status === 'ready' ? q.data.list : []), [q])
   const streams = useMemo(() => (q.status === 'ready' ? q.data.streams : new Set<string>()), [q])
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const summary = useMemo(() => summarizeFitness(list, today), [list, today])
   const imp = useImport()
   const [sheet, setSheet] = useState(openImport)

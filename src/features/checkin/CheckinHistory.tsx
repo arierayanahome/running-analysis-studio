@@ -1,8 +1,8 @@
 import { Activity as Pulse, Pencil, Trash2 } from 'lucide-react'
+import { useToday } from '../../lib/today'
 import { useCallback, useState } from 'react'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
-import { localDate } from '../../modules/activities'
 import { deleteCheckin, listCheckins } from '../../modules/checkin'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Checkin } from '../../modules/storage/types'
@@ -14,7 +14,7 @@ const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + 
 
 /** Riwayat check-in 14 hari (tab Jurnal): baris per hari, hari tanpa check-in ditandai "—". */
 export function CheckinHistory() {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const q = useLiveQuery(() => listCheckins(getDb(), shift(today, -13)), [today])
   const [edit, setEdit] = useState<{ date: string; c: Checkin | null } | null>(null)
   const [confirm, setConfirm] = useState<string | null>(null)

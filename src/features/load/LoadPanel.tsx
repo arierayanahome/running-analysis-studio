@@ -1,7 +1,7 @@
 import { Gauge } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useToday } from '../../lib/today'
+import { useMemo } from 'react'
 import { Card } from '../../components/ui/Card'
-import { localDate } from '../../modules/activities'
 import { mondayOf } from '../../modules/insights'
 import { ACWR_HIGH, ACWR_LOW, acwr, loadInsight, loadWeeks, METHOD_LABEL, type LoadMethod } from '../../modules/load'
 import { useLiveQuery } from '../../modules/storage'
@@ -15,7 +15,7 @@ const METHODS: LoadMethod[] = ['hr', 'avgHr', 'rpe', 'type', 'assumed']
 
 /** Lari › Progres: beban latihan 7 hari vs 4 minggu + 12 minggu terakhir. */
 export function LoadPanel() {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const q = useLiveQuery(() => loadTrainingLoad(today), [today])
   const d = q.status === 'ready' ? q.data : null
   const view = useMemo(() => {

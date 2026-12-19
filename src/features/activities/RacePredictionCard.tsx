@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { localDate } from '../../modules/activities'
+import { useToday } from '../../lib/today'
 import { bestSegments, racePrediction } from '../../modules/insights'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import { PredictionCard } from '../home/PredictionCard'
@@ -15,7 +14,7 @@ async function load(today: string) {
 
 /** Prediksi lomba Kejar PB berikutnya — di atas tab Ringkasan menu Lari (dipindah dari bawah Beranda). */
 export function RacePredictionCard() {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const q = useLiveQuery(() => load(today), [today])
   if (q.status !== 'ready' || !q.data) return null
   const r = q.data

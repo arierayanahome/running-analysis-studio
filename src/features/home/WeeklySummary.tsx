@@ -1,8 +1,8 @@
 import { CalendarCheck, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { useToday } from '../../lib/today'
 import { useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
-import { localDate } from '../../modules/activities'
 import { listCheckins } from '../../modules/checkin'
 import { buildWeekly, lastWeekOf, type WeeklyReport } from '../../modules/insights'
 import { getActivePlan, pacesFrom } from '../../modules/plan'
@@ -172,7 +172,7 @@ export function WeeklyCard({ r, mix = null, load = null, onDismiss }: { r: Weekl
 
 /** Lari › Ringkasan: ringkasan per minggu, bisa mundur sampai 12 minggu. */
 export function WeeklyPanel() {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const latest = lastWeekOf(today)
   const [back, setBack] = useState(0)
   const week = shift(latest, -7 * back)

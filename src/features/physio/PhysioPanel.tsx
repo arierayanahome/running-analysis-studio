@@ -1,8 +1,8 @@
 import { Activity as ActivityIcon, HeartPulse, Pencil } from 'lucide-react'
+import { useToday } from '../../lib/today'
 import { useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
-import { localDate } from '../../modules/activities'
 import { bestSegments, mondayOf } from '../../modules/insights'
 import { formatPace } from '../../modules/journal'
 import {
@@ -48,7 +48,7 @@ async function load(today: string) {
 
 /** Kartu profil fisiologis di Lari › Progres: VO2max (VDOT & HR), threshold pace, LTHR, zona HR. */
 export function PhysioPanel() {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const [edit, setEdit] = useState(false)
   const q = useLiveQuery(() => load(today), [today])
   const d = q.status === 'ready' ? q.data : null
@@ -326,7 +326,7 @@ export function MixBar({ m }: { m: IntensityMix }) {
 
 /** Distribusi intensitas 4 minggu + 8 minggu terakhir (hanya lari ber-HR). */
 export function IntensityPanel() {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const q = useLiveQuery(() => loadPhysioBase(today), [today])
   const d = q.status === 'ready' ? q.data : null
   const view = useMemo(() => {

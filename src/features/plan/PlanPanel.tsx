@@ -1,9 +1,10 @@
 import { CalendarDays } from 'lucide-react'
+import { useToday } from '../../lib/today'
 import { useEffect, useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
-import { listActivities, localDate } from '../../modules/activities'
+import { listActivities } from '../../modules/activities'
 import { evaluateHold, getActivePlan, saveHold, startFromFitness } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import { listStrength } from '../../modules/strength'
@@ -20,7 +21,7 @@ async function loadAll() {
 /** Tab "Jadwal": buat program bila belum ada, selain itu tampilkan jadwal aktif. */
 export function PlanPanel() {
   const q = useLiveQuery(loadAll, [])
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const [editing, setEditing] = useState(false)
   const data = q.status === 'ready' ? q.data : null
   const acts = data?.activities

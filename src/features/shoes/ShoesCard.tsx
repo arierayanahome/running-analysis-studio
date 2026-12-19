@@ -1,9 +1,9 @@
 import { Footprints, Plus } from 'lucide-react'
+import { useToday } from '../../lib/today'
 import { useCallback, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
-import { localDate } from '../../modules/activities'
 import { deleteShoe, emptyShoe, listShoes, saveShoe, setRetired, shoeTotals, toShoeForm, validateShoe, WARN_RATIO, type ShoeForm, type ShoeTotal } from '../../modules/shoes'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Shoe } from '../../modules/storage/types'
@@ -91,7 +91,7 @@ function ShoeRow({ t, onOpen }: { t: ShoeTotal; onOpen: () => void }) {
 }
 
 function ShoeFormView({ shoe, first, onDone }: { shoe: Shoe | null; first: boolean; onDone: () => void }) {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const [f, setF] = useState<ShoeForm>(() => (shoe ? toShoeForm(shoe) : emptyShoe(today, first)))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [confirmDelete, setConfirmDelete] = useState(false)

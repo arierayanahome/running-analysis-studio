@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
+import { useToday } from '../../lib/today'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { formatPace } from '../../modules/journal'
-import { localDate } from '../../modules/activities'
 import { lthrFromTest, PHYSIO_KEY, toPhysioForm, validatePhysioForm, type LtSource, type PhysioForm, type PhysioSettings } from '../../modules/physio'
 import { getDb, setSetting } from '../../modules/storage'
 import type { Activity, ActivityStream, RunType } from '../../modules/storage/types'
@@ -31,7 +31,7 @@ function PhysioFormView({ settings, runs, onDone }: { settings: PhysioSettings; 
   const [busy, setBusy] = useState(false)
   const [pick, setPick] = useState(false)
   const [src, setSrc] = useState<LtSource>(settings.ltSource ?? 'zepp')
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   // kandidat tes: lari ber-HR dengan ≥ 30 menit bergerak, terbaru dulu
   const candidates = useMemo(
     () =>

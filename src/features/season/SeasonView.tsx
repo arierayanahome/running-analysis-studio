@@ -1,11 +1,11 @@
 import { ArrowLeft, CalendarRange, Flag, TrendingUp } from 'lucide-react'
-import { Fragment, useMemo, useState } from 'react'
+import { useToday } from '../../lib/today'
+import { Fragment, useMemo } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { formatDate } from '../../lib/format'
 import { cn } from '../../lib/cn'
-import { localDate } from '../../modules/activities'
 import { bestSegments, formatRaceTime, predict, predictionSeries, type Prediction, type PredictionPoint } from '../../modules/insights'
 import { formatDuration, getActivePlan, PHASE_LABEL } from '../../modules/plan'
 import { RACE_PLANS_KEY, type RacePlans } from '../../modules/race'
@@ -64,7 +64,7 @@ type Entry = { date: string; kind: 'block'; block: PhaseBlock } | { date: string
 
 /** Timeline musim lomba: fase program, semua lomba (hasil / hitung mundur), arah prediksi menuju target PB. */
 export function SeasonView() {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const q = useLiveQuery(() => load(today), [today])
   const d = q.status === 'ready' ? q.data : null
   const entries = useMemo(() => {

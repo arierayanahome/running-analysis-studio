@@ -1,9 +1,9 @@
 import { CalendarDays, Undo2 } from 'lucide-react'
-import { useState } from 'react'
+import { useToday } from '../../lib/today'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
-import { listActivities, localDate } from '../../modules/activities'
+import { listActivities } from '../../modules/activities'
 import { listCheckins } from '../../modules/checkin'
 import { adjustedLabel, DAY_LONG, dayOfWeek, effectiveStatus, finishRange, formatPaceRange, getActivePlan, matchWorkouts, setAdjustment, suggestAdjustment, type AdjustSuggestion } from '../../modules/plan'
 import { currentRecovery } from '../../modules/recovery'
@@ -44,7 +44,7 @@ const save = (w: PlanWorkout, s: AdjustSuggestion, decision: 'applied' | 'kept')
 
 /** Kartu Beranda: latihan hari ini (atau berikutnya) dari program aktif + saran penyesuaian dari check-in. */
 export function TodayCard() {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const q = useLiveQuery(() => load(today), [today])
   if (q.status !== 'ready' || !q.data) return null
   const { todays, nextDay, matches, suggestions, checkedIn } = q.data
