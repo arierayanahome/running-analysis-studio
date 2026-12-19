@@ -662,3 +662,12 @@ progres bulan); unit di `physio.test.ts`, `predict.test.ts`, `compact9a.test.ts`
 - **Format tetap sebelum lari**: sesi lari hari ini selalu dirender `ActualCompact`; tanpa lari (`data-today-actual="empty"`) nilai "—", bar jarak kosong dengan garis rencana, pita target pace tanpa titik, bar HR tanpa penanda — tinggi kartu sama sebelum & sesudah lari (diuji ±2 px). Rekomendasi durasi lama tidak tampil di kartu (ada di Jadwal).
 - **Tab AI Consult** `src/features/coach/AiConsultTab.tsx`: strip vertikal tipis (`writing-mode: vertical-rl`) menempel tepi kanan tengah, hanya di Beranda, di-portal ke `<body>` agar `fixed` tidak ikut transform halaman. Catatan: padding Tailwind v4 logis — di mode vertikal `px` = panjang, `py` = tebal.
 - **Uji**: unit physio (LTHR ketikan diabaikan); e2e `todayrun-test.mjs` (22 cek), `physio-test.mjs`, `dayswipe-test.mjs`, `day-detail-test.mjs` disesuaikan.
+
+## Cadence di kartu + bagikan stiker PNG (Phase 10T)
+
+- **Cadence** (`actual.ts`): `cadenceOf(streams)` — rata-rata berbobot waktu dari titik bergerak (dt ≤ 30 dtk) dan maks = puncak rata-rata wadah 10 detik (≥ 2 titik) agar lonjakan sensor tidak jadi maks; `cadPos` memetakan ke skala `CAD_SCALE` 140–200 spm (rentang tampilan, bukan target). Baris `data-bar="cad"` menggantikan `data-bar="pace"`: isi = avg, garis = max; tanpa kanal cadence "— spm". Tidak ada label bagus/buruk.
+- **Badge hijau** → `ShareBadge`: tombol segitiga bergradien + `drop-shadow` (kesan timbul), `active:scale-90`; merah tetap datar & tidak bisa ditekan.
+- **Stiker** `src/modules/share/sticker.ts` (murni + gambar Canvas 2D): `StickerStats` (jarak, waktu, pace, HR, cadence, elevasi, zona, split km penuh dari `analyzeStream`, lomba berikutnya), `statItems`/`availableKeys` (yang tak ada data tidak digambar), `templateAvailable` (Road to 40 butuh lomba, Zona HR butuh zona + HR, Split butuh rekaman), `stickerHeight`, `drawSticker` (latar transparan, lebar 1080), `splitHeights` (lebih cepat = lebih tinggi), `stickerFileName`.
+- **UI** `src/features/share/ShareSheet.tsx`: pratinjau di latar kotak-kotak, pilih template/warna/statistik/judul sesi; Simpan PNG (unduhan `<a download>`), Bagikan (`navigator.share({ files })`, nonaktif bila `canShare` tidak ada). Tidak ada nama, data kesehatan, atau rute; tidak ada unggahan.
+- **Uji**: unit `actual.test.ts` (cadence), `sticker.test.ts`; e2e `todayrun-test.mjs` (29 cek: cadence, tombol timbul, 5 template, kanvas transparan, tambah baris, unduhan PNG RGBA, menu bagikan menerima file).
+
