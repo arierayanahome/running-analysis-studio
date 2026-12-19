@@ -107,13 +107,13 @@ export default function SettingsPage() {
         </dl>
         {persistResult === 'granted' && (
           <p role="status" className="mt-3 rounded-lg bg-ok/10 p-3 text-xs text-ok">
-            Disetujui. Data analisis tidak akan dihapus otomatis oleh browser.
+            Disetujui. Data analisa tidak akan dihapus otomatis oleh browser.
           </p>
         )}
         {storage?.persisted === false && (
           <>
             <p className="mt-3 text-xs text-ink-2">
-              Tanpa penyimpanan persisten, browser dapat menghapus data analisis saat memori perangkat penuh. Chrome
+              Tanpa penyimpanan persisten, browser dapat menghapus data analisa saat memori perangkat penuh. Chrome
               tidak menampilkan dialog izin — ia memutuskan sendiri secara diam-diam.
             </p>
             {persistResult === 'denied' && (
@@ -141,7 +141,7 @@ export default function SettingsPage() {
 
       <DiagnosticsCard />
 
-      <Card title="Batasan analisis" icon={<ShieldAlert size={14} aria-hidden />}>
+      <Card title="Batasan analisa" icon={<ShieldAlert size={14} aria-hidden />}>
         <ul className="list-disc space-y-1.5 pl-4 text-sm text-ink-2">
           <li>Estimasi 2D dari satu kamera — bukan 3D motion capture atau laboratorium biomekanika.</li>
           <li>Sudut sendi dipengaruhi perspektif kamera.</li>

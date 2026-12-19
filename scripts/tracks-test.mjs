@@ -94,7 +94,7 @@ await page.goto(`${BASE}/#runs`)
 await page.getByText('Treadmill TCX').first().click()
 await page.waitForTimeout(400)
 const detail = await page.locator('main').innerText()
-check('lari treadmill (TCX tanpa GPS) punya analisis rekaman', /km/.test(detail) && /HR|bpm/.test(detail), detail.slice(0, 120).replace(/\n/g, ' | '))
+check('lari treadmill (TCX tanpa GPS) punya analisa rekaman', /km/.test(detail) && /HR|bpm/.test(detail), detail.slice(0, 120).replace(/\n/g, ' | '))
 
 // 7) header tanpa chip lomba
 check('header tanpa chip lomba berikutnya', (await page.locator('[data-header-race]').count()) === 0)

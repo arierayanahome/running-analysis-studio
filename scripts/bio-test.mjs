@@ -47,12 +47,12 @@ const all = (store) =>
       }),
     store,
   )
-const poseCard = () => page.locator('section', { hasText: 'Analisis AI · pose' }).filter({ visible: true })
+const poseCard = () => page.locator('section', { hasText: 'Analisa AI · pose' }).filter({ visible: true })
 const bioCard = () => page.locator('section').filter({ has: page.getByRole('heading', { name: 'Hasil biomekanika' }) })
 const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click()
 const sheet = () => page.getByRole('dialog')
 
-// Pasang model, buka klip, pilih samping kanan, analisis.
+// Pasang model, buka klip, pilih samping kanan, analisa.
 await page.goto(`${BASE}/#settings`)
 await page.waitForFunction(() => navigator.serviceWorker?.controller !== null, null, { timeout: 15000 })
 await page.getByRole('button', { name: 'Pasang model AI' }).click()
@@ -62,7 +62,7 @@ await page.getByTestId('video-input').setInputFiles(runner)
 await page.getByText(/^(Ready|Warning|Insufficient Quality)$/).filter({ visible: true }).first().waitFor({ timeout: 60000 })
 await page.screenshot({ path: `${outDir}/setup-steps.png`, fullPage: true })
 await page.getByRole('radio', { name: /Samping kanan/ }).click()
-await poseCard().getByRole('button', { name: 'Mulai analisis AI' }).click()
+await poseCard().getByRole('button', { name: 'Mulai analisa AI' }).click()
 await bioCard().getByText(/metrik terhitung/).waitFor({ timeout: 240000 })
 
 /** Kumpulkan metrik dari semua chip kategori. */

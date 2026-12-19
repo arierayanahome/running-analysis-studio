@@ -6,7 +6,7 @@ import { useHomeData } from '../home/useHomeData'
 import { useOnlineStatus } from '../../modules/pwa/useOnlineStatus'
 
 /**
- * Header global (Phase 10D): sapaan, total lari, ikon kesiapan, insight, setelan.
+ * Header global (Phase 10D; 11A: besar hanya di Beranda, menu lain satu baris tipis): sapaan, total lari, ikon kesiapan, insight, setelan.
  * Menempel di atas saat scroll di semua menu. Data dari HomeDataProvider (dimuat sekali di shell),
  * jadi angka sama di semua menu dan tidak dihitung ulang saat pindah menu.
  */
@@ -32,6 +32,8 @@ function HeaderBody() {
     if (window.location.hash.startsWith('#dashboard/checkin')) navigate('dashboard')
   }, [])
   const d = q.status === 'ready' ? q.data : null
+  // 11A: header besar (sapaan, total, tanggal) hanya di Beranda; menu lain cukup baris tipis 60 px
+  const home = route.name === 'dashboard' && route.params[0] !== 'layout'
   // 10J: header besar di atas → mengecil saat discroll. Header sticky dengan top negatif (−D): bagian atasnya ikut
   // bergulir sejauh D lalu menempel, sehingga yang tersisa hanya baris ringkas 60 px — tinggi elemen tidak pernah berubah
   // (tidak ada lompatan tata letak). Skrip hanya mengatur pudar/geser ikon sesuai progres p = scrollY / D.
@@ -99,10 +101,11 @@ function HeaderBody() {
           insights={d.home.insights}
           hasRuns={d.hasRuns}
           onCheckin={() => setSheet(true)}
-          h1={route.name === 'dashboard' && route.params[0] !== 'layout'}
+          h1={home}
+          compact={!home}
         />
       ) : (
-        <div className="flex min-h-[132px] items-center gap-2 py-3" aria-busy="true" aria-label="Memuat header">
+        <div className={`flex ${home ? 'min-h-[132px]' : 'h-[60px]'} items-center gap-2 py-3`} aria-busy="true" aria-label="Memuat header">
           <div className="flex-1 space-y-1.5">
             <div className="h-4 w-32 animate-pulse rounded bg-surface-2" />
             <div className="h-3 w-44 animate-pulse rounded bg-surface-2" />

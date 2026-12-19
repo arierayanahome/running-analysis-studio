@@ -33,13 +33,13 @@ const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
 
-const poseCard = () => page.locator('section', { hasText: 'Analisis AI · pose' }).filter({ visible: true })
+const poseCard = () => page.locator('section', { hasText: 'Analisa AI · pose' }).filter({ visible: true })
 const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click()
-/** Tunggu analisis selesai (tab Hasil), lalu buka tab Kualitas tempat kartu AI pose lengkap. */
+/** Tunggu analisa selesai (tab Hasil), lalu buka tab Kualitas tempat kartu AI pose lengkap. */
 const waitDone = async (timeout) => {
-  await page.getByText('Analisis AI selesai').waitFor({ timeout })
+  await page.getByText('Analisa AI selesai').waitFor({ timeout })
   await tab('Kualitas')
-  await poseCard().getByText('Frame dianalisis').waitFor({ timeout: 5000 })
+  await poseCard().getByText('Frame dianalisa').waitFor({ timeout: 5000 })
 }
 /** Baca seluruh isi satu object store IndexedDB aplikasi. */
 const all = (store) =>
@@ -70,48 +70,48 @@ const openVideo = async (file, angle = /Samping \(kanan\)|Samping kanan/) => {
   await page.getByRole('radio', { name: angle }).click()
 }
 const startAndWait = async (timeout = 240000) => {
-  await poseCard().getByRole('button', { name: /Mulai analisis AI|Analisis ulang/ }).click()
+  await poseCard().getByRole('button', { name: /Mulai analisa AI|Analisa ulang/ }).click()
   await waitDone(timeout)
 }
 
-// 0. Sebelum model terpasang: Studio menawarkan pemasangan, tidak ada tombol analisis.
+// 0. Sebelum model terpasang: Studio menawarkan pemasangan, tidak ada tombol analisa.
 await page.goto(`${BASE}/#settings`)
 await page.waitForFunction(() => navigator.serviceWorker?.controller !== null, null, { timeout: 15000 })
 await openVideo(runner)
 const offersInstall = (await page.getByRole('button', { name: 'Pasang model AI' }).count()) === 1
-const noStart = (await page.getByRole('button', { name: 'Mulai analisis AI' }).count()) === 0
+const noStart = (await page.getByRole('button', { name: 'Mulai analisa AI' }).count()) === 0
 check('model belum terpasang → Studio menawarkan "Pasang model AI"', offersInstall && noStart)
 
-// 1. Pasang model dari Setelan; readiness jadi "Siap analisis offline".
+// 1. Pasang model dari Setelan; readiness jadi "Siap analisa offline".
 await page.goto(`${BASE}/#settings`)
 await page.getByRole('button', { name: 'Pasang model AI' }).click()
 await page.getByText('Memasang…').waitFor({ timeout: 5000 }).catch(() => {})
 await page.getByText('Terpasang', { exact: true }).waitFor({ timeout: 120000 })
-await page.getByText('Siap analisis offline').waitFor({ timeout: 10000 })
+await page.getByText('Siap analisa offline').waitFor({ timeout: 10000 })
 const caches = await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('rt40-ai-')))
-check('pasang model AI → tersimpan di cache & "Siap analisis offline"', caches.length === 1, caches.join(','))
+check('pasang model AI → tersimpan di cache & "Siap analisa offline"', caches.length === 1, caches.join(','))
 await page.screenshot({ path: `${outDir}/settings-ai.png`, fullPage: true })
 
-// 2. Analisis klip pelari.
+// 2. Analisa klip pelari.
 await openVideo(runner)
 await page.evaluate(() => {
   window.__longTasks = []
   new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__longTasks.push(e.duration))).observe({ type: 'longtask', buffered: false })
 })
 const t0 = Date.now()
-await poseCard().getByRole('button', { name: 'Mulai analisis AI' }).click()
-// UI tetap responsif: ganti tab & kembali saat analisis berjalan.
+await poseCard().getByRole('button', { name: 'Mulai analisa AI' }).click()
+// UI tetap responsif: ganti tab & kembali saat analisa berjalan.
 await page.waitForTimeout(1500)
 const clickT = Date.now()
 await page.getByRole('link', { name: /Setelan/ }).click()
 await page.getByRole('heading', { name: 'Setelan' }).waitFor()
 const navMs = Date.now() - clickT
-await page.getByRole('link', { name: /Analisis/ }).click()
+await page.getByRole('link', { name: /Analisa/ }).click()
 await waitDone(240000)
 const elapsed = (Date.now() - t0) / 1000
 const longTasks = await page.evaluate(() => window.__longTasks)
 const maxLong = longTasks.length ? Math.max(...longTasks) : 0
-check('UI responsif selama analisis', navMs < 1000 && maxLong < 400, `pindah tab ${navMs} ms · long task maks ${Math.round(maxLong)} ms (${longTasks.length}×)`)
+check('UI responsif selama analisa', navMs < 1000 && maxLong < 400, `pindah tab ${navMs} ms · long task maks ${Math.round(maxLong)} ms (${longTasks.length}×)`)
 
 const cardText = await poseCard().innerText()
 console.log('\n--- Kartu hasil ---\n' + cardText + '\n---')
@@ -167,28 +167,28 @@ check('skeleton dapat disembunyikan', (await overlayPixels()).n === 0)
 await page.getByRole('button', { name: 'Skeleton' }).click()
 await page.screenshot({ path: `${outDir}/pose-card.png`, fullPage: true })
 
-// 4. Batal: analisis ulang dibatalkan → tidak ada sesi yatim.
-await poseCard().getByRole('button', { name: 'Analisis ulang' }).click()
+// 4. Batal: analisa ulang dibatalkan → tidak ada sesi yatim.
+await poseCard().getByRole('button', { name: 'Analisa ulang' }).click()
 await poseCard().getByText(/^Frame \d+ \/ \d+/).waitFor({ timeout: 60000 })
 await page.waitForTimeout(800)
-await poseCard().getByRole('button', { name: 'Batalkan analisis' }).click()
-await page.getByText('Analisis AI selesai').waitFor({ timeout: 5000 })
+await poseCard().getByRole('button', { name: 'Batalkan analisa' }).click()
+await page.getByText('Analisa AI selesai').waitFor({ timeout: 5000 })
 await page.waitForTimeout(500)
 const afterCancel = await all('sessions')
 check(
-  'analisis dapat dibatalkan → hasil sebelumnya kembali, tanpa data setengah jadi',
+  'analisa dapat dibatalkan → hasil sebelumnya kembali, tanpa data setengah jadi',
   afterCancel.length === 1 && ['pose-ready', 'completed'].includes(afterCancel[0].analysisStatus),
   `${afterCancel.length} sesi · ${afterCancel.map((s) => s.analysisStatus).join(',')}`,
 )
 
-// 5. Offline: muat ulang tanpa internet, analisis tetap jalan (model dari cache lokal).
+// 5. Offline: muat ulang tanpa internet, analisa tetap jalan (model dari cache lokal).
 await context.setOffline(true)
 await page.reload()
 await openVideo(fx('h264-25fps.mp4'))
 await startAndWait(60000)
 const offlineText = await poseCard().innerText()
 console.log('\n--- Klip tanpa manusia ---\n' + offlineText.slice(0, 300) + '\n---')
-check('analisis AI berjalan offline (mode pesawat)', /Frame dianalisis/.test(offlineText))
+check('analisa AI berjalan offline (mode pesawat)', /Frame dianalisa/.test(offlineText))
 // Model kadang "melihat" pose palsu pada pola sintetis; confidence wajib menolaknya.
 check(
   'klip tanpa manusia → tidak ada landmark andal (High+Medium 0%, tubuh lengkap 0%)',

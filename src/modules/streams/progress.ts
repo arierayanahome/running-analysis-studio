@@ -41,7 +41,7 @@ const WARMUP_SEC = 300
 const MIN_MINUTES = 5
 const DAY = 86_400_000
 
-/** Siapkan data per lari sekali (bins & analisis) — dipakai semua deret. */
+/** Siapkan data per lari sekali (bins & analisa) — dipakai semua deret. */
 export function progressRuns(pairs: readonly { activity: Activity; stream: ActivityStream; type: RunType }[]): ProgressRun[] {
   return pairs
     .map(({ activity, stream, type }) => {

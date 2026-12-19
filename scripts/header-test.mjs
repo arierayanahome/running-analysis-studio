@@ -59,14 +59,15 @@ const base = await snap()
 check('Beranda: sapaan + total lari', /Budi/.test(base.greet) && Number(base.days) > 0 && !!base.km, JSON.stringify(base))
 check('Beranda: sapaan = heading level 1', (await page.locator('h1[data-home-greeting]').count()) === 1)
 
-// 3) Semua menu: header ada, angka sama, sapaan bukan h1 (judul halaman yang h1)
+// 3) Semua menu: 11A header tipis (satu baris) dengan sapaan & ikon yang sama; sapaan bukan h1 (judul halaman yang h1)
 for (const [hash, name] of MENUS.slice(1)) {
   await page.goto(`${BASE}/${hash}`)
-  await page.locator('[data-app-header] [data-total-days]').waitFor()
+  await page.locator('[data-app-header] [data-header-thin]').waitFor()
   await page.getByRole('heading', { level: 1 }).first().waitFor()
   const s = await snap()
   const h1s = await page.getByRole('heading', { level: 1 }).allInnerTexts()
-  check(`${name}: header sama (hari, km, insight, kesiapan)`, JSON.stringify(s) === JSON.stringify(base), JSON.stringify(s))
+  const hh = await page.locator('[data-app-header]').evaluate((e) => e.getBoundingClientRect().height - (parseFloat(getComputedStyle(e).paddingTop) || 0))
+  check(`${name}: header tipis ≤ 64 px, sapaan/insight/kesiapan sama, tanpa total`, hh <= 64 && s.greet === base.greet && s.insights === base.insights && s.ready === base.ready && s.days === null, `${Math.round(hh)} px ${JSON.stringify(s)}`)
   check(`${name}: satu h1 = judul halaman, sapaan bukan h1`, h1s.length === 1 && !/Budi/.test(h1s[0]) && (await page.locator('p[data-home-greeting]').count()) === 1, h1s.join(' | '))
 }
 check('judul kecil: tanpa label "Road To 40" di Lari/Latihan', await (async () => {
@@ -79,25 +80,28 @@ check('judul kecil: tanpa label "Road To 40" di Lari/Latihan', await (async () =
   return true
 })())
 
-// 4) Menempel saat scroll (Lari & Beranda)
+// 4) Menempel saat scroll: Beranda besar → mengecil; Lari tipis sejak awal & tetap menempel
 for (const [hash, name] of [['#runs', 'Lari'], ['#dashboard', 'Beranda']]) {
   await page.goto(`${BASE}/${hash}`)
-  await page.locator('[data-app-header] [data-total-days]').waitFor()
+  await page.locator('[data-app-header] [data-home-greeting]').waitFor()
   await page.waitForTimeout(300)
   await page.evaluate(() => window.scrollTo(0, 900))
   await page.waitForTimeout(300)
   const r = await page.locator('[data-app-header]').evaluate((e) => ({ top: e.getBoundingClientRect().top, h: e.getBoundingClientRect().height, collapse: Number(e.dataset.collapse), y: window.scrollY, pos: getComputedStyle(e).position, blur: getComputedStyle(e).backdropFilter }))
-  // 10J: header besar (≥ 120 px) yang menempel dengan top negatif — sisa terlihat = baris ringkas ±60 px
-  check(`${name}: header menempel di atas saat scroll (mengecil jadi baris ringkas)`, r.y > 300 && r.pos === 'sticky' && r.collapse > 0 && Math.abs(r.top + r.collapse) < 1, JSON.stringify(r))
-  check(`${name}: latar semi-transparan + blur, besar ≥ 120 px, ringkas 56–72 px (10J)`, /blur/.test(r.blur) && r.h >= 120 && r.top + r.h >= 56 && r.top + r.h <= 72, `${r.blur} · ${Math.round(r.h)} → ${Math.round(r.top + r.h)} px`)
-  if (name === 'Lari') await page.screenshot({ path: `${outDir}/lari-scroll.png` })
+  if (name === 'Beranda') {
+    // 10J: header besar (≥ 120 px) yang menempel dengan top negatif — sisa terlihat = baris ringkas ±60 px
+    check(`${name}: header menempel di atas saat scroll (mengecil jadi baris ringkas)`, r.y > 300 && r.pos === 'sticky' && r.collapse > 0 && Math.abs(r.top + r.collapse) < 1, JSON.stringify(r))
+    check(`${name}: latar semi-transparan + blur, besar ≥ 120 px, ringkas 56–72 px (10J)`, /blur/.test(r.blur) && r.h >= 120 && r.top + r.h >= 56 && r.top + r.h <= 72, `${r.blur} · ${Math.round(r.h)} → ${Math.round(r.top + r.h)} px`)
+  } else {
+    check(`${name}: header tipis menempel di atas saat scroll (11A)`, r.y > 300 && r.pos === 'sticky' && r.collapse <= 1 && Math.abs(r.top + r.collapse) < 1 && /blur/.test(r.blur) && r.h >= 56 && r.h <= 72, JSON.stringify(r))
+    await page.screenshot({ path: `${outDir}/lari-scroll.png` })
+  }
 }
-
 
 // 4b) 10E: scroll berhenti pas di batas kartu (atas kartu tepat di bawah header)
 for (const [hash, name] of [['#dashboard', 'Beranda'], ['#runs', 'Lari'], ['#training', 'Latihan']]) {
   await page.goto(`${BASE}/${hash}`)
-  await page.locator('[data-app-header] [data-total-days]').waitFor()
+  await page.locator('[data-app-header] [data-home-greeting]').waitFor()
   await page.waitForTimeout(400)
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.mouse.move(200, 400)
@@ -115,7 +119,7 @@ for (const [hash, name] of [['#dashboard', 'Beranda'], ['#runs', 'Lari'], ['#tra
 }
 // kartu panjang tetap bisa di-scroll sampai bawah halaman
 await page.goto(`${BASE}/#runs`)
-await page.locator('[data-app-header] [data-total-days]').waitFor()
+await page.locator('[data-app-header] [data-home-greeting]').waitFor()
 await page.waitForTimeout(800) // isi halaman selesai dimuat dulu (konten yang tumbuh memicu snap ulang)
 await page.mouse.move(200, 400)
 for (let i = 0; i < 25; i++) { await page.mouse.wheel(0, 250); await page.waitForTimeout(30) }
@@ -170,7 +174,7 @@ await page.goto(`${BASE}/#dashboard`)
 await page.locator('[data-total-days]').waitFor()
 const flicker = await page.evaluate(async () => {
   let seen = false
-  const mo = new MutationObserver(() => { if (document.querySelector('[data-app-header] [aria-busy="true"]') || !document.querySelector('[data-total-days]')) seen = true })
+  const mo = new MutationObserver(() => { if (document.querySelector('[data-app-header] [aria-busy="true"]') || !document.querySelector('[data-app-header] [data-home-greeting]')) seen = true })
   mo.observe(document.body, { subtree: true, childList: true })
   for (const h of ['#runs', '#training', '#settings', '#health', '#dashboard']) { location.hash = h; await new Promise((r) => setTimeout(r, 250)) }
   mo.disconnect()
@@ -235,13 +239,13 @@ const contrast = () => page.evaluate(() => {
 })
 for (const [hash, name] of MENUS) {
   await page.goto(`${BASE}/${hash}`)
-  await page.locator('[data-app-header] [data-total-days]').waitFor()
+  await page.locator('[data-app-header] [data-home-greeting]').waitFor()
   await page.waitForTimeout(300)
   check(`360px ${name}: tanpa overflow horizontal`, (await page.evaluate(() => document.documentElement.scrollWidth)) <= 360)
 }
 check('Terang: data-theme light', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'light')
 await page.goto(`${BASE}/#runs`)
-await page.locator('[data-app-header] [data-total-days]').waitFor()
+await page.locator('[data-app-header] [data-home-greeting]').waitFor()
 await page.waitForTimeout(400)
 const c = await contrast()
 check(`Terang Lari: kontras teks ≥ 4,5:1 (${c.n} teks, termasuk header)`, c.bad.length === 0, c.bad.slice(0, 4).join(' | '))

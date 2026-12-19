@@ -11,7 +11,7 @@ const base: ReadinessProbe = {
 }
 
 describe('buildReadinessReport', () => {
-  it('app shell siap, analisis offline BELUM siap karena model/WASM belum terpasang', () => {
+  it('app shell siap, analisa offline BELUM siap karena model/WASM belum terpasang', () => {
     const r = buildReadinessReport(base, 0)
     expect(r.appShellOfflineReady).toBe(true)
     expect(r.offlineAnalysisReady).toBe(false)

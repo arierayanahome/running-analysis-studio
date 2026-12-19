@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { formatDate } from '../../lib/format'
+import { runDisplayName } from '../../modules/activities'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Activity, RunType } from '../../modules/storage/types'
 import { RUN_TYPE_LABEL, streamIds } from '../../modules/streams'
@@ -25,7 +26,7 @@ export function ComparePicker({ id, type }: { id: string; type: RunType | null }
     <li key={a.id}>
       <a href={hrefFor('runs', 'compare', id, a.id)} className="flex justify-between gap-2 py-2.5" data-compare-candidate>
         <span className="min-w-0">
-          <span className="block truncate text-sm text-ink">{a.name}</span>
+          <span className="block truncate text-sm text-ink">{runDisplayName(a)}</span>
           <span className="text-xs text-ink-2">
             {formatDate(a.date)} · {a.distanceKm !== null ? `${a.distanceKm.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km` : '—'}
             {a.runType ? ` · ${RUN_TYPE_LABEL[a.runType.type]}` : ''}

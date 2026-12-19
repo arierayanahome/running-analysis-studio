@@ -17,7 +17,7 @@ interface PlayerPanelProps {
   inMemory: boolean
   /** Landmark per frame untuk skeleton overlay (null = tidak digambar). */
   overlay: SkeletonOverlay | null
-  /** Analisis AI berjalan: pemutar dijeda agar decoder HP tidak berebut. */
+  /** Analisa AI berjalan: pemutar dijeda agar decoder HP tidak berebut. */
   busy?: boolean
   /** Event gait (IC/MS/TO) untuk penanda timeline & label fase. */
   events?: readonly GaitEvent[] | null
@@ -298,7 +298,7 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
         <details data-no-swipe className="group rounded-2xl border border-line bg-surface">
           <summary className="flex cursor-pointer list-none items-center gap-2 p-3 text-sm [&::-webkit-details-marker]:hidden">
             <Scissors size={15} className="shrink-0 text-ink-2" aria-hidden />
-            <span className="font-medium text-ink">Segmen analisis</span>
+            <span className="font-medium text-ink">Segmen analisa</span>
             <span className="min-w-0 flex-1 truncate text-right tabular-nums text-ink-2">
               {formatClock(segment.start)} – {formatClock(segment.end)}
             </span>

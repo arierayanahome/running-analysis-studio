@@ -3,7 +3,7 @@
  *
  * Status akhir: Ready / Warning / Insufficient Quality.
  * Video kualitas sedang TIDAK ditolak — setiap keterbatasan dijelaskan.
- * Pemeriksaan yang memerlukan AI pose ditandai 'pending' sampai analisis pose segmen ini
+ * Pemeriksaan yang memerlukan AI pose ditandai 'pending' sampai analisa pose segmen ini
  * selesai; setelah itu diisi dari hasil deteksi nyata (tidak pernah diisi palsu).
  *
  * Ambang batas di bawah dikalibrasi pada sampel nyata (1024×576 hasil kompresi chat)
@@ -61,7 +61,7 @@ export interface QualityInput {
   /** hasil cek landmark (biomekanika): true cocok, false tidak cocok, null belum diperiksa */
   viewConsistent?: boolean | null
   samples: FrameSamples | null
-  /** Ringkasan deteksi pose untuk segmen yang SAMA (null = belum dianalisis). */
+  /** Ringkasan deteksi pose untuk segmen yang SAMA (null = belum dianalisa). */
   pose?: PoseQualityInput | null
 }
 
@@ -111,7 +111,7 @@ export function evaluateQuality(input: QualityInput): QualityReport {
       ? { status: 'ok' as const, detail: 'Cukup untuk deteksi landmark.' }
       : shortSide >= T.shortSideMin
         ? { status: 'warn' as const, detail: 'Di bawah 720p: landmark kecil (pergelangan kaki, tangan) kurang andal.' }
-        : { status: 'bad' as const, detail: 'Resolusi terlalu rendah untuk analisis yang dapat dipercaya.' }),
+        : { status: 'bad' as const, detail: 'Resolusi terlalu rendah untuk analisa yang dapat dipercaya.' }),
   })
   if (shortSide < T.shortSideGood) advice.add('Gunakan file asli kamera (pindahkan via USB/DJI Mimo/Drive), bukan kiriman ulang aplikasi chat.')
 
@@ -127,7 +127,7 @@ export function evaluateQuality(input: QualityInput): QualityReport {
     const parts = [`File ${fmt(nominal, 2)} FPS`]
     if (hasDup) parts.push(`efektif ±${fmt(analysisFps!, 1)} FPS`)
     const detail = hasDup
-      ? `${Math.round(dup.duplicateRatio * 100)}% frame adalah duplikat${dup.period ? ` (1 dari tiap ${dup.period})` : ''} — tanda video dikonversi ulang, mis. oleh aplikasi chat. Analisis memakai FPS efektif.`
+      ? `${Math.round(dup.duplicateRatio * 100)}% frame adalah duplikat${dup.period ? ` (1 dari tiap ${dup.period})` : ''} — tanda video dikonversi ulang, mis. oleh aplikasi chat. Analisa memakai FPS efektif.`
       : analysisFps! >= 100
         ? 'Resolusi waktu tinggi: estimasi event gait lebih presisi.'
         : `${fmt(1000 / analysisFps!, 0)} ms per frame. Cukup untuk sudut sendi & cadence; ground contact time butuh ≥ 100 FPS.`
@@ -158,7 +158,7 @@ export function evaluateQuality(input: QualityInput): QualityReport {
       : d < T.segmentWarn
         ? { status: 'warn' as const, detail: 'Pendek: hanya sedikit siklus langkah. Disarankan ≥ 3 detik.' }
         : d > T.segmentLong
-          ? { status: 'warn' as const, detail: 'Panjang: analisis lebih lama. Pilih bagian terbaik 5–30 detik.' }
+          ? { status: 'warn' as const, detail: 'Panjang: analisa lebih lama. Pilih bagian terbaik 5–30 detik.' }
           : { status: 'ok' as const, detail: 'Cukup untuk beberapa siklus langkah.' }),
   })
 
@@ -173,7 +173,7 @@ export function evaluateQuality(input: QualityInput): QualityReport {
       value: [codecName, v.profileLabel, v.bitDepth ? `${v.bitDepth}-bit` : null].filter(Boolean).join(' · '),
       status: tenBit || sparse ? 'warn' : 'ok',
       detail: tenBit
-        ? 'Video 10-bit (mis. D-Log M/HLG) tidak didukung semua HP dan warnanya datar. Untuk analisis, rekam 8-bit standar.'
+        ? 'Video 10-bit (mis. D-Log M/HLG) tidak didukung semua HP dan warnanya datar. Untuk analisa, rekam 8-bit standar.'
         : sparse
           ? `${v.keyframeCount === 1 ? 'Hanya 1 keyframe di seluruh video' : `Keyframe jarang (±tiap ${fmt(v.averageGop! / analysisFps!, 0)} detik)`}: lompat posisi & frame-by-frame bisa lambat.`
           : 'Dapat diputar langsung oleh browser.',
@@ -229,12 +229,12 @@ export function evaluateQuality(input: QualityInput): QualityReport {
     if (moving) advice.add('Letakkan kamera diam (tripod) setinggi pinggul, biarkan pelari melintas.')
   }
 
-  // 8–9. Dari hasil AI pose (setelah "Mulai analisis AI" pada segmen ini)
+  // 8–9. Dari hasil AI pose (setelah "Mulai analisa AI" pada segmen ini)
   const pose = input.pose && input.pose.analyzed > 0 ? input.pose : null
   if (!pose) {
     items.push(
-      { key: 'body', label: 'Tubuh terlihat lengkap', status: 'pending', value: 'Belum dianalisis', detail: 'Diisi setelah analisis AI pada segmen ini.' },
-      { key: 'landmarks', label: 'Landmark terbaca', status: 'pending', value: 'Belum dianalisis', detail: 'Diisi setelah analisis AI pada segmen ini.' },
+      { key: 'body', label: 'Tubuh terlihat lengkap', status: 'pending', value: 'Belum dianalisa', detail: 'Diisi setelah analisa AI pada segmen ini.' },
+      { key: 'landmarks', label: 'Landmark terbaca', status: 'pending', value: 'Belum dianalisa', detail: 'Diisi setelah analisa AI pada segmen ini.' },
     )
   } else {
     const body = pose.bodyCompletePct ?? 0
@@ -268,7 +268,7 @@ export function evaluateQuality(input: QualityInput): QualityReport {
         ? { key: 'angle', label: 'Sudut kamera', status: 'ok', value: 'Sesuai', detail: 'Posisi bahu pada landmark cocok dengan sudut kamera yang dipilih.' }
         : input.viewConsistent === false
           ? { key: 'angle', label: 'Sudut kamera', status: 'warn', value: 'Tidak cocok', detail: 'Posisi bahu pada landmark tidak cocok dengan sudut yang dipilih (mis. kamera diagonal). Sudut sendi kurang andal.' }
-          : { key: 'angle', label: 'Sudut kamera', status: 'pending', value: 'Dipilih', detail: 'Kesesuaian diperiksa dari landmark setelah analisis AI.' }
+          : { key: 'angle', label: 'Sudut kamera', status: 'pending', value: 'Dipilih', detail: 'Kesesuaian diperiksa dari landmark setelah analisa AI.' }
       : { key: 'angle', label: 'Sudut kamera', status: 'warn', value: 'Belum dipilih', detail: 'Pilih sudut kamera agar metrik yang sesuai dapat dihitung.' },
   )
 

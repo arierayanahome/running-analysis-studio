@@ -64,7 +64,7 @@ export function JournalPanel() {
             <EmptyState
               icon={<HeartPulse size={22} />}
               title="Belum ada catatan"
-              description="Catat jarak, pace, heart rate, cadence, RPE, dan kondisi tubuh secara manual. Bisa dikaitkan dengan sesi analisis video."
+              description="Catat jarak, pace, heart rate, cadence, RPE, dan kondisi tubuh secara manual. Bisa dikaitkan dengan sesi analisa video."
             />
           ))}
       </Card>
@@ -116,7 +116,7 @@ function EntryRow({ e, onEdit, onDelete }: { e: PerformanceJournalEntry; onEdit:
           {e.notes && <p className="mt-0.5 line-clamp-2 text-xs text-ink-3">{e.notes}</p>}
           {e.sessionId && (
             <a href={hrefFor('history', e.sessionId)} className="mt-1 inline-block text-xs font-medium text-volt">
-              Lihat analisis video terkait
+              Lihat analisa video terkait
             </a>
           )}
         </div>
@@ -229,7 +229,7 @@ function EntrySheet({ id, initial, onClose }: { id: string | null; initial: Jour
         <Field id="j-notes" label="Catatan latihan" error={errors.notes}>
           <textarea id="j-notes" value={f.notes} onChange={set('notes')} rows={3} maxLength={1000} className={cn(inputCls(errors.notes), 'h-auto py-2')} />
         </Field>
-        <Field id="j-session" label="Kaitkan dengan analisis video" hint="opsional">
+        <Field id="j-session" label="Kaitkan dengan analisa video" hint="opsional">
           <select id="j-session" value={f.sessionId} onChange={set('sessionId')} className={inputCls()}>
             <option value="">Tidak dikaitkan</option>
             {sameDay.length > 0 && (

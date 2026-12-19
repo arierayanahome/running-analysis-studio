@@ -1,5 +1,5 @@
 /**
- * Analisis pose untuk satu segmen video (spesifikasi §4.4).
+ * Analisa pose untuk satu segmen video (spesifikasi §4.4).
  *
  * Pengambilan frame (elemen <video> tersendiri, tidak terlihat):
  * 1. Mode 'playback' (utama, Phase 4): video diputar pelan; setiap frame yang
@@ -90,7 +90,7 @@ export interface AnalyzeOutput {
   stats: AnalysisStats
 }
 
-/** Frame yang akan dianalisis: indeks frame unik di dalam segmen, dengan langkah stride. */
+/** Frame yang akan dianalisa: indeks frame unik di dalam segmen, dengan langkah stride. */
 export function planFrames(start: number, end: number, fps: number, stride: number, frameCount?: number | null): number[] {
   const first = Math.max(0, Math.ceil(start * fps - 1e-6))
   let last = Math.floor(end * fps - 1e-6)

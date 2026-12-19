@@ -77,7 +77,7 @@ export class PoseClient {
     this.disposed = true
     this.worker.terminate()
     // Dibatalkan saat model masih dimuat: tanpa ini whenReady() menggantung selamanya
-    // (analisis tak pernah selesai & sesi tertinggal berstatus 'processing').
+    // (analisa tak pernah selesai & sesi tertinggal berstatus 'processing').
     this.rejectReady?.(new Error('Dibatalkan'))
     for (const p of this.pending.values()) p.reject(new Error('Dibatalkan'))
     this.pending.clear()

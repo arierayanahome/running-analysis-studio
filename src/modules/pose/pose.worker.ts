@@ -3,7 +3,7 @@
  * Pose worker: menjalankan MediaPipe Pose Landmarker Lite di luar main thread (§4.3).
  *
  * - Aset (model, WASM, loader) dibaca dari Cache Storage → object URL / buffer,
- *   jadi tidak ada request jaringan saat analisis (offline, tanpa CDN).
+ *   jadi tidak ada request jaringan saat analisa (offline, tanpa CDN).
  * - GPU delegate dicoba lebih dulu; bila gagal (saat init ATAU saat inferensi) pindah ke CPU.
  * - Mode VIDEO: timestamp harus naik; worker menjamin urutan naik secara internal.
  * - Setiap ImageBitmap yang diterima SELALU ditutup.

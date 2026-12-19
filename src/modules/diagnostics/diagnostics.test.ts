@@ -74,7 +74,7 @@ describe('log diagnostik', () => {
 
   it('teks laporan memuat angka kunci & tidak memuat nama file', () => {
     const t = diagText([entry({ outcome: 'error', error: 'GPU hilang', forceCpu: true }), entry({ stats: null, valid: null, memory: null, longTasks: null })])
-    expect(t).toContain('2 analisis')
+    expect(t).toContain('2 analisa')
     expect(t).toContain('ERROR (paksa CPU)')
     expect(t).toContain('1920×1080 · 25 fps · avc1.640028')
     expect(t).toContain('p95 61 ms')

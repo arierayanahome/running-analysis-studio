@@ -7,7 +7,7 @@ import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
-import { activityPace, clearActivities, importActivityFiles, listActivities, type ImportReport } from '../../modules/activities'
+import { activityPace, clearActivities, importActivityFiles, listActivities, runDisplayName, type ImportReport } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
 import { DAY_SHORT, dayOfWeek } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
@@ -249,7 +249,7 @@ function ImportResult({ r, onClose }: { r: ImportReport; onClose: () => void }) 
       </p>
       {r.streamsAdded > 0 && (
         <p className="mt-1" data-streams-added>
-          <b>{r.streamsAdded}</b> rekaman detail (HR/pace per detik) ditautkan — zona HR & analisis per lari kini terisi; buka larinya untuk melihat analisis & mengonfirmasi jenis lari (app memberi saran).
+          <b>{r.streamsAdded}</b> rekaman detail (HR/pace per detik) ditautkan — zona HR & analisa per lari kini terisi; buka larinya untuk melihat analisa & mengonfirmasi jenis lari (app memberi saran).
         </p>
       )}
       {r.crossAdded > 0 && (
@@ -287,7 +287,7 @@ function RunRow({ a, stream, dateStyle }: { a: Activity; stream: boolean; dateSt
           <span className="block text-base font-semibold tabular-nums text-ink">{Number(a.date.slice(8, 10))}</span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm text-ink">{a.name}</span>
+          <span className="block truncate text-sm text-ink">{runDisplayName(a)}</span>
           <span className="block truncate text-xs tabular-nums text-ink-2">
             {km(a.distanceKm, 2)} · {pace ? `${formatPace(pace)} /km` : '—'}
             {a.avgHr !== null ? ` · HR ${a.avgHr}` : ''}
@@ -366,7 +366,7 @@ function History({ list, streams, filter }: { list: Activity[]; streams: Set<str
         Hapus semua
       </button>
       <BottomSheet open={clearing} title="Hapus semua riwayat lari?" onClose={close}>
-        <p className="text-sm text-ink-2">Semua lari hasil import (termasuk rekaman detail) dihapus dari HP ini. Jurnal, sesi analisis video, dan file asli tidak tersentuh. Bisa import ulang kapan saja.</p>
+        <p className="text-sm text-ink-2">Semua lari hasil import (termasuk rekaman detail) dihapus dari HP ini. Jurnal, sesi analisa video, dan file asli tidak tersentuh. Bisa import ulang kapan saja.</p>
         <button type="button" onClick={() => void clearActivities(getDb()).then(close)} className="mt-4 w-full rounded-lg bg-bad px-3 py-2.5 text-sm font-semibold text-white">
           Hapus {list.length} lari
         </button>

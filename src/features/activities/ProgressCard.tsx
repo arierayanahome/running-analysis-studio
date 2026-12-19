@@ -82,7 +82,7 @@ export default function ProgressCard() {
       }
       case 'cad': {
         const pts = paceBand ? cadAtPace(runs, paceBand) : []
-        return { pts, fmt: (v: number) => `${v} spm`, reversed: false, trend: trendOf(pts, null, { label: 'spm', absolute: true, flatPct: 3 }), desc: paceBand ? `Cadence saat pace ${formatPace(paceBand[0])}–${formatPace(paceBand[1])} /km (semua jenis lari). Tidak ada angka "benar" — catatan untuk dilihat bersama analisis video.` : '' }
+        return { pts, fmt: (v: number) => `${v} spm`, reversed: false, trend: trendOf(pts, null, { label: 'spm', absolute: true, flatPct: 3 }), desc: paceBand ? `Cadence saat pace ${formatPace(paceBand[0])}–${formatPace(paceBand[1])} /km (semua jenis lari). Tidak ada angka "benar" — catatan untuk dilihat bersama analisa video.` : '' }
       }
       case 'dec': {
         const pts = decouplingSeries(runs)

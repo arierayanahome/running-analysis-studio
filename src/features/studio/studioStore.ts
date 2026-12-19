@@ -48,7 +48,7 @@ export interface PoseRun {
   /** Landmark yang dihaluskan untuk TAMPILAN (data mentah tetap di `frames`). */
   smoothed: (Float32Array | null)[] | null
   summary: PoseSummary | null
-  /** Segmen yang dianalisis; hasil usang bila segmen berubah. */
+  /** Segmen yang dianalisa; hasil usang bila segmen berubah. */
   segment: Segment | null
   sessionId: string | null
   error: string | null
@@ -498,7 +498,7 @@ export const studio = {
 
   /**
    * Jalankan deteksi pose pada segmen terpilih. Hasil disimpan ke IndexedDB (sesi +
-   * landmark). Analisis ulang menggantikan hasil sebelumnya dari sesi studio ini.
+   * landmark). Analisa ulang menggantikan hasil sebelumnya dari sesi studio ini.
    */
   async startPose() {
     const { video, segment, element, cameraAngle } = state
@@ -614,7 +614,7 @@ export const studio = {
           ...(previous ?? idlePose),
           stride,
           status: 'error',
-          error: e instanceof Error ? e.message : 'Analisis gagal.',
+          error: e instanceof Error ? e.message : 'Analisa gagal.',
         },
       })
     } finally {

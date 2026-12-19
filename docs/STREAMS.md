@@ -21,7 +21,7 @@ Semua diproses di HP; tidak ada unggahan. Kode: `src/modules/streams`, UI: `src/
 | Elevasi | naik/turun dengan histeresis 3 m |
 | Cadence | median < 120 → dianggap per kaki, dikali 2 (dicatat) |
 
-## Analisis per lari (`analyze.ts`)
+## Analisa per lari (`analyze.ts`)
 - Ringkasan: jarak, pace (waktu bergerak), waktu berhenti, HR rata-rata/maks + cakupan, cadence, naik/turun.
 - **Split per km**: pace, HR & cadence (rata-rata berbobot waktu), naik/turun. Variasi pace antar km (CV).
 - **Paruh awal vs akhir** (berdasarkan jarak): negative (< −2%), rata, positive (> +2%).

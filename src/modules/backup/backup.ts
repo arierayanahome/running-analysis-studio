@@ -583,7 +583,7 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
   return { added, skipped, invalid, ...(physio ? { physio } : {}) }
 }
 
-/** Hapus seluruh data analisis & jurnal di perangkat. Model AI dihapus terpisah (opsional). */
+/** Hapus seluruh data analisa & jurnal di perangkat. Model AI dihapus terpisah (opsional). */
 export async function clearAllData(db: StudioDB): Promise<void> {
   await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.landmarks, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.crossSessions, db.battleProfiles, db.checkups, db.parq, db.injuries, db.settings], async () => {
     await Promise.all([

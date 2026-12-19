@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { navigate } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
-import { deleteActivity } from '../../modules/activities'
+import { deleteActivity, runDisplayName } from '../../modules/activities'
 import { getDb } from '../../modules/storage'
 import type { Activity } from '../../modules/storage/types'
 
@@ -17,7 +17,7 @@ export function DeleteRun({ activity, hasStream }: { activity: Activity; hasStre
       </button>
       <BottomSheet open={open} title="Hapus lari ini?" onClose={close}>
         <p className="text-sm text-ink-2">
-          <b className="text-ink">{activity.name}</b> {hasStream ? 'beserta rekaman detailnya ' : ''}dihapus dari HP ini. Bisa diimport ulang dari file aslinya.
+          <b className="text-ink">{runDisplayName(activity)}</b> {hasStream ? 'beserta rekaman detailnya ' : ''}dihapus dari HP ini. Bisa diimport ulang dari file aslinya.
         </p>
         <button
           type="button"

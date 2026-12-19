@@ -48,7 +48,7 @@ export function AiModelCard({ compact = false }: { compact?: boolean }) {
               </p>
               {confirmRemove ? (
                 <div className="flex flex-wrap items-center gap-3 text-xs">
-                  <span className="text-ink-2">Hapus model? Analisis AI tidak bisa dipakai sampai dipasang lagi.</span>
+                  <span className="text-ink-2">Hapus model? Analisa AI tidak bisa dipakai sampai dipasang lagi.</span>
                   <button type="button" onClick={() => void ai.remove().then(() => setConfirmRemove(false))} className="font-medium text-bad">
                     Ya, hapus
                   </button>

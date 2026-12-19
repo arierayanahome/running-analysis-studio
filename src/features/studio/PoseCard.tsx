@@ -27,7 +27,7 @@ const LEVEL_BG: Record<ConfidenceLevel, string> = {
 function Bare({ children }: { title?: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="sr-only">Analisis AI · pose</h3>
+      <h3 className="sr-only">Analisa AI · pose</h3>
       {children}
     </section>
   )
@@ -68,7 +68,7 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
 
   return (
     <Wrap
-      title="Analisis AI · pose"
+      title="Analisa AI · pose"
       icon={<ScanLine size={14} aria-hidden />}
       action={p.status === 'done' ? stale ? <StatusBadge tone="warn">Segmen berubah</StatusBadge> : <StatusBadge tone="ok">Selesai</StatusBadge> : undefined}
     >
@@ -80,11 +80,11 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
           </p>
           {seg && seg.end - seg.start > MAX_SEGMENT_SEC && (
             <p className="text-xs text-warn">
-              Segmen lebih dari {MAX_SEGMENT_SEC} detik: hanya {MAX_SEGMENT_SEC} detik pertama yang dianalisis.
+              Segmen lebih dari {MAX_SEGMENT_SEC} detik: hanya {MAX_SEGMENT_SEC} detik pertama yang dianalisa.
             </p>
           )}
           {fps !== null && fps > 60 && (
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kepadatan analisis">
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kepadatan analisa">
               {[
                 { stride: 1, label: 'Penuh · setiap frame' },
                 { stride: 2, label: 'Hemat · tiap 2 frame' },
@@ -105,9 +105,9 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
               ))}
             </div>
           )}
-          {p.status === 'error' && <p className="text-bad">Analisis gagal: {p.error}</p>}
+          {p.status === 'error' && <p className="text-bad">Analisa gagal: {p.error}</p>}
           {blocker && <p className="text-xs text-warn">{blocker}</p>}
-          {startButton(p.status === 'error' ? 'Coba lagi' : 'Mulai analisis AI', <Play size={18} aria-hidden />)}
+          {startButton(p.status === 'error' ? 'Coba lagi' : 'Mulai analisa AI', <Play size={18} aria-hidden />)}
         </div>
       )}
 
@@ -143,7 +143,7 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
               onClick={() => studio.cancelPose()}
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line px-3 text-sm text-ink-2"
             >
-              <Square size={14} aria-hidden /> Batalkan analisis
+              <Square size={14} aria-hidden /> Batalkan analisa
             </button>
           )}
         </div>
@@ -151,11 +151,11 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
 
       {p.status === 'done' && p.summary && p.stats && (
         <div className="space-y-4 text-sm">
-          {stale && <p className="text-xs text-warn">Hasil ini untuk segmen sebelumnya. Analisis ulang agar sesuai segmen sekarang.</p>}
+          {stale && <p className="text-xs text-warn">Hasil ini untuk segmen sebelumnya. Analisa ulang agar sesuai segmen sekarang.</p>}
           <dl className="grid grid-cols-2 gap-2">
             {[
               {
-                label: 'Frame dianalisis',
+                label: 'Frame dianalisa',
                 value: fmt(p.summary.analyzed),
                 hint: p.summary.duplicates ? `${fmt(p.summary.duplicates)} duplikat dilewati` : 'tanpa duplikat',
               },
@@ -249,7 +249,7 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
             {p.stats.gpuError && <p className="mt-2 break-words text-ink-3">GPU: {p.stats.gpuError}</p>}
           </details>
 
-          {startButton('Analisis ulang', <RotateCcw size={17} aria-hidden />)}
+          {startButton('Analisa ulang', <RotateCcw size={17} aria-hidden />)}
         </div>
       )}
     </Wrap>

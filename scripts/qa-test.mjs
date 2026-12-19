@@ -120,7 +120,7 @@ const all = (store) =>
     store,
   )
 const diag = async () => (await all('settings')).find((s) => s.key === 'diag.log')?.value ?? []
-const poseCard = () => page.locator('section', { hasText: 'Analisis AI · pose' }).filter({ visible: true })
+const poseCard = () => page.locator('section', { hasText: 'Analisa AI · pose' }).filter({ visible: true })
 const closeSession = async () => {
   const close = page.getByRole('button', { name: 'Tutup sesi ini' })
   if (await close.count()) await close.first().click()
@@ -132,15 +132,15 @@ const openVideo = async (file, timeout = 60000) => {
   await page.getByText(/^(Ready|Warning|Insufficient Quality)$/).filter({ visible: true }).first().waitFor({ timeout })
   await page.getByRole('radio', { name: /Samping \(kanan\)|Samping kanan/ }).click()
 }
-const startBtn = () => poseCard().getByRole('button', { name: /Mulai analisis AI|Analisis ulang/ })
-/** Setelah selesai, Studio pindah ke tab Hasil; tombol analisis ada di tab Kualitas. */
+const startBtn = () => poseCard().getByRole('button', { name: /Mulai analisa AI|Analisa ulang/ })
+/** Setelah selesai, Studio pindah ke tab Hasil; tombol analisa ada di tab Kualitas. */
 const toQuality = async () => {
   if (!(await startBtn().count())) await page.getByRole('tab', { name: /^Kualitas/ }).click()
 }
 const analyze = async (timeout = 240000) => {
   await toQuality()
   await startBtn().click()
-  await page.getByText('Analisis AI selesai').waitFor({ timeout })
+  await page.getByText('Analisa AI selesai').waitFor({ timeout })
   await page.waitForTimeout(500)
 }
 const integrity = async () => {
@@ -163,7 +163,7 @@ try {
   await page.getByRole('button', { name: 'Pasang model AI' }).click()
   await page.getByText('Terpasang', { exact: true }).waitFor({ timeout: 120000 })
 
-  // ---------- 1. Memori: analisis berulang ----------
+  // ---------- 1. Memori: analisa berulang ----------
   step('Memori')
   await openVideo(runner)
   await analyze()
@@ -177,7 +177,7 @@ try {
   }
   const heap3 = await heapMb()
   metrics.analysisSec = times
-  check('3× analisis ulang: heap tidak terus naik (Δ < 15 MB)', heap3 - heap0 < 15, `${heap0} → ${heap3} MB · waktu ${times.map((t) => t.toFixed(1)).join(' / ')} s`)
+  check('3× analisa ulang: heap tidak terus naik (Δ < 15 MB)', heap3 - heap0 < 15, `${heap0} → ${heap3} MB · waktu ${times.map((t) => t.toFixed(1)).join(' / ')} s`)
   const res3 = await res()
   check('ImageBitmap selalu di-close/ditransfer', res3.bitmaps === 0, `${res3.created} dibuat · ${res3.bitmaps} masih hidup`)
 
@@ -210,18 +210,18 @@ try {
       await analyze(600000)
       const d = (await diag())[0]
       metrics[label] = { loadSec, analyzeSec: (Date.now() - t1) / 1000, procFps: d?.stats?.processingFps, p95: d?.stats?.p95InferenceMs, peakHeap: d?.memory?.peakMb, longTaskMax: d?.longTasks?.maxMs }
-      check(`${label}: dimuat & dianalisis tanpa crash`, d?.outcome === 'done', `muat ${loadSec.toFixed(1)} s · analisis ${metrics[label].analyzeSec.toFixed(1)} s · ${d?.stats?.processingFps?.toFixed?.(1)} frame/s · input ${d?.stats?.inferenceWidth}×${d?.stats?.inferenceHeight}`)
+      check(`${label}: dimuat & dianalisa tanpa crash`, d?.outcome === 'done', `muat ${loadSec.toFixed(1)} s · analisa ${metrics[label].analyzeSec.toFixed(1)} s · ${d?.stats?.processingFps?.toFixed?.(1)} frame/s · input ${d?.stats?.inferenceWidth}×${d?.stats?.inferenceHeight}`)
     } else {
-      // Video panjang: segmen analisis wajib dibatasi (≤ 60 s); batalkan setelah mulai.
+      // Video panjang: segmen analisa wajib dibatasi (≤ 60 s); batalkan setelah mulai.
       await toQuality()
       await startBtn().click()
       await poseCard().getByText(/^Frame \d+ \/ \d+/).waitFor({ timeout: 60000 })
       await page.waitForTimeout(1500)
-      await poseCard().getByRole('button', { name: 'Batalkan analisis' }).click()
+      await poseCard().getByRole('button', { name: 'Batalkan analisa' }).click()
       await page.waitForTimeout(800)
       const d = (await diag())[0]
       metrics[label] = { loadSec, segmentSec: d?.video?.segmentSec }
-      check(`${label}: dimuat, segmen analisis dibatasi ≤ 60 s`, d?.outcome === 'cancelled' && d.video.segmentSec <= 60, `muat ${loadSec.toFixed(1)} s · segmen ${d?.video?.segmentSec} s`)
+      check(`${label}: dimuat, segmen analisa dibatasi ≤ 60 s`, d?.outcome === 'cancelled' && d.video.segmentSec <= 60, `muat ${loadSec.toFixed(1)} s · segmen ${d?.video?.segmentSec} s`)
     }
     await closeSession()
   }
@@ -234,7 +234,7 @@ try {
     await toQuality()
     await startBtn().click()
     await page.waitForTimeout(ms)
-    const cancel = poseCard().getByRole('button', { name: 'Batalkan analisis' })
+    const cancel = poseCard().getByRole('button', { name: 'Batalkan analisa' })
     if (await cancel.count()) await cancel.click()
     await page.waitForTimeout(600)
   }
@@ -242,7 +242,7 @@ try {
   const integ = await integrity()
   check('5× batal di waktu acak: tanpa sesi "processing" atau data yatim', integ.processing === 0 && integ.orphanLandmarks === 0 && integ.orphanResults === 0, JSON.stringify(integ))
   await analyze()
-  check('setelah pembatalan berulang, analisis normal tetap berhasil', (await diag())[0]?.outcome === 'done')
+  check('setelah pembatalan berulang, analisa normal tetap berhasil', (await diag())[0]?.outcome === 'done')
 
   // ---------- 4. Paksa CPU ----------
   step('Paksa CPU')
@@ -253,7 +253,7 @@ try {
   await openVideo(runner)
   await analyze()
   const cpu = (await diag())[0]
-  check('Paksa CPU: analisis berjalan di CPU & tercatat', cpu?.outcome === 'done' && cpu.forceCpu === true && cpu.stats?.delegate === 'CPU', `${cpu?.stats?.delegate} · ${cpu?.stats?.processingFps?.toFixed?.(1)} frame/s`)
+  check('Paksa CPU: analisa berjalan di CPU & tercatat', cpu?.outcome === 'done' && cpu.forceCpu === true && cpu.stats?.delegate === 'CPU', `${cpu?.stats?.delegate} · ${cpu?.stats?.processingFps?.toFixed?.(1)} frame/s`)
   await page.goto(`${BASE}/#settings`)
   await page.getByText('Pengaturan lanjutan').click()
   await page.getByLabel(/Paksa CPU/).uncheck()
@@ -284,7 +284,7 @@ try {
   await page.getByText(/Laporan disalin/).waitFor()
   const clip = await page.evaluate(() => navigator.clipboard.readText())
   writeFileSync(join(outDir, 'diagnostik.txt'), clip)
-  check('laporan diagnostik tersalin, tanpa nama file', /diagnostik \(\d+ analisis\)/.test(clip) && !/\.mp4/i.test(clip), `${clip.split('\n').length} baris`)
+  check('laporan diagnostik tersalin, tanpa nama file', /diagnostik \(\d+ analisa\)/.test(clip) && !/\.mp4/i.test(clip), `${clip.split('\n').length} baris`)
   await page.screenshot({ path: join(outDir, 'settings-diag.png'), fullPage: true })
 
   // ---------- 7. Persistensi setelah aplikasi ditutup ----------
@@ -317,7 +317,7 @@ try {
   await page.waitForTimeout(1500)
   await openVideo(fx('h264-25fps.mp4'))
   await analyze(60000)
-  check('offline: dashboard → laporan → jurnal → grafik → analisis baru', (await diag())[0]?.outcome === 'done')
+  check('offline: dashboard → laporan → jurnal → grafik → analisa baru', (await diag())[0]?.outcome === 'done')
   await context.setOffline(false)
 
   check('tanpa error halaman', errors.length === 0, errors.slice(0, 3).join(' | '))

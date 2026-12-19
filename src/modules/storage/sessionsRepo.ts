@@ -30,7 +30,7 @@ function toSummary(s: Session): SessionSummary {
 
 /**
  * Ringkasan untuk Dashboard.
- * Sengaja ringan: hanya count + N sesi terbaru. Tidak memuat hasil analisis
+ * Sengaja ringan: hanya count + N sesi terbaru. Tidak memuat hasil analisa
  * maupun landmark (spesifikasi §5 Module 1).
  */
 export async function getDashboardSummary(db: StudioDB, recentLimit = 5): Promise<DashboardSummary> {

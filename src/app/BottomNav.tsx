@@ -1,7 +1,6 @@
-import { BookOpen, ChevronRight, Dumbbell, Feather, FileUp, Footprints, HeartPulse, House, MessageCircle, Metronome, Plus, Stethoscope, Video, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Dumbbell, Feather, FileUp, Footprints, HeartPulse, House, Plus, Video, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { BottomSheet } from '../components/ui/BottomSheet'
-import { useCoach } from '../features/coach/store'
 import { cn } from '../lib/cn'
 import { hrefFor, navigate, type RouteName } from './router'
 
@@ -22,25 +21,22 @@ const RIGHT: NavItem[] = [
   { route: 'history', label: 'Video', icon: Video, also: ['analysis'] },
 ]
 
+/**
+ * 11A: menu ＋ dipangkas ke 5 aksi yang paling sering. Jurnal & Metronom ada di tab Latihan, Kesehatan & Tanya AI
+ * di Setelan (dan kartu masing-masing) — tidak perlu digandakan di sini.
+ */
 const ACTIONS: { label: string; hint: string; icon: LucideIcon; go: () => void }[] = [
   { label: 'Import lari', hint: 'GPX Zepp atau arsip Strava', icon: FileUp, go: () => navigate('runs', 'import') },
   { label: 'Check-in pagi', hint: 'Angka Zepp, rasa badan, nyeri', icon: HeartPulse, go: () => navigate('dashboard', 'checkin') },
-  { label: 'Catat badminton', hint: 'Titik biru di kalender', icon: Feather, go: () => navigate('dashboard', 'badminton') },
   { label: 'Catat strength', hint: 'Mulai sesi latihan beban', icon: Dumbbell, go: () => navigate('training', 'strength') },
-  { label: 'Tulis jurnal', hint: 'Catatan latihan, rasa badan', icon: BookOpen, go: () => navigate('training', 'journal') },
-  { label: 'Metronom', hint: 'Ketukan cadence ke headphone', icon: Metronome, go: () => navigate('training', 'metronome') },
+  { label: 'Catat badminton', hint: 'Titik biru di kalender', icon: Feather, go: () => navigate('dashboard', 'badminton') },
   { label: 'Analisa video', hint: 'Teknik lari dari video', icon: Video, go: () => navigate('analysis') },
-  { label: 'Kesehatan', hint: 'Checkup, PAR-Q+, riwayat cedera', icon: Stethoscope, go: () => navigate('health') },
 ]
-/** Muncul hanya bila Tanya AI sudah aktif (Setelan › Tanya AI). */
-const COACH_ACTION = { label: 'Tanya AI', hint: 'Ngobrol soal data latihan (butuh internet)', icon: MessageCircle, go: () => navigate('coach') }
 
 /** Navigasi bawah: 4 tab + tombol aksi cepat di tengah. Area sentuh ≥ 48px. */
 export function BottomNav({ active, routeKey }: { active: RouteName; routeKey: string }) {
   // menu tertutup otomatis bila rute berubah (mis. tombol kembali Android)
   const [openOn, setOpenOn] = useState<string | null>(null)
-  const { ready: coachReady } = useCoach()
-  const actions = coachReady ? [COACH_ACTION, ...ACTIONS] : ACTIONS
   const open = openOn === routeKey
   const setOpen = (v: boolean) => setOpenOn(v ? routeKey : null)
   const tab = ({ route, label, icon: Icon, also }: NavItem) => {
@@ -84,7 +80,7 @@ export function BottomNav({ active, routeKey }: { active: RouteName; routeKey: s
       </nav>
       <BottomSheet open={open} title="Aksi cepat" onClose={() => setOpen(false)}>
         <ul className="-mx-1 divide-y divide-line">
-          {actions.map(({ label, hint, icon: Icon, go }) => (
+          {ACTIONS.map(({ label, hint, icon: Icon, go }) => (
             <li key={label}>
               <button
                 type="button"

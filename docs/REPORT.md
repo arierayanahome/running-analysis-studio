@@ -20,7 +20,7 @@ Bagikan (ikon share) mengirim **teks ringkasan** (tanpa video/landmark) lewat We
 `sessions` mendapat field opsional (tidak di-index, tidak mengubah tabel lain):
 
 - `dataVersion` — 2 untuk sesi baru; migrasi v1→v2 menandai sesi lama `1`.
-- `qualitySummary` — status & item Quality Check saat analisis.
+- `qualitySummary` — status & item Quality Check saat analisa.
 - `poseSummary` — jumlah frame, % pose/tubuh lengkap/terbaca, level confidence, GPU/CPU, waktu.
 - `bioSummary` — sudut pandang, FPS efektif, langkah, cek sudut kamera, kamera bergerak, catatan.
 - `notes` — catatan pribadi.

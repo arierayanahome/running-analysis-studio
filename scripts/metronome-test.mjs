@@ -129,13 +129,14 @@ check('opsi layar tetap nyala tersimpan', await page.evaluate(() => JSON.parse(l
 
 // aksi cepat
 await page.goto(`${BASE}/#dashboard`)
+// 11A: Metronom tidak lagi di menu ➕ — dibuka dari tab Latihan › Metronom
 await page.getByRole('button', { name: 'Aksi cepat' }).click()
-const qa = page.locator('[data-quick-action="Metronom"]')
-await qa.waitFor()
-check('aksi cepat ➕: 8 aksi termasuk Metronom', (await page.locator('[data-quick-action]').count()) === 8)
-await qa.click()
+await page.locator('[data-quick-action]').first().waitFor()
+check('aksi cepat ➕: 5 aksi, tanpa Metronom', (await page.locator('[data-quick-action]').count()) === 5 && (await page.locator('[data-quick-action="Metronom"]').count()) === 0)
+await page.keyboard.press('Escape')
+await page.goto(`${BASE}/#training/metronome`)
 await page.getByRole('tab', { name: 'Metronom' }).waitFor()
-check('aksi cepat membuka Latihan › Metronom', page.url().endsWith('#training/metronome'))
+check('Latihan › Metronom terbuka', page.url().endsWith('#training/metronome'))
 await toggle.waitFor()
 await page.screenshot({ path: `${outDir}/metronom.png`, fullPage: true })
 

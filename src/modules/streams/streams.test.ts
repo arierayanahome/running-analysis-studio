@@ -111,7 +111,7 @@ describe('parse & build', () => {
   })
 })
 
-describe('analisis', () => {
+describe('analisa', () => {
   it('split per km, negative split, usaha terbaik, HR/cadence/elevasi', () => {
     // 5 km @6:00 lalu 5 km @5:00
     const s = buildStream(parseGpxPoints(makeGpx({ segments: [[1800, 360], [1500, 300]] })), { activityId: 'a', fileName: 'x', importedAt: 1 })!

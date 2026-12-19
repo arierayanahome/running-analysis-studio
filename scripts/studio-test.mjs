@@ -61,7 +61,7 @@ const meta = await page.locator('section', { hasText: 'Metadata video' }).innerT
 check('metadata: 320×180, 25 FPS konstan, 75 frame, H.264', /320×180/.test(meta) && /25 FPS · konstan/.test(meta) && /75/.test(meta) && /avc1/.test(meta))
 check('tanggal rekam dari metadata', /1 Des 2026/.test(meta) && (await page.getByText('(dari metadata kamera)').count()) === 1)
 await tab('Hasil')
-check('tab Studio: Hasil / Kualitas / Sesi & langkah persiapan', (await page.getByRole('tab').count()) === 3 && (await page.getByRole('list', { name: 'Langkah analisis' }).count()) === 1)
+check('tab Studio: Hasil / Kualitas / Sesi & langkah persiapan', (await page.getByRole('tab').count()) === 3 && (await page.getByRole('list', { name: 'Langkah analisa' }).count()) === 1)
 
 const f0 = await frameText()
 await page.getByRole('button', { name: 'Frame berikutnya' }).click()
@@ -86,7 +86,7 @@ await page.getByRole('button', { name: 'Jeda' }).click()
 // segmen: set mulai ke ~0.5 s, selesai ke ~2.0 s
 await page.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 0.5 })
 await page.waitForTimeout(300)
-await page.getByText('Segmen analisis').click()
+await page.getByText('Segmen analisa').click()
 await page.getByRole('button', { name: /Mulai · set/ }).click()
 await page.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 2.0 })
 await page.waitForTimeout(300)

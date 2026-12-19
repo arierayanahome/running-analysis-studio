@@ -14,7 +14,7 @@ export function VideoNav({ active }: { active: 'history' | 'analysis' }) {
   )
   return (
     <nav aria-label="Menu video" className="flex gap-5 border-b border-line" data-video-nav>
-      {item('history', 'Riwayat analisa')}
+      {item('history', 'Riwayat')}
       {item('analysis', 'Analisa baru')}
     </nav>
   )
