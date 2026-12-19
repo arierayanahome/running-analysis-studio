@@ -1,8 +1,8 @@
 import { CalendarRange, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useToday } from '../../lib/today'
 import { useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
-import { localDate } from '../../modules/activities'
 import { adjustedLabel, DAY_SHORT, dayOfWeek, getActivePlan, pacesFrom } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
@@ -15,7 +15,6 @@ const toUtc = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slic
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const MONTHS_LONG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
-const todayIso = () => localDate(Date.now())
 const short = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`
 
 function range(mode: Mode, offset: number, today: string): { from: string; to: string; label: string } {
@@ -65,7 +64,7 @@ export function RecapCard({ compact = false }: { compact?: boolean }) {
   const [offset, setOffset] = useState(0)
   // detail tetap terbuka saat pindah periode
   const [more, setMore] = useState(!compact)
-  const [today] = useState(todayIso)
+  const today = useToday()
   const rg = useMemo(() => range(mode, offset, today), [mode, offset, today])
   const q = useLiveQuery(() => load(rg.from, rg.to, today), [rg.from, rg.to, today])
   const r = q.status === 'ready' && q.data.from === rg.from && q.data.to === rg.to ? q.data : null

@@ -1,10 +1,10 @@
 import { Swords, Trash2, UserPlus } from 'lucide-react'
+import { useToday } from '../../lib/today'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
-import { localDate } from '../../modules/activities'
 import { addBattleProfile, battleStats, battleWindows, BattleError, deleteBattleProfile, listBattleProfiles, MAX_PROFILES, metricRows, MODE_LABEL, monthlySeries, NAME_MAX, toBattleRuns, type BattleMode, type MetricRow } from '../../modules/battle'
 import { formatDuration } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
@@ -29,7 +29,7 @@ interface Who {
 
 /** Lari › Battle (9F): bandingkan riwayat dua profil. Profil orang lain terpisah dari data sendiri, tidak ikut cadangan. */
 export default function BattlePanel() {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const q = useLiveQuery(async () => {
     const db = getDb()
     const [acts, profiles] = await Promise.all([db.activities.toArray(), listBattleProfiles(db)])

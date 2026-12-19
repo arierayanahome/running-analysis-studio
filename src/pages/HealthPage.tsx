@@ -1,11 +1,10 @@
-import { useState } from 'react'
+import { useToday } from '../lib/today'
 import { hrefFor, useRoute } from '../app/router'
 import { PageHeader } from '../components/ui/PageHeader'
 import { CheckupEditor } from '../features/health/CheckupEditor'
 import { CheckupDetail, CheckupOverview } from '../features/health/CheckupOverview'
 import { InjuryPanel } from '../features/health/InjuryPanel'
 import { ParqPanel } from '../features/health/ParqPanel'
-import { localDate } from '../modules/activities'
 import { listCheckins } from '../modules/checkin'
 import { listCheckups, listInjuries, listParq } from '../modules/health'
 import { getDb, useLiveQuery } from '../modules/storage'
@@ -26,7 +25,7 @@ async function load() {
 /** Kesehatan: medical checkup tahunan (10A), PAR-Q+ & riwayat cedera (10B). Semua lokal, tidak dikirim ke Tanya AI. */
 export default function HealthPage() {
   const { params } = useRoute()
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const q = useLiveQuery(load, [])
   const d = q.status === 'ready' ? q.data : null
   const tab: Tab = params[0] === 'parq' || params[0] === 'injury' ? params[0] : 'checkup'

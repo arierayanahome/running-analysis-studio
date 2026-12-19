@@ -1,10 +1,11 @@
-import { ChevronLeft, ChevronRight, CircleCheck, Footprints, HeartPulse, TriangleAlert, Lightbulb, Lock, Settings, Shuttlecock, Timer, WifiOff } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleCheck, RefreshCw, Footprints, HeartPulse, TriangleAlert, Lightbulb, Lock, Settings, Shuttlecock, Timer, WifiOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
+import { refreshAll, useRefreshedAt } from '../../lib/today'
 import { monthCalendar, shiftMonth, type CalendarInput, type DayMark, type DotKind } from '../../modules/calendar'
 import { formatSleep } from '../../modules/checkin'
 import { formatRaceTime, type Insight, type RaceTile } from '../../modules/insights'
@@ -43,6 +44,34 @@ const ICONS_W = 'pr-[148px]'
  * Isi header global. 10J (model A): besar di posisi paling atas — tanggal, lingkaran inisial, sapaan besar, total lari
  * (10K: tanpa chip lomba — sudah ada di kartu Lomba berikutnya) — lalu mengecil jadi satu baris saat discroll (ikon bergeser ke baris ringkas, lihat AppHeader).
  */
+/** 10P: muat ulang manual — cek ulang tanggal hari ini + jalankan ulang semua query. */
+function RefreshButton() {
+  const at = useRefreshedAt()
+  const [spin, setSpin] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          refreshAll()
+          setSpin(true)
+          setTimeout(() => setSpin(false), 700)
+        }}
+        className="-my-2 grid size-9 shrink-0 place-items-center rounded-full text-ink-3 active:bg-surface-2"
+        aria-label="Muat ulang data"
+        data-refresh
+      >
+        <RefreshCw size={14} className={spin ? 'animate-spin' : ''} aria-hidden />
+      </button>
+      {at !== null && (
+        <span className="shrink-0 whitespace-nowrap text-[11px] text-ink-3" title="Terakhir dimuat ulang" data-refreshed-at>
+          {new Date(at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+        </span>
+      )}
+    </>
+  )
+}
+
 export function HomeHeader({
   greeting,
   initials,
@@ -82,9 +111,12 @@ export function HomeHeader({
     <div className="relative" data-header-body>
       {/* Bentuk besar: tingginya tetap; saat discroll sebagian besar ikut bergulir ke atas & memudar */}
       <div className="pb-3 pt-3" data-header-expanded>
-        <p className={cn('flex h-11 items-center text-xs tracking-wide text-ink-3', ICONS_W)} data-header-date>
-          {dateLabel}
-        </p>
+        <div className={cn('flex h-11 items-center gap-1 text-xs tracking-wide text-ink-3', ICONS_W)}>
+          <p className="min-w-0 truncate whitespace-nowrap" data-header-date>
+            {dateLabel}
+          </p>
+          <RefreshButton />
+        </div>
         <div className="mt-2 flex items-center gap-3">
           {avatar('size-14 text-lg')}
           <div className="min-w-0 flex-1">

@@ -1,8 +1,8 @@
 import { HeartPulse } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useToday } from '../../lib/today'
+import { useMemo } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
-import { localDate } from '../../modules/activities'
 import { runLoad } from '../../modules/load'
 import { timeInZones, zoneMethodText } from '../../modules/physio'
 import type { ActivityStream } from '../../modules/storage/types'
@@ -12,7 +12,7 @@ import { ZoneTable } from './PhysioPanel'
 
 /** Waktu per zona HR untuk satu lari (waktu bergerak saja). */
 export function RunZones({ stream }: { stream: ActivityStream }) {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const q = useLiveQuery(() => loadPhysioBase(today), [today])
   const d = q.status === 'ready' ? q.data : null
   const t = useMemo(() => (d?.zones ? timeInZones(stream, d.zones, d.maxHr.value) : null), [d, stream])

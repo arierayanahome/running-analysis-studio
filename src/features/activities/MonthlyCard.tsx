@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, TrendingUp } from 'lucide-react'
+import { useToday } from '../../lib/today'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Card } from '../../components/ui/Card'
-import { localDate } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
 import { formatDuration, getActivePlan, pacesFrom } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
@@ -20,7 +20,6 @@ import {
   type MonthlyReport,
 } from '../../modules/streams'
 
-const todayIso = () => localDate(Date.now())
 const hm = (sec: number) => {
   const m = Math.round(sec / 60)
   return m >= 60 ? `${Math.floor(m / 60)} jam ${m % 60} mnt` : `${m} mnt`
@@ -54,7 +53,7 @@ const LOAD_TONE = { down: 'text-ink-2', stable: 'text-ok', up: 'text-ok', spike:
 
 /** Perkembangan bulanan: volume & risiko lonjakan, aerobic base, jarak sama, porsi intensitas. */
 export function MonthlyCard() {
-  const [today] = useState(todayIso)
+  const today = useToday()
   const q = useLiveQuery(load, [])
   const [picked, setPicked] = useState<string | null>(null)
   const data = q.status === 'ready' ? q.data : null

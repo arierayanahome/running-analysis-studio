@@ -1,7 +1,7 @@
 import { Timer } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useToday } from '../../lib/today'
+import { useMemo } from 'react'
 import { Card } from '../../components/ui/Card'
-import { localDate } from '../../modules/activities'
 import { bestSegments, checkTarget, formatRaceTime, predict, predictionSeries, type PredictInput } from '../../modules/insights'
 import { getActivePlan, pacesFrom } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
@@ -29,7 +29,7 @@ async function load(today: string) {
 
 /** Prediksi waktu lomba: jarak lomba berikutnya + 5K/10K/21K + arah per bulan. */
 export function PredictionPanel() {
-  const [today] = useState(() => localDate(Date.now()))
+  const today = useToday()
   const q = useLiveQuery(() => load(today), [today])
   const d = q.status === 'ready' ? q.data : null
   const view = useMemo(() => {

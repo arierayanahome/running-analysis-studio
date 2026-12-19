@@ -633,3 +633,10 @@ progres bulan); unit di `physio.test.ts`, `predict.test.ts`, `compact9a.test.ts`
 - **Perbandingan** `compareLt(zepp, lthrApp, vdot.thresholdPace)`: selisih HR (bpm) dan jarak pace Zepp ke rentang threshold pace VDOT (0 = di dalam rentang). `far` bila > `LT_FAR_HR` (8 bpm) atau > `LT_FAR_PACE` (15 dtk/km). Teks tidak menilai mana yang benar.
 - **UI**: tabel 3 kolom di `PhysioPanel` (`data-lt-compare`) + pilihan sumber (radiogroup, langsung disimpan); isian Zepp + pilihan sumber di `PhysioSheet` (`data-zepp-lt-form`), validasi pace mm:ss 2:30–15:00, tanggal tidak di masa depan, HR di bawah HR maks.
 - **Uji**: unit `physio.test.ts` (isian, setelan lama, pilihan sumber, keyakinan rendah, selisih); e2e `scripts/lt-test.mjs` (15 cek).
+
+## "Hari ini" selalu terbaru & tombol muat ulang (Phase 10P)
+
+- **Masalah**: 19 komponen menyimpan `localDate(Date.now())` di `useState` saat dipasang. PWA Android jarang benar-benar ditutup, jadi setelah lewat tengah malam `today` basi: lari baru (tanggal > today) tidak masuk total, Volume, Latihan hari ini, dsb. Pembaruan otomatis dari IndexedDB (`liveQuery`) sendiri sudah berjalan.
+- **Solusi** (`src/lib/today.ts`): store kecil (`useSyncExternalStore`) dengan `useToday()`. Tanggal dicek ulang pada `visibilitychange` (terlihat), `focus`, `pageshow`, dan timer tepat setelah tengah malam (dipasang ulang tiap bangun karena timer bisa tertahan saat app tidur). Semua komponen yang dulu menyimpan tanggal sendiri kini memakai `useToday()`; perubahan tanggal mengubah deps `useLiveQuery` sehingga query dijalankan ulang.
+- **Tombol ↻** (`RefreshButton` di `HomeTop`, sebelah tanggal header): `refreshAll()` mengecek tanggal dan menaikkan `epoch`. `useLiveQuery` memasukkan `epoch` ke deps, jadi semua query dimuat ulang walau data tidak berubah; jam muat ulang terakhir tampil di sebelahnya.
+- **Uji**: unit `src/lib/today.test.ts`; e2e `scripts/today-test.mjs` (10 cek: tengah malam saat terbuka, kembali dari background, impor GPX setelah ganti hari terhitung di header & Volume, tombol ↻).
