@@ -334,7 +334,7 @@ export function RaceTilesCard({ tiles }: { tiles: RaceTile[] }) {
       title="Prediksi waktu lomba"
       icon={<Timer size={14} aria-hidden />}
       action={
-        <a href={hrefFor('runs', 'progress')} className="text-xs font-medium text-volt">
+        <a href={hrefFor('runs', 'progress', 'prediction')} className="text-xs font-medium text-volt">
           Detail
         </a>
       }

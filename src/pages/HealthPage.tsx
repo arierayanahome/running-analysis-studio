@@ -36,7 +36,7 @@ export default function HealthPage() {
   const detailId = ckId && !editId ? ckId : null
   const editing = editId && editId !== 'new' ? (d?.checkups.find((c) => c.id === editId) ?? null) : null
   const deep = sub.length > 0
-  const back = editing ? hrefFor('health', 'checkup', editing.id) : deep ? hrefFor('health', ...(tab === 'checkup' ? [] : [tab])) : hrefFor('dashboard')
+  const back = editing ? hrefFor('health', 'checkup', editing.id) : deep ? hrefFor('health', ...(tab === 'checkup' ? [] : [tab])) : hrefFor('training')
 
   return (
     <div className="space-y-3">
@@ -45,7 +45,7 @@ export default function HealthPage() {
         title={tab === 'checkup' ? (editId ? (editing ? 'Ubah checkup' : 'Checkup baru') : detailId ? 'Hasil checkup' : 'Kesehatan') : tab === 'parq' ? 'PAR-Q+' : 'Riwayat cedera'}
         action={
           <a href={back} className="text-sm text-ink-2">
-            ← {deep ? 'Kembali' : 'Beranda'}
+            ← {deep ? 'Kembali' : 'Latihan'}
           </a>
         }
       />

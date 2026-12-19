@@ -21,6 +21,8 @@ const check = (name, ok, detail = '') => {
 
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'], acceptDownloads: true })
+// 11B: kartu detail Progres terlipat bawaan — uji ini memeriksa isinya, jadi semua bagian dibuka
+await context.addInitScript(() => localStorage.setItem('rt40-progress-open', JSON.stringify(['monthly', 'load', 'physio', 'prediction', 'intensity', 'trend', 'best', 'volume', 'habit', 'weekly', 'widget'])))
 const page = await context.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
@@ -71,9 +73,13 @@ check('import ZIP + GPX: 42 lari, 1 duplikat lintas sumber, 2 non-lari', /42 lar
 check('baris rusak dilaporkan, bukan diam-diam dibuang', /1 baris\/file tidak dapat dibaca/.test(r1))
 check('42 aktivitas tersimpan di IndexedDB', (await count('activities')) === 42)
 
-const fit = await page.locator('[data-fitness]').innerText()
-check('kartu Kondisi saat ini terisi', /Rata-rata \/ minggu/.test(fit) && /km/.test(fit) && /Pace tipikal/.test(fit) && /\d:\d{2} \/km/.test(fit), fit.replace(/\n/g, ' | '))
 check('ringkasan: 5 lari terakhir + link lihat semua', (await page.locator('[data-recent] [data-activity]').count()) === 5 && (await page.getByRole('link', { name: /Lihat semua \(42\)/ }).count()) === 1)
+// 11B: kartu kebiasaan (dulu "Kondisi saat ini") pindah ke Lari › Progres
+await page.goto(`${BASE}/#runs/progress/habit`)
+const fit = await page.locator('[data-fitness]').innerText()
+check('Progres › Kebiasaan lari terisi', /Rata-rata \/ minggu/.test(fit) && /km/.test(fit) && /Pace tipikal/.test(fit) && /\d:\d{2} \/km/.test(fit), fit.replace(/\n/g, ' | '))
+await page.goto(`${BASE}/#runs`)
+await page.locator('[data-recent]').waitFor()
 const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 await page.goto(`${BASE}/#runs/progress`)
 await page.locator('[data-weekly-chart] svg path').first().waitFor()

@@ -9,7 +9,7 @@ const RunCompare = lazy(() => import('../features/activities/RunCompare'))
 /**
  * #runs                      → Ringkasan
  * #runs/history[/<filter>]   → Riwayat
- * #runs/progress             → Progres
+ * #runs/progress[/<bagian>]  → Progres (11B: ringkasan + kartu terlipat; <bagian> dibuka & digulir)
  * #runs/battle               → Battle mode (9F)
  * #runs/import               → Ringkasan + panduan import terbuka (dari menu cepat ＋)
  * #runs/compare/<a>/<b>      → bandingkan 2 lari

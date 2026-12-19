@@ -19,6 +19,8 @@ const check = (name, ok, detail = '') => {
 
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+// 11B: kartu detail Progres terlipat bawaan — uji ini memeriksa isinya, jadi semua bagian dibuka
+await context.addInitScript(() => localStorage.setItem('rt40-progress-open', JSON.stringify(['monthly', 'load', 'physio', 'prediction', 'intensity', 'trend', 'best', 'volume', 'habit', 'weekly', 'widget'])))
 const page = await context.newPage()
 const MONDAY = new Date('2026-12-14T07:00:00+07:00')
 await page.clock.setFixedTime(MONDAY)
@@ -91,7 +93,7 @@ await card.waitFor()
 // ---- Detail → Lari › Ringkasan, navigasi minggu
 await sec.getByRole('link', { name: 'Detail' }).click()
 await page.locator('[data-weekly-nav]').waitFor()
-check('Detail → Lari, panel mingguan minggu lalu', /7 Des–13 Des · minggu lalu/.test(await page.locator('[data-weekly-label]').innerText()) && (await page.getByRole('button', { name: 'Minggu berikutnya' }).isDisabled()))
+check('Detail → Lari › Progres › Ringkasan per minggu (minggu lalu)', /7 Des–13 Des · minggu lalu/.test(await page.locator('[data-weekly-label]').innerText()) && (await page.getByRole('button', { name: 'Minggu berikutnya' }).isDisabled()))
 await page.getByRole('button', { name: 'Minggu sebelumnya' }).click()
 const prevTxt = await page.locator('[data-weekly-nav]').locator('xpath=..').innerText()
 check('minggu sebelumnya: 30 Nov–6 Des, 20 km', /30 Nov–6 Des/.test(prevTxt) && /20 km/.test(prevTxt), prevTxt.split('\n').slice(0, 6).join(' | '))

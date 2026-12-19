@@ -13,11 +13,11 @@ interface NavItem {
 }
 
 const LEFT: NavItem[] = [
-  { route: 'dashboard', label: 'Beranda', icon: House, also: ['settings', 'coach', 'health'] },
+  { route: 'dashboard', label: 'Beranda', icon: House, also: ['settings', 'coach'] },
   { route: 'runs', label: 'Lari', icon: Footprints },
 ]
 const RIGHT: NavItem[] = [
-  { route: 'training', label: 'Latihan', icon: Dumbbell },
+  { route: 'training', label: 'Latihan', icon: Dumbbell, also: ['health'] },
   { route: 'history', label: 'Video', icon: Video, also: ['analysis'] },
 ]
 

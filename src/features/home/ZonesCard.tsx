@@ -45,7 +45,7 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
       title="Zona HR"
       icon={<Activity size={14} aria-hidden />}
       action={
-        <a href={hrefFor('runs', 'progress')} className="text-xs font-medium text-volt">
+        <a href={hrefFor('runs', 'progress', 'physio')} className="text-xs font-medium text-volt">
           Detail
         </a>
       }

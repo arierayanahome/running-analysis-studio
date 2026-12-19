@@ -84,7 +84,7 @@ describe('buildHome', () => {
     expect(r.target?.status).toBe('behind')
     const i = r.insights.find((x) => x.id === 'prediction')!
     expect(i.title).toMatch(/^Prediksi 10K April: /)
-    expect(i.to?.join('/')).toBe('runs/progress')
+    expect(i.to?.join('/')).toBe('runs/progress/prediction')
     // hanya lari santai → keyakinan rendah → tanpa perbandingan target
     const easy = buildHome({ today: '2026-12-17', activities: acts, types: empty, pending: 0, strength: [], plan })
     expect(easy.prediction.confidence).toBe('low')
