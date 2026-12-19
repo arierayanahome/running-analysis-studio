@@ -58,7 +58,7 @@ await page.locator('[data-today-card]').locator('xpath=ancestor::section').scree
 // 3) Tetap sesuai rencana → saran disembunyikan, bisa dibuka lagi
 await page.locator('[data-adjust-keep]').click()
 await page.locator('[data-adjust-decision="kept"]').waitFor()
-check('tetap sesuai rencana: saran tersembunyi, tempo tetap', (await page.locator('[data-adjust-suggestion]').count()) === 0 && /Tempo · 8 km/.test(await today.innerText()))
+check('tetap sesuai rencana: saran tersembunyi, tempo tetap', (await page.locator('[data-adjust-suggestion]').count()) === 0 && /Tempo · — km/.test(await today.innerText()) && /\/ 8 km/.test(await today.innerText()))
 await page.locator('[data-adjust-undo]').click()
 await page.locator('[data-adjust-suggestion="easy"]').waitFor()
 check('"Lihat saran" memunculkan saran lagi', (await page.locator('[data-adjust-suggestion="easy"]').count()) === 1 && (await page.locator('[data-adjust-decision]').count()) === 0)

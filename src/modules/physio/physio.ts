@@ -24,7 +24,7 @@ export const PHYSIO_KEY = 'physio'
 export interface PhysioSettings {
   maxHr: number | null
   restHr: number | null
-  /** LTHR diisi manual / dari tes 30 menit */
+  /** LTHR dari lari tes 30 menit yang dipilih (dihitung app dari rekaman). 10S: tanpa `lthrFrom` (ketikan manual lama) diabaikan. */
   lthr: number | null
   lthrFrom: { activityId: string; date: string } | null
   /** VO2max versi Zepp (pembanding) */
@@ -89,7 +89,7 @@ export const toPhysioForm = (s: PhysioSettings): PhysioForm => ({
   zeppLtDate: s.zeppLt?.date ?? '',
 })
 
-/** Validasi isian. `lthrFrom` = sumber tes 30 menit (null bila LTHR diketik manual); diabaikan bila LTHR kosong. */
+/** Validasi isian. `lthrFrom` = sumber tes 30 menit; 10S: LTHR hanya disimpan bila berasal dari tes (analisa app tidak bisa diketik). */
 export function validatePhysioForm(
   f: PhysioForm,
   lthrFrom: PhysioSettings['lthrFrom'],
@@ -132,7 +132,7 @@ export function validatePhysioForm(
   if (!zHr && !errors.zeppLtHr && (zPace !== null || zDate !== null)) errors.zeppLtHr = 'Isi HR ambang dari Zepp (pace & tanggal opsional).'
   if (Object.keys(errors).length) return { value: null, errors }
   const zeppLt: ZeppLt | null = zHr ? { hr: zHr, paceSec: zPace, date: zDate } : null
-  return { value: { maxHr, restHr, lthr, lthrFrom: lthr !== null ? lthrFrom : null, zeppVo2, zeppLt, ltSource }, errors }
+  return { value: { maxHr, restHr, lthr: lthr !== null && lthrFrom ? lthr : null, lthrFrom: lthr !== null && lthrFrom ? lthrFrom : null, zeppVo2, zeppLt, ltSource }, errors }
 }
 
 // ---------- VDOT (Daniels) ----------
@@ -332,16 +332,17 @@ export interface LthrEstimate {
   value: number | null
   range: [number, number] | null
   confidence: Conf
-  source: 'manual' | 'test' | 'auto' | 'rough' | 'zepp'
+  source: 'test' | 'auto' | 'rough' | 'zepp'
   basis: { activityId: string; date: string; name: string; paceSec: number } | null
   notes: string[]
 }
 
 const HARD = new Set<RunType>(['race', 'tempo'])
 
-/** LTHR: setelan (manual/tes) → otomatis dari usaha keras stabil 20 menit (12 minggu) → rentang kasar dari HR maks. */
+/** LTHR analisa app: tes 30 menit yang dipilih → otomatis dari usaha keras stabil 20 menit (12 minggu) → rentang kasar dari HR maks. */
 export function estimateLthr(s: PhysioSettings, streams: readonly { activity: Activity; type: RunType | null; stream: ActivityStream }[], maxHr: HrMax, asOf: string): LthrEstimate | null {
-  if (s.lthr) return { value: s.lthr, range: null, confidence: 'high', source: s.lthrFrom ? 'test' : 'manual', basis: null, notes: [] }
+  // 10S: hanya tes 30 menit yang dipilih; LTHR ketikan manual lama (tanpa lthrFrom) diabaikan
+  if (s.lthr && s.lthrFrom) return { value: s.lthr, range: null, confidence: 'high', source: 'test', basis: null, notes: [] }
   const from = dms(asOf) - 84 * DAY
   let best: { w: Window; a: Activity; race: boolean } | null = null
   for (const { activity, type, stream } of streams) {

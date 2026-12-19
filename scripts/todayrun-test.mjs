@@ -1,5 +1,5 @@
 /**
- * Uji end-to-end Phase 10Q/10R: hasil lari hari ini (aktual dari GPX) di kartu Latihan hari ini — format ringkas + bullet bar + ✓ pojok.
+ * Uji end-to-end Phase 10Q/10R/10S: hasil lari hari ini di kartu Latihan hari ini — format ringkas + bullet bar, nilai "—" sebelum lari, segitiga pojok hijau/merah, tab AI Consult.
  * Program & lari sintetis; GPX dari fixture dengan tanggal digeser. Tidak memakai data pribadi.
  * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/todayrun-test.mjs [outDir]
@@ -53,7 +53,13 @@ await page.reload()
 const card = page.locator('[data-today-card]')
 await card.waitFor()
 const txt = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim()
-check('sebelum lari: kartu rencana saja, tanpa blok hasil', (await card.locator('[data-today-actual]').count()) === 0)
+const sec0 = card.locator('xpath=ancestor::section[1]')
+const empty = card.locator('[data-today-actual="empty"]')
+check('sebelum lari: format ringkas sama, nilai "—" (judul, durasi, HR, pace)', (await empty.count()) === 1 && /^Easy run · — km$/.test(await txt(empty.locator('[data-actual-head] p').first())) && /^Durasi — · HR —$/.test(await txt(empty.locator('[data-actual-sub]'))) && /^— pace \/km$/.test(await txt(empty.locator('[data-actual-pace]'))), await txt(empty))
+check('sebelum lari: bar jarak/pace/HR tetap ada tanpa isi/penanda', /— \/ 5 km · —%/.test(await txt(empty.locator('[data-bar="km"]'))) && /Pace vs target 7:00–7:30 —/.test(await txt(empty.locator('[data-bar="pace"]'))) && (await empty.locator('[data-pace-dot]').count()) === 0 && /— bpm/.test(await txt(empty.locator('[data-bar="hr"]'))) && (await empty.locator('[data-hr-pin]').count()) === 0)
+check('sebelum lari: badge pojok merah (belum sesuai jadwal), tanpa ikon', (await sec0.locator('[data-today-badge="missed"]').count()) === 1 && (await sec0.locator('[data-today-badge] svg').count()) === 0)
+await sec0.screenshot({ path: `${outDir}/today-empty.png` })
+const emptyH = (await sec0.boundingBox()).height
 
 const importGpx = async (file) => {
   await page.goto(`${BASE}/#runs`)
@@ -70,7 +76,8 @@ await blk.waitFor({ timeout: 5000 }).catch(() => {})
 const section = card.locator('xpath=ancestor::section[1]')
 check('setelah impor (tanpa reload): format ringkas — sesi + jarak aktual kiri, pace aktual kanan', (await blk.getAttribute('data-today-actual')) === 'plan' && /^Easy run · 5 km$/.test(await txt(blk.locator('[data-actual-head] p').first())) && /^7:00 pace \/km$/.test(await txt(blk.locator('[data-actual-pace]'))), await txt(blk.locator('[data-actual-head]')))
 check('baris kedua: durasi & HR aktual', /^Durasi 35:00 · HR 138$/.test(await txt(blk.locator('[data-actual-sub]'))), await txt(blk.locator('[data-actual-sub]')))
-check('status selesai = ikon ✓ di pojok (tanpa badge teks "Selesai")', (await section.locator('[data-today-done]').count()) === 1 && !/Selesai/.test(await txt(card)))
+check('status selesai = segitiga hijau polos di pojok (tanpa ✓, tanpa teks)', (await section.locator('[data-today-badge="done"]').count()) === 1 && (await section.locator('[data-today-badge] svg').count()) === 0 && !/Selesai/.test(await txt(card)))
+check('tinggi kartu sebelum & sesudah lari sama (tata letak tidak bergeser)', Math.abs((await section.boundingBox()).height - emptyH) <= 2, `${emptyH} → ${(await section.boundingBox()).height}`)
 check('tabel detail 10Q sudah tidak ada', (await card.locator('table').count()) === 0)
 const bar = (k) => blk.locator(`[data-bar="${k}"]`)
 check('bar jarak: "5 / 5 km · 100%"', /Jarak 5 \/ 5 km · 100%/.test(await txt(bar('km'))), await txt(bar('km')))
@@ -83,11 +90,11 @@ await page.clock.setSystemTime(new Date('2026-12-20T08:00:00+07:00'))
 await page.locator('[data-refresh]').click()
 await page.waitForFunction(() => /20 Des/.test(document.querySelector('[data-header-date]')?.textContent ?? ''))
 await page.waitForFunction(() => !document.querySelector('[data-today-actual]'), null, { timeout: 5000 }).catch(() => {})
-check('hari berikutnya tanpa lari: kartu "Latihan berikutnya", tanpa ✓', (await card.locator('[data-today-actual]').count()) === 0 && /Latihan berikutnya/i.test(await txt(section)) && (await section.locator('[data-today-done]').count()) === 0)
+check('hari berikutnya tanpa lari: kartu "Latihan berikutnya", tanpa badge', (await card.locator('[data-today-actual]').count()) === 0 && /Latihan berikutnya/i.test(await txt(section)) && (await section.locator('[data-today-badge]').count()) === 0)
 await importGpx(shifted('zepp-fartlek.gpx', '2026-12-11T', '2026-12-19T')) // 19 Des 22:00Z = 20 Des 05:00 WIB
 await blk.waitFor({ timeout: 5000 }).catch(() => {})
 const off = await txt(section)
-check('hari istirahat + lari: judul "Lari hari ini", "Lari di luar jadwal", tanpa bar jarak/pace, ✓ pojok', (await blk.getAttribute('data-today-actual')) === 'off-plan' && /^Lari hari ini/i.test(off) && /Lari di luar jadwal · 5,15 km/.test(off) && (await bar('km').count()) === 0 && (await bar('pace').count()) === 0 && (await bar('hr').count()) === 1 && (await section.locator('[data-today-done]').count()) === 1, off.slice(0, 120))
+check('hari istirahat + lari: judul "Lari hari ini", "Lari di luar jadwal", tanpa bar jarak/pace, badge hijau', (await blk.getAttribute('data-today-actual')) === 'off-plan' && /^Lari hari ini/i.test(off) && /Lari di luar jadwal · 5,15 km/.test(off) && (await bar('km').count()) === 0 && (await bar('pace').count()) === 0 && (await bar('hr').count()) === 1 && (await section.locator('[data-today-badge="done"]').count()) === 1, off.slice(0, 120))
 check('satu baris latihan berikutnya: "Berikutnya Senin, …: Long run 8 km"', /Berikutnya Senin, 21 Des 2026: Long run 8 km/.test(await txt(card.locator('[data-today-next]'))), await txt(card.locator('[data-today-next]')))
 await section.screenshot({ path: `${outDir}/today-compact-offplan.png` })
 
@@ -107,7 +114,7 @@ await page.reload()
 await blk.waitFor()
 check('dua lari: "· 2 lari", jarak/pace total dari lari berjarak, durasi total', /^Long run · 6 km$/.test(await txt(blk.locator('[data-actual-head] p').first())) && /^Durasi 1:05:00 · HR — · 2 lari$/.test(await txt(blk.locator('[data-actual-sub]'))), await txt(blk.locator('[data-actual-head]')))
 check('bar jarak 6 / 8 km · 75%, pace masuk target', /6 \/ 8 km · 75%/.test(await txt(bar('km'))) && /masuk target/.test(await txt(bar('pace'))))
-check('tanpa HR: bar HR tidak digambar (bukan angka tebakan)', (await bar('hr').count()) === 0)
+check('tanpa HR: bar HR kosong "— bpm" tanpa penanda (bukan angka tebakan)', /— bpm/.test(await txt(bar('hr'))) && (await bar('hr').locator('[data-hr-pin]').count()) === 0)
 
 // 4. Selasa 22 Des: program tanpa target pace + lari ber-HR tanpa rekaman per detik
 await inject([['tr-tue', '2026-12-22', '06', 3.2, 1290, 154]])
@@ -118,6 +125,16 @@ check('tanpa target pace: tanpa pita, ada tautan "isi acuan pace →"', (await b
 check('HR tanpa rekaman per detik: label Z1–Z5, status "154 bpm · Z4 Ambang" tanpa keterangan tambahan', (await bar('hr').getAttribute('data-hr-labels')) === 'zone' && /^HR rata-rata 154 bpm · Z4 Ambang Z1 Z2 Z3 Z4 Z5$/.test(await txt(bar('hr'))), await txt(bar('hr')))
 await section.screenshot({ path: `${outDir}/today-compact-noref.png` })
 
+// 10S: tab "AI Consult" vertikal di tepi kanan tengah, hanya di Beranda
+const ai = page.locator('[data-ai-consult]')
+const ab = await ai.boundingBox()
+const vp = page.viewportSize()
+check('tab AI Consult: vertikal, menempel tepi kanan, tengah layar', /AI Consult/i.test(await ai.innerText()) && ab.height > ab.width * 3 && Math.abs(ab.x + ab.width - vp.width) <= 1 && Math.abs(ab.y + ab.height / 2 - vp.height / 2) <= 4, JSON.stringify(ab))
+await page.screenshot({ path: `${outDir}/beranda-ai-consult.png` })
+await ai.click()
+await page.waitForFunction(() => /coach/.test(location.hash))
+await page.locator('[data-ai-consult]').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {})
+check('tap AI Consult → halaman Tanya AI; tab tidak tampil di luar Beranda', (await page.locator('[data-ai-consult]').count()) === 0)
 check('tanpa error halaman', errors.length === 0, errors.join(' | '))
 await browser.close()
 const ok = results.filter(Boolean).length

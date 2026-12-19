@@ -176,13 +176,11 @@ export function PhysioPanel() {
                   <td className="px-2 pb-2.5 pt-1 text-[11px] text-ink-2" data-lt-app-basis>
                     {!lthrApp
                       ? 'isi HR maks dulu'
-                      : lthrApp.source === 'manual'
-                        ? 'HR: isian manual'
-                        : lthrApp.source === 'test'
-                          ? `HR: tes 30 menit${settings.lthrFrom ? ` · ${dd(settings.lthrFrom.date)}` : ''}`
-                          : lthrApp.source === 'auto' && lthrApp.basis
-                            ? `HR: usaha stabil 20 mnt · ${dd(lthrApp.basis.date)} · ${formatPace(lthrApp.basis.paceSec)}/km`
-                            : 'HR: perkiraan kasar 85–92% HR maks'}
+                      : lthrApp.source === 'test'
+                        ? `HR: tes 30 menit${settings.lthrFrom ? ` · ${dd(settings.lthrFrom.date)}` : ''}`
+                        : lthrApp.source === 'auto' && lthrApp.basis
+                          ? `HR: usaha stabil 20 mnt · ${dd(lthrApp.basis.date)} · ${formatPace(lthrApp.basis.paceSec)}/km`
+                          : 'HR: perkiraan kasar 85–92% HR maks'}
                     {' · '}
                     {vdot ? `pace: VDOT (${CONFIDENCE_LABEL[vdot.confidence].toLowerCase()})` : 'pace: butuh VDOT'}
                   </td>

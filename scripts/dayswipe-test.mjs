@@ -71,13 +71,14 @@ await vol.locator('xpath=ancestor::section[1]').screenshot({ path: `${outDir}/vo
 
 // 2) Kartu Latihan hari ini
 const today = page.locator('[data-today-card]')
-const tgt = await today.locator('[data-today-target]').innerText()
-const dur = await today.locator('[data-today-duration]').innerText()
-check('Latihan hari ini: target pace di kanan "7:00–7:30 · target pace /km"', /7:00–7:30\s*target pace \/km/.test(tgt), tgt.replace(/\n/g, ' | '))
-const tb = await today.locator('[data-today-target]').boundingBox()
-const lb = await today.locator('[data-today-duration]').boundingBox()
+// 10S: sebelum lari kartu memakai format ringkas yang sama dengan nilai "—"; target pace tampil di label bar pace
+const tgt = await today.locator('[data-bar="pace"]').innerText()
+const dur = await today.locator('[data-actual-sub]').innerText()
+check('Latihan hari ini: target pace "7:00–7:30" di bar pace (belum ada titik)', /Pace vs target 7:00–7:30/.test(tgt) && (await today.locator('[data-pace-dot]').count()) === 0, tgt.replace(/\n/g, ' | '))
+const tb = await today.locator('[data-actual-pace]').boundingBox()
+const lb = await today.locator('[data-actual-sub]').boundingBox()
 check('pace berada di sisi kanan kartu', tb.x > lb.x + 100, `pace x ${Math.round(tb.x)} / durasi x ${Math.round(lb.x)}`)
-check('durasi rekomendasi "±35–38 menit"', /Durasi ±35–38 menit/.test(dur), dur)
+check('sebelum lari: durasi & HR "—"', /Durasi — · HR —/.test(dur.replace(/\s+/g, ' ')), dur)
 check('tanpa baris "Santai — masih bisa ngobrol"', !/masih bisa ngobrol/.test(await today.innerText()))
 await today.locator('xpath=ancestor::section[1]').screenshot({ path: `${outDir}/latihan-hari-ini.png` })
 

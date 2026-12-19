@@ -654,3 +654,11 @@ progres bulan); unit di `physio.test.ts`, `predict.test.ts`, `compact9a.test.ts`
 - **Bar**: Jarak hanya bila rencana punya jarak; Pace tanpa target → tautan "isi acuan pace →" ke Jadwal (tidak ada tebakan); HR tidak digambar bila HR tidak ada. Label HR: `data-hr-labels="bpm"` bila salah satu lari punya stream HR per detik (`activityStreams.hr`), selain itu Z1–Z5. Status selalu "N bpm · Zx Label" tanpa keterangan tambahan.
 - **Selesai**: badge teks diganti ikon ✓ di segitiga pojok kanan atas (`data-today-done`, `aria-label="Selesai"`) saat semua sesi hari ini selesai, atau hari istirahat yang ada larinya ("Lari di luar jadwal" + satu baris "Berikutnya …").
 - **Uji**: unit geometri di `actual.test.ts`; e2e `scripts/todayrun-test.mjs` (17 cek).
+
+## LTHR analisa app terkunci, badge hijau/merah, tab AI Consult (Phase 10S)
+
+- **LTHR analisa app tidak bisa diketik**: kolom "LTHR manual / tes" dihapus dari `PhysioSheet`; diganti blok baca-saja `data-lthr-app` (nilai tes + tanggal, atau "Dihitung otomatis dari rekaman lari") dengan pemilih lari tes 30 menit dan "Kembali otomatis". `validatePhysioForm` hanya menyimpan `lthr` bila ada `lthrFrom`; `estimateLthr` mengabaikan `lthr` lama tanpa `lthrFrom` (sumber `'manual'` dihapus). Angka LT yang diisi sendiri hanya dari Zepp.
+- **Badge pojok** `TodayCard` (`data-today-badge`): segitiga polos tanpa ikon — `done` (hijau) bila semua sesi hari ini selesai / hari istirahat yang ada larinya, `missed` (merah) bila ada sesi terjadwal yang belum.
+- **Format tetap sebelum lari**: sesi lari hari ini selalu dirender `ActualCompact`; tanpa lari (`data-today-actual="empty"`) nilai "—", bar jarak kosong dengan garis rencana, pita target pace tanpa titik, bar HR tanpa penanda — tinggi kartu sama sebelum & sesudah lari (diuji ±2 px). Rekomendasi durasi lama tidak tampil di kartu (ada di Jadwal).
+- **Tab AI Consult** `src/features/coach/AiConsultTab.tsx`: strip vertikal tipis (`writing-mode: vertical-rl`) menempel tepi kanan tengah, hanya di Beranda, di-portal ke `<body>` agar `fixed` tidak ikut transform halaman. Catatan: padding Tailwind v4 logis — di mode vertikal `px` = panjang, `py` = tebal.
+- **Uji**: unit physio (LTHR ketikan diabaikan); e2e `todayrun-test.mjs` (22 cek), `physio-test.mjs`, `dayswipe-test.mjs`, `day-detail-test.mjs` disesuaikan.

@@ -56,7 +56,7 @@ async function seed(page, withRace) {
         const segs = [[5, 295, 168], [5, 310, 174]]
         run('rc-race', '2027-04-04', 'unconfirmed', segs, 20)
       }
-      tx.objectStore('settings').put({ id: 'physio', key: 'physio', value: { maxHr: 188, restHr: 50, lthr: 170, lthrFrom: null, zeppVo2: null } })
+      tx.objectStore('settings').put({ id: 'physio', key: 'physio', value: { maxHr: 188, restHr: 50, lthr: 170, lthrFrom: { activityId: 'tes', date: '2026-01-01' }, zeppVo2: null } })
       tx.objectStore('trainingPlans').put({ id: 'p-rc', status: 'active', createdAt: 1, updatedAt: 1, startDate: '2027-01-04', races: [{ id: 'race-apr', name: '10K April', date: '2027-04-04', distanceKm: 10, targetSec: 3000 }, { id: 'race-jun', name: 'Lomba Juni', date: '2027-06-12', distanceKm: 21.1, targetSec: null }], settings: { runDays: [1, 3, 6], longRunDay: 6, strengthPerWeek: 1, recoveryEvery: 4, strengthTemplates: [] }, start: { weeklyKm: 25, longestKm: 12, runsPerWeek: 3, ref: null, source: 'manual' }, evaluatedWeeks: [], holds: [] })
       const w = (date, kind, title, km, phase = 'taper') => tx.objectStore('planWorkouts').put({ id: `rc-${date}`, planId: 'p-rc', date, week: date, phase, kind, title, distanceKm: km, durationMin: null, paceSec: null, effort: '', description: '', key: false, strengthTemplateId: null, status: 'planned' })
       w('2027-03-29', 'easy', 'Easy run', 5); w('2027-03-31', 'quality', 'Pace lomba 3×1 km', 6); w('2027-04-02', 'strides', 'Jog + strides', 4); w('2027-04-04', 'race', '10K April', 10, 'race')

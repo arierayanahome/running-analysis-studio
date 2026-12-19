@@ -75,6 +75,7 @@ check('LTHR otomatis dari usaha keras stabil (keyakinan sedang) + panduan tes', 
 check('threshold pace dari VDOT', /\d:\d\d–\d:\d\d/.test(await page.locator('[data-threshold-pace]').innerText()))
 check('zona memakai LTHR otomatis', (await page.locator('[data-zone-method]').getAttribute('data-zone-method')) === 'lthr' && (await page.locator('[data-zone-table] tr').count()) === 5)
 
+const txtOf = async (l) => (await l.innerText()).replace(/\s+/g, ' ').trim()
 // ---- isian: validasi lalu simpan + LTHR dari tes 30 menit
 await page.locator('[data-physio-edit]').click()
 const form = page.locator('[data-physio-form]')
@@ -90,7 +91,7 @@ const cand = form.locator('[data-lthr-candidate="ph-run-0008"]')
 const candText = await cand.innerText()
 check('kandidat tes 30 menit: LTHR = rata-rata HR menit 10–30', /172 bpm/.test(candText), candText.replace(/\n/g, ' '))
 await cand.click()
-check('LTHR terisi & ditandai "dari tes"', (await form.locator('[data-physio-input="lthr"]').inputValue()) === '172' && (await form.locator('[data-lthr-from]').count()) === 1)
+check('LTHR analisa app tidak bisa diketik; hasil tes tampil "172 bpm · dari tes"', (await form.locator('[data-physio-input="lthr"]').count()) === 0 && (await form.locator('[data-lthr-app] input').count()) === 0 && /172 bpm/.test(await txtOf(form.locator('[data-lthr-app-value]'))) && (await form.locator('[data-lthr-from]').count()) === 1)
 await page.screenshot({ path: `${outDir}/form.png` })
 await form.locator('[data-physio-save]').click()
 await form.waitFor({ state: 'detached' })
