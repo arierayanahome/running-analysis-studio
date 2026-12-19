@@ -151,7 +151,10 @@ const weekTop = await page.evaluate(async () => {
   await new Promise((r) => setTimeout(r, 200))
   return document.querySelector('[data-home-week]')?.getBoundingClientRect().top
 })
-check('setelah header mengecil: kartu Volume lari mulai terlihat', weekTop !== undefined && weekTop < fit.nav, `week top ${Math.round(weekTop)} / nav ${Math.round(fit.nav)}`)
+// 10S: kartu Latihan hari ini kini selalu memakai format ringkas + bar (juga sebelum lari) sehingga lebih tinggi;
+// yang dijaga: setelah header mengecil kartu Latihan hari ini muat utuh (Volume lari menyusul di bawahnya).
+const todayBottom = await page.evaluate(() => document.querySelector('[data-today-card]')?.getBoundingClientRect().bottom)
+check('setelah header mengecil: kartu Latihan hari ini muat utuh di atas navigasi', todayBottom < fit.nav && weekTop !== undefined, `today bottom ${Math.round(todayBottom)} / week top ${Math.round(weekTop)} / nav ${Math.round(fit.nav)}`)
 await page.evaluate(() => window.scrollTo(0, 0))
 await page.screenshot({ path: `${outDir}/beranda-9a.png` })
 check('grafik progres tetap ada di bawah', (await page.locator('[data-home-card="volume"] [data-volume-bar]').count()) === 12 && (await page.locator('[data-home-volume] > span').count()) === 12)

@@ -12,7 +12,6 @@ type Run = { activity: Activity; type: RunType | null; stream: ActivityStream }
 const FIELDS: { k: keyof PhysioForm; label: string; unit: string; hint: string; ph: string }[] = [
   { k: 'maxHr', label: 'HR maksimal', unit: 'bpm', hint: 'Dari tes/lomba yang benar-benar maksimal. Kosongkan bila tidak tahu — aplikasi memakai HR tertinggi yang tercatat.', ph: 'mis. 186' },
   { k: 'restHr', label: 'HR istirahat', unit: 'bpm', hint: 'Pagi hari setelah bangun, sebelum turun dari kasur (rata-rata beberapa hari).', ph: 'mis. 52' },
-  { k: 'lthr', label: 'LTHR manual / tes', unit: 'bpm', hint: 'Dari tes lab atau tes 30 menit. Kosongkan agar app menghitung sendiri dari rekaman lari. Angka dari Zepp isi di bagian bawah.', ph: 'mis. 168' },
   { k: 'zeppVo2', label: 'VO2max dari jam (Zepp)', unit: '', hint: 'Opsional, hanya sebagai pembanding.', ph: 'mis. 48' },
 ]
 
@@ -72,7 +71,6 @@ function PhysioFormView({ settings, runs, onDone }: { settings: PhysioSettings; 
               value={f[k]}
               onChange={(e) => {
                 setF((x) => ({ ...x, [k]: e.target.value }))
-                if (k === 'lthr') setFrom(null)
               }}
               placeholder={ph}
               className="h-10 w-24 rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
@@ -80,52 +78,74 @@ function PhysioFormView({ settings, runs, onDone }: { settings: PhysioSettings; 
               aria-invalid={!!errors[k]}
             />
             {unit && <span className="text-sm text-ink-3">{unit}</span>}
-            {k === 'lthr' && from && (
-              <span className="text-xs text-ink-2" data-lthr-from>
-                dari tes {dd(from.date)}
-              </span>
-            )}
           </div>
           <p className="mt-1 text-[11px] text-ink-3">{hint}</p>
           {errors[k] && <p className="mt-1 text-xs text-bad">{errors[k]}</p>}
-          {k === 'lthr' && (
-            <div className="mt-2">
-              <button type="button" onClick={() => setPick((p) => !p)} className="text-xs font-medium text-volt" data-lthr-test-open>
-                {pick ? 'Tutup daftar' : 'Dari tes 30 menit →'}
-              </button>
-              {pick &&
-                (candidates.length ? (
-                  <ul className="mt-2 divide-y divide-line rounded-xl border border-line" data-lthr-candidates>
-                    {candidates.map(({ r, res }) => (
-                      <li key={r.activity.id}>
-                        <button
-                          type="button"
-                          disabled={!res}
-                          onClick={() => {
-                            if (!res) return
-                            setF((x) => ({ ...x, lthr: String(res.lthr) }))
-                            setFrom({ activityId: r.activity.id, date: r.activity.date })
-                            setPick(false)
-                          }}
-                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs disabled:opacity-50"
-                          data-lthr-candidate={r.activity.id}
-                        >
-                          <span className="min-w-0 truncate text-ink-2">
-                            {dd(r.activity.date)} · {r.activity.name}
-                          </span>
-                          <span className="shrink-0 tabular-nums text-ink">{res ? `${res.lthr} bpm · ${formatPace(res.paceSec)}/km` : 'HR kurang lengkap'}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-2 text-xs text-ink-3">Belum ada lari ber-HR ≥ 30 menit dengan rekaman GPX.</p>
-                ))}
-              {pick && <p className="mt-1 text-[11px] text-ink-3">Pilih hanya lari yang memang dilakukan sebagai tes 30 menit (usaha rata, maksimal). Lari biasa akan memberi LTHR terlalu rendah.</p>}
-            </div>
-          )}
         </label>
       ))}
+      <section className="rounded-xl border border-line p-3" data-lthr-app>
+        <p className="text-sm font-medium text-ink">LTHR analisa app</p>
+        <p className="mt-1 text-xs text-ink-2" data-lthr-app-value>
+          {from && f.lthr ? (
+            <>
+              <span className="font-semibold tabular-nums text-ink">{f.lthr} bpm</span> <span data-lthr-from>· dari tes {dd(from.date)}</span>
+            </>
+          ) : (
+            'Dihitung otomatis dari rekaman lari — tidak bisa diketik.'
+          )}
+        </p>
+        <p className="mt-1 text-[11px] text-ink-3">Hasil analisa app, bukan isian. Angka dari Zepp isi di bagian bawah.</p>
+        {errors.lthr && <p className="mt-1 text-xs text-bad">{errors.lthr}</p>}
+        <div className="mt-2 flex flex-wrap items-center gap-x-4">
+          <button type="button" onClick={() => setPick((p) => !p)} className="text-xs font-medium text-volt" data-lthr-test-open>
+            {pick ? 'Tutup daftar' : 'Dari tes 30 menit →'}
+          </button>
+          {from && (
+            <button
+              type="button"
+              onClick={() => {
+                setFrom(null)
+                setF((x) => ({ ...x, lthr: '' }))
+              }}
+              className="text-xs font-medium text-ink-2"
+              data-lthr-reset
+            >
+              Kembali otomatis
+            </button>
+          )}
+        </div>
+        <div>
+          {pick &&
+            (candidates.length ? (
+              <ul className="mt-2 divide-y divide-line rounded-xl border border-line" data-lthr-candidates>
+                {candidates.map(({ r, res }) => (
+                  <li key={r.activity.id}>
+                    <button
+                      type="button"
+                      disabled={!res}
+                      onClick={() => {
+                        if (!res) return
+                        setF((x) => ({ ...x, lthr: String(res.lthr) }))
+                        setFrom({ activityId: r.activity.id, date: r.activity.date })
+                        setPick(false)
+                      }}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs disabled:opacity-50"
+                      data-lthr-candidate={r.activity.id}
+                    >
+                      <span className="min-w-0 truncate text-ink-2">
+                        {dd(r.activity.date)} · {r.activity.name}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-ink">{res ? `${res.lthr} bpm · ${formatPace(res.paceSec)}/km` : 'HR kurang lengkap'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-xs text-ink-3">Belum ada lari ber-HR ≥ 30 menit dengan rekaman GPX.</p>
+            ))}
+          {pick && <p className="mt-1 text-[11px] text-ink-3">Pilih hanya lari yang memang dilakukan sebagai tes 30 menit (usaha rata, maksimal). Lari biasa akan memberi LTHR terlalu rendah.</p>}
+        </div>
+      </section>
       <fieldset className="space-y-2.5 rounded-xl border border-line p-3" data-zepp-lt-form>
         <legend className="px-1 text-sm font-medium text-ink">Ambang laktat dari Zepp</legend>
         <p className="text-[11px] text-ink-3">Salin dari aplikasi Zepp (Ambang laktat). Dipakai sebagai pembanding hasil analisa app.</p>
