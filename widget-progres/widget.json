@@ -1,6 +1,6 @@
 {"harness": "2.0", "platform": "android", 
-  "name": "Progres Bulanan",
-  "prompt": "Widget Progres Bulanan untuk aplikasi lari Running Analysis, sesuai mockup: km bulan ini vs bulan lalu dengan persen, batang km 6 bulan, HR rata-rata per bulan, VO2max dengan kategori, VDOT dengan kelas age-grade, lactate threshold, HR rata-rata per sesi dengan zona, cadence, HR di pace easy, prediksi 5K vs target, minggu ini Sen-Min dengan km per hari dan cincin api untuk intensitas tinggi, target 5x lari per minggu dan streak. Hijau = membaik, oranye = menurun. Data masuk lewat tombol Kirim ke widget di aplikasi (menu Bagikan Android), satu baris RAS1.",
+  "name": "Progres Lari",
+  "prompt": "Widget Progres Bulanan untuk aplikasi lari Running Analysis, sesuai mockup: km bulan ini vs bulan lalu dengan persen, batang km 6 bulan, HR rata-rata per bulan, VO2max dengan kategori, VDOT dengan kelas age-grade, lactate threshold, HR rata-rata per sesi dengan zona, cadence, HR di pace easy, prediksi 5K vs target, minggu ini Sen-Min dengan km per hari dan cincin api untuk intensitas tinggi, target 5x lari per minggu dan streak. Hijau = membaik, oranye = menurun. Data masuk lewat tombol Kirim ke widget di aplikasi (menu Bagikan Android), satu baris RAS1. Change: ganti nama widget jadi Progres Lari, isi tetap.",
   "look": {
     "level": 3,
     "style": "Mockup progres",

@@ -14,6 +14,7 @@ import { ZonesCard } from '../features/home/ZonesCard'
 import { TodayCard } from '../features/plan/TodayCard'
 import { AiConsultTab } from '../features/coach/AiConsultTab'
 import { RecoveryCard } from '../features/recovery/RecoveryCard'
+import { WidgetNudge } from '../features/widget/WidgetNudge'
 import { formatDate } from '../lib/format'
 import { getDb, setSetting } from '../modules/storage'
 
@@ -72,6 +73,8 @@ export default function DashboardPage() {
           {!d.hasRuns && !d.hasPlan && <StartCard />}
           {d.recovery ? <RecoveryCard r={d.recovery.r} readiness={d.recovery.readiness} checkedInToday={!!d.checkinToday} onCheckin={checkin} /> : d.raceDone && <RaceDoneChip race={d.raceDone} />}
           {d.activeInjuries.length > 0 && <InjuryChip injuries={d.activeInjuries} />}
+          {/* 10V: widget Android ketinggalan dari lari yang baru di-import */}
+          {d.hasRuns && <WidgetNudge />}
           {/* Kartu lain mengikuti tata letak yang disimpan (10F): urutan & yang disembunyikan */}
           {d.layout.order
             .filter((id) => !d.layout.hidden.includes(id) && avail?.[id])

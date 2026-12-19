@@ -1,4 +1,5 @@
 import { WidgetCard } from '../widget/WidgetCard'
+import { ImportWidgetSend } from '../widget/SendToWidget'
 import { ChevronRight, FileUp, Gauge, ListOrdered, Plus, TriangleAlert, X } from 'lucide-react'
 import { useToday } from '../../lib/today'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
@@ -269,6 +270,7 @@ function ImportResult({ r, onClose }: { r: ImportReport; onClose: () => void }) 
           </ul>
         </details>
       )}
+      {(r.added > 0 || r.streamsAdded > 0) && <ImportWidgetSend />}
     </div>
   )
 }

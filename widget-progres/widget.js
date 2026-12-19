@@ -1,4 +1,4 @@
-// Progres Bulanan: ringkasan lari dari aplikasi Running Analysis, dikirim lewat menu Bagikan sebagai satu baris "RAS1;...".
+// Progres Lari: ringkasan lari dari aplikasi Running Analysis, dikirim lewat menu Bagikan sebagai satu baris "RAS1;...".
 const M = Modifier, P = ColorProvider, { Normal, SemiBold } = FontWeight, middle = Alignment.CenterVertically, center = Alignment.CenterHorizontally, gap = Arrangement.spacedBy;
 const K = { ground: P("#1C1C1E", "#121214"), ink: P("#FFFFFF", "#FFFFFF"), soft: P("#BDBDC2", "#B4B4BA"), box: P("#2E2E31", "#26262A"), line: P("#76767C", "#6A6A70"), track: P("#4A4A4F", "#3E3E43"), accent: P("#FDBA8C", "#FDBA8C"), onAccent: P("#3B1A06", "#3B1A06"), up: P("#4ADE80", "#4ADE80"), down: P("#FB923C", "#FB923C"), blue: P("#B4BEFE", "#B4BEFE"), fire: P("#F97316", "#F97316") };
 const HEX = { accent: "#FDBA8C", track: "#55555A", gold: "#8C6D1F", goldNow: "#FACC15" };
@@ -107,8 +107,8 @@ widget = {
     if (!d) {   // day 1: nothing sent yet
       const mon = today - (partsOf(today).weekday + 6) % 7, narrow = W < 200;
       if (f === "wide" && H < 160) return root(Row(M.fillMaxSize().padding({ start: E, end: 12 }), { verticalAlignment: middle, horizontalArrangement: gap(12) },
-        Column(M.weight(1), { verticalArrangement: gap(4) }, label(K, "Progres bulanan"), say("Belum ada data", 20, SemiBold, K.ink), say("Kirim dari aplikasi lari", 13, Normal, K.soft)), send(40)));
-      if (f === "small") return root(top("Progres bulanan", "Progres"), Column(M.weight(1).padding({ start: E, end: 12, top: 4, bottom: 12 }), { verticalArrangement: gap(4) },
+        Column(M.weight(1), { verticalArrangement: gap(4) }, label(K, "Progres lari"), say("Belum ada data", 20, SemiBold, K.ink), say("Kirim dari aplikasi lari", 13, Normal, K.soft)), send(40)));
+      if (f === "small") return root(top("Progres lari", "Progres"), Column(M.weight(1).padding({ start: E, end: 12, top: 4, bottom: 12 }), { verticalArrangement: gap(4) },
         say("Belum ada data", 17, SemiBold, K.ink, M, { maxLines: 2 }), say("Kirim dari aplikasi lari", 13, Normal, K.soft, M, { maxLines: 3 }), Spacer(M.weight(1)),
         H < 190 ? null : say("Target 5 lari", 13, SemiBold, K.ink), H < 190 ? null : Row(M.fillMaxWidth().height(10), { horizontalArrangement: gap(4) }, Array.from({ length: 5 }, (_, i) => Box(M.weight(1).fillMaxHeight().background(i ? K.track : K.accent, CircleShape))))));
       const steps = narrow ? ["Buka app lari", "Lari › Progres", "Kirim ke widget", "Pilih widget"] : ["Buka aplikasi lari", "Lari › Progres", "Kirim ke widget", "Pilih widget ini"];
@@ -116,7 +116,7 @@ widget = {
         steps.map((s, i) => Row(M.fillMaxWidth(), { verticalAlignment: middle, horizontalArrangement: gap(10) },
           narrow ? null : Box(M.size(24).background(K.accent, CircleShape), { contentAlignment: Alignment.Center }, say(i + 1, 13, SemiBold, K.onAccent)),
           say(s, narrow ? 13 : 15, Normal, K.ink, M.weight(1), { maxLines: 3 }))));
-      return root(top("Progres bulanan", "Progres"), Column(M.weight(1).padding({ horizontal: E, bottom: E, top: 4 }), { verticalArrangement: gap(12) },
+      return root(top("Progres lari", "Progres"), Column(M.weight(1).padding({ horizontal: E, bottom: E, top: 4 }), { verticalArrangement: gap(12) },
         say("Belum ada data", narrow ? 20 : 28, SemiBold, K.ink, M, { maxLines: 2 }), f === "wide" ? say("Kirim dari aplikasi lari: Lari › Progres › Kirim ke widget", 15, Normal, K.soft, M, { maxLines: 2 }) : howTo,
         f === "large" && H >= 330 ? Column({ verticalArrangement: gap(8) }, say("Target 5 lari per minggu", 15, SemiBold, K.ink), weekDots(Array(7).fill(null), mon, dotSize)) : null));
     }
