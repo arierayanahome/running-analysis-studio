@@ -81,9 +81,9 @@ check('Lomba berikutnya: "29 hari lagi" tanpa konversi minggu', /29 hari lagi/.t
 check('Lomba berikutnya: badge target sub-30 · 6:00/km (10J)', /sub-30/.test(await page.locator('[data-home-race-target]').innerText()) && /6:00\/km/.test(await page.locator('[data-home-race-target]').innerText()), await page.locator('[data-home-race-target]').innerText())
 
 // 3) Latihan hari ini: target pace + perkiraan selesai
-const tgt = await page.locator('[data-today-card] [data-bar="pace"]').first().innerText()
+const tgt = await page.locator('[data-today-card] [data-bar="cad"]').first().innerText()
 const tdur = await page.locator('[data-today-card] [data-actual-sub]').first().innerText()
-check('Latihan hari ini (10S): target pace 6:30–7:00 di bar pace · nilai belum lari "—"', /Pace vs target 6:30–7:00/.test(tgt) && /Durasi — · HR —/.test(tdur.replace(/\s+/g, ' ')), `${tgt.replace(/\n/g, ' ')} | ${tdur}`)
+check('Latihan hari ini (10T): baris Cadence "— spm" · nilai belum lari "—"', /Cadence\s*— spm/.test(tgt) && /Durasi — · HR —/.test(tdur.replace(/\s+/g, ' ')), `${tgt.replace(/\n/g, ' ')} | ${tdur}`)
 
 await page.evaluate(() => document.querySelector('[data-home-card="race"]').scrollIntoView({ block: 'center' }))
 await page.waitForTimeout(300)

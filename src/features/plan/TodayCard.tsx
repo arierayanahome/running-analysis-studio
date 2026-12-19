@@ -1,4 +1,5 @@
 import { CalendarDays, Check, Undo2 } from 'lucide-react'
+import { useState } from 'react'
 import { useToday } from '../../lib/today'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -7,6 +8,8 @@ import { listActivities } from '../../modules/activities'
 import { listCheckins } from '../../modules/checkin'
 import {
   adjustedLabel,
+  cadenceOf,
+  cadPos,
   DAY_LONG,
   dayActual,
   dayOfWeek,
@@ -18,8 +21,6 @@ import {
   getActivePlan,
   hrPos,
   matchWorkouts,
-  paceBar,
-  paceDiffText,
   setAdjustment,
   suggestAdjustment,
   type AdjustSuggestion,
@@ -31,6 +32,9 @@ import { currentRecovery } from '../../modules/recovery'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { PlanWorkout } from '../../modules/storage/types'
 import { listStrength, templateById } from '../../modules/strength'
+import { analyzeStream } from '../../modules/streams'
+import type { StickerStats } from '../../modules/share'
+import { ShareSheet } from '../share/ShareSheet'
 
 const HARD = new Set<PlanWorkout['kind']>(['quality', 'long'])
 
@@ -55,7 +59,16 @@ async function load(today: string) {
   const actual = dayActual(activities, today)
   const streams = actual ? await db.activityStreams.bulkGet(actual.runs.map((r) => r.id)) : []
   const hrStream = streams.some((x) => !!x?.hr)
-  return { todays, nextDay, matches, suggestions, checkedIn, actual, hrStream }
+  // 10T: cadence (rekaman per detik), elevasi, split per km (satu rekaman), lomba berikutnya — untuk baris Cadence & stiker bagikan
+  const cad = cadenceOf(streams)
+  const ids = new Set(actual?.runs.map((r) => r.id) ?? [])
+  const gains = activities.filter((a) => ids.has(a.id) && a.elevationGainM !== null).map((a) => a.elevationGainM!)
+  const eleGain = gains.length ? gains.reduce((t, g) => t + g, 0) : null
+  const one = actual?.runs.length === 1 ? streams[0] : undefined
+  const splits = one ? analyzeStream(one).splits.filter((x) => x.distM >= 999 && x.paceSec !== null).map((x) => Math.round(x.paceSec!)) : null
+  const race = active.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
+  const raceInfo = race ? { name: race.name, daysLeft: Math.round((Date.parse(race.date) - Date.parse(today)) / 86_400_000), targetSec: race.targetSec } : null
+  return { todays, nextDay, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits: splits?.length ? splits : null, race: raceInfo }
 }
 
 /** 10M: durasi rekomendasi — jarak × rentang target pace, atau durasi sesi bila program memakai menit */
@@ -71,13 +84,29 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
   const today = useToday()
   const q = useLiveQuery(() => load(today), [today])
   if (q.status !== 'ready' || !q.data) return null
-  const { todays, nextDay, matches, suggestions, checkedIn, actual, hrStream } = q.data
+  const { todays, nextDay, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race } = q.data
   const list = todays.length ? todays : nextDay
   const runPlan = todays.find((w) => w.kind !== 'strength' && w.adjustment?.decision !== 'applied') ?? null
   const status = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), todays.length ? today : w.date)
   // 10R/10S: segitiga pojok — hijau bila semua sesi hari ini selesai (atau hari istirahat tapi sudah lari), merah bila ada sesi terjadwal yang belum
   const allDone = todays.length ? todays.every((w) => status(w) === 'done') : !!actual
   const badge = allDone ? 'done' : todays.length ? 'missed' : null
+  const zi = actual?.avgHr != null && zones ? zoneOf(actual.avgHr, zones) : null
+  const sticker: StickerStats | null = actual
+    ? {
+        date: today,
+        title: runPlan?.title ?? (todays.length ? null : 'Lari di luar jadwal'),
+        km: actual.km,
+        sec: actual.sec,
+        paceSec: actual.paceSec !== null ? Math.round(actual.paceSec) : null,
+        avgHr: actual.avgHr,
+        cad,
+        eleGain,
+        zones: zones && zi !== null && actual.avgHr !== null ? { bounds: zones.bounds, idx: zi, label: ZONE_LABEL[zi]!, pos: hrPos(actual.avgHr, zones.bounds) } : null,
+        splits,
+        race,
+      }
+    : null
   return (
     <Card
       className="relative overflow-hidden"
@@ -89,7 +118,8 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
         </a>
       }
     >
-      {badge && (
+      {badge === 'done' && sticker && <ShareBadge stats={sticker} />}
+      {badge && !(badge === 'done' && sticker) && (
         <span
           className={`absolute right-0 top-0 h-9 w-9 ${badge === 'done' ? 'bg-ok' : 'bg-bad'} [clip-path:polygon(0_0,100%_0,100%_100%)]`}
           role="img"
@@ -98,7 +128,7 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
         />
       )}
       <div data-today-card>
-        {!todays.length && actual && <ActualCompact actual={actual} plan={null} zones={zones} hrStream={hrStream} title="Lari di luar jadwal" />}
+        {!todays.length && actual && <ActualCompact actual={actual} plan={null} zones={zones} hrStream={hrStream} cad={cad} title="Lari di luar jadwal" />}
         {!list.length && !actual && <p className="text-sm text-ink-2">{todays.length === 0 && !nextDay.length ? 'Tidak ada latihan terjadwal lagi.' : 'Hari ini istirahat.'}</p>}
         {!todays.length && list.length > 0 && actual && (
           <p className="mt-3 text-xs text-ink-3" data-today-next>
@@ -116,7 +146,7 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
             const compact = w === runPlan
             return (
               <li key={w.id} data-today-workout={w.kind}>
-                {compact && <ActualCompact actual={actual} plan={w} zones={zones} hrStream={hrStream} title={w.title} />}
+                {compact && <ActualCompact actual={actual} plan={w} zones={zones} hrStream={hrStream} cad={cad} title={w.title} />}
                 {/* 10M: kiri = sesi + durasi rekomendasi; kanan = target pace besar. Keterangan usaha ("Santai — masih bisa ngobrol") ada di Jadwal. */}
                 {!compact && <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -181,7 +211,7 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
             )
           })}
         </ul>
-        {todays.length > 0 && actual && !runPlan && <ActualCompact actual={actual} plan={null} zones={zones} hrStream={hrStream} title="Lari di luar jadwal" />}
+        {todays.length > 0 && actual && !runPlan && <ActualCompact actual={actual} plan={null} zones={zones} hrStream={hrStream} cad={cad} title="Lari di luar jadwal" />}
       </div>
     </Card>
   )
@@ -196,14 +226,13 @@ const EMPTY: DayActual = { km: null, sec: null, paceSec: null, avgHr: null, runs
  * jarak vs rencana, pace vs pita target, HR di 5 zona.
  * 10S: sebelum lari (`actual` null) semua bagian tetap digambar dengan nilai "—" (bar kosong, tanpa penanda) — tidak ada angka tebakan.
  */
-function ActualCompact({ actual: a, plan, zones, hrStream, title }: { actual: DayActual | null; plan: PlanWorkout | null; zones: Zones | null; hrStream: boolean; title: string }) {
+function ActualCompact({ actual: a, plan, zones, hrStream, cad: c, title }: { actual: DayActual | null; plan: PlanWorkout | null; zones: Zones | null; hrStream: boolean; cad: { avg: number; max: number } | null; title: string }) {
   const actual = a ?? EMPTY
   const one = actual.runs.length === 1 ? actual.runs[0]! : null
   const href = one ? hrefFor('runs', one.id) : actual.runs.length ? hrefFor('runs', 'history') : hrefFor('training', 'plan')
   const zi = actual.avgHr !== null && zones ? zoneOf(actual.avgHr, zones) : null
   const dist = plan?.distanceKm ? (actual.km !== null ? distBar(actual.km, plan.distanceKm) : { fill: 0, tick: 100, pct: null }) : null
-  const pace = actual.paceSec !== null && plan?.paceSec ? paceBar(actual.paceSec, plan.paceSec) : null
-  const band = pace ?? (plan?.paceSec ? paceBar(Math.round((plan.paceSec[0] + plan.paceSec[1]) / 2), plan.paceSec) : null)
+  const cad = a ? c : null
   return (
     <div data-today-actual={!a ? 'empty' : plan ? 'plan' : 'off-plan'}>
       <a href={href} className="flex items-start justify-between gap-3" data-actual-head>
@@ -225,7 +254,7 @@ function ActualCompact({ actual: a, plan, zones, hrStream, title }: { actual: Da
       </a>
 
       {dist && plan?.distanceKm && (
-        <div className="mt-2" data-bar="km">
+        <div className="mt-1.5" data-bar="km">
           <div className="mb-0.5 flex justify-between text-[11px] text-ink-2">
             <span>Jarak</span>
             <span>
@@ -239,35 +268,29 @@ function ActualCompact({ actual: a, plan, zones, hrStream, title }: { actual: Da
         </div>
       )}
 
-      {plan && plan.kind !== 'strength' && (
-        <div className="mt-2" data-bar="pace">
+      {((plan && plan.kind !== 'strength') || cad) && (
+        <div className="mt-1.5" data-bar="cad">
           <div className="mb-0.5 flex justify-between gap-2 text-[11px] text-ink-2">
-            <span>{plan.paceSec ? `Pace vs target ${formatPaceRange(plan.paceSec).replace(/\s*\/km$/, '')}` : 'Pace vs target'}</span>
-            {pace ? (
-              <b className={`font-semibold ${pace.diff === 0 ? 'text-ok' : 'text-ink'}`} data-pace-diff>
-                {paceDiffText(pace.diff)}
-              </b>
-            ) : plan.paceSec ? (
-              <b className="font-semibold text-ink" data-pace-diff>
-                —
-              </b>
-            ) : (
-              <a href={hrefFor('training', 'plan')} className="font-medium text-volt" data-pace-ref-link>
-                target belum ada · isi acuan pace →
-              </a>
-            )}
+            <span>Cadence</span>
+            <span data-cad-value>
+              {cad ? (
+                <>
+                  avg <b className="font-semibold text-ink">{cad.avg}</b> · max <b className="font-semibold text-ink">{cad.max}</b> spm
+                </>
+              ) : (
+                <b className="font-semibold text-ink">— spm</b>
+              )}
+            </span>
           </div>
-          {band && (
-            <div className="relative h-2 rounded-full bg-surface-2">
-              <div className="absolute inset-y-0 rounded-full bg-ok/40" style={{ left: `${band.bandLeft}%`, width: `${band.bandWidth}%` }} />
-              {pace && <div className="absolute -top-1 size-4 -translate-x-1/2 rounded-full border-2 border-surface bg-volt" style={{ left: `${pace.dot}%` }} data-pace-dot />}
-            </div>
-          )}
+          <div className="relative h-2 rounded-full bg-surface-2">
+            {cad && <div className="absolute inset-y-0 left-0 rounded-full bg-volt" style={{ width: `${cadPos(cad.avg)}%` }} data-cad-fill />}
+            {cad && <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: `${cadPos(cad.max)}%` }} title="maks" data-cad-max />}
+          </div>
         </div>
       )}
 
       {zones && (zi !== null || plan) && (
-        <div className="mt-2" data-bar="hr" data-hr-labels={hrStream ? 'bpm' : 'zone'}>
+        <div className="mt-1.5" data-bar="hr" data-hr-labels={hrStream ? 'bpm' : 'zone'}>
           <div className="mb-0.5 flex justify-between text-[11px] text-ink-2">
             <span>HR rata-rata</span>
             <span>
@@ -282,7 +305,7 @@ function ActualCompact({ actual: a, plan, zones, hrStream, title }: { actual: Da
             {actual.avgHr !== null && <div className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded-sm bg-white shadow-[0_0_0_2px_var(--color-surface)]" style={{ left: `${hrPos(actual.avgHr, zones.bounds)}%` }} data-hr-pin />}
           </div>
           {hrStream ? (
-            <div className="relative mt-1 h-3 text-[10px] leading-3 tabular-nums text-ink-3">
+            <div className="relative mt-0.5 h-3 text-[10px] leading-3 tabular-nums text-ink-3">
               {zones.bounds.map((b, i) => (
                 <span key={b} className="absolute -translate-x-1/2" style={{ left: `${(i + 1) * 20}%` }}>
                   {b}
@@ -290,7 +313,7 @@ function ActualCompact({ actual: a, plan, zones, hrStream, title }: { actual: Da
               ))}
             </div>
           ) : (
-            <div className="mt-1 flex h-3 text-[10px] leading-3 text-ink-3">
+            <div className="mt-0.5 flex h-3 text-[10px] leading-3 text-ink-3">
               {ZONE_COLORS.map((c, i) => (
                 <span key={c} className="flex-1 text-center">
                   Z{i + 1}
@@ -305,3 +328,23 @@ function ActualCompact({ actual: a, plan, zones, hrStream, title }: { actual: Da
 }
 
 const ZONE_COLORS = ['bg-sky-500', 'bg-emerald-500', 'bg-amber-400', 'bg-orange-500', 'bg-red-500'] as const
+
+/** 10T: segitiga hijau timbul (bisa ditekan) → popup bagikan stiker PNG. */
+function ShareBadge({ stats }: { stats: StickerStats }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="absolute right-0 top-0 h-10 w-10 drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)] transition-transform active:scale-90"
+        aria-label="Selesai — bagikan lari hari ini"
+        data-today-badge="done"
+        data-share-open
+      >
+        <span className="absolute inset-0 bg-[linear-gradient(225deg,#7af0bf_0%,var(--color-ok)_45%,#24a873_100%)] shadow-[inset_-1px_1px_0_rgba(255,255,255,0.55)] [clip-path:polygon(0_0,100%_0,100%_100%)]" />
+      </button>
+      <ShareSheet open={open} onClose={() => setOpen(false)} stats={stats} />
+    </>
+  )
+}

@@ -72,9 +72,9 @@ await vol.locator('xpath=ancestor::section[1]').screenshot({ path: `${outDir}/vo
 // 2) Kartu Latihan hari ini
 const today = page.locator('[data-today-card]')
 // 10S: sebelum lari kartu memakai format ringkas yang sama dengan nilai "—"; target pace tampil di label bar pace
-const tgt = await today.locator('[data-bar="pace"]').innerText()
+const tgt = await today.locator('[data-bar="cad"]').innerText()
 const dur = await today.locator('[data-actual-sub]').innerText()
-check('Latihan hari ini: target pace "7:00–7:30" di bar pace (belum ada titik)', /Pace vs target 7:00–7:30/.test(tgt) && (await today.locator('[data-pace-dot]').count()) === 0, tgt.replace(/\n/g, ' | '))
+check('Latihan hari ini (10T): baris Cadence "— spm" tanpa isi bar', /Cadence\s*— spm/.test(tgt) && (await today.locator('[data-cad-fill]').count()) === 0, tgt.replace(/\n/g, ' | '))
 const tb = await today.locator('[data-actual-pace]').boundingBox()
 const lb = await today.locator('[data-actual-sub]').boundingBox()
 check('pace berada di sisi kanan kartu', tb.x > lb.x + 100, `pace x ${Math.round(tb.x)} / durasi x ${Math.round(lb.x)}`)

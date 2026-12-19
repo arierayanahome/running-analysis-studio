@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity } from '../storage/types'
-import { dayActual, kmDiff, paceVsTarget } from './actual'
+import { cadenceOf, cadPos, dayActual, kmDiff, paceVsTarget } from './actual'
 
 const act = (id: string, date: string, km: number | null, sec: number | null, hr: number | null, start = 0, sport: Activity['sport'] = 'run'): Activity =>
   ({ id, source: 'gpx', dedupeKey: id, name: `Lari ${id}`, sport, sportRaw: 'running', startTime: start, date, distanceKm: km, movingSec: sec, elapsedSec: sec, elevationGainM: null, avgHr: hr, maxHr: null, importedAt: 1 }) as unknown as Activity
@@ -61,5 +61,26 @@ describe('10R geometri bar', () => {
     expect(hrPos(154, bounds)).toBeCloseTo(62.1, 1)
     expect(hrPos(80, bounds)).toBe(0)
     expect(hrPos(230, bounds)).toBe(100)
+  })
+})
+
+describe('10T cadence', () => {
+  const mk = (cad: (number | null)[], moving = cad.map(() => true)) => ({ t: cad.map((_, i) => i), moving, cad })
+  it('rata-rata berbobot waktu & maks = puncak rata-rata 10 dtk (bukan lonjakan satu titik)', () => {
+    const cad = Array.from({ length: 40 }, (_, i) => (i < 20 ? 160 : 170)) as (number | null)[]
+    cad[5] = 240 // lonjakan sensor
+    const r = cadenceOf([mk(cad)])!
+    expect(r.avg).toBe(167)
+    expect(r.max).toBe(170)
+  })
+  it('titik berhenti & null diabaikan; tanpa kanal → null', () => {
+    const r = cadenceOf([mk([null, 150, 150, 150], [true, true, false, true])])
+    expect(r).toEqual({ avg: 150, max: 150 })
+    expect(cadenceOf([{ t: [0, 1], moving: [true, true], cad: null }, null])).toBeNull()
+  })
+  it('posisi bar 140–200', () => {
+    expect(cadPos(170)).toBe(50)
+    expect(cadPos(120)).toBe(0)
+    expect(cadPos(210)).toBe(100)
   })
 })

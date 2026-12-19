@@ -1,5 +1,5 @@
 /**
- * Uji end-to-end Phase 10Q/10R/10S: hasil lari hari ini di kartu Latihan hari ini — format ringkas + bullet bar, nilai "—" sebelum lari, segitiga pojok hijau/merah, tab AI Consult.
+ * Uji end-to-end Phase 10Q–10T: kartu Latihan hari ini — format ringkas + bar jarak/cadence/HR, nilai "—" sebelum lari, segitiga pojok hijau (timbul → bagikan stiker PNG)/merah, tab AI Consult.
  * Program & lari sintetis; GPX dari fixture dengan tanggal digeser. Tidak memakai data pribadi.
  * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/todayrun-test.mjs [outDir]
@@ -56,7 +56,7 @@ const txt = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim()
 const sec0 = card.locator('xpath=ancestor::section[1]')
 const empty = card.locator('[data-today-actual="empty"]')
 check('sebelum lari: format ringkas sama, nilai "—" (judul, durasi, HR, pace)', (await empty.count()) === 1 && /^Easy run · — km$/.test(await txt(empty.locator('[data-actual-head] p').first())) && /^Durasi — · HR —$/.test(await txt(empty.locator('[data-actual-sub]'))) && /^— pace \/km$/.test(await txt(empty.locator('[data-actual-pace]'))), await txt(empty))
-check('sebelum lari: bar jarak/pace/HR tetap ada tanpa isi/penanda', /— \/ 5 km · —%/.test(await txt(empty.locator('[data-bar="km"]'))) && /Pace vs target 7:00–7:30 —/.test(await txt(empty.locator('[data-bar="pace"]'))) && (await empty.locator('[data-pace-dot]').count()) === 0 && /— bpm/.test(await txt(empty.locator('[data-bar="hr"]'))) && (await empty.locator('[data-hr-pin]').count()) === 0)
+check('sebelum lari: bar jarak/cadence/HR tetap ada tanpa isi/penanda', /— \/ 5 km · —%/.test(await txt(empty.locator('[data-bar="km"]'))) && /^Cadence — spm$/.test(await txt(empty.locator('[data-bar="cad"]'))) && (await empty.locator('[data-cad-fill]').count()) === 0 && /— bpm/.test(await txt(empty.locator('[data-bar="hr"]'))) && (await empty.locator('[data-hr-pin]').count()) === 0)
 check('sebelum lari: badge pojok merah (belum sesuai jadwal), tanpa ikon', (await sec0.locator('[data-today-badge="missed"]').count()) === 1 && (await sec0.locator('[data-today-badge] svg').count()) === 0)
 await sec0.screenshot({ path: `${outDir}/today-empty.png` })
 const emptyH = (await sec0.boundingBox()).height
@@ -81,9 +81,52 @@ check('tinggi kartu sebelum & sesudah lari sama (tata letak tidak bergeser)', Ma
 check('tabel detail 10Q sudah tidak ada', (await card.locator('table').count()) === 0)
 const bar = (k) => blk.locator(`[data-bar="${k}"]`)
 check('bar jarak: "5 / 5 km · 100%"', /Jarak 5 \/ 5 km · 100%/.test(await txt(bar('km'))), await txt(bar('km')))
-check('bar pace: target 7:00–7:30 + "masuk target"', /Pace vs target 7:00–7:30 masuk target/.test(await txt(bar('pace'))), await txt(bar('pace')))
+check('baris pace diganti Cadence: "avg N · max M spm" + isi bar & garis maks', (await bar('pace').count()) === 0 && /^Cadence avg \d{3} · max \d{3} spm$/.test(await txt(bar('cad'))) && (await bar('cad').locator('[data-cad-fill]').count()) === 1 && (await bar('cad').locator('[data-cad-max]').count()) === 1, await txt(bar('cad')))
 check('bar HR: "138 bpm · Z3 Tempo", label batas bpm (ada rekaman per detik)', /HR rata-rata 138 bpm · Z3 Tempo/.test(await txt(bar('hr'))) && (await bar('hr').getAttribute('data-hr-labels')) === 'bpm' && /114 133 152 171/.test(await txt(bar('hr'))), await txt(bar('hr')))
 await section.screenshot({ path: `${outDir}/today-compact-plan.png` })
+
+// 10T: badge hijau timbul → popup bagikan stiker PNG transparan
+await page.evaluate(() => {
+  navigator.canShare = (d) => !!d?.files?.length
+  navigator.share = async (d) => { window.__shared = d.files.map((f) => `${f.name}|${f.type}|${f.size}`) }
+})
+const badgeBtn = section.locator('button[data-share-open]')
+check('badge hijau = tombol timbul (bisa ditekan)', (await badgeBtn.count()) === 1 && /drop-shadow/.test(await badgeBtn.getAttribute('class')))
+await badgeBtn.click()
+const sheet = page.locator('[data-share-sheet]')
+await sheet.waitFor()
+const tpls = await sheet.locator('[data-share-template]').evaluateAll((els) => els.map((e) => e.getAttribute('data-share-template')))
+check('template: Tumpuk, Baris, Road to 40, Zona HR, Split per km', ['stack', 'row', 'race', 'zones', 'splits'].every((t) => tpls.includes(t)), tpls.join(','))
+const px = () => page.locator('[data-share-canvas]').evaluate((c) => {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+  let opaque = 0
+  for (let i = 3; i < d.length; i += 4 * 7) if (d[i] > 200) opaque++
+  return { w: c.width, h: c.height, corner: d[3], opaque }
+})
+const p1 = await px()
+check('kanvas 1080 px, latar transparan (pojok alpha 0), ada teks', p1.w === 1080 && p1.corner === 0 && p1.opaque > 500, JSON.stringify(p1))
+check('statistik default: Jarak, Pace, Waktu; pilihan HR/Cadence/Elevasi tersedia', (await sheet.locator('[data-share-stat][aria-pressed="true"]').count()) === 3 && (await sheet.locator('[data-share-stat="cad"]').count()) === 1)
+await sheet.locator('[data-share-stat="hr"]').click()
+const p2 = await px()
+check('centang HR → stiker Tumpuk bertambah satu baris', p2.h === p1.h + 210, `${p1.h} → ${p2.h}`)
+await page.locator('[data-share-preview]').screenshot({ path: `${outDir}/share-tumpuk.png` })
+await page.screenshot({ path: `${outDir}/share-sheet.png` })
+for (const t of ['row', 'race', 'zones', 'splits']) {
+  await sheet.locator(`[data-share-template="${t}"]`).click()
+  await page.waitForFunction((t) => document.querySelector('[data-share-canvas]')?.getAttribute('data-share-canvas') === t, t)
+  await page.locator('[data-share-preview]').screenshot({ path: `${outDir}/share-${t}.png` })
+}
+await sheet.locator('[data-share-color="volt"]').click()
+const [dl] = await Promise.all([page.waitForEvent('download'), sheet.locator('[data-share-save]').click()])
+const dlPath = `${outDir}/${dl.suggestedFilename()}`
+await dl.saveAs(dlPath)
+const head = readFileSync(dlPath).subarray(0, 26)
+check('Simpan PNG: file "lari-…-split-per-km.png", PNG RGBA (transparan)', /^lari-\d{4}-\d\d-\d\d-split-per-km\.png$/.test(dl.suggestedFilename()) && head.subarray(1, 4).toString() === 'PNG' && head[25] === 6, dl.suggestedFilename())
+await sheet.locator('[data-share-send]').click()
+await page.waitForFunction(() => window.__shared)
+check('Bagikan: menu share menerima file PNG', /\.png\|image\/png\|\d+/.test((await page.evaluate(() => window.__shared))[0]), String(await page.evaluate(() => window.__shared)))
+await page.keyboard.press('Escape')
+await sheet.waitFor({ state: 'detached' })
 
 // 2. Minggu 20 Des: istirahat di jadwal, tapi lari (fartlek) → di luar jadwal
 await page.clock.setSystemTime(new Date('2026-12-20T08:00:00+07:00'))
@@ -94,7 +137,7 @@ check('hari berikutnya tanpa lari: kartu "Latihan berikutnya", tanpa badge', (aw
 await importGpx(shifted('zepp-fartlek.gpx', '2026-12-11T', '2026-12-19T')) // 19 Des 22:00Z = 20 Des 05:00 WIB
 await blk.waitFor({ timeout: 5000 }).catch(() => {})
 const off = await txt(section)
-check('hari istirahat + lari: judul "Lari hari ini", "Lari di luar jadwal", tanpa bar jarak/pace, badge hijau', (await blk.getAttribute('data-today-actual')) === 'off-plan' && /^Lari hari ini/i.test(off) && /Lari di luar jadwal · 5,15 km/.test(off) && (await bar('km').count()) === 0 && (await bar('pace').count()) === 0 && (await bar('hr').count()) === 1 && (await section.locator('[data-today-badge="done"]').count()) === 1, off.slice(0, 120))
+check('hari istirahat + lari: judul "Lari hari ini", "Lari di luar jadwal", tanpa bar jarak, ada cadence, badge hijau', (await blk.getAttribute('data-today-actual')) === 'off-plan' && /^Lari hari ini/i.test(off) && /Lari di luar jadwal · 5,15 km/.test(off) && (await bar('km').count()) === 0 && (await bar('cad').count()) === 1 && (await bar('hr').count()) === 1 && (await section.locator('[data-today-badge="done"]').count()) === 1, off.slice(0, 120))
 check('satu baris latihan berikutnya: "Berikutnya Senin, …: Long run 8 km"', /Berikutnya Senin, 21 Des 2026: Long run 8 km/.test(await txt(card.locator('[data-today-next]'))), await txt(card.locator('[data-today-next]')))
 await section.screenshot({ path: `${outDir}/today-compact-offplan.png` })
 
@@ -113,7 +156,7 @@ await page.clock.setSystemTime(new Date('2026-12-21T19:00:00+07:00'))
 await page.reload()
 await blk.waitFor()
 check('dua lari: "· 2 lari", jarak/pace total dari lari berjarak, durasi total', /^Long run · 6 km$/.test(await txt(blk.locator('[data-actual-head] p').first())) && /^Durasi 1:05:00 · HR — · 2 lari$/.test(await txt(blk.locator('[data-actual-sub]'))), await txt(blk.locator('[data-actual-head]')))
-check('bar jarak 6 / 8 km · 75%, pace masuk target', /6 \/ 8 km · 75%/.test(await txt(bar('km'))) && /masuk target/.test(await txt(bar('pace'))))
+check('bar jarak 6 / 8 km · 75%; tanpa rekaman cadence → "— spm"', /6 \/ 8 km · 75%/.test(await txt(bar('km'))) && /Cadence — spm/.test(await txt(bar('cad'))))
 check('tanpa HR: bar HR kosong "— bpm" tanpa penanda (bukan angka tebakan)', /— bpm/.test(await txt(bar('hr'))) && (await bar('hr').locator('[data-hr-pin]').count()) === 0)
 
 // 4. Selasa 22 Des: program tanpa target pace + lari ber-HR tanpa rekaman per detik
@@ -121,7 +164,7 @@ await inject([['tr-tue', '2026-12-22', '06', 3.2, 1290, 154]])
 await page.clock.setSystemTime(new Date('2026-12-22T08:00:00+07:00'))
 await page.reload()
 await blk.waitFor()
-check('tanpa target pace: tanpa pita, ada tautan "isi acuan pace →"', (await bar('pace').locator('[data-pace-ref-link]').count()) === 1 && /target belum ada · isi acuan pace →/.test(await txt(bar('pace'))))
+check('lari dari ringkasan (tanpa rekaman): Cadence "— spm", bukan angka tebakan', /^Cadence — spm$/.test(await txt(bar('cad'))) && (await bar('cad').locator('[data-cad-fill]').count()) === 0)
 check('HR tanpa rekaman per detik: label Z1–Z5, status "154 bpm · Z4 Ambang" tanpa keterangan tambahan', (await bar('hr').getAttribute('data-hr-labels')) === 'zone' && /^HR rata-rata 154 bpm · Z4 Ambang Z1 Z2 Z3 Z4 Z5$/.test(await txt(bar('hr'))), await txt(bar('hr')))
 await section.screenshot({ path: `${outDir}/today-compact-noref.png` })
 

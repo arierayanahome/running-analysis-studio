@@ -2,7 +2,7 @@
  * 10Q: hasil lari hari ini (dari rekaman/ringkasan aktivitas) dibanding rencana sesi.
  * Hanya angka & perbandingan — bukan penilaian bagus/buruk. Nilai yang tidak ada → null ("—").
  */
-import type { Activity } from '../storage/types'
+import type { Activity, ActivityStream } from '../storage/types'
 
 export interface ActualRun {
   id: string
@@ -97,3 +97,42 @@ export function hrPos(hr: number, bounds: readonly [number, number, number, numb
   }
   return 100
 }
+
+// ---------- 10T: cadence lari hari ini ----------
+
+/** Skala bar cadence (langkah/menit) — rentang lari umum, bukan target. */
+export const CAD_SCALE: [number, number] = [140, 200]
+
+/**
+ * Cadence dari rekaman per detik: rata-rata berbobot waktu (titik bergerak) dan maks = puncak rata-rata 10 detik
+ * (agar lonjakan satu titik sensor tidak jadi "maks"). null bila tidak ada kanal cadence.
+ */
+export function cadenceOf(streams: readonly (Pick<ActivityStream, 't' | 'moving' | 'cad'> | null | undefined)[]): { avg: number; max: number } | null {
+  let sum = 0
+  let w = 0
+  let max = -1
+  for (const s of streams) {
+    if (!s?.cad) continue
+    const bins = new Map<number, { sum: number; n: number }>()
+    for (let i = 1; i < s.t.length; i++) {
+      const c = s.cad[i]
+      if (c === null || c === undefined || !s.moving[i] || c <= 0) continue
+      const dt = Math.min(30, s.t[i]! - s.t[i - 1]!)
+      if (dt <= 0) continue
+      sum += c * dt
+      w += dt
+      const k = Math.floor(s.t[i]! / 10)
+      const b = bins.get(k) ?? { sum: 0, n: 0 }
+      b.sum += c
+      b.n += 1
+      bins.set(k, b)
+    }
+    for (const b of bins.values()) if (b.n >= 2) max = Math.max(max, b.sum / b.n)
+  }
+  if (!w) return null
+  const avg = Math.round(sum / w)
+  return { avg, max: Math.max(avg, Math.round(max)) }
+}
+
+/** Posisi (0–100) nilai cadence pada skala `CAD_SCALE`. */
+export const cadPos = (v: number) => clampPct(((v - CAD_SCALE[0]) / (CAD_SCALE[1] - CAD_SCALE[0])) * 100)
