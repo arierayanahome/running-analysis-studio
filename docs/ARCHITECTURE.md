@@ -646,3 +646,11 @@ progres bulan); unit di `physio.test.ts`, `predict.test.ts`, `compact9a.test.ts`
 - **Modul** `src/modules/plan/actual.ts`: `dayActual(activities, date)` mengumpulkan lari (run/trail/virtual) pada tanggal itu, urut jam mulai: total jarak & waktu, pace total (hanya dari lari yang punya jarak & waktu), HR rata-rata tertimbang waktu. Nilai yang tidak ada → `null` (UI "—"). `paceVsTarget` membandingkan pace dengan rentang target ± `PACE_TOL` (5 dtk/km) → `in`/`fast`/`slow`; `kmDiff` selisih jarak.
 - **UI** `TodayCard` → `ActualBlock`: tabel Rencana vs Aktual (jarak, pace + label, durasi, HR + zona dari `zoneStats.zones` yang dioper Dashboard). Hari istirahat + lari → judul kartu "Lari hari ini", blok "di luar jadwal" tanpa kolom rencana, lalu latihan berikutnya. Beberapa lari → "N lari · total" + daftar per lari dengan tautan detail. Data dari `useLiveQuery` sehingga muncul langsung setelah impor (dan ikut `useToday` 10P).
 - **Uji**: unit `actual.test.ts`; e2e `scripts/todayrun-test.mjs` (14 cek).
+
+## Kartu Latihan hari ini ringkas + bullet bar (Phase 10R)
+
+- **Format**: tabel 10Q diganti `ActualCompact` — kepala (tautan ke detail lari) berisi "sesi · km aktual", "Durasi · HR (· N lari)", pace aktual besar di kanan. Pra-lari tetap format lama.
+- **Geometri** (`actual.ts`, murni & teruji): `distBar(km, plan)` → isi/garis rencana/persen; `paceBar(pace, [fast, slow])` → posisi pita target & titik (kiri = lebih cepat, padding ≥ 30 dtk) + selisih dtk ke tepi target; `paceDiffText`; `hrPos(hr, bounds)` → posisi pada 5 segmen zona yang sama lebar (interpolasi linear di dalam segmen).
+- **Bar**: Jarak hanya bila rencana punya jarak; Pace tanpa target → tautan "isi acuan pace →" ke Jadwal (tidak ada tebakan); HR tidak digambar bila HR tidak ada. Label HR: `data-hr-labels="bpm"` bila salah satu lari punya stream HR per detik (`activityStreams.hr`), selain itu Z1–Z5. Status selalu "N bpm · Zx Label" tanpa keterangan tambahan.
+- **Selesai**: badge teks diganti ikon ✓ di segitiga pojok kanan atas (`data-today-done`, `aria-label="Selesai"`) saat semua sesi hari ini selesai, atau hari istirahat yang ada larinya ("Lari di luar jadwal" + satu baris "Berikutnya …").
+- **Uji**: unit geometri di `actual.test.ts`; e2e `scripts/todayrun-test.mjs` (17 cek).
