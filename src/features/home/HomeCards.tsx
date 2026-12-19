@@ -439,7 +439,7 @@ export function VolumeCard(p: { home: HomeReport; fitness: FitnessSummary; hasPl
     }
   }
   return (
-    <Card title="Volume lari" icon={<BarChart3 size={14} aria-hidden />} action={more(view === 'week' ? ['runs'] : ['runs', 'progress'], view === 'week' ? 'Rekap' : 'Detail')}>
+    <Card title="Volume lari" icon={<BarChart3 size={14} aria-hidden />} action={more(view === 'week' ? ['runs'] : ['runs', 'progress', 'volume'], view === 'week' ? 'Rekap' : 'Detail')}>
       <div role="tablist" aria-label="Periode volume" className="mb-3 flex rounded-xl bg-surface-2 p-0.5" data-volume-tabs>
         {(['week', 'month', 'year'] as VolumeView[]).map((v) => (
           <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => pick(v)} className={`h-9 flex-1 rounded-lg text-xs font-medium ${view === v ? 'bg-volt text-volt-ink' : 'text-ink-2'}`} data-volume-tab={v}>

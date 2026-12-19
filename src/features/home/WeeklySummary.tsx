@@ -154,7 +154,7 @@ export function WeeklyCard({ r, mix = null, load = null, onDismiss }: { r: Weekl
       icon={<CalendarCheck size={14} aria-hidden />}
       action={
         <span className="flex items-center gap-3">
-          <a href={hrefFor('runs')} className="text-xs font-medium text-volt">
+          <a href={hrefFor('runs', 'progress', 'weekly')} className="text-xs font-medium text-volt">
             Detail
           </a>
           <button type="button" onClick={onDismiss} aria-label="Tutup ringkasan minggu lalu" className="text-ink-3" data-weekly-dismiss>

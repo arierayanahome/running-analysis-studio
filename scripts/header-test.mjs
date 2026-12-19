@@ -81,7 +81,8 @@ check('judul kecil: tanpa label "Road To 40" di Lari/Latihan', await (async () =
 })())
 
 // 4) Menempel saat scroll: Beranda besar → mengecil; Lari tipis sejak awal & tetap menempel
-for (const [hash, name] of [['#runs', 'Lari'], ['#dashboard', 'Beranda']]) {
+// 11B: Ringkasan Lari kini pendek — uji scroll memakai Riwayat lari yang panjang
+for (const [hash, name] of [['#runs/history', 'Lari'], ['#dashboard', 'Beranda']]) {
   await page.goto(`${BASE}/${hash}`)
   await page.locator('[data-app-header] [data-home-greeting]').waitFor()
   await page.waitForTimeout(300)
@@ -99,7 +100,7 @@ for (const [hash, name] of [['#runs', 'Lari'], ['#dashboard', 'Beranda']]) {
 }
 
 // 4b) 10E: scroll berhenti pas di batas kartu (atas kartu tepat di bawah header)
-for (const [hash, name] of [['#dashboard', 'Beranda'], ['#runs', 'Lari'], ['#training', 'Latihan']]) {
+for (const [hash, name] of [['#dashboard', 'Beranda'], ['#runs/history', 'Lari'], ['#training', 'Latihan']]) {
   await page.goto(`${BASE}/${hash}`)
   await page.locator('[data-app-header] [data-home-greeting]').waitFor()
   await page.waitForTimeout(400)
@@ -114,7 +115,7 @@ for (const [hash, name] of [['#dashboard', 'Beranda'], ['#runs', 'Lari'], ['#tra
   })
   // 10J: Beranda kini punya header besar, jadi posisi setelah 4 putaran roda bisa jatuh di tengah kartu panjang (dibiarkan bebas)
   // aturan: ada atas kartu dalam ±96 px → dipaskan 8 px di bawah header; tidak ada → di tengah kartu panjang, dibiarkan bebas
-  check(`${name}: setelah scroll, atas kartu mendarat 8 px di bawah header (atau bebas di tengah kartu panjang)`, r.y > 100 && (r.snapped || r.near === 0) && (name !== 'Lari' || r.snapped), JSON.stringify(r))
+  check(`${name}: setelah scroll, atas kartu mendarat 8 px di bawah header (atau bebas di tengah kartu panjang)`, r.y > 100 && (r.snapped || r.near === 0), JSON.stringify(r)) // 11B: Riwayat lari = satu kartu panjang, boleh bebas
   if (name === 'Beranda') await page.screenshot({ path: `${outDir}/beranda-snap.png` })
 }
 // kartu panjang tetap bisa di-scroll sampai bawah halaman

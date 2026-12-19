@@ -50,7 +50,7 @@ export function PredictionCard({ p, target, raceName, hasTarget }: { p: Predicti
       title={`Prediksi ${raceName ?? `${p.distanceKm.toLocaleString('id-ID')}K`}`}
       icon={<Timer size={14} aria-hidden />}
       action={
-        <a href={hrefFor('runs', 'progress')} className="text-xs font-medium text-volt">
+        <a href={hrefFor('runs', 'progress', 'prediction')} className="text-xs font-medium text-volt">
           Detail
         </a>
       }

@@ -725,5 +725,19 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - **Penamaan "Analisa".** Semua teks memakai "analisa" (bukan "analisis"). Halaman tab Video berjudul "Analisa video" dengan sub-menu "Riwayat" / "Analisa baru".
 - **Profil satu tombol Simpan.** Nama panggilan, tanggal lahir, dan jenis kelamin disimpan bersama. Bila tanggal lahir/jenis kelamin tidak valid, tidak ada yang disimpan.
 - **Nama lari otomatis (tampilan saja).** `modules/activities/displayName.ts`: `isGenericRunName` mengenali nama yang hanya berisi tanggal, jam, nomor, dan kata umum ("Lari", "Morning Run", "Zepp"…). `runDisplayName` menggantinya di tampilan dengan "<jenis terkonfirmasi atau Lari> <pagi/siang/sore/malam> · <km> km". Nama di IndexedDB tidak diubah, dan nama yang ditulis sendiri tetap dipakai.
-- **Menu ＋ = 5 aksi.** Import lari, Check-in pagi, Catat strength, Catat badminton, Analisa video. Jurnal dan Metronom dibuka dari tab Latihan; Kesehatan dan Tanya AI dari Setelan.
+- **Menu ＋ = 5 aksi.** Import lari, Check-in pagi, Catat strength, Catat badminton, Analisa video. Jurnal dan Metronom dibuka dari tab Latihan; Kesehatan dan Tanya AI dari Setelan (11B: Kesehatan juga dari pintasan di Latihan).
 - **Library strength terlipat.** Tombol "Lihat semua latihan & caranya" membuka daftar beserta kolom cari (nama atau otot).
+
+## Susun ulang halaman (Phase 11B — audit UX tahap B)
+
+- **Lari › Ringkasan tanpa dobel.** Isinya: banner "N lari menunggu konfirmasi jenis", Rekap latihan (minggu/bulan, bisa mundur), Lari terakhir, Sepatu. "Kondisi saat ini" (jadi "Kebiasaan lari"), "Ringkasan mingguan" (jadi "Ringkasan per minggu"), dan kartu prediksi lomba pindah ke Progres.
+- **Lari › Progres = ringkasan + kartu terlipat** (`features/activities/ProgressView.tsx`).
+  - Di atas ada 4 angka utama: VO2max (dari HR, atau VDOT bila HR belum cukup) dan pace ambang, keduanya dari `loadWidgetSummary` dengan selisih vs akhir bulan lalu; prediksi lomba Kejar PB berikutnya (`racePrediction`, 10K bila belum ada lomba); dan volume rata-rata 4 minggu beserta perubahannya.
+  - Di bawahnya 11 bagian terlipat: bulanan, beban, fisiologis, prediksi, intensitas, tren efisiensi, tercepat, volume, kebiasaan, per minggu, dan widget (paling bawah). Kartu yang terlipat tidak dirender sama sekali, jadi halaman lebih ringan.
+  - Bagian yang dibuka diingat di `localStorage` (`rt40-progress-open`). `#runs/progress/<bagian>` membuka bagian itu dan menggulir ke sana. Insight dan tombol "Detail" kini menaut ke bagiannya (beban, intensitas, bulanan, volume, prediksi, fisiologis).
+  - Prediksi lomba hanya ada di Progres. Beranda tetap menampilkan ubin 4 jarak.
+- **Detail lari.** Jenis lari yang sudah dikonfirmasi tampil satu baris: jenis, ✓, kecocokan dengan jadwal, dan tombol Ganti. Alasan, dorongan cepat, dan "Batalkan konfirmasi" ada di lipatan "Detail".
+- **Setelan.**
+  - Paling atas ada banner perhatian: data belum pernah dicadangkan atau terakhir dicadangkan > 14 hari lalu (hanya bila ada data lari), dan penyimpanan persisten tidak aktif. Tombolnya menggulir ke kartu cadangan.
+  - Urutan selanjutnya: Profil → Kesehatan → Cadangan & penyimpanan → Tampilan → AI (model pose, Tanya AI) → Lanjutan (terlipat: status offline & model, diagnostik, batasan analisa) → Tentang.
+- **Pintasan Kesehatan.** Latihan › Jadwal menampilkan satu baris: status checkup tahunan dan jumlah cedera aktif (warna peringatan bila checkup lewat atau ada cedera). Di halaman Kesehatan, tab Latihan yang aktif di navigasi bawah dan tombol kembali menuju Latihan.

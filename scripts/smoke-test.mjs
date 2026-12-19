@@ -93,6 +93,8 @@ check('service worker mengontrol halaman', controlled)
 
 // 5. Offline Readiness jujur
 await page.goto(`${BASE}/#/settings`)
+// 11B: status offline ada di Setelan › Lanjutan (terlipat)
+await page.locator('[data-settings-advanced] > summary').click()
 await page.getByText('Aplikasi offline · AI belum').waitFor({ timeout: 5000 })
 check('readiness: app shell siap, AI ditandai belum terpasang', true)
 
