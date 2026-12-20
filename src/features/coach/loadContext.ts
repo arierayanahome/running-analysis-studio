@@ -1,9 +1,9 @@
 /** Kumpulkan data lokal → ringkasan angka untuk Tanya AI (lihat modules/coach/context). */
 import { localDate } from '../../modules/activities'
 import { listCheckins } from '../../modules/checkin'
-import { buildCoachContext, contextText, type TypeSource } from '../../modules/coach'
+import { buildCoachContext, contextText, SPLIT_RUNS, type TypeSource } from '../../modules/coach'
 import { listCross } from '../../modules/cross'
-import { bestSegments, predict } from '../../modules/insights'
+import { bestSegments, predict, raceTiles } from '../../modules/insights'
 import { acwr, computeLoads, rpeByDate } from '../../modules/load'
 import { streamCadence } from '../../modules/metronome'
 import { EMPTY_PHYSIO, PHYSIO_KEY, zoneContext, type PhysioSettings } from '../../modules/physio'
@@ -11,7 +11,7 @@ import { getActivePlan, pacesFrom } from '../../modules/plan'
 import { readinessSummary } from '../../modules/readiness'
 import { getDb, getSetting } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
-import { classifyRun, paceReference } from '../../modules/streams'
+import { analyzeStream, classifyRun, paceReference, type Split } from '../../modules/streams'
 import { listStrength } from '../../modules/strength'
 import { summarizeFitness } from '../../modules/training'
 
@@ -31,6 +31,7 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
   ])
   const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, now)
   const byId = new Map(activities.map((a) => [a.id, a]))
+  const streamById = new Map(streams.map((s) => [s.activityId, s]))
   const types = new Map<string, { type: RunType; source: TypeSource }>()
   activities.forEach((a) => a.runType && types.set(a.id, { type: a.runType.type, source: 'confirmed' }))
   const cadence = new Map<string, number>()
@@ -47,7 +48,23 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
   const runs = activities.filter((a) => a.date <= today)
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
   const races = (active?.plan.races ?? []).filter((r) => r.date >= today)
-  const predictions = races.filter((r) => r.goal !== 'fun').map((r) => ({ raceId: r.id, p: predict({ activities: runs, types: plainTypes, segments, asOf: today, distanceKm: r.distanceKm }) }))
+  const predictions = races.map((r) => ({ raceId: r.id, p: predict({ activities: runs, types: plainTypes, segments, asOf: today, distanceKm: r.distanceKm }) }))
+  const nextPb = [...races].sort((a, b) => a.date.localeCompare(b.date)).find((r) => r.goal !== 'fun') ?? null
+  const tiles = raceTiles({ activities: runs, types: plainTypes, segments, asOf: today }, nextPb)
+  // split per km hanya untuk rekaman lari terbaru (lihat SPLIT_RUNS)
+  const recentIds = runs
+    .filter((a) => streamById.has(a.id))
+    .sort((a, b) => b.startTime - a.startTime)
+    .slice(0, SPLIT_RUNS)
+  const splits = new Map<string, Split[]>()
+  recentIds.forEach((a) => {
+    try {
+      const sp = analyzeStream(streamById.get(a.id)!).splits
+      if (sp.length) splits.set(a.id, sp)
+    } catch {
+      /* rekaman rusak: lewati, AI tetap dapat ringkasan */
+    }
+  })
   const ctx = buildCoachContext({
     today,
     activities,
@@ -62,6 +79,8 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
     workouts: active?.workouts ?? [],
     strength,
     cross,
+    splits,
+    tiles,
   })
   return contextText(ctx)
 }

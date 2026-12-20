@@ -783,3 +783,12 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 ## Tombol Perbarui di iPhone (Phase 11H)
 
 - `UpdatePrompt` (`modules/pwa`): di iOS Safari/PWA, `updateServiceWorker(true)` dari vite-plugin-pwa kadang tidak memuat ulang karena event `controllerchange`/"controlling" tidak datang, sehingga tombol terasa mati. Sekarang tombol langsung berubah jadi "Memperbarui…" (berputar, nonaktif), lalu bila 2 dtk kemudian halaman belum dimuat ulang: `registration.waiting.postMessage({ type: 'SKIP_WAITING' })` (didukung sw.js hasil workbox) dan `location.reload()` 0,7 dtk kemudian. Diuji di `scripts/ux11h-test.mjs` dengan `controllerchange` dimatikan (kode lama: 0 navigasi; kode baru: termuat ulang ke versi baru).
+
+## Tanya AI: split per km & prediksi lengkap (Phase 11I)
+
+- **Masalah.** Blok data Tanya AI hanya berisi ringkasan per lari, jadi AI menjawab "tidak ada split per km / HR per km" walau rekaman GPX lengkap. Prediksi hanya dikirim untuk lomba PB di rencana; prediksi 4 jarak Beranda tidak dikirim sama sekali.
+- **Split.** `loadCoachContext` menjalankan `analyzeStream` untuk `SPLIT_RUNS` (5) lari ber-rekaman terbaru dan meneruskan `splits` ke `buildCoachContext`. Lari itu mendapat `split_per_km: [{km, jarak_m (hanya km terakhir yang tidak penuh), waktu, pace, hr_rata, cadence_spm, naik_m}]`. Lari tanpa rekaman tidak mendapat field ini (bukan array kosong). Rekaman yang gagal dianalisa dilewati.
+- **Prediksi.** `lomba[].prediksi` kini diisi untuk semua lomba mendatang, termasuk tujuan santai. `prediksi_jarak` berisi hasil `raceTiles` (sama dengan Beranda): jarak, terkunci + syarat, waktu, rentang, confidence, apakah jarak lomba PB berikutnya, status target.
+- **Prompt.** `SYSTEM_PROMPT` menyebut `split_per_km` dan `prediksi_jarak`, meminta AI memakai prediksi aplikasi apa adanya dan tidak menghitung sendiri.
+- **Privasi.** Tetap tanpa koordinat GPS, nama aktivitas, atau catatan bebas. Daftar "yang dikirim" di Pengaturan ikut diperbarui.
+
