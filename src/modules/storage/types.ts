@@ -296,6 +296,45 @@ export interface TrainingPlan {
   /** Minggu yang sudah dievaluasi untuk auto-hold */
   evaluatedWeeks: string[]
   holds: PlanHold[]
+  /** 12B: tujuan & hasil asesmen coach. Kosong = program lama (berbasis lomba). */
+  goal?: PlanGoal
+  /** 12B: kapan diarsipkan (status 'archived') */
+  archivedAt?: number
+}
+
+/** 12B: jenis tujuan utama. race = menuju lomba; pace = target pace di jarak uji; hr = aerobik (pace santai di HR target); base = konsisten & volume. */
+export type GoalKind = 'race' | 'pace' | 'hr' | 'base'
+export type HomeEquip = 'band' | 'dumbbell' | 'kettlebell'
+export type GoalCompanion = { kind: 'pace'; distanceKm: number; paceSec: number } | { kind: 'hr'; hr: number }
+
+export interface PlanGoal {
+  kind: GoalKind
+  /** pace: jarak uji (km) */
+  distanceKm: number | null
+  /** pace: target (detik/km) */
+  targetPaceSec: number | null
+  /** hr: HR maksimal saat lari santai (bpm) */
+  targetHr: number | null
+  /** Tujuan pendamping — hanya dipantau, tidak menyusun jadwal */
+  companion: GoalCompanion | null
+  /** Tanggal uji akhir untuk tujuan non-lomba (yyyy-mm-dd) */
+  endDate: string | null
+  /** Panduan intensitas: pace (default) atau HR (lebih cocok saat panas) */
+  intensity: 'pace' | 'hr'
+  /** Road to 40 / 40+: 2 naik 1 turun, strength 2×, jarak sesi berat lebih lebar */
+  masters: boolean
+  /** Mulai hati-hati (run-walk, tanpa sesi berat 3 minggu) karena cedera aktif / PAR-Q */
+  conservative: boolean
+  /** Checkpoint uji tiap 4 minggu */
+  checkpoints: boolean
+  /** Tes opsional minggu 1 */
+  weekOneTest: 'none' | 'tt5k' | 'lthr30'
+  /** Waktu luang per hari (menit); null / 0 = tidak dibatasi */
+  minutes: { weekday: number; weekend: number } | null
+  experience: 'new' | 'some' | 'regular'
+  equipment: { home: HomeEquip[]; gym: boolean }
+  /** Rentang HR per intensitas saat program dibuat (mode HR) */
+  hr: { easy: [number, number]; tempo: [number, number]; interval: [number, number] } | null
 }
 
 export type PlanPhase = 'base' | 'build' | 'peak' | 'taper' | 'race' | 'recovery'
@@ -324,6 +363,10 @@ export interface PlanWorkout {
   status: 'planned' | 'done' | 'skipped'
   /** Keputusan atas saran penyesuaian dari check-in (tahap 7C). Rencana awal di kolom lain tidak diubah. */
   adjustment?: WorkoutAdjustment
+  /** 12B: target HR (bpm) bila program memakai panduan HR */
+  hrBpm?: [number, number]
+  /** 12B: tempat sesi strength; template ikut ditukar ke versi setara */
+  strengthPlace?: 'home' | 'gym'
 }
 
 export interface WorkoutAdjustment {

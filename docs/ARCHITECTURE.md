@@ -852,3 +852,13 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
   - grafik SVG; sumbu dibalik untuk pace dan waktu (atas = lebih cepat)
   - titik kosong = keyakinan rendah; celah = tanpa data
   - garis atau pita patokan, dan tabel per periode
+
+## Asesmen coach & program berbasis tujuan (Phase 12B)
+
+- **Model**: `TrainingPlan.goal?: PlanGoal` (opsional — program lama tanpa `goal` tetap berjalan seperti sebelumnya). `PlanWorkout` mendapat `hrBpm?` (panduan HR) dan `strengthPlace?` ('home' | 'gym'). Tidak ada perubahan skema Dexie (kolom tidak diindeks).
+- **Generator** (`modules/plan/generate.ts`): `planRaces()` membuat satu "uji akhir" sintetis untuk tujuan non-lomba (pace → uji waktu PB dengan taper; hr/base → tes aerobik tanpa taper) — tidak disimpan di `plan.races`. Tujuan hr/base: maks 1 sesi berat/minggu (tempo). `goal.masters` → jarak antar sesi berat ≥ 3 hari (`pickQualityDays(..., gap)`) dan minggu ringan tiap 3 minggu (diatur di form). `goal.conservative` → 3 minggu awal tanpa sesi berat/strides, easy run-walk, kenaikan volume murni ±10%. `applyGoal()` sesudah jadwal dasar: tes minggu 1, checkpoint tiap minggu ke-4 (fase dasar/bangun/puncak, bukan minggu terakhir), judul uji akhir, batas waktu luang (easy/long/strides), rentang HR (easy = Z2, tempo = Z3–awal Z4, interval = Z4–Z5), tempat & template strength.
+- **Coach** (`modules/plan/coach.ts`): `coachReview()` murni — catatan `ok/info/warn` dengan tombol "pakai saran" (patch tujuan atau jumlah hari lari). Realistis: VDOT dibutuhkan (`vdotForPace`) vs sekarang vs perkiraan (`expectedGain`: pemula 1,5 / cukup 1 / rutin 0,6 per 4 minggu, 40+ ×0,8, maks 6). Saran hari lari `suggestRunDays()`; loncatan ≥ +2 dari riwayat diberi peringatan.
+- **Data asesmen** (`features/plan/coachFacts.ts`): dibaca sekali saat form dibuka — VDOT (`estimateVdot`), zona (`loadPhysioBase`), kadens 4 minggu, cedera aktif, PAR-Q terakhir, umur dari profil tubuh. Semua di HP; tidak dikirim.
+- **Strength**: `templatesForEquipment()` memilih rotasi dari alat; `templateForPlace()` menukar ke versi setara (`barbell` ↔ `barbell-home-db` / `barbell-home-bw`; template berbeban → `beginner-bw` bila tanpa beban). Dosis progresif `strengthDose()`.
+- **Arsip**: `createPlan(..., 'archive' | 'delete')` — arsip mengubah status program aktif lama menjadi `archived` (+`archivedAt`), jadwal & status tetap; `listArchivedPlans()` untuk kartu Arsip program.
+- Uji: `src/modules/plan/goal.test.ts`, `scripts/ux12b-test.mjs`.

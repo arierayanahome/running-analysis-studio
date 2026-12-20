@@ -53,7 +53,7 @@ const finish = async (rpe) => {
 
 await page.goto(`${BASE}/#training/strength`)
 await page.locator('[data-templates]').waitFor()
-check('tab Strength: 6 template + library 22 latihan', (await page.locator('[data-templates] li').count()) === 6 && /Library latihan \(22\)/i.test(await page.locator('main').innerText()))
+check('tab Strength: 8 template (12B: +2 setara barbel rumah) + library 22 latihan', (await page.locator('[data-templates] li').count()) === 8 && /Library latihan \(22\)/i.test(await page.locator('main').innerText()))
 
 // Library detail
 await page.locator('[data-library-toggle]').click()

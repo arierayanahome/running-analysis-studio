@@ -4,7 +4,15 @@ import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
 import {
   assessPlan,
+  coachReview,
   createPlan,
+  defaultGoal,
+  goalEndDate,
+  hrBands,
+  paceForVdot,
+  spreadRunDays,
+  type CoachFacts,
+  type CoachNote,
   DAY_LONG,
   DAY_SHORT,
   DIST_LABEL,
@@ -17,8 +25,9 @@ import {
   type PlanInput,
 } from '../../modules/plan'
 import { getDb, newId } from '../../modules/storage'
-import type { PlanRace, PlanSettings, PlanStart, RaceGoal, TrainingPlan } from '../../modules/storage/types'
-import { TEMPLATES } from '../../modules/strength'
+import type { GoalCompanion, GoalKind, PlanGoal, PlanRace, PlanSettings, PlanStart, RaceGoal, TrainingPlan } from '../../modules/storage/types'
+import { TEMPLATES, templatesForEquipment } from '../../modules/strength'
+import { CoachCard, EquipmentFields, FactsCard, GoalCard, TimeFields, type GoalForm } from './GoalSteps'
 import { weekStart } from '../../modules/training'
 import { PlanPreview } from './PlanPreview'
 
@@ -44,24 +53,52 @@ const num = (s: string) => {
 }
 
 /** Simpan (di luar render: memakai waktu sekarang). */
-async function savePlan(input: PlanInput, existing: TrainingPlan | null) {
+async function savePlan(input: PlanInput, existing: TrainingPlan | null, old: 'archive' | 'delete') {
   const db = getDb()
   if (existing) await rebuildPlan(db, existing, input, { newId, now: Date.now(), week: weekStart(input.today) })
-  else await createPlan(db, input, { newId, now: Date.now() })
+  else await createPlan(db, input, { newId, now: Date.now() }, old)
   window.scrollTo(0, 0)
+}
+
+const NO_FACTS: Pick<CoachFacts, 'age' | 'injuries' | 'parqYes' | 'zoneBounds'> = { age: null, injuries: [], parqYes: null, zoneBounds: null }
+const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+/** "5:45" → 345 detik/km (2:30–15:00); selain itu null. */
+const parsePace = (t: string) => {
+  const m = /^(\d{1,2}):([0-5]\d)$/.exec(t.trim())
+  if (!m) return null
+  const sec = Number(m[1]) * 60 + Number(m[2])
+  return sec >= 150 && sec <= 900 ? sec : null
+}
+const weeksOf = (today: string, end: string | null) => (end ? Math.max(4, Math.min(24, Math.floor((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${weekStart(today)}T00:00:00Z`)) / (7 * 86_400_000)) + 1)) : 12)
+function goalForm(g: PlanGoal | undefined, today: string): GoalForm {
+  const c = g?.companion
+  return {
+    paceText: g?.targetPaceSec ? mmss(g.targetPaceSec) : '',
+    paceKm: String(g?.distanceKm ?? 5),
+    hrText: g?.targetHr ? String(g.targetHr) : '',
+    weeks: weeksOf(today, g?.endDate ?? null),
+    companion: c?.kind ?? 'none',
+    compPaceText: c?.kind === 'pace' ? mmss(c.paceSec) : '',
+    compKm: c?.kind === 'pace' ? String(c.distanceKm) : '5',
+    compHrText: c?.kind === 'hr' ? String(c.hr) : '',
+  }
 }
 
 export interface PlanFormProps {
   today: string
   /** Titik awal dari Strava (atau manual kosong) */
   suggestedStart: PlanStart
-  initial: { races: PlanRace[]; settings: PlanSettings; start: PlanStart } | null
+  initial: { races: PlanRace[]; settings: PlanSettings; start: PlanStart; goal?: PlanGoal } | null
   existing: TrainingPlan | null
   onDone?: () => void
+  /** 12B: data asesmen dari riwayat (null = sedang dimuat) */
+  facts?: CoachFacts | null
+  /** 12B: ada program aktif yang akan diganti (pilih arsip / hapus) */
+  replacing?: boolean
 }
 
 /** Form buat / susun ulang program: lomba, hari lari, strength, titik awal → pratinjau → simpan. */
-export function PlanForm({ today, suggestedStart, initial, existing, onDone }: PlanFormProps) {
+export function PlanForm({ today, suggestedStart, initial, existing, onDone, facts = null, replacing = false }: PlanFormProps) {
   const [races, setRaces] = useState<RaceRow[]>(() =>
     initial?.races.filter((r) => r.date >= today).map(toRow) ?? [{ id: newId(), name: '', date: '', distance: '10', target: '', goal: 'pb' }],
   )
@@ -73,6 +110,17 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
   const [refKm, setRefKm] = useState(startInit.ref ? String(startInit.ref.distanceKm) : '')
   const [refTime, setRefTime] = useState(startInit.ref ? formatDuration(startInit.ref.timeSec) : '')
   const [refDate] = useState(startInit.ref?.date ?? today)
+  // 12B: tujuan
+  const [goal, setGoal] = useState<PlanGoal>(() => initial?.goal ?? defaultGoal(today, facts ?? NO_FACTS, initial?.settings.longRunDay ?? 6))
+  const [gf, setGf] = useState<GoalForm>(() => goalForm(initial?.goal, today))
+  const [old, setOld] = useState<'archive' | 'delete'>('archive')
+  const patchGoal = (p: Partial<PlanGoal>) => setGoal((g) => ({ ...g, ...p }))
+  // fakta datang belakangan (async): isi default yang bergantung padanya sekali, tanpa menimpa pilihan pengguna
+  const [factsApplied, setFactsApplied] = useState(!!initial?.goal)
+  if (facts && !factsApplied) {
+    setFactsApplied(true)
+    setGoal((g) => ({ ...g, masters: g.masters || (facts.age !== null && facts.age >= 40), conservative: g.conservative || facts.injuries.length > 0 || facts.parqYes === true }))
+  }
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Program baru: wizard 3 langkah. Susun ulang: semua bagian sekaligus (11C).
@@ -100,7 +148,8 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
     let cur: Step = 0
     const errors = { push: (msg: string) => tagged.push({ step: cur, msg }) }
     const out: PlanRace[] = []
-    races.forEach((r, i) => {
+    const isRace = goal.kind === 'race'
+    if (isRace) races.forEach((r, i) => {
       const label = r.name.trim() || `Lomba ${i + 1}`
       const km = num(r.distance)
       const target = r.target.trim() ? parseDuration(r.target) : null
@@ -110,9 +159,25 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
       if (r.target.trim() && target === null) errors.push(`${label}: format target mm:ss atau j:mm:ss.`)
       if (r.date && km) out.push({ id: r.id, name: r.name.trim() || `Lomba ${DIST_LABEL[distClass(km)]}`, date: r.date, distanceKm: km, targetSec: target, goal: r.goal })
     })
-    if (!races.length) errors.push('Tambahkan minimal satu lomba.')
+    if (isRace && !races.length) errors.push('Tambahkan minimal satu lomba.')
     const dates = out.map((r) => r.date)
     if (new Set(dates).size !== dates.length) errors.push('Ada dua lomba di tanggal yang sama.')
+    const targetPaceSec = goal.kind === 'pace' ? parsePace(gf.paceText) : null
+    if (goal.kind === 'pace' && targetPaceSec === null) errors.push('Target pace: format mm:ss per km (2:30–15:00).')
+    const hrNum = (t: string) => (/^\d{2,3}$/.test(t.trim()) && Number(t) >= 90 && Number(t) <= 210 ? Number(t) : null)
+    const targetHr = goal.kind === 'hr' ? hrNum(gf.hrText) : null
+    if (goal.kind === 'hr' && targetHr === null) errors.push('Target HR: angka 90–210 bpm.')
+    let companion: GoalCompanion | null = null
+    if (gf.companion === 'pace' && gf.companion !== goal.kind) {
+      const p = parsePace(gf.compPaceText)
+      const k = num(gf.compKm)
+      if (p === null || !k || k <= 0 || k > 50) errors.push('Tujuan pendamping: isi jarak (km) & pace mm:ss.')
+      else companion = { kind: 'pace', distanceKm: k, paceSec: p }
+    } else if (gf.companion === 'hr' && gf.companion !== goal.kind) {
+      const h = hrNum(gf.compHrText)
+      if (h === null) errors.push('Tujuan pendamping: HR 90–210 bpm.')
+      else companion = { kind: 'hr', hr: h }
+    }
     cur = 1
     if (settings.runDays.length < 2) errors.push('Pilih minimal 2 hari lari.')
     cur = 2
@@ -135,9 +200,46 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
       ref,
       source: startInit.source === 'strava' && w === startInit.weeklyKm && l === startInit.longestKm && ref?.timeSec === startInit.ref?.timeSec ? 'strava' : 'manual',
     }
-    const input: PlanInput = { today, races: out.sort((a, b) => a.date.localeCompare(b.date)), settings, start }
+    const sorted = out.sort((a, b) => a.date.localeCompare(b.date))
+    const endDate = isRace ? (sorted.at(-1)?.date ?? null) : goalEndDate(today, gf.weeks, settings.longRunDay)
+    const fullGoal: PlanGoal = {
+      ...goal,
+      distanceKm: goal.kind === 'pace' ? (num(gf.paceKm) ?? 5) : goal.distanceKm,
+      targetPaceSec,
+      targetHr,
+      companion,
+      endDate,
+      hr: facts?.zoneBounds ? hrBands(facts.zoneBounds) : (initial?.goal?.hr ?? null),
+    }
+    // 40+: 2 naik 1 turun = minggu ringan tiap 3 minggu
+    const eff: PlanSettings = goal.masters ? { ...settings, recoveryEvery: 3 } : settings
+    const input: PlanInput = { today, races: isRace ? sorted : [], settings: eff, start, goal: fullGoal }
     return { errors: tagged.map((e) => e.msg), byStep: (n: Step) => tagged.filter((e) => e.step === n).map((e) => e.msg), input }
-  }, [races, settings, weekly, longest, withRef, refKm, refTime, refDate, today, startInit])
+  }, [races, settings, weekly, longest, withRef, refKm, refTime, refDate, today, startInit, goal, gf, facts, initial])
+
+  const review = useMemo(
+    () => (parsed.input.goal ? coachReview({ today, goal: parsed.input.goal, settings: parsed.input.settings, endDate: parsed.input.goal.endDate, facts: { ...(facts ?? { ...NO_FACTS, vdot: null, maxHr: null, cadence: null }), start: parsed.input.start } }) : null),
+    [parsed, facts, today],
+  )
+  const applyFix = (n: CoachNote) => {
+    if (!n.fix) return
+    if (n.fix.goal) {
+      const { targetPaceSec, targetHr, ...rest } = n.fix.goal
+      patchGoal(rest)
+      if (targetPaceSec) setGf((f) => ({ ...f, paceText: mmss(targetPaceSec) }))
+      if (targetHr) setGf((f) => ({ ...f, hrText: String(targetHr) }))
+    }
+    if (n.fix.runDays) setSettings((s) => ({ ...s, runDays: spreadRunDays(n.fix!.runDays!, s.longRunDay) }))
+  }
+  const setKind = (k: GoalKind) => {
+    patchGoal({ kind: k })
+    setGf((f) => ({ ...f, companion: f.companion === k ? 'none' : f.companion, hrText: k === 'hr' && !f.hrText && facts?.zoneBounds ? String(facts.zoneBounds[1] - 1) : f.hrText }))
+  }
+  const setEquipment = (p: Partial<PlanGoal>) => {
+    patchGoal(p)
+    if (p.equipment) setSettings((s) => ({ ...s, strengthTemplates: templatesForEquipment(p.equipment!) }))
+  }
+  const paceHint = facts?.vdot && facts.vdot.confidence !== 'low' ? paceForVdot(facts.vdot.value, num(gf.paceKm) ?? 5) : null
 
   const preview = useMemo(() => {
     if (parsed.errors.length) return null
@@ -150,7 +252,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
     setSaving(true)
     setError(null)
     try {
-      await savePlan(parsed.input, existing)
+      await savePlan(parsed.input, existing, old)
       onDone?.()
     } catch (e) {
       setError(`Gagal menyimpan: ${e instanceof Error ? e.message : String(e)}`)
@@ -160,7 +262,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
   }
 
   // Di wizard: pesan langkah ini saja; di langkah terakhir, semua yang masih tersisa.
-  const shownErrors = !wizard || step === 2 ? parsed.errors : parsed.byStep(step)
+  const shownErrors = !wizard || step === LAST ? parsed.errors : parsed.byStep(step)
   const stepOk = parsed.byStep(step).length === 0
 
   const input = 'w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-ink'
@@ -170,6 +272,8 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
     <div ref={top} className="scroll-mt-20 space-y-3" data-plan-form data-plan-step={wizard ? step : undefined}>
       {wizard && <StepTabs step={step} onPick={setStep} />}
       {shows(0) && (
+      <GoalCard kind={goal.kind} onKind={setKind} form={gf} onForm={(p) => setGf((f) => ({ ...f, ...p }))} endDate={goal.kind === 'race' ? null : (parsed.input.goal?.endDate ?? null)} hint={{ pace: paceHint, hr: facts?.zoneBounds ? facts.zoneBounds[1] - 1 : null }}>
+      {goal.kind === 'race' && (
       <Card title="Lomba / target" icon={<CalendarPlus size={14} aria-hidden />}>
         <ul className="space-y-3">
           {races.map((r, i) => (
@@ -233,6 +337,8 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
         <p className="mt-2 text-xs text-ink-3">Jarak lomba berikutnya belum pasti? Isi perkiraan dulu — program bisa disusun ulang kapan saja.</p>
       </Card>
       )}
+      </GoalCard>
+      )}
 
       {shows(1) && (
       <Card title="Hari latihan">
@@ -261,7 +367,28 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
             ))}
           </select>
         </label>
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <TimeFields
+          goal={goal}
+          onGoal={patchGoal}
+          suggestion={
+            review && (
+              <p className="rounded-lg bg-surface-2 p-2 text-xs text-ink-2" data-days-suggest>
+                Saran coach: {review.suggestedRunDays} hari lari/minggu (riwayat ±{Math.round(parsed.input.start.runsPerWeek)}×).
+                {review.suggestedRunDays !== settings.runDays.length && (
+                  <button type="button" onClick={() => setSettings((s) => ({ ...s, runDays: spreadRunDays(review.suggestedRunDays, s.longRunDay) }))} className="ml-1 font-medium text-volt">
+                    Pakai saran
+                  </button>
+                )}
+              </p>
+            )
+          }
+        />
+      </Card>
+      )}
+
+      {shows(3) && (
+      <Card title="Strength">
+        <div className="grid grid-cols-2 gap-2">
           <label className="text-xs text-ink-2">
             Strength / minggu
             <select className={input} value={settings.strengthPerWeek} onChange={(e) => setSettings((s) => ({ ...s, strengthPerWeek: Number(e.target.value) as 0 | 1 | 2 }))}>
@@ -272,14 +399,18 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
           </label>
           <label className="text-xs text-ink-2">
             Minggu ringan tiap
-            <select className={input} value={settings.recoveryEvery} onChange={(e) => setSettings((s) => ({ ...s, recoveryEvery: Number(e.target.value) as 3 | 4 }))}>
+            <select className={input} value={goal.masters ? 3 : settings.recoveryEvery} disabled={goal.masters} onChange={(e) => setSettings((s) => ({ ...s, recoveryEvery: Number(e.target.value) as 3 | 4 }))}>
               <option value={3}>3 minggu</option>
               <option value={4}>4 minggu</option>
             </select>
           </label>
         </div>
+        {goal.masters && <p className="mt-1 text-[11px] text-ink-3">Pola 40+: minggu ringan tiap 3 minggu (2 naik 1 turun).</p>}
+        {settings.strengthPerWeek > 0 && <EquipmentFields goal={goal} onGoal={setEquipment} templates={settings.strengthTemplates} />}
         {settings.strengthPerWeek > 0 && (
-          <fieldset className="mt-3">
+          <details className="mt-3">
+          <summary className="cursor-pointer text-xs text-ink-2">Atur template manual</summary>
+          <fieldset className="mt-2">
             <legend className="text-xs text-ink-2">Template strength yang dirotasi</legend>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {TEMPLATES.map((t) => {
@@ -304,6 +435,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
             </div>
             <p className="mt-1.5 text-xs text-ink-3">Menjelang & setelah lomba otomatis diganti versi ringan (Core & stabilitas).</p>
           </fieldset>
+          </details>
         )}
       </Card>
       )}
@@ -340,6 +472,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
             <p className="col-span-2 text-xs text-ink-3">Acuan: {formatDate(refDate)}. Sebaiknya lari dengan usaha penuh/hampir penuh; lari santai membuat perkiraan pace terlalu lambat.</p>
           </div>
         )}
+        <FactsCard facts={facts} />
       </Card>
       )}
 
@@ -353,14 +486,16 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
         </ul>
       )}
 
-      {preview && shows(2) && <PlanPreview assessment={preview.a} weeks={preview.weeks} workouts={preview.g.workouts.length} />}
+      {shows(LAST) && <CoachCard goal={goal} onGoal={patchGoal} review={review} onFix={applyFix} replacing={replacing && !existing} old={old} onOld={setOld} />}
+
+      {preview && shows(LAST) && <PlanPreview assessment={preview.a} weeks={preview.weeks} workouts={preview.g.workouts.length} />}
 
       {error && (
         <p role="alert" className="rounded-lg bg-bad/10 p-3 text-sm text-bad">
           {error}
         </p>
       )}
-      {wizard && step < 2 ? (
+      {wizard && step < LAST ? (
         <div className="flex gap-2">
           {step > 0 && (
             <button type="button" onClick={() => setStep((step - 1) as Step)} className="flex-1 rounded-lg border border-line py-2.5 text-sm text-ink-2" data-plan-back>
@@ -374,7 +509,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
       ) : (
       <div className="flex gap-2">
         {wizard && (
-          <button type="button" onClick={() => setStep(1)} className="flex-1 rounded-lg border border-line py-2.5 text-sm text-ink-2" data-plan-back>
+          <button type="button" onClick={() => setStep((LAST - 1) as Step)} className="flex-1 rounded-lg border border-line py-2.5 text-sm text-ink-2" data-plan-back>
             Kembali
           </button>
         )}
@@ -393,13 +528,15 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone }: P
   )
 }
 
-const STEPS = ['Lomba', 'Hari latihan', 'Titik awal'] as const
-type Step = 0 | 1 | 2
+// 12B: urutan langkah. Indeks 0–2 tetap (Tujuan/lomba, Hari, Titik awal); Strength & Cek coach ditambahkan.
+const STEPS = ['Tujuan', 'Hari & waktu', 'Titik awal', 'Strength', 'Cek coach'] as const
+type Step = 0 | 1 | 2 | 3 | 4
+const LAST: Step = 4
 
 /** Penanda langkah wizard; tiap langkah bisa diketuk untuk kembali/loncat. */
 function StepTabs({ step, onPick }: { step: Step; onPick: (s: Step) => void }) {
   return (
-    <ol className="grid grid-cols-3 gap-1.5" aria-label="Langkah buat program">
+    <ol className="grid grid-cols-5 gap-1" aria-label="Langkah buat program">
       {STEPS.map((label, i) => (
         <li key={label}>
           <button
@@ -407,7 +544,7 @@ function StepTabs({ step, onPick }: { step: Step; onPick: (s: Step) => void }) {
             onClick={() => onPick(i as Step)}
             aria-current={step === i ? 'step' : undefined}
             data-plan-step-tab={i}
-            className={`w-full rounded-lg border px-1 py-1.5 text-xs ${step === i ? 'border-volt bg-volt/15 font-semibold text-ink' : 'border-line text-ink-3'}`}
+            className={`w-full rounded-lg border px-0.5 py-1.5 text-[11px] leading-tight ${step === i ? 'border-volt bg-volt/15 font-semibold text-ink' : 'border-line text-ink-3'}`}
           >
             {i + 1}. {label}
           </button>

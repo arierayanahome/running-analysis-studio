@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, Flag, Info, ListChecks, Pencil, SkipForward, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Flag, Info, ListChecks, Pencil, Plus, SkipForward, Target, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
@@ -13,7 +13,9 @@ import {
   effectiveStatus,
   formatDuration,
   formatPaceRange,
+  GOAL_LABEL,
   matchWorkouts,
+  setStrengthPlace,
   PHASE_LABEL,
   racePace,
   setWorkoutStatus,
@@ -22,8 +24,8 @@ import {
   type WorkoutMatch,
 } from '../../modules/plan'
 import { getDb } from '../../modules/storage'
-import type { Activity, PlanWorkout, StrengthSession, TrainingPlan } from '../../modules/storage/types'
-import { templateById } from '../../modules/strength'
+import type { Activity, PlanGoal, PlanWorkout, StrengthSession, TrainingPlan } from '../../modules/storage/types'
+import { templateById, templateForPlace } from '../../modules/strength'
 import { weekStart } from '../../modules/training'
 import { PHASE_TONE } from './PlanPreview'
 
@@ -34,6 +36,8 @@ interface Props {
   strength: StrengthSession[]
   today: string
   onEdit: () => void
+  /** 12B: buat program baru (yang lama diarsipkan/dihapus di langkah terakhir) */
+  onNew?: () => void
 }
 
 const km = (v: number) => `${v.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`
@@ -45,7 +49,7 @@ const STATUS: Record<EffectiveStatus, { label: string; tone: string }> = {
   planned: { label: 'Rencana', tone: 'bg-line text-ink-2' },
 }
 
-export function PlanView({ plan, workouts, activities, strength, today, onEdit }: Props) {
+export function PlanView({ plan, workouts, activities, strength, today, onEdit, onNew }: Props) {
   const matches = useMemo(() => matchWorkouts(workouts, activities, strength), [workouts, activities, strength])
   const summaries = useMemo(() => weekSummaries(workouts, activities, matches, today), [workouts, activities, matches, today])
   const weeks = summaries.map((s) => s.week)
@@ -60,7 +64,8 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit }
   const upcoming = plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))
   const holds = plan.holds.filter((h) => h.week === curWeek)
   const recentDone = plan.races.filter((r) => r.date < today && daysBetween(r.date, today) <= 30).sort((a, b) => b.date.localeCompare(a.date))
-  const finished = !upcoming.length
+  const goal = plan.goal && plan.goal.kind !== 'race' ? plan.goal : null
+  const finished = goal ? !goal.endDate || goal.endDate < today : !upcoming.length
 
   return (
     <div className="space-y-3" data-plan-view>
@@ -77,7 +82,9 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit }
           <span>Timeline musim lomba</span>
           <span aria-hidden>→</span>
         </a>
-        {finished ? (
+        {goal ? (
+          <GoalSummary goal={goal} today={today} />
+        ) : finished ? (
           <p className="text-sm text-ink-2">Semua lomba di program ini sudah lewat. Susun ulang dengan lomba baru, atau hapus program.</p>
         ) : (
           <ul className="space-y-2" data-races>
@@ -169,7 +176,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit }
           )}
           <ul className="mt-3 space-y-2" data-days>
             {days.map((w) => (
-              <DayCard key={w.id} w={w} match={matches.get(w.id)} today={today} />
+              <DayCard key={w.id} w={w} match={matches.get(w.id)} today={today} goal={plan.goal} />
             ))}
           </ul>
         </Card>
@@ -217,9 +224,18 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit }
           <li>Strength tidak dijadwalkan di hari atau sehari sebelum long run/sesi berat, dan dikurangi menjelang lomba.</li>
           <li>Lari hasil import Strava di tanggal yang sama otomatis dianggap selesai. Bila minggu lalu tercatat &lt; 60% volume atau ≥ 2 sesi kunci terlewat, volume minggu ini ditahan — yang terlewat tidak dikejar.</li>
           <li>Pace adalah perkiraan dari lari acuan. Bila badan terasa berat, sakit, atau nyeri: kurangi atau istirahat — jadwal bisa disusun ulang kapan saja.</li>
+          {plan.goal?.masters && <li>Pola 40+: 2 minggu naik, 1 minggu ringan; sesi berat diberi jarak minimal 2 hari santai.</li>}
+          {plan.goal?.conservative && <li>Mulai hati-hati: 3 minggu pertama run-walk tanpa sesi berat; volume naik murni ±10%.</li>}
+          {plan.goal?.checkpoints && <li>Checkpoint tiap 4 minggu: uji singkat untuk mengecek progres.</li>}
+          {plan.goal?.intensity === 'hr' && <li>Panduan HR: jaga rentang HR; pace hanya perkiraan (saat panas pace boleh melambat).</li>}
         </ul>
       </Card>
 
+      {onNew && (
+        <button type="button" onClick={onNew} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-volt/50 py-2.5 text-sm font-medium text-volt" data-plan-new>
+          <Plus size={14} aria-hidden /> Buat program baru (asesmen coach)
+        </button>
+      )}
       <button type="button" onClick={() => setDeleting(true)} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-2.5 text-sm text-ink-3">
         <Trash2 size={14} aria-hidden /> Hapus program
       </button>
@@ -233,7 +249,41 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit }
   )
 }
 
-function DayCard({ w, match, today }: { w: PlanWorkout; match: WorkoutMatch | undefined; today: string }) {
+const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+
+/** 12B: ringkasan tujuan non-lomba. */
+function GoalSummary({ goal, today }: { goal: PlanGoal; today: string }) {
+  const d = goal.endDate ? daysBetween(today, goal.endDate) : null
+  const main =
+    goal.kind === 'pace' && goal.targetPaceSec && goal.distanceKm
+      ? `${mmss(goal.targetPaceSec)}/km di ${goal.distanceKm.toLocaleString('id-ID')} km (${formatDuration(goal.targetPaceSec * goal.distanceKm)})`
+      : goal.kind === 'hr' && goal.targetHr
+        ? `Lari santai di HR ≤ ${goal.targetHr} bpm makin cepat`
+        : 'Rutin & volume naik bertahap'
+  const comp = goal.companion ? (goal.companion.kind === 'pace' ? `${mmss(goal.companion.paceSec)}/km di ${goal.companion.distanceKm.toLocaleString('id-ID')} km` : `HR santai ≤ ${goal.companion.hr} bpm`) : null
+  return (
+    <div className="flex items-center gap-3 rounded-xl bg-surface-2 p-3" data-goal-summary={goal.kind}>
+      <div className="grid w-14 shrink-0 place-items-center">
+        {d !== null && d >= 0 ? (
+          <>
+            <span className="text-xl font-semibold tabular-nums text-ink">{d === 0 ? 'Hari ini' : d}</span>
+            {d > 0 && <span className="text-[10px] uppercase tracking-wide text-ink-3">hari lagi</span>}
+          </>
+        ) : (
+          <Target size={20} className="text-volt" aria-hidden />
+        )}
+      </div>
+      <div className="min-w-0">
+        <p className="font-medium text-ink">{GOAL_LABEL[goal.kind]}</p>
+        <p className="text-xs text-ink-2">{main}</p>
+        {goal.endDate && <p className="text-xs text-ink-3">{d !== null && d < 0 ? 'Program selesai' : 'Uji akhir'} {formatDate(goal.endDate)}</p>}
+        {comp && <p className="text-xs text-ink-3">Pendamping (dipantau): {comp}</p>}
+      </div>
+    </div>
+  )
+}
+
+function DayCard({ w, match, today, goal }: { w: PlanWorkout; match: WorkoutMatch | undefined; today: string; goal?: PlanGoal }) {
   const st = effectiveStatus(w, match, today)
   const s = STATUS[st]
   const isToday = w.date === today
@@ -266,6 +316,25 @@ function DayCard({ w, match, today }: { w: PlanWorkout; match: WorkoutMatch | un
         <p className="mt-1.5 text-xs text-ok" data-match>
           ✓ {match.by === 'activity' ? `Strava: ${match.label}${match.km !== null ? ` · ${km(match.km)}` : ''}` : `Sesi strength: ${match.label}`}
         </p>
+      )}
+      {w.kind === 'strength' && goal?.equipment.gym && w.strengthTemplateId && st !== 'done' && w.date >= today && (
+        <div className="mt-2 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Tempat strength" data-strength-place={w.strengthPlace ?? 'gym'}>
+          {(['home', 'gym'] as const).map((p) => {
+            const on = (w.strengthPlace ?? 'gym') === p
+            return (
+              <button
+                key={p}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => void setStrengthPlace(getDb(), w.id, p, templateForPlace(w.strengthTemplateId!, p, goal.equipment))}
+                className={`rounded-lg border px-2 py-1 text-xs ${on ? 'border-volt bg-volt/15 text-ink' : 'border-line text-ink-2'}`}
+              >
+                {p === 'home' ? 'Rumah' : 'Gym'}
+              </button>
+            )
+          })}
+        </div>
       )}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {w.kind === 'strength' && st !== 'done' && w.date >= today && (

@@ -69,8 +69,62 @@ export const TEMPLATES: SessionTemplate[] = [
       { exerciseId: 'side-plank' },
     ],
   },
+  // 12B: versi rumah setara sesi barbel (ditukar lewat tombol Rumah/Gym di jadwal)
+  {
+    id: 'barbell-home-db',
+    name: 'Setara barbel — rumah (dumbel/kettlebell)',
+    minutes: 35,
+    description: 'Pengganti sesi barbel di rumah: goblet squat ↔ back squat, single-leg RDL ↔ RDL, single-leg hip thrust ↔ hip thrust.',
+    items: [
+      { exerciseId: 'goblet-squat' },
+      { exerciseId: 'single-leg-rdl' },
+      { exerciseId: 'single-leg-hip-thrust' },
+      { exerciseId: 'calf-raise' },
+      { exerciseId: 'side-plank' },
+    ],
+  },
+  {
+    id: 'barbell-home-bw',
+    name: 'Setara barbel — rumah (tanpa alat)',
+    minutes: 30,
+    description: 'Pengganti sesi barbel tanpa alat: split squat ↔ back squat, single-leg RDL ↔ RDL, single-leg glute bridge ↔ hip thrust.',
+    items: [
+      { exerciseId: 'split-squat' },
+      { exerciseId: 'single-leg-rdl' },
+      { exerciseId: 'single-leg-hip-thrust' },
+      { exerciseId: 'calf-raise' },
+      { exerciseId: 'side-plank' },
+    ],
+  },
 ]
 
 export function templateById(id: string): SessionTemplate | undefined {
   return TEMPLATES.find((t) => t.id === id)
 }
+
+type Equip = 'band' | 'dumbbell' | 'kettlebell'
+const hasWeights = (home: readonly Equip[]) => home.includes('dumbbell') || home.includes('kettlebell')
+const HOME_OF_GYM = new Set(['barbell-home-db', 'barbell-home-bw'])
+
+/** 12B: template yang dirotasi sesuai alat. Gym → barbel; rumah berbeban → dumbel; tanpa beban → tanpa alat. */
+export function templatesForEquipment(eq: { home: readonly Equip[]; gym: boolean }): string[] {
+  if (eq.gym) return ['barbell', 'hip-leg', 'calf-foot']
+  if (hasWeights(eq.home)) return ['dumbbell-full', 'hip-leg', 'calf-foot']
+  return ['beginner-bw', 'calf-foot']
+}
+
+/** 12B: tukar template ke versi setara untuk tempat latihan (Rumah/Gym). Template yang tidak butuh alat gym tetap. */
+export function templateForPlace(id: string, place: 'home' | 'gym', eq: { home: readonly Equip[] }): string {
+  if (place === 'gym') return HOME_OF_GYM.has(id) ? 'barbell' : id
+  const w = hasWeights(eq.home)
+  if (id === 'barbell') return w ? 'barbell-home-db' : 'barbell-home-bw'
+  if ((id === 'hip-leg' || id === 'dumbbell-full') && !w) return 'beginner-bw'
+  return id
+}
+
+/** Pasangan latihan gym ↔ rumah (untuk penjelasan di jadwal). */
+export const GYM_HOME_SWAPS: readonly [string, string][] = [
+  ['Barbell back squat', 'Goblet squat / split squat'],
+  ['Barbell RDL', 'Single-leg RDL'],
+  ['Barbell hip thrust', 'Single-leg hip thrust / glute bridge'],
+]

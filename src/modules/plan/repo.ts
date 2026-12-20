@@ -5,8 +5,11 @@ import { generatePlan, type PlanInput } from './generate'
 type Draft = ReturnType<typeof generatePlan>['workouts'][number]
 const withIds = (planId: string, ws: Draft[], newId: () => string): PlanWorkout[] => ws.map((w) => ({ ...w, id: newId(), planId, status: 'planned' }))
 
-/** Buat program baru (hanya satu program aktif: yang lama dihapus). */
-export async function createPlan(db: StudioDB, input: PlanInput, ids: { newId: () => string; now: number }): Promise<TrainingPlan> {
+/**
+ * Buat program baru (hanya satu program aktif).
+ * 12B: program aktif lama diarsipkan (riwayat & status tetap tersimpan) atau dihapus; arsip lain tidak tersentuh.
+ */
+export async function createPlan(db: StudioDB, input: PlanInput, ids: { newId: () => string; now: number }, old: 'archive' | 'delete' = 'delete'): Promise<TrainingPlan> {
   const plan: TrainingPlan = {
     id: ids.newId(),
     status: 'active',
@@ -18,11 +21,18 @@ export async function createPlan(db: StudioDB, input: PlanInput, ids: { newId: (
     start: input.start,
     evaluatedWeeks: [],
     holds: [],
+    ...(input.goal ? { goal: input.goal } : {}),
   }
   const { workouts } = generatePlan(input)
   await db.transaction('rw', [db.trainingPlans, db.planWorkouts], async () => {
-    await db.planWorkouts.clear()
-    await db.trainingPlans.clear()
+    const active = await db.trainingPlans.where('status').equals('active').toArray()
+    for (const p of active) {
+      if (old === 'archive') await db.trainingPlans.put({ ...p, status: 'archived', archivedAt: ids.now, updatedAt: ids.now })
+      else {
+        await db.planWorkouts.where('planId').equals(p.id).delete()
+        await db.trainingPlans.delete(p.id)
+      }
+    }
     await db.trainingPlans.add(plan)
     await db.planWorkouts.bulkAdd(withIds(plan.id, workouts, ids.newId))
   })
@@ -41,6 +51,7 @@ export async function rebuildPlan(db: StudioDB, plan: TrainingPlan, input: PlanI
       races: input.races,
       settings: input.settings,
       start: input.start,
+      ...(input.goal ? { goal: input.goal } : {}),
       updatedAt: ids.now,
       evaluatedWeeks: plan.evaluatedWeeks.includes(ids.week) ? plan.evaluatedWeeks : [...plan.evaluatedWeeks, ids.week],
     })
@@ -79,4 +90,20 @@ export async function deletePlan(db: StudioDB, id: string): Promise<void> {
     await db.planWorkouts.where('planId').equals(id).delete()
     await db.trainingPlans.delete(id)
   })
+}
+
+/** 12B: program yang diarsipkan (terbaru dulu) beserta jumlah sesi selesai. */
+export async function listArchivedPlans(db: StudioDB): Promise<{ plan: TrainingPlan; total: number; done: number; firstDate: string | null; lastDate: string | null }[]> {
+  const plans = (await db.trainingPlans.where('status').equals('archived').toArray()).sort((a, b) => (b.archivedAt ?? b.updatedAt) - (a.archivedAt ?? a.updatedAt))
+  return Promise.all(
+    plans.map(async (plan) => {
+      const ws = await db.planWorkouts.where('planId').equals(plan.id).sortBy('date')
+      return { plan, total: ws.length, done: ws.filter((w) => w.status === 'done').length, firstDate: ws[0]?.date ?? null, lastDate: ws.at(-1)?.date ?? null }
+    }),
+  )
+}
+
+/** 12B: tukar tempat sesi strength (Rumah/Gym) beserta template setaranya. */
+export async function setStrengthPlace(db: StudioDB, id: string, place: 'home' | 'gym', templateId: string): Promise<void> {
+  await db.planWorkouts.update(id, { strengthPlace: place, strengthTemplateId: templateId })
 }
