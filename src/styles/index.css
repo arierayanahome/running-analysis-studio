@@ -195,3 +195,18 @@ html[data-theme='light'] {
   25% { transform: translateX(-8px); }
   75% { transform: translateX(8px); }
 }
+
+/* 11G: layar kunci muncul & memudar halus saat terbuka */
+@keyframes lock-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lock-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.04); }
+}
+.lock-in { animation: lock-in 0.15s ease-out both; }
+.lock-out { animation: lock-out 0.22s ease-in both; }
+@media (prefers-reduced-motion: reduce) {
+  .lock-in, .lock-out { animation-duration: 1ms; }
+}
