@@ -9,6 +9,7 @@ import { DiagnosticsCard } from '../features/diagnostics/DiagnosticsCard'
 import { ProfileCard } from '../features/settings/ProfileCard'
 import { AppLockCard } from '../features/lock/AppLockCard'
 import { ThemeCard } from '../features/settings/ThemeCard'
+import { TimeZoneCard } from '../features/settings/TimeZoneCard'
 import { Card } from '../components/ui/Card'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StatusBadge } from '../components/ui/StatusBadge'
@@ -66,6 +67,7 @@ export default function SettingsPage() {
       <ProfileCard />
 
       <AppLockCard />
+      <TimeZoneCard />
 
       <Card title="Kesehatan" icon={<Stethoscope size={14} aria-hidden />}>
         <a href={hrefFor('health')} className="flex items-center justify-between text-sm text-ink" data-settings-health>

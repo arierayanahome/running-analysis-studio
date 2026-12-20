@@ -4,6 +4,7 @@
  * dengan "<jenis> <waktu> · <km> km". Nama yang ditulis sendiri (mis. dari Strava) tetap dipakai apa adanya.
  * Nama asli di database tidak diubah.
  */
+import { appHour } from '../../lib/tz'
 import type { Activity, RunType } from '../storage/types'
 import { RUN_TYPE_LABEL } from '../streams/classify'
 
@@ -26,7 +27,7 @@ const SHORT: Partial<Record<RunType, string>> = { race: 'Lomba', other: 'Lari', 
 
 /** Bagian hari dari jam lokal mulai lari. */
 export function dayPart(startTime: number): string {
-  const h = new Date(startTime).getHours()
+  const h = appHour(startTime)
   if (h >= 3 && h < 10) return 'pagi'
   if (h >= 10 && h < 15) return 'siang'
   if (h >= 15 && h < 18) return 'sore'

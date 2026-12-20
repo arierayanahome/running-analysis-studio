@@ -1,3 +1,4 @@
+import { appTime } from '../../lib/tz'
 import { ChevronLeft, ChevronRight, CircleCheck, RefreshCw, Footprints, HeartPulse, TriangleAlert, Lightbulb, Lock, Settings, Shuttlecock, Timer, WifiOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
@@ -65,7 +66,7 @@ function RefreshButton() {
       </button>
       {at !== null && (
         <span className="shrink-0 whitespace-nowrap text-[11px] text-ink-3" title="Terakhir dimuat ulang" data-refreshed-at>
-          {new Date(at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+          {appTime(at)}
         </span>
       )}
     </>
@@ -281,7 +282,7 @@ function ReadinessIcon({ r, checkedIn, onOpen }: { r: ReadinessSummary; checkedI
 
 /** Detail kesiapan pagi (popup): angka apa adanya + arah vs rata-rata 7 hari + status aturan terbuka. Tanpa skor gabungan. */
 export function ReadinessDetail({ r, onCheckin }: { r: ReadinessSummary; onCheckin: () => void }) {
-  const time = r.checkin ? new Date(r.checkin.updatedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''
+  const time = r.checkin ? appTime(r.checkin.updatedAt) : ''
   return (
     <div className="space-y-3" data-readiness-sheet={readinessState(r)}>
       {!r.hasMorning ? (

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { _setOffsetForTest } from '../../lib/tz'
 import { isGenericRunName, runDisplayName } from './displayName'
 
 // 2026-12-12 06:15 waktu lokal perangkat
@@ -6,6 +7,9 @@ const morning = new Date(2026, 11, 12, 6, 15).getTime()
 const evening = new Date(2026, 11, 12, 19, 5).getTime()
 const base = { sportRaw: 'Run', startTime: morning, distanceKm: 5.04 }
 
+
+// tes lama memakai jam lokal perangkat (zona 'Ikuti HP'); zona tetap diuji di tz.test.ts
+beforeAll(() => _setOffsetForTest(null))
 describe('isGenericRunName', () => {
   it.each(['Lari 2026-12-12', '20261212_061500', 'Morning Run', 'Run', '', 'Outdoor Run 12/12/2026', 'zepp-2026-12-12T06:15:00Z'])('generik: %s', (n) => {
     expect(isGenericRunName(n, 'Run')).toBe(true)

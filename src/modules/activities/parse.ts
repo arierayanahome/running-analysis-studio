@@ -2,6 +2,7 @@
  * Parser riwayat lari dari file (Phase 7): activities.csv arsip Strava & GPX.
  * CSV: hanya ringkasan. GPX: ringkasan + rekaman detail tanpa koordinat (Phase 7 tahap 4). Nilai yang tidak ada/tidak masuk akal → null, tidak ditebak.
  */
+import { appDate } from '../../lib/tz'
 import { buildStream, streamTotals } from '../streams/build'
 import { parseGpxPoints } from '../streams/gpx'
 import { FIT_SPORT_RUN, FitError, parseFit, parseFitPoints } from '../streams/fit'
@@ -66,10 +67,9 @@ export function parseStravaDate(raw: string): number | null {
 }
 
 /** Tanggal lokal perangkat (yyyy-mm-dd) dari epoch ms. */
+/** Tanggal lari di zona aplikasi (11J: WIB/WITA/WIT tetap, lihat lib/tz). */
 export function localDate(ms: number): string {
-  const d = new Date(ms)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  return appDate(ms)
 }
 
 function num(raw: string | undefined): number | null {

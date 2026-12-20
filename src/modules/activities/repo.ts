@@ -1,6 +1,6 @@
 import { newId, type StudioDB } from '../storage/db'
 import type { Activity, ActivityStream, RunType } from '../storage/types'
-import { ActivityFormatError, parseGpx, parseStravaCsv, parseTrackFile, streamFromTrackFile, type ActivityInput, type ParseIssue, type ParseResult } from './parse'
+import { ActivityFormatError, localDate, parseGpx, parseStravaCsv, parseTrackFile, streamFromTrackFile, type ActivityInput, type ParseIssue, type ParseResult } from './parse'
 import { gunzip, listZip, readZipBytes, readZipText, ZipError, type ZipEntry } from './zip'
 import { saveCrossInputs, type CrossInput } from '../cross/cross'
 
@@ -182,6 +182,25 @@ export async function setRunType(db: StudioDB, id: string, type: RunType | null,
 
 export function listActivities(db: StudioDB): Promise<Activity[]> {
   return db.activities.orderBy('startTime').reverse().toArray()
+}
+/**
+ * 11J: hitung ulang tanggal lari dari jam mulainya di zona aplikasi. Lari yang dulu tersimpan dengan zona
+ * HP yang salah (mis. lari 06:03 WIB tercatat tanggal kemarin) pindah ke tanggal yang benar.
+ * Hanya mengubah `date`; mengembalikan jumlah lari yang dipindah.
+ */
+export async function realignActivityDates(db: StudioDB): Promise<number> {
+  let moved = 0
+  await db.transaction('rw', db.activities, async () => {
+    await db.activities.toCollection().modify((a) => {
+      if (!Number.isFinite(a.startTime)) return
+      const d = localDate(a.startTime)
+      if (d !== a.date) {
+        a.date = d
+        moved++
+      }
+    })
+  })
+  return moved
 }
 export async function deleteActivity(db: StudioDB, id: string): Promise<void> {
   await db.transaction('rw', [db.activities, db.activityStreams], async () => {

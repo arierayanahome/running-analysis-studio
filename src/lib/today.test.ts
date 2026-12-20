@@ -1,6 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { _setOffsetForTest } from './tz'
 import { checkToday, localDay, msToNextMidnight, refreshAll } from './today'
 
+
+// tes lama memakai jam lokal perangkat (zona 'Ikuti HP'); zona tetap diuji di tz.test.ts
+beforeAll(() => _setOffsetForTest(null))
 describe('10P hari ini', () => {
   afterEach(() => vi.useRealTimers())
   it('localDay memakai tanggal lokal perangkat', () => {

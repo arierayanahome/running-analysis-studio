@@ -1,3 +1,4 @@
+import { appDate } from '../../lib/tz'
 import { Minus, Pause, Play, Plus, Timer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Card } from '../../components/ui/Card'
@@ -8,10 +9,7 @@ import { metroDebug, readMetro, start, stop, update, useMetroState } from './eng
 
 if (typeof window !== 'undefined') (window as unknown as { __metro: typeof metroDebug }).__metro = metroDebug
 
-const localToday = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+const localToday = () => appDate(Date.now())
 const clock = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`

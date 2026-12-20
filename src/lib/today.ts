@@ -10,19 +10,16 @@
  * sehingga semua query dimuat ulang walau datanya tidak berubah.
  */
 import { useSyncExternalStore } from 'react'
+import { appDate, msToNextAppMidnight, onTzChange } from './tz'
 
-/** Tanggal lokal perangkat (yyyy-mm-dd). */
+/** Tanggal lokal (yyyy-mm-dd) di zona aplikasi (11J, lib/tz). */
 export function localDay(ms: number): string {
-  const d = new Date(ms)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  return appDate(ms)
 }
 
-/** ms sampai lewat tengah malam lokal berikutnya (+1 dtk). */
+/** ms sampai lewat tengah malam berikutnya di zona aplikasi (+1 dtk). */
 export function msToNextMidnight(ms: number): number {
-  const d = new Date(ms)
-  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 1)
-  return Math.max(1000, next.getTime() - ms)
+  return msToNextAppMidnight(ms)
 }
 
 let today = localDay(Date.now())
@@ -69,6 +66,10 @@ function start() {
   document.addEventListener('visibilitychange', onWake)
   window.addEventListener('focus', onWake)
   window.addEventListener('pageshow', onWake)
+  onTzChange(() => {
+    checkToday()
+    armMidnight()
+  })
   armMidnight()
 }
 
