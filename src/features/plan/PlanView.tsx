@@ -37,7 +37,9 @@ import {
 } from '../../modules/plan'
 import { getDb } from '../../modules/storage'
 import type { Activity, PlanGoal, PlanWorkout, StrengthSession, TrainingPlan } from '../../modules/storage/types'
-import { templateById, templateForPlace } from '../../modules/strength'
+import { summaryLine, templateById, templateForPlace, templateSummary, withPlanSets } from '../../modules/strength'
+import { StrengthSessionSheet } from '../strength/StrengthSessionSheet'
+import { ProgramProgress } from './ProgramProgress'
 import { weekStart } from '../../modules/training'
 import { PHASE_TONE } from './PlanPreview'
 import { EditedBadge } from './EditedBadge'
@@ -92,6 +94,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
 
   return (
     <div className="space-y-3" data-plan-view>
+      <ProgramProgress plan={plan} today={today} />
       <Card
         title="Program"
         icon={<Flag size={14} aria-hidden />}
@@ -320,7 +323,9 @@ function GoalSummary({ goal, today }: { goal: PlanGoal; today: string }) {
       ? `${mmss(goal.targetPaceSec)}/km di ${goal.distanceKm.toLocaleString('id-ID')} km (${formatDuration(goal.targetPaceSec * goal.distanceKm)})`
       : goal.kind === 'hr' && goal.targetHr
         ? `Lari santai di HR ≤ ${goal.targetHr} bpm makin cepat`
-        : 'Rutin & volume naik bertahap'
+        : goal.kind === 'vo2'
+          ? 'Kejar VO2max — interval rutin, diakhiri uji 5 km'
+          : 'Rutin & volume naik bertahap'
   const comp = goal.companion ? (goal.companion.kind === 'pace' ? `${mmss(goal.companion.paceSec)}/km di ${goal.companion.distanceKm.toLocaleString('id-ID')} km` : `HR santai ≤ ${goal.companion.hr} bpm`) : null
   return (
     <div className="flex items-center gap-3 rounded-xl bg-surface-2 p-3" data-goal-summary={goal.kind}>
@@ -353,6 +358,7 @@ function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; matc
   const isToday = w.date === today
   const tpl = w.strengthTemplateId ? templateById(w.strengthTemplateId) : undefined
   const set = (status: PlanWorkout['status']) => void setWorkoutStatus(getDb(), w.id, status)
+  const [sheet, setSheet] = useState(false)
   return (
     <li data-workout={w.kind} data-status={st} className={`rounded-xl p-3 ${isToday ? 'border border-volt/60 bg-volt/5' : 'bg-surface-2'}`}>
       <div className="flex items-start justify-between gap-2">
@@ -372,6 +378,11 @@ function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; matc
               Rencana awal: {o.kind === 'strength' ? 'Strength' : o.title}
               {o.distanceKm ? ` ${o.distanceKm.toLocaleString('id-ID')} km` : ''}
               {o.date !== w.date ? ` · ${DAY_LONG[dayOfWeek(o.date)]}` : ''}
+            </p>
+          )}
+          {tpl && !w.edit?.rest && (
+            <p className="text-xs text-ink-2" data-day-strength-summary>
+              {summaryLine(templateSummary(withPlanSets(tpl, w.description)), false)}
             </p>
           )}
           <p className="text-xs text-ink-2">{w.paceSec ? `${formatPaceRange(w.paceSec)} (perkiraan) · ${w.effort}` : w.effort}</p>
@@ -423,10 +434,10 @@ function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; matc
         </div>
       )}
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {w.kind === 'strength' && st !== 'done' && w.date >= today && (
-          <a href={hrefFor('training', 'strength')} className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink-2">
-            Buka Strength
-          </a>
+        {w.kind === 'strength' && tpl && !w.edit?.rest && (
+          <button type="button" onClick={() => setSheet(true)} className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink-2" data-day-strength-open>
+            Lihat gerakan
+          </button>
         )}
         {st !== 'done' && w.status === 'planned' && (w.date >= today || st === 'missed') && (
           <button type="button" onClick={() => onEdit(w)} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink" data-edit-open>
@@ -454,6 +465,7 @@ function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; matc
           </button>
         )}
       </div>
+      {sheet && <StrengthSessionSheet open templateId={w.strengthTemplateId} note={w.description} done={st === 'done'} onClose={() => setSheet(false)} />}
     </li>
   )
 }

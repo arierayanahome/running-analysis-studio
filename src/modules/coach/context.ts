@@ -10,7 +10,9 @@ import type { Acwr } from '../load'
 import type { Prediction } from '../insights/predict'
 import type { RaceTile } from '../insights/tiles'
 import type { ReadinessSummary } from '../readiness'
-import type { Activity, Checkin, CrossSession, PlanRace, PlanWorkout, RunType, StrengthSession } from '../storage/types'
+import type { Activity, Checkin, CrossSession, PlanGoal, PlanRace, PlanWorkout, RunType, StrengthSession } from '../storage/types'
+import type { DisciplineSummary } from '../plan/discipline'
+import type { ProgramProgress } from '../plan/progress'
 import type { Split } from '../streams/analyze'
 import type { FitnessSummary } from '../training'
 
@@ -35,6 +37,41 @@ export interface CoachContextInput {
   splits?: ReadonlyMap<string, readonly Split[]>
   /** prediksi 4 jarak seperti di Beranda (raceTiles) */
   tiles?: readonly RaceTile[]
+  /** 12C: program aktif — tujuan, progres, skor disiplin */
+  program?: { goal: PlanGoal | null; progress: ProgramProgress; discipline: DisciplineSummary } | null
+}
+
+const GOAL_ID: Record<PlanGoal['kind'], string> = { race: 'lomba', pace: 'target pace', hr: 'aerobik (HR)', base: 'konsisten & volume', vo2: 'VO2max' }
+
+function programOut(p: NonNullable<CoachContextInput['program']>) {
+  const g = p.goal
+  return {
+    tujuan: g
+      ? {
+          jenis: GOAL_ID[g.kind],
+          target_pace: g.kind === 'pace' && g.targetPaceSec ? `${clock(g.targetPaceSec)}/km` : null,
+          jarak_uji_km: g.kind === 'pace' ? g.distanceKm : g.kind === 'vo2' ? 5 : null,
+          target_hr_santai: g.kind === 'hr' ? g.targetHr : null,
+          tanggal_akhir: g.endDate,
+          pola_40_plus: g.masters,
+          mode_hati_hati: g.conservative,
+        }
+      : null,
+    minggu_ke: p.progress.weekNo,
+    total_minggu: p.progress.totalWeeks,
+    fase: p.progress.phaseLabel,
+    sesi_selesai_pct: p.progress.adherence === null ? null : Math.round(p.progress.adherence * 100),
+    status: p.progress.verdict,
+    alasan_status: p.progress.reasons,
+    disiplin: {
+      minggu_lalu: p.discipline.last?.score ?? null,
+      label_minggu_lalu: p.discipline.last?.label ?? null,
+      minggu_ini_sementara: p.discipline.current?.score ?? null,
+      tren_4_minggu: p.discipline.trend.map((w) => w.score),
+      total_program: p.discipline.total,
+      aturan: '50% sesi selesai (kunci 2×), 25% sesuai resep, 15% tepat hari, 10% strength+check-in',
+    },
+  }
 }
 
 const DAY = 86_400_000
@@ -196,6 +233,7 @@ export function buildCoachContext(i: CoachContextInput) {
         penyesuaian: w.adjustment ? `${w.adjustment.decision}:${w.adjustment.to}` : null,
         diubah: w.edit ? (w.edit.rest ? `${w.edit.reason}:istirahat` : w.edit.reason) : null,
       })),
+    program: i.program ? programOut(i.program) : null,
     strength_28_hari: { sesi: strength28.length, terakhir: strength28.map((s) => s.date).sort().at(-1) ?? null },
     badminton_28_hari: { sesi: cross28.length, total_menit: crossMin ? Math.round(crossMin / 60) : null },
   }

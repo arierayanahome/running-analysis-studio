@@ -5,7 +5,7 @@ import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { listActivities } from '../../modules/activities'
-import { evaluateHold, getActivePlan, saveHold, startFromFitness } from '../../modules/plan'
+import { evaluateHold, getActivePlan, QUICK_PROGRAMS, quickProgram, saveHold, startFromFitness, type QuickId } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import { listStrength } from '../../modules/strength'
 import { summarizeFitness } from '../../modules/training'
@@ -13,6 +13,7 @@ import { useCoachFacts } from './coachFacts'
 import { PlanArchive } from './PlanArchive'
 import { PlanForm } from './PlanForm'
 import { PlanView } from './PlanView'
+import { QuickPrograms } from './QuickPrograms'
 
 async function loadAll() {
   const db = getDb()
@@ -26,11 +27,34 @@ export function PlanPanel() {
   const today = useToday()
   const [editing, setEditing] = useState(false)
   const [creating, setCreating] = useState(false)
+  // 12C: program cepat (langsung ke Cek coach)
+  const [quick, setQuick] = useState<QuickId | null>(null)
   const data = q.status === 'ready' ? q.data : null
   const acts = data?.activities
   const suggested = useMemo(() => startFromFitness(acts?.length ? summarizeFitness(acts, today) : null), [acts, today])
   // 12B: asesmen coach dibaca sekali saat form dibuka
-  const facts = useCoachFacts(today, suggested, creating || editing)
+  const facts = useCoachFacts(today, suggested, creating || editing || quick !== null)
+  const quickForm = (replacing: boolean) => {
+    if (!quick) return null
+    if (!facts) return <p className="py-6 text-center text-sm text-ink-3">Membaca riwayat…</p>
+    const r = quickProgram(quick, today, facts)
+    return (
+      <PlanForm
+        key={`quick-${quick}`}
+        today={today}
+        suggestedStart={suggested}
+        initial={{ races: [], settings: r.settings, start: r.start, goal: r.goal }}
+        existing={null}
+        facts={facts}
+        replacing={replacing}
+        quickTitle={QUICK_PROGRAMS.find((p) => p.id === quick)?.title}
+        onDone={() => {
+          setQuick(null)
+          setCreating(false)
+        }}
+      />
+    )
+  }
 
   // Penahanan volume otomatis: dievaluasi sekali per minggu saat jadwal dibuka.
   useEffect(() => {
@@ -51,12 +75,18 @@ export function PlanPanel() {
   if (!active)
     return (
       <div className="space-y-3">
-        {!creating && (
+        {quick && (
+          <button type="button" onClick={() => setQuick(null)} className="text-xs font-medium text-volt" data-quick-cancel>
+            ← Pilih program lain
+          </button>
+        )}
+        {quickForm(false)}
+        {!creating && !quick && (
         <Card>
           <EmptyState
             icon={<CalendarDays size={22} />}
             title="Belum ada program"
-            description="3 langkah singkat: lomba, hari latihan, titik awal. Aplikasi menyusun jadwal mingguan yang bisa dicek dulu sebelum disimpan."
+            description="Asesmen coach 5 langkah (tujuan, hari, titik awal, strength, cek coach) — atau pilih program cepat di bawah."
             action={
               <button type="button" onClick={() => setCreating(true)} className="rounded-lg bg-volt px-4 py-2 text-sm font-semibold text-volt-ink" data-plan-start>
                 Buat program
@@ -70,8 +100,19 @@ export function PlanPanel() {
           )}
         </Card>
         )}
+        {!creating && !quick && <QuickPrograms onPick={setQuick} />}
         {creating && <PlanForm key="new" today={today} suggestedStart={suggested} initial={null} existing={null} facts={facts} onDone={() => setCreating(false)} />}
         <PlanArchive />
+      </div>
+    )
+
+  if (quick)
+    return (
+      <div className="space-y-3">
+        <button type="button" onClick={() => setQuick(null)} className="text-xs font-medium text-volt" data-quick-cancel>
+          ← Kembali
+        </button>
+        {quickForm(true)}
       </div>
     )
 
@@ -81,6 +122,7 @@ export function PlanPanel() {
         <button type="button" onClick={() => setCreating(false)} className="text-xs font-medium text-volt" data-plan-cancel-new>
           ← Kembali ke program berjalan
         </button>
+        <QuickPrograms onPick={setQuick} />
         <PlanForm key="replace" today={today} suggestedStart={suggested} initial={null} existing={null} facts={facts} replacing onDone={() => setCreating(false)} />
       </div>
     )

@@ -302,8 +302,8 @@ export interface TrainingPlan {
   archivedAt?: number
 }
 
-/** 12B: jenis tujuan utama. race = menuju lomba; pace = target pace di jarak uji; hr = aerobik (pace santai di HR target); base = konsisten & volume. */
-export type GoalKind = 'race' | 'pace' | 'hr' | 'base'
+/** 12B: jenis tujuan utama (12C: vo2 = kejar VO2max, interval lebih sering, uji 5 km). race = menuju lomba; pace = target pace di jarak uji; hr = aerobik (pace santai di HR target); base = konsisten & volume. */
+export type GoalKind = 'race' | 'pace' | 'hr' | 'base' | 'vo2'
 export type HomeEquip = 'band' | 'dumbbell' | 'kettlebell'
 export type GoalCompanion = { kind: 'pace'; distanceKm: number; paceSec: number } | { kind: 'hr'; hr: number }
 

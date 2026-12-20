@@ -33,8 +33,8 @@ const isAerobicGoal = (g: PlanGoal | null | undefined) => g?.kind === 'hr' || g?
 export function planRaces(input: Pick<PlanInput, 'races' | 'goal'>): PlanRace[] {
   const g = input.goal
   if (!g || g.kind === 'race' || !g.endDate) return input.races
-  if (g.kind === 'pace') {
-    const km = g.distanceKm ?? 5
+  if (g.kind === 'pace' || g.kind === 'vo2') {
+    const km = g.kind === 'vo2' ? 5 : (g.distanceKm ?? 5)
     return [{ id: GOAL_TEST_ID, name: `Uji ${km.toLocaleString('id-ID')} km`, date: g.endDate, distanceKm: km, targetSec: g.targetPaceSec ? Math.round(g.targetPaceSec * km) : null, goal: 'pb' }]
   }
   return [{ id: GOAL_TEST_ID, name: 'Tes akhir', date: g.endDate, distanceKm: 5, targetSec: null, goal: 'fun' }]
@@ -278,6 +278,12 @@ function qualityTypes(f: WeekFrame, count: number, weekNo: number, cls: DistClas
   return [weekNo % 2 ? 'interval' : 'tempo']
 }
 
+/** 12C: tujuan VO2max — interval di tiap minggu berat (2 sesi: interval + tempo/pace lomba bergantian). */
+function vo2Types(count: number, weekNo: number): ('tempo' | 'interval' | 'race-pace')[] {
+  if (count >= 2) return ['interval', weekNo % 2 ? 'race-pace' : 'tempo']
+  return ['interval']
+}
+
 function easy(date: string, f: WeekFrame, km: number, paces: Paces | null, note?: string): Draft {
   return {
     date,
@@ -418,7 +424,7 @@ function cycleWeek(f: WeekFrame, input: PlanInput, paces: Paces | null, weekNo: 
   let fixed = long
   const qualities: Draft[] = []
   if (hard) {
-    const types = f.phase === 'taper' ? (['race-pace'] as const) : aerobic ? (['tempo'] as const) : qualityTypes(f, qDays.length, weekNo, cls)
+    const types = f.phase === 'taper' ? (['race-pace'] as const) : aerobic ? (['tempo'] as const) : goal?.kind === 'vo2' ? vo2Types(qDays.length, weekNo) : qualityTypes(f, qDays.length, weekNo, cls)
     qDays.forEach((d, k) => {
       const km = round05(Math.min(12, Math.max(5, f.volKm * (f.phase === 'taper' ? 0.18 : 0.2))))
       const q = qualitySession(types[k] ?? 'tempo', km, cls, rp, paces)

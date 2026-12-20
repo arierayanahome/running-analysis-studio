@@ -1,4 +1,5 @@
 import { EQUIPMENT_LABEL, GROUP_LABEL, type Exercise } from '../../modules/strength'
+import { ExercisePose } from './ExercisePose'
 
 const LEVEL = ['', 'Dasar', 'Menengah', 'Lanjut']
 
@@ -18,6 +19,7 @@ export function ExerciseDetail({ ex }: { ex: Exercise }) {
         <b className="text-ink">Dosis awal:</b> {ex.dose.sets} set × {ex.dose.range[0] === ex.dose.range[1] ? ex.dose.range[0] : `${ex.dose.range[0]}–${ex.dose.range[1]}`} {unit}
         {ex.unilateral ? ' per sisi' : ''}, istirahat ±{ex.dose.restSec} detik.
       </p>
+      <ExercisePose exerciseId={ex.id} />
       <Section title="Cara melakukan" items={ex.steps} ordered />
       <Section title="Perhatikan" items={ex.cues} />
       <Section title="Kesalahan umum" items={ex.mistakes} />

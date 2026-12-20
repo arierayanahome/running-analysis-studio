@@ -40,6 +40,7 @@ export const GOAL_LABEL: Record<GoalKind, string> = {
   pace: 'Target pace',
   hr: 'Aerobik (HR)',
   base: 'Konsisten & volume',
+  vo2: 'VO2max',
 }
 
 export const MIN_WEEKS = 4
@@ -167,6 +168,12 @@ export function coachReview({ today, goal, settings, endDate, facts }: ReviewInp
     }
   }
   if (goal.intensity === 'hr') notes.push({ id: 'hr-mode', tone: 'info', text: 'Panduan HR: sesi ditulis dalam rentang HR (pace tetap tampil sebagai perkiraan). Cocok saat panas & lembap — pace boleh melambat, HR yang dijaga.' })
+
+  // 12C: VO2max — interval butuh dasar aerobik
+  if (goal.kind === 'vo2') {
+    if (start.weeklyKm < 15) notes.push({ id: 'vo2-base', tone: 'warn', text: `Volume 4 minggu terakhir ±${Math.round(start.weeklyKm)} km/minggu. Interval VO2max lebih aman setelah dasar ≥ 15 km/minggu — minggu awal tetap santai + strides.` })
+    else notes.push({ id: 'vo2', tone: 'ok', text: 'Kejar VO2max: 1–2 sesi interval/minggu di fase bangun, diakhiri uji 5 km untuk melihat kenaikan VDOT.' })
+  }
 
   // waktu luang
   if (goal.minutes && goal.minutes.weekend > 0 && goal.minutes.weekend < 60) notes.push({ id: 'minutes', tone: 'info', text: `Waktu akhir pekan ±${goal.minutes.weekend} menit — long run dibatasi waktu ini (dipotong otomatis bila melebihi).` })
