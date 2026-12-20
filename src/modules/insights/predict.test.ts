@@ -107,4 +107,11 @@ describe('badge target kartu lomba (10J)', () => {
     expect(targetBadge(1650)).toBe('27:30')
     expect(targetBadge(0)).toBe('—')
   })
+  it('11L: prediksi memakai usaha tercepat dari semua tingkat, bukan lari keras yang lambat', () => {
+    const slowHard = run('2026-12-14', 6, 570, 150, null, { id: 'slow-hard' })
+    const goodEasy = run('2026-12-08', 5, 360, 140, null, { id: 'good-easy' })
+    const p = predict({ activities: [slowHard, goodEasy], types: new Map([['slow-hard', 'tempo'], ['good-easy', 'easy']]), segments: noSeg, asOf: '2026-12-16', distanceKm: 5 })
+    expect(p.basis?.activityId).toBe('good-easy')
+    expect(p.timeSec).toBeLessThan(1900)
+  })
 })

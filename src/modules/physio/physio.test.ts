@@ -38,6 +38,19 @@ describe('VDOT & threshold pace', () => {
     expect(low.notes[0]).toMatch(/kemungkinan lebih tinggi/)
     expect(estimateVdot({ activities: [], types: new Map(), segments: new Map(), asOf: T })).toBeNull()
   })
+  it('11L: lari "keras" yang lambat tidak menurunkan VDOT di bawah lari lain yang lebih baik', () => {
+    const slowHard = act('2026-12-15', 6, 6 * 570) // 9:30/km tapi ditandai tempo (mis. HR tinggi karena panas)
+    const goodEasy = act('2026-12-08', 5, 5 * 360) // 5 km 30:00 → VDOT ±31
+    const v = estimateVdot({ activities: [slowHard, goodEasy], types: new Map([[slowHard.id, 'tempo'], [goodEasy.id, 'easy']]), segments: new Map(), asOf: T })!
+    expect(v.basis.activityId).toBe(goodEasy.id)
+    expect(v.value).toBeGreaterThan(30)
+    expect(v.confidence).toBe('low')
+    // lari keras yang lebih cepat tetap dipakai, dengan keyakinan tinggi
+    const fastHard = act('2026-12-14', 5, 5 * 340)
+    const w = estimateVdot({ activities: [slowHard, goodEasy, fastHard], types: new Map([[slowHard.id, 'tempo'], [goodEasy.id, 'easy'], [fastHard.id, 'tempo']]), segments: new Map(), asOf: T })!
+    expect(w.basis.activityId).toBe(fastHard.id)
+    expect(w.confidence).toBe('high')
+  })
 })
 
 describe('VO2max dari HR', () => {
