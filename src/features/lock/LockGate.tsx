@@ -1,7 +1,7 @@
 import { Lock } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { clearAllData } from '../../modules/backup'
-import { AUTO_LOCK_MS, checkPin, LOCK_FAILS_KEY, LOCK_KEY, lockoutMs, validLock, type AppLock } from '../../modules/lock'
+import { AUTO_LOCK_MS, checkPin, clearUnlocked, LOCK_FAILS_KEY, LOCK_KEY, lockoutMs, markUnlocked, stillUnlocked, validLock, type AppLock } from '../../modules/lock'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import { greeting, initialsOf, PROFILE_NAME_KEY } from '../../modules/profile'
 import { verifyBiometric } from './biometric'
@@ -23,6 +23,13 @@ const readFails = (): Fails => {
     return { n: 0, until: 0 }
   }
 }
+const session = (): Storage | null => {
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
+}
 const writeFails = (f: Fails) => {
   try {
     localStorage.setItem(LOCK_FAILS_KEY, JSON.stringify(f))
@@ -39,30 +46,48 @@ const writeFails = (f: Fails) => {
 export function LockGate({ children }: { children: ReactNode }) {
   const q = useLiveQuery(async () => validLock(await getSetting<unknown>(getDb(), LOCK_KEY, null)), [])
   const lock = q.status === 'ready' ? q.data : q.status === 'error' ? null : undefined
-  const [unlocked, setUnlocked] = useState(false)
-  const [mounted, setMounted] = useState(false)
+  // 11H: muat ulang dalam sesi yang sama (tarik-untuk-refresh, Perbarui) tidak minta PIN lagi
+  const [unlocked, setUnlocked] = useState(() => stillUnlocked(session(), Date.now()))
+  const [mounted, setMounted] = useState(unlocked)
+  const unlockedRef = useRef(unlocked)
+  useEffect(() => {
+    unlockedRef.current = unlocked
+  }, [unlocked])
   // 11G: layar kunci memudar saat terbuka (isi sudah aktif di bawahnya)
   const [fading, setFading] = useState(false)
   const hiddenAt = useRef<number | null>(null)
 
   useEffect(() => {
+    const lockAgain = () => {
+      clearUnlocked(session())
+      setUnlocked(false)
+    }
     const onVis = () => {
-      if (document.visibilityState === 'hidden') hiddenAt.current = Date.now()
-      else if (hiddenAt.current !== null) {
-        if (Date.now() - hiddenAt.current >= AUTO_LOCK_MS) setUnlocked(false)
+      if (document.visibilityState === 'hidden') {
+        hiddenAt.current = Date.now()
+        if (unlockedRef.current) markUnlocked(session(), hiddenAt.current)
+      } else if (hiddenAt.current !== null) {
+        if (Date.now() - hiddenAt.current >= AUTO_LOCK_MS) lockAgain()
+        else if (unlockedRef.current) markUnlocked(session(), Date.now())
         hiddenAt.current = null
       }
     }
-    const onLockNow = () => setUnlocked(false)
+    // dimuat ulang saat terbuka → catat waktunya (muat ulang < 1 menit kemudian tetap terbuka)
+    const onPageHide = () => {
+      if (unlockedRef.current && document.visibilityState === 'visible') markUnlocked(session(), Date.now())
+    }
     document.addEventListener('visibilitychange', onVis)
-    window.addEventListener(LOCK_NOW_EVENT, onLockNow)
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener(LOCK_NOW_EVENT, lockAgain)
     return () => {
       document.removeEventListener('visibilitychange', onVis)
-      window.removeEventListener(LOCK_NOW_EVENT, onLockNow)
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener(LOCK_NOW_EVENT, lockAgain)
     }
   }, [])
 
   const open = useCallback(() => {
+    markUnlocked(session(), Date.now())
     setUnlocked(true)
     setMounted(true)
     setFading(true)

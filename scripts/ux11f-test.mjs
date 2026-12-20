@@ -36,6 +36,14 @@ const pin = async (digits) => {
   for (const d of digits) await page.locator(`[data-pin-key="${d}"]:visible`).last().click()
 }
 const locked = () => page.locator('[data-lock-screen=""]').count().then((n) => n === 1) // 11G: layar yang sedang memudar (leaving) = sudah terbuka
+/** Tutup aplikasi lalu buka lagi > 1 menit kemudian (tab baru dimuat dari awal). */
+const coldOpen = async (url) => {
+  const to = url ?? page.url()
+  await page.goto('about:blank')
+  t += 61_000
+  await page.clock.setFixedTime(new Date(t))
+  await page.goto(to)
+}
 const background = async (ms) => {
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
@@ -96,7 +104,11 @@ check('sidik jari didaftarkan', /Sidik jari aktif/.test(await page.locator('[dat
 // 3) muat ulang → terkunci, isi aplikasi belum dirender; sidik jari diminta otomatis
 await cdp.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId, enabled: false })
 await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false })
+// muat ulang biasa (tarik-untuk-refresh) saat kunci baru diaktifkan → tidak minta PIN (11H)
 await page.reload()
+await page.locator('main').waitFor()
+check('muat ulang dalam sesi yang terbuka → tidak minta PIN lagi (11H)', !(await locked()))
+await coldOpen()
 await page.locator('[data-lock-screen]').waitFor()
 check('buka aplikasi → layar kunci, Beranda belum dirender', (await page.locator('main').count()) === 0)
 await page.locator('[data-lock-greeting]').waitFor()
@@ -116,6 +128,10 @@ await page.locator('main').waitFor()
 check('PIN benar → terbuka', !(await locked()))
 await page.waitForFunction(() => !document.querySelector('[data-lock-screen]'), null, { timeout: 3000 })
 check('layar kunci memudar lalu hilang (11G)', await page.evaluate(() => window.__fade))
+await page.reload()
+await page.locator('main').waitFor()
+await page.waitForTimeout(300)
+check('setelah dibuka, tarik-untuk-refresh / muat ulang → tetap terbuka (11H)', !(await locked()))
 
 // 4) kunci otomatis setelah 1 menit di latar belakang; isi tetap terpasang
 await page.goto(`${BASE}/#settings`)
@@ -160,8 +176,7 @@ check('setelah jeda habis, PIN benar → terbuka', !(await locked()))
 
 // 6) tautan Keluarga dibuka saat terkunci → diproses setelah buka kunci
 const link = `${BASE}/#dashboard/family/RAF1${Buffer.from(JSON.stringify([1, 'Bunda00001', 'Bunda', '2026-12-18', [10, 20], [3, null, null, null, null, null, null], 0, 3, [null, null], [null, null], '2026-12-14'])).toString('base64url')}`
-await page.goto(link)
-await page.reload()
+await coldOpen(link)
 await page.locator('[data-lock-screen]').waitFor()
 await page.waitForTimeout(1500)
 check('tautan Keluarga saat terkunci: belum diproses', (await page.locator('[data-family-outcome]').count()) === 0)
@@ -194,7 +209,7 @@ await pin('271828')
 await page.getByText('Ulangi PIN').waitFor()
 await pin('271828')
 await page.locator('[data-applock-card="on"]').waitFor()
-await page.reload()
+await coldOpen()
 await page.locator('[data-lock-screen]').waitFor()
 await page.locator('[data-lock-forgot]').click()
 check('lupa PIN: tombol hapus nonaktif sebelum ketik HAPUS', await page.locator('[data-lock-wipe]').isDisabled())
@@ -210,7 +225,7 @@ await pin('271828')
 await page.getByText('Ulangi PIN').waitFor()
 await pin('271828')
 await page.locator('[data-applock-card="on"]').waitFor()
-await page.reload()
+await coldOpen()
 await page.locator('[data-lock-screen]').waitFor()
 check('360×640: papan PIN muat tanpa overflow horizontal', await page.evaluate(() => document.documentElement.scrollWidth <= 360))
 

@@ -87,3 +87,33 @@ export function userVerified(authData: ArrayBuffer | Uint8Array): boolean {
   const u = authData instanceof Uint8Array ? authData : new Uint8Array(authData)
   return u.length > 32 && (u[32]! & 0x04) !== 0
 }
+
+/**
+ * 11H: status "sudah dibuka" bertahan saat halaman dimuat ulang (tarik-untuk-refresh, Perbarui versi) dalam sesi yang
+ * sama — disimpan di sessionStorage (hilang saat aplikasi ditutup). Nilainya = waktu terakhir aplikasi aktif terbuka;
+ * dianggap masih terbuka bila belum lewat AUTO_LOCK_MS sejak itu (ditinggal lama lalu dimuat ulang → tetap minta PIN).
+ */
+export const UNLOCK_SESSION_KEY = 'rt40-unlocked-at'
+type KV = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+export function markUnlocked(store: KV | null, now: number): void {
+  try {
+    store?.setItem(UNLOCK_SESSION_KEY, String(now))
+  } catch {
+    /* sessionStorage diblokir: muat ulang akan minta PIN lagi */
+  }
+}
+export function clearUnlocked(store: KV | null): void {
+  try {
+    store?.removeItem(UNLOCK_SESSION_KEY)
+  } catch {
+    /* abaikan */
+  }
+}
+export function stillUnlocked(store: KV | null, now: number): boolean {
+  try {
+    const at = Number(store?.getItem(UNLOCK_SESSION_KEY) ?? NaN)
+    return Number.isFinite(at) && at > 0 && now >= at && now - at < AUTO_LOCK_MS
+  } catch {
+    return false
+  }
+}

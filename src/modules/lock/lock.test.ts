@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { b64url, checkPin, lockoutMs, makeLock, unb64url, userVerified, validLock, validPin, weakPin } from '.'
+import { b64url, checkPin, clearUnlocked, lockoutMs, makeLock, markUnlocked, stillUnlocked, unb64url, UNLOCK_SESSION_KEY, userVerified, validLock, validPin, weakPin } from '.'
 
 describe('kunci aplikasi (11F)', () => {
   it('PIN 6 angka; PIN lemah dikenali', () => {
@@ -49,5 +49,25 @@ describe('kunci aplikasi (11F)', () => {
     expect(userVerified(auth)).toBe(false)
     auth[32] = 0x05
     expect(userVerified(auth)).toBe(true)
+  })
+})
+
+describe('sesi terbuka bertahan saat muat ulang (11H)', () => {
+  const mem = () => {
+    const m = new Map<string, string>()
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }
+  }
+  it('muat ulang < 1 menit setelah aktif → tetap terbuka; lebih lama / dikunci → minta PIN', () => {
+    const s = mem()
+    expect(stillUnlocked(s, 1000)).toBe(false)
+    markUnlocked(s, 1000)
+    expect(stillUnlocked(s, 1000 + 59_000)).toBe(true)
+    expect(stillUnlocked(s, 1000 + 60_000)).toBe(false)
+    expect(stillUnlocked(s, 500)).toBe(false)
+    clearUnlocked(s)
+    expect(stillUnlocked(s, 1000)).toBe(false)
+    expect(stillUnlocked(null, 1000)).toBe(false)
+    s.setItem(UNLOCK_SESSION_KEY, 'abc')
+    expect(stillUnlocked(s, 1000)).toBe(false)
   })
 })
