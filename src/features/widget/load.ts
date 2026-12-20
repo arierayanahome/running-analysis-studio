@@ -3,11 +3,11 @@ import { bestSegments, predict } from '../../modules/insights'
 import { computeLoads } from '../../modules/load'
 import { cadenceOf } from '../../modules/plan/actual'
 import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, paceAt, PHYSIO_KEY, timeAtVdot, zoneContext, zoneOf, type PhysioSettings } from '../../modules/physio'
-import { ageGrade5k, ageOn, agClass, BODY_KEY, validBody, vo2Class, type BodyProfile } from '../../modules/profile'
+import { AG_MIN_AGE, ageGrade5k, ageOn, agClass, BODY_KEY, validBody, vo2Class, type BodyProfile } from '../../modules/profile'
 import { getActivePlan } from '../../modules/plan'
-import { getDb, getSetting } from '../../modules/storage'
+import { getDb, getSetting, setSetting } from '../../modules/storage'
 import { analyzeStream, buildMonthly, shiftMonth } from '../../modules/streams'
-import { monthHr, WEEK_TARGET, weekDays, weekStreak, type WidgetSummary } from '../../modules/widget'
+import { BASELINE_KEY, baselineSig, monthHr, pickBaseline, WEEK_TARGET, weekDays, weekStreak, type WidgetSummary } from '../../modules/widget'
 import { runTypes } from '../home/runTypes'
 
 const DAY = 86_400_000
@@ -20,12 +20,13 @@ const monthEnd = (ym: string) => {
 /** Ringkasan widget dari data di HP (Phase 10U). Umur & jenis kelamin hanya dipakai untuk kelas, tidak ikut dikirim. */
 export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
   const db = getDb()
-  const [all, streams, active, physioRaw, bodyRaw] = await Promise.all([
+  const [all, streams, active, physioRaw, bodyRaw, storedBase] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
     getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
     getSetting<unknown>(db, BODY_KEY, null),
+    getSetting<unknown>(db, BASELINE_KEY, null),
   ])
   const activities = all.filter((a) => a.date <= today)
   const body: BodyProfile | null = validBody(bodyRaw) ? bodyRaw : null
@@ -52,7 +53,7 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
   const vNow = estimateVdot({ ...pin, asOf: today })
   const vPrev = estimateVdot({ ...pin, asOf: prevEnd })
   const age = body ? ageOn(body.birthDate, today) : null
-  const ag = body && age !== null && vNow && vNow.confidence !== 'low' ? (() => {
+  const ag = body && age !== null && age >= AG_MIN_AGE && vNow && vNow.confidence !== 'low' ? (() => {
     const pct = ageGrade5k(timeAtVdot(5000, vNow.value), age, body.sex)
     return { cls: agClass(pct), pct }
   })() : null
@@ -80,16 +81,31 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
   const marks = dayIntensities({ activities, types, zones: zctx.zones, maxHr: zctx.maxHr.value, reliable: zctx.reliable, streams: zctx.streamMap, loads, today })
   const hard = new Set([...marks].filter(([, d]) => d.mark === 'hard').map(([k]) => k))
 
+  // 11K: pembanding bulan lalu dibekukan (lihat modules/widget/baseline)
+  const base = pickBaseline(storedBase, prevYm, baselineSig(activities, streams, prevEnd, physio), {
+    vo2: voPrev.value,
+    vdot: vPrev?.value ?? null,
+    ltPace: vPrev ? paceAt(vPrev.value, 0.89) : null,
+    hrEasy: hrEasy.prev,
+    p5: p5Prev.timeSec,
+  })
+  // dalam liveQuery tidak boleh menulis — simpan sesudahnya
+  if (base.save) {
+    const save = base.save
+    setTimeout(() => void setSetting(db, BASELINE_KEY, save).catch(() => {}), 0)
+  }
+  const pv = base.v
+
   return {
     today,
     months,
     zone,
-    vo2: { now: voNow.value, prev: voPrev.value, cls },
-    vdot: { now: vNow?.value ?? null, prev: vPrev?.value ?? null, ag },
-    lt: { pace: vNow ? paceAt(vNow.value, 0.89) : null, prevPace: vPrev ? paceAt(vPrev.value, 0.89) : null, hr: zctx.lthrApp?.value ?? zctx.lthr?.value ?? null },
+    vo2: { now: voNow.value, prev: pv.vo2, cls },
+    vdot: { now: vNow?.value ?? null, prev: pv.vdot, ag },
+    lt: { pace: vNow ? paceAt(vNow.value, 0.89) : null, prevPace: pv.ltPace, hr: zctx.lthrApp?.value ?? zctx.lthr?.value ?? null },
     cad: { now: cadOf(ym), prev: cadOf(prevYm) },
-    hrEasy,
-    pred5k: { now: p5Now.timeSec, prev: p5Prev.timeSec, target },
+    hrEasy: { ...hrEasy, prev: pv.hrEasy },
+    pred5k: { now: p5Now.timeSec, prev: pv.p5, target },
     week: weekDays(runs, hard, today),
     streak: weekStreak(runs, today),
     target: WEEK_TARGET,

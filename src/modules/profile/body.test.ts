@@ -12,7 +12,11 @@ describe('profil tubuh (10U)', () => {
     expect(validateBody('', '', '2026-12-19')).toEqual({ value: null, error: null })
     expect(validateBody('1990-13-01', 'L', '2026-12-19').error).toMatch(/Tanggal/)
     expect(validateBody('1990-06-10', '', '2026-12-19').error).toMatch(/jenis kelamin/)
-    expect(validateBody('2024-01-01', 'P', '2026-12-19').error).toMatch(/rentang/)
+    expect(validateBody('2024-01-01', 'P', '2026-12-19').error).toMatch(/rentang 7–100/)
+    // 11K: anak 9 tahun boleh, 7 tahun tepat boleh, 6 tahun belum
+    expect(validateBody('2017-05-01', 'L', '2026-12-19').value).toEqual({ birthDate: '2017-05-01', sex: 'L' })
+    expect(validateBody('2019-12-19', 'P', '2026-12-19').error).toBeNull()
+    expect(validateBody('2019-12-20', 'P', '2026-12-19').error).toMatch(/rentang/)
     expect(validateBody('1990-06-10', 'P', '2026-12-19').value).toEqual({ birthDate: '1990-06-10', sex: 'P' })
     expect(validBody({ birthDate: '1990-06-10', sex: 'L' })).toBe(true)
     expect(validBody({ birthDate: '1990-02-30', sex: 'L' })).toBe(false)

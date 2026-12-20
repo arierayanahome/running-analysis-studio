@@ -30,13 +30,17 @@ export function validBody(v: unknown): v is BodyProfile {
   return typeof o.birthDate === 'string' && okDate(o.birthDate) && o.birthDate >= '1920-01-01' && (o.sex === 'L' || o.sex === 'P')
 }
 
-/** Validasi isian form; today membatasi umur 10–100 tahun. */
+/** Validasi isian form; today membatasi umur 7–100 tahun (11K: anak mulai 7 tahun). */
+export const MIN_AGE = 7
+/** Tabel age-grade dewasa mulai 18 tahun; di bawahnya kelas tidak ditampilkan. */
+export const AG_MIN_AGE = 18
+
 export function validateBody(birthDate: string, sex: string, today: string): { value: BodyProfile | null; error: string | null } {
   if (!birthDate && !sex) return { value: null, error: null }
   if (!okDate(birthDate)) return { value: null, error: 'Tanggal lahir belum benar.' }
   if (sex !== 'L' && sex !== 'P') return { value: null, error: 'Pilih jenis kelamin.' }
   const age = ageOn(birthDate, today)
-  if (age < 10 || age > 100) return { value: null, error: 'Tanggal lahir di luar rentang 10–100 tahun.' }
+  if (age < MIN_AGE || age > 100) return { value: null, error: `Tanggal lahir di luar rentang ${MIN_AGE}–100 tahun.` }
   return { value: { birthDate, sex }, error: null }
 }
 

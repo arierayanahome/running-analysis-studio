@@ -801,3 +801,10 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - **UI.** Setelan › Zona waktu: 5 pilihan, zona yang dipakai + jam sekarang, zona yang dilaporkan HP, peringatan bila HP bukan zona Indonesia.
 - **Tes.** Unit test lama yang memakai jam lokal perangkat dipasang ke zona HP (`_setOffsetForTest(null)`); `tz.test.ts` menguji zona tetap. `ux11j-test.mjs` memakai emulasi iPhone dengan zona UTC.
 
+## Bar cadence, umur anak, pembanding progres (Phase 11K)
+
+- **Bar cadence.** `CAD_SCALE` jadi 100–200 spm (dulu 140–200). Cadence lari santai/lari-jalan 130-an dulu jatuh di 0% sehingga bar tampak kosong dan penanda maks terlihat tidak sebanding. Label skala `CAD_TICKS` 120/140/160/180 berada di 20/40/60/80%, sejajar label batas zona di bar HR. Bar HR tidak diubah: penanda dihitung linear di dalam zonanya dan label batas zona ada di tiap sambungan.
+- **Umur.** `validateBody` menerima 7–100 tahun (`MIN_AGE`). Tabel age-grade 5 km hanya dewasa, jadi kelas age-grade tidak dihitung di bawah 18 (`AG_MIN_AGE`); kategori VO2max sudah null di bawah 20.
+- **Pembanding progres.** Nilai "sekarang" (VO2max, VDOT, threshold, HR di pace easy, prediksi 5K, cadence, HR per sesi) memang dihitung dari data s.d. hari ini, jadi berubah setiap ada lari baru. Nilai "akhir bulan lalu" dulu juga dihitung ulang setiap kali dengan parameter yang ikut bergeser karena lari bulan ini (HR maks terestimasi, pita pace easy, jenis lari). Sekarang `modules/widget/baseline.ts` menyimpannya di setting `progressBaseline` `{ym, sig, v}`. `baselineSig` = jumlah lari & rekaman s.d. akhir bulan lalu + hash (jam mulai, jarak, HR, jenis) + HR maks/istirahat/LTHR; bila sama, nilai tersimpan dipakai, bila beda (impor lari lama, hapus, ganti setelan) dihitung ulang. Penulisan dilakukan di luar liveQuery (`setTimeout`). Kartu menampilkan keterangan "Angka Des sampai hari ini · dibanding akhir Nov".
+- **Kenapa tetap bulanan.** VO2max/VDOT/prediksi memakai jendela 6 minggu; perbandingan per minggu hampir selalu noise kecil yang membuat ▲▼ bolak-balik. Km per minggu sudah ada di bagian "Minggu ini".
+

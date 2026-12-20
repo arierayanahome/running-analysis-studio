@@ -9,6 +9,7 @@ import { listCheckins } from '../../modules/checkin'
 import {
   adjustedLabel,
   cadenceOf,
+  CAD_TICKS,
   cadPos,
   DAY_LONG,
   dayActual,
@@ -285,6 +286,13 @@ function ActualCompact({ actual: a, plan, zones, hrStream, cad: c, title }: { ac
           <div className="relative h-2 rounded-full bg-surface-2">
             {cad && <div className="absolute inset-y-0 left-0 rounded-full bg-volt" style={{ width: `${cadPos(cad.avg)}%` }} data-cad-fill />}
             {cad && <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: `${cadPos(cad.max)}%` }} title="maks" data-cad-max />}
+          </div>
+          <div className="relative mt-0.5 h-3 text-[10px] leading-3 tabular-nums text-ink-3" data-cad-ticks>
+            {CAD_TICKS.map((t) => (
+              <span key={t} className="absolute -translate-x-1/2" style={{ left: `${cadPos(t)}%` }}>
+                {t}
+              </span>
+            ))}
           </div>
         </div>
       )}

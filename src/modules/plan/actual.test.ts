@@ -79,8 +79,10 @@ describe('10T cadence', () => {
     expect(cadenceOf([{ t: [0, 1], moving: [true, true], cad: null }, null])).toBeNull()
   })
   it('posisi bar 140–200', () => {
-    expect(cadPos(170)).toBe(50)
-    expect(cadPos(120)).toBe(0)
+    expect(cadPos(150)).toBe(50)
+    expect(cadPos(133)).toBe(33)
+    expect(cadPos(180)).toBe(80)
+    expect(cadPos(90)).toBe(0)
     expect(cadPos(210)).toBe(100)
   })
 })
