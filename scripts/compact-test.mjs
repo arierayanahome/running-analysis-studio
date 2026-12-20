@@ -142,10 +142,12 @@ check('kalender: hari badminton berikon kok', (await cal.locator('[data-day="202
 const fit = await page.evaluate(() => {
   const nav = document.querySelector('nav[aria-label="Navigasi utama"]').getBoundingClientRect().top
   const q = (s) => document.querySelector(s)?.getBoundingClientRect()
-  return { nav, race: q('[data-home-race]')?.bottom, tiles: q('[data-race-tiles]')?.bottom, ready: q('[data-home-readiness]')?.bottom, cal: q('[data-cal-legend]')?.bottom, today: q('[data-today-card]')?.bottom, week: q('[data-home-week]')?.top }
+  return { nav, race: q('[data-home-race]')?.bottom, tiles: q('[data-race-tiles]')?.bottom, ready: q('[data-home-readiness]')?.bottom, cal: q('[data-cal-legend]')?.bottom, today: q('[data-today-card]')?.bottom, todayHead: q('[data-today-card] [data-actual-head]')?.bottom ?? q('[data-today-card] h2, [data-today-card] h3')?.bottom, week: q('[data-home-week]')?.top }
 })
 const weekKmBefore = await page.locator('[data-week-km]').innerText()
-check('layar pertama: lomba, prediksi, kesiapan, kalender, latihan hari ini muat', fit.today !== undefined && fit.today <= fit.nav && fit.cal <= fit.nav, JSON.stringify(fit))
+// 11N: jarak antarbaris bar Latihan hari ini dilonggarkan atas permintaan (label skala cadence 11K + jarak Jarak→Cadence),
+// jadi kartu itu boleh sedikit lewat layar pertama — judul sesinya tetap harus terlihat
+check('layar pertama: lomba, prediksi, kesiapan, kalender muat + judul latihan hari ini terlihat', fit.todayHead !== undefined && fit.todayHead <= fit.nav && fit.cal <= fit.nav, JSON.stringify(fit))
 // 10J: header besar di atas; setelah header mengecil (scroll sejauh data-collapse) kartu Volume lari mulai terlihat
 const weekTop = await page.evaluate(async () => {
   window.scrollTo(0, Number(document.querySelector('[data-app-header]').dataset.collapse))
