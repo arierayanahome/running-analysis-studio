@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useToday } from '../../lib/today'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
+import { EditedBadge } from './EditedBadge'
 import { formatDate } from '../../lib/format'
 import { listActivities } from '../../modules/activities'
 import { listCheckins } from '../../modules/checkin'
@@ -87,7 +88,7 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
   if (q.status !== 'ready' || !q.data) return null
   const { todays, nextDay, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race } = q.data
   const list = todays.length ? todays : nextDay
-  const runPlan = todays.find((w) => w.kind !== 'strength' && w.adjustment?.decision !== 'applied') ?? null
+  const runPlan = todays.find((w) => w.kind !== 'strength' && w.adjustment?.decision !== 'applied' && !w.edit?.rest) ?? null
   const status = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), todays.length ? today : w.date)
   // 10R/10S: segitiga pojok — hijau bila semua sesi hari ini selesai (atau hari istirahat tapi sudah lari), merah bila ada sesi terjadwal yang belum
   const allDone = todays.length ? todays.every((w) => status(w) === 'done') : !!actual
@@ -114,8 +115,8 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
       title={todays.length ? 'Latihan hari ini' : actual ? 'Lari hari ini' : 'Latihan berikutnya'}
       icon={<CalendarDays size={14} aria-hidden />}
       action={
-        <a href={hrefFor('training', 'plan')} className={`text-xs font-medium text-volt${badge ? ' mr-7' : ''}`}>
-          Jadwal
+        <a href={hrefFor('training', 'plan')} className={`text-xs font-medium text-volt${badge ? ' mr-7' : ''}`} data-today-schedule>
+          Lihat jadwal
         </a>
       }
     >
@@ -160,8 +161,9 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
                       {w.kind === 'strength' ? `Strength: ${templateById(w.strengthTemplateId ?? '')?.name ?? 'kekuatan'}` : w.title}
                       {w.distanceKm !== null ? ` · ${w.distanceKm.toLocaleString('id-ID')} km` : ''}
                       {st === 'done' && !allDone && <Check size={14} strokeWidth={3} className="ml-1 inline align-[-2px] text-ok" aria-label="Selesai" />}
+                      {w.edit && <EditedBadge />}
                     </p>
-                    {!applied && w.kind !== 'strength' && (
+                    {!applied && w.kind !== 'strength' && !w.edit?.rest && (
                       <p className="text-xs text-ink-2" data-today-duration>
                         Durasi <span className="font-medium text-ink tabular-nums">{durationOf(w) ?? '—'}</span>
                       </p>
@@ -169,7 +171,7 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
                     {st === 'skipped' && <span className="mt-1 inline-block rounded-full bg-line px-2 py-0.5 text-[11px] font-medium text-ink-2">Dilewati</span>}
                     {applied && <span className="mt-1 inline-block rounded-full bg-line px-2 py-0.5 text-[11px] font-medium text-ink-2">Disesuaikan</span>}
                   </div>
-                  {!applied && w.kind !== 'strength' && (
+                  {!applied && w.kind !== 'strength' && !w.edit?.rest && (
                     <div className="shrink-0 text-right" data-today-target>
                       <p className="text-lg font-semibold leading-tight tabular-nums text-ink">{w.paceSec ? formatPaceRange(w.paceSec).replace(/\s*\/km$/, '') : '—'}</p>
                       <p className="text-[11px] text-ink-3">{w.paceSec ? 'target pace /km' : 'target pace'}</p>

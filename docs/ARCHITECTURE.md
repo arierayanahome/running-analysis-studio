@@ -862,3 +862,12 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - **Strength**: `templatesForEquipment()` memilih rotasi dari alat; `templateForPlace()` menukar ke versi setara (`barbell` ↔ `barbell-home-db` / `barbell-home-bw`; template berbeban → `beginner-bw` bila tanpa beban). Dosis progresif `strengthDose()`.
 - **Arsip**: `createPlan(..., 'archive' | 'delete')` — arsip mengubah status program aktif lama menjadi `archived` (+`archivedAt`), jadwal & status tetap; `listArchivedPlans()` untuk kartu Arsip program.
 - Uji: `src/modules/plan/goal.test.ts`, `scripts/ux12b-test.mjs`.
+
+## Ubah jadwal per sesi (Phase 12A)
+
+- **Model**: `PlanWorkout.edit?: WorkoutEdit` = `{ original: WorkoutSnapshot, reason: 'manual' | 'moved' | 'busy' | 'sick' | 'holiday', rest, at }`. Rencana awal disalin sekali (edit berikutnya tidak menimpa `original`), jadi `restoreOriginal()` selalu kembali ke jadwal hasil generator. Istirahat = `edit.rest` (jarak kosong, `effectiveStatus` → 'adjusted', bukan sesi kunci) — tidak menambah jenis `PlanWorkoutKind` baru.
+- **Logika** (`modules/plan/edit.ts`, murni): `buildEdit()` (pace/deskripsi/HR otomatis dari `editContext()` — pace acuan program, kelas jarak lomba/tujuan berikutnya, mode HR 12B), `moveTo()`, `weekWarnings()` (volume vs rencana awal > +10%, dua sesi berat di hari berurutan), `suggestMoveDay()` (hari ≥ hari ini tanpa lari lain, tidak bersebelahan sesi berat, bukan sehari sebelum lomba), `missedMoveDay()`, `applyWeekMode()` / `undoWeekMode()` / `activeWeekMode()`, `sessionNote()`.
+- **Mode minggu**: sibuk = easy −40%, sesi berat tinggal 1 (lainnya easy pendek), long −30%, strength maks 1; sakit = sisa minggu istirahat; liburan = sesi berat jadi easy, long −20%, strength core ringan. Hanya sesi ≥ hari ini yang belum selesai.
+- **Konsumen** yang membaca istirahat-hasil-edit: `effectiveStatus`, `weekSummaries` (sesi kunci), `nextUp`, rekap mingguan (`streams/recap`), ringkasan minggu (`insights/weekly`), saran pemulihan setelah lomba (sesi yang sudah diedit tidak disarankan lagi), konteks Tanya AI (`diubah`).
+- **UI**: `features/plan/WorkoutEditSheet.tsx` (pratinjau hasil + peringatan sebelum disimpan, tawaran pindah dari coach), `DayCard` di `PlanView` (Ubah, Pindah ke <hari> untuk sesi terlewat, Catatan coach, badge `EditedBadge`), pilihan mode minggu di minggu berjalan.
+- Uji: `src/modules/plan/edit.test.ts`, `scripts/ux12a-test.mjs`.

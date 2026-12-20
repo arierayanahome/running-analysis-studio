@@ -206,7 +206,7 @@ export function buildFrames(input: PlanInput): WeekFrame[] {
 }
 
 // ---------- sesi ----------
-const EFFORT = {
+export const EFFORT = {
   easy: 'Santai — masih bisa ngobrol kalimat penuh',
   long: 'Santai & stabil — masih bisa ngobrol',
   tempo: 'Agak berat tapi terkendali — bicara hanya beberapa kata',
@@ -218,7 +218,7 @@ const EFFORT = {
   strength: 'Terkendali — sisakan 2–3 repetisi (RPE ±7)',
 }
 
-type Draft = Omit<PlanWorkout, 'id' | 'planId' | 'status'>
+export type Draft = Omit<PlanWorkout, 'id' | 'planId' | 'status'>
 const RUN_WALK = 'Run-walk: 4 menit lari santai, 1 menit jalan, ulangi. Mulai hati-hati — hentikan bila nyeri bertambah.'
 
 interface Quality {
@@ -229,7 +229,7 @@ interface Quality {
   effort: string
 }
 
-function qualitySession(type: 'tempo' | 'interval' | 'race-pace', km: number, cls: DistClass, rp: number | null, paces: Paces | null): Quality {
+export function qualitySession(type: 'tempo' | 'interval' | 'race-pace', km: number, cls: DistClass, rp: number | null, paces: Paces | null): Quality {
   const work = Math.max(2, km - 3.5)
   const wu = 'Pemanasan 2 km santai'
   const cd = 'pendinginan 1,5 km santai'

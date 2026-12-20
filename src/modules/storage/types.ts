@@ -367,6 +367,18 @@ export interface PlanWorkout {
   hrBpm?: [number, number]
   /** 12B: tempat sesi strength; template ikut ditukar ke versi setara */
   strengthPlace?: 'home' | 'gym'
+  /** 12A: diubah manual / pindah / mode minggu sibuk-sakit-liburan; rencana awal tersimpan untuk "Kembalikan" */
+  edit?: WorkoutEdit
+}
+
+export type EditReason = 'manual' | 'moved' | 'busy' | 'sick' | 'holiday'
+export type WorkoutSnapshot = Pick<PlanWorkout, 'date' | 'kind' | 'title' | 'distanceKm' | 'durationMin' | 'paceSec' | 'effort' | 'description' | 'key' | 'strengthTemplateId' | 'hrBpm' | 'strengthPlace'>
+export interface WorkoutEdit {
+  original: WorkoutSnapshot
+  reason: EditReason
+  /** Sesi jadi istirahat (tidak dihitung terlewat, tidak menambah km) */
+  rest: boolean
+  at: number
 }
 
 export interface WorkoutAdjustment {

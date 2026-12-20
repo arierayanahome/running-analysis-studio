@@ -37,10 +37,10 @@ function dayLabel(date: string, today: string): string {
 /** Null bila tidak ada program atau tidak ada sesi lagi. */
 export function nextUp(workouts: readonly PlanWorkout[], matches: ReadonlyMap<string, WorkoutMatch>, today: string): NextUp | null {
   const open = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), today) === 'planned'
-  const todays = workouts.filter((w) => w.date === today && !(w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest'))
+  const todays = workouts.filter((w) => w.date === today && !(w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest') && !w.edit?.rest)
   const pendingToday = todays.filter(open)
   const state: NextUp['today'] = pendingToday.length ? 'pending' : todays.length ? 'done' : 'rest'
-  const first = pendingToday[0] ?? [...workouts].filter((w) => w.date > today && open(w) && !(w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest')).sort((a, b) => a.date.localeCompare(b.date))[0]
+  const first = pendingToday[0] ?? [...workouts].filter((w) => w.date > today && open(w) && !(w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest') && !w.edit?.rest).sort((a, b) => a.date.localeCompare(b.date))[0]
   if (!first) return workouts.some((w) => w.date >= today) || todays.length ? { today: state, day: null, date: null, items: [] } : null
   const same = (first.date === today ? pendingToday : workouts.filter((w) => w.date === first.date && open(w))).slice().sort((a, b) => Number(a.kind === 'strength') - Number(b.kind === 'strength'))
   return { today: state, day: dayLabel(first.date, today), date: first.date, items: same.map(workoutLabel) }

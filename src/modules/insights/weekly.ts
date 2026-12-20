@@ -117,7 +117,7 @@ export function buildWeekly(input: WeeklyInput): WeeklyReport {
   // Data mungkin belum lengkap: tidak ada lari tercatat setelah sesi lari terencana terakhir yang belum ditandai,
   // atau (tanpa program) tidak ada lari sama sekali di minggu itu padahal minggu sebelumnya ada.
   const lastRun = input.activities.reduce<string | null>((m, a) => (m === null || a.date > m ? a.date : m), null)
-  const plannedRuns = (plan?.workouts ?? []).filter((w) => w.kind !== 'strength' && w.date >= week && w.date < end && w.status === 'planned' && w.adjustment?.decision !== 'applied')
+  const plannedRuns = (plan?.workouts ?? []).filter((w) => w.kind !== 'strength' && w.date >= week && w.date < end && w.status === 'planned' && w.adjustment?.decision !== 'applied' && !w.edit?.rest)
   const lastPlanned = plannedRuns.reduce<string | null>((m, w) => (m === null || w.date > m ? w.date : m), null)
   const runDataComplete = lastRun !== null && (lastPlanned ? lastRun >= lastPlanned : inWeek.length > 0 || prev[0] === 0)
 

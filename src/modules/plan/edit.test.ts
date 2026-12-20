@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import type { PlanWorkout } from '../storage/types'
+import { activeWeekMode, applyWeekMode, buildEdit, editKindOf, effectiveStatus, isHard, missedMoveDay, moveTo, pacesFrom, restoreOriginal, sessionNote, suggestMoveDay, undoWeekMode, weekWarnings, type EditCtx } from '.'
+
+const WEEK = '2026-12-21' // Senin
+const d = (n: number) => `2026-12-${String(21 + n).padStart(2, '0')}`
+const w = (id: string, day: number, kind: PlanWorkout['kind'], km: number | null, title = kind === 'quality' ? 'Tempo' : kind === 'long' ? 'Long run' : 'Easy run'): PlanWorkout => ({
+  id,
+  planId: 'p',
+  date: d(day),
+  week: WEEK,
+  phase: 'build',
+  kind,
+  title: kind === 'strength' ? 'Strength' : title,
+  distanceKm: km,
+  durationMin: null,
+  paceSec: null,
+  effort: '',
+  description: 'Pemanasan 2 km santai, 4 km tempo kontinu, pendinginan 1,5 km santai.',
+  key: kind === 'quality' || kind === 'long',
+  strengthTemplateId: kind === 'strength' ? 'barbell' : null,
+  status: 'planned',
+})
+const CTX: EditCtx = { paces: pacesFrom({ distanceKm: 10, timeSec: 3600, date: '2026-12-01' }), cls: '10K', rp: 330, goal: null, templates: ['hip-leg'] }
+// Sen easy, Sel tempo, Kam easy, Sab long, Rab strength
+const WEEKWS = [w('e1', 0, 'easy', 5), w('q', 1, 'quality', 8), w('s', 2, 'strength', null), w('e2', 3, 'easy', 5), w('l', 5, 'long', 12)]
+
+describe('12A ubah sesi', () => {
+  it('tempo → easy: pace & deskripsi otomatis, rencana awal tersimpan, bisa dikembalikan', () => {
+    const e = buildEdit(WEEKWS[1]!, 'easy', 6, null, CTX, 1)
+    expect(e).toMatchObject({ kind: 'easy', title: 'Easy run', distanceKm: 6, key: false, paceSec: CTX.paces!.easy })
+    expect(e.edit).toMatchObject({ reason: 'manual', rest: false, original: { kind: 'quality', title: 'Tempo', distanceKm: 8 } })
+    const again = buildEdit(e, 'interval', 7, null, CTX, 2)
+    expect(again.edit!.original.title).toBe('Tempo') // rencana awal tidak tertimpa
+    expect(again.title).toBe('Interval')
+    expect(editKindOf(again)).toBe('interval')
+    const back = restoreOriginal(again)
+    expect(back).toEqual(WEEKWS[1])
+  })
+
+  it('istirahat: tanpa km, bukan terlewat, bukan sesi berat', () => {
+    const r = buildEdit(WEEKWS[1]!, 'rest', null, null, CTX, 1)
+    expect(r.distanceKm).toBeNull()
+    expect(isHard(r)).toBe(false)
+    expect(editKindOf(r)).toBe('rest')
+    expect(effectiveStatus(r, undefined, '2026-12-30')).toBe('adjusted')
+  })
+
+  it('durasi saja → jarak kosong, durasi tersimpan', () => {
+    const e = buildEdit(WEEKWS[0]!, 'easy', null, 40, CTX, 1)
+    expect(e.distanceKm).toBeNull()
+    expect(e.durationMin).toBe(40)
+  })
+
+  it('mode HR: sesi hasil edit ikut dapat rentang HR', () => {
+    const ctx: EditCtx = { ...CTX, goal: { intensity: 'hr', hr: { easy: [130, 144], tempo: [145, 158], interval: [158, 170] }, equipment: { home: [], gym: false } } as unknown as EditCtx['goal'] }
+    expect(buildEdit(WEEKWS[0]!, 'interval', 7, null, ctx, 1).hrBpm).toEqual([158, 170])
+    expect(buildEdit(WEEKWS[1]!, 'easy', 5, null, ctx, 1).hrBpm).toEqual([130, 144])
+  })
+
+  it('peringatan: volume > +10% dan sesi berat berurutan', () => {
+    const bigger = WEEKWS.map((x) => (x.id === 'e2' ? buildEdit(x, 'easy', 9, null, CTX, 1) : x))
+    expect(weekWarnings(bigger).map((x) => x.id)).toEqual(['volume'])
+    const clash = WEEKWS.map((x) => (x.id === 'e2' ? buildEdit(x, 'tempo', 6, null, CTX, 1) : x)) // Kam tempo, Sab long: tidak berurutan
+    expect(weekWarnings(clash).some((x) => x.id === 'hard')).toBe(false)
+    const clash2 = WEEKWS.map((x) => (x.id === 'e1' ? buildEdit(x, 'interval', 5, null, CTX, 1) : x)) // Sen interval + Sel tempo
+    expect(weekWarnings(clash2).find((x) => x.id === 'hard')!.text).toMatch(/Interval \(Senin\) dan Tempo \(Selasa\)/)
+    expect(weekWarnings(WEEKWS)).toEqual([])
+  })
+
+  it('saran pindah sesi berat: hari kosong, tidak bersebelahan sesi berat, ≥ hari ini', () => {
+    // tempo Selasa → hari kosong yang tidak menempel long run Sabtu: Rabu (strength saja, bukan lari)
+    expect(suggestMoveDay(WEEKWS[1]!, WEEKWS, d(0))).toBe(d(2))
+    // hari ini Kamis: Jumat menempel Sabtu (long), Minggu menempel? Minggu sesudah Sabtu → tidak ada
+    expect(suggestMoveDay(WEEKWS[1]!, WEEKWS, d(3))).toBeNull()
+  })
+
+  it('sesi terlewat → pindah ke hari kosong berikutnya', () => {
+    expect(missedMoveDay(WEEKWS[0]!, WEEKWS, d(1))).toBe(d(2))
+    expect(missedMoveDay(WEEKWS[0]!, WEEKWS, d(0))).toBeNull() // belum lewat
+    const moved = moveTo(WEEKWS[0]!, d(2), 1, 'moved')
+    expect(moved.date).toBe(d(2))
+    expect(moved.edit).toMatchObject({ reason: 'moved', original: { date: d(0) } })
+  })
+
+  it('mode minggu sibuk: 1 sesi berat, easy −40%, long −30%, strength maks 1', () => {
+    const ws = [...WEEKWS, w('q2', 3, 'quality', 8, 'Interval'), w('s2', 4, 'strength', null)].filter((x) => x.id !== 'e2')
+    const ch = applyWeekMode('busy', ws, d(0), CTX, 1)
+    const by = new Map(ch.map((x) => [x.id, x]))
+    expect(by.has('q')).toBe(false) // sesi berat pertama dipertahankan
+    expect(by.get('q2')).toMatchObject({ kind: 'easy' })
+    expect(by.get('e1')!.distanceKm).toBe(3)
+    expect(by.get('l')!.distanceKm).toBe(8.5)
+    expect(by.get('s2')!.edit!.rest).toBe(true)
+    const after = ws.map((x) => by.get(x.id) ?? x)
+    expect(activeWeekMode(after)).toBe('busy')
+    expect(undoWeekMode(after).find((x) => x.id === 'q2')).toEqual(ws.find((x) => x.id === 'q2'))
+  })
+
+  it('mode sakit: sisa minggu istirahat; liburan: berat jadi easy, strength core', () => {
+    const sick = applyWeekMode('sick', WEEKWS, d(2), CTX, 1)
+    expect(sick.map((x) => x.id)).toEqual(['s', 'e2', 'l'])
+    expect(sick.every((x) => x.edit!.rest && x.edit!.reason === 'sick')).toBe(true)
+    const hol = applyWeekMode('holiday', WEEKWS, d(0), CTX, 1)
+    expect(hol.find((x) => x.id === 'q')!.kind).toBe('easy')
+    expect(hol.find((x) => x.id === 's')!.strengthTemplateId).toBe('core')
+    // sesi yang sudah selesai tidak diubah
+    expect(applyWeekMode('sick', WEEKWS, d(0), CTX, 1, new Set(['e1'])).some((x) => x.id === 'e1')).toBe(false)
+  })
+
+  it('catatan coach: tujuan + pemanasan/inti/pendinginan', () => {
+    const n = sessionNote(WEEKWS[1]!)!
+    expect(n.purpose).toMatch(/ambang laktat/)
+    expect(n.steps.map((s) => s[0])).toEqual(['Pemanasan', 'Inti', 'Pendinginan'])
+    expect(n.steps[1]![1]).toBe('4 km tempo kontinu')
+    expect(sessionNote(WEEKWS[0]!)!.steps[1]![1]).toMatch(/5 km santai/)
+  })
+})
