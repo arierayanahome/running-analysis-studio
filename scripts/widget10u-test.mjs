@@ -96,7 +96,7 @@ check('validasi: tanpa jenis kelamin ditolak', /jenis kelamin/i.test(await page.
 await body.locator('[data-body-birth]').fill('2024-01-01')
 await body.locator('label:has([data-body-sex="L"])').click()
 await page.locator('[data-profile-save]').click()
-check('validasi: umur di luar 10–100 tahun ditolak', /10–100/.test(await page.locator('[data-profile-msg]').innerText()), await page.locator('[data-profile-msg]').innerText())
+check('validasi: umur di luar 7–100 tahun ditolak', /7–100/.test(await page.locator('[data-profile-msg]').innerText()), await page.locator('[data-profile-msg]').innerText())
 await body.locator('[data-body-birth]').fill('1990-06-10')
 await page.locator('[data-profile-save]').click()
 await page.waitForTimeout(200)

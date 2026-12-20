@@ -92,7 +92,7 @@ function ProfileForm({ name0, body0 }: { name0: string | null; body0: BodyProfil
         </p>
       )}
       <p className="mt-1.5 text-[11px] text-ink-3">
-        Disimpan hanya di HP ini dan ikut file cadangan. Tanggal lahir & jenis kelamin hanya untuk kategori VO2max dan kelas age-grade VDOT — tidak dikirim ke Tanya AI maupun widget (widget hanya menerima nama kelasnya).
+        Disimpan hanya di HP ini dan ikut file cadangan. Tanggal lahir & jenis kelamin hanya untuk kategori VO2max (dewasa 20+) dan kelas age-grade VDOT (18+) — tidak dikirim ke Tanya AI maupun widget (widget hanya menerima nama kelasnya).
       </p>
     </form>
   )

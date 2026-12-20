@@ -100,8 +100,12 @@ export function hrPos(hr: number, bounds: readonly [number, number, number, numb
 
 // ---------- 10T: cadence lari hari ini ----------
 
-/** Skala bar cadence (langkah/menit) — rentang lari umum, bukan target. */
-export const CAD_SCALE: [number, number] = [140, 200]
+/**
+ * Skala bar cadence (langkah/menit) — bukan target. 11K: mulai 100 (dulu 140) agar lari santai/lari-jalan
+ * (130-an spm) tidak tampil sebagai bar kosong; label skala 120/140/160/180 di 20/40/60/80%.
+ */
+export const CAD_SCALE: [number, number] = [100, 200]
+export const CAD_TICKS = [120, 140, 160, 180] as const
 
 /**
  * Cadence dari rekaman per detik: rata-rata berbobot waktu (titik bergerak) dan maks = puncak rata-rata 10 detik

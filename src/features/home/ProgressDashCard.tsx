@@ -160,7 +160,16 @@ export function ProgressDashCard() {
     >
       <div className="space-y-3" data-progress-dash>
         <Mileage s={s} />
-        {metrics.length > 0 && <ul className="divide-y divide-line">{metrics.map((m) => <Metric key={m.id} {...m} />)}</ul>}
+        {metrics.length > 0 && (
+          <div>
+            {cur && prev && (
+              <p className="text-[11px] text-ink-3" data-dash-basis>
+                Angka {mon(cur.ym)} sampai hari ini (ikut berubah tiap lari baru) · ▲▼ dibanding akhir {mon(prev.ym)}
+              </p>
+            )}
+            <ul className="divide-y divide-line">{metrics.map((m) => <Metric key={m.id} {...m} />)}</ul>
+          </div>
+        )}
         <Week s={s} />
       </div>
     </Card>
