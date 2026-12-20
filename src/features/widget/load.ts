@@ -1,4 +1,5 @@
 import { dayIntensities } from '../../modules/calendar'
+import { rhrCheckins } from '../../modules/checkin'
 import { bestSegments, predict } from '../../modules/insights'
 import { computeLoads } from '../../modules/load'
 import { cadenceOf } from '../../modules/plan/actual'
@@ -33,7 +34,7 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
   const physio = { ...EMPTY_PHYSIO, ...physioRaw }
   const { types } = runTypes(activities, streams, active, Date.now())
   const plainTypes = new Map([...types].map(([k, v]) => [k, v.type]))
-  const zctx = zoneContext(physio, activities, streams, (id) => plainTypes.get(id) ?? null, today)
+  const zctx = zoneContext(physio, activities, streams, (id) => plainTypes.get(id) ?? null, today, await rhrCheckins(db, today))
   const ym = today.slice(0, 7)
   const prevYm = shiftMonth(ym, -1)
   const prevEnd = monthEnd(prevYm)
@@ -68,8 +69,8 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
     const a = byId.get(s.activityId)
     return a && s.hr && a.date >= hrFrom ? [{ activity: a, type: plainTypes.get(a.id) ?? null, an: analyzeStream(s) }] : []
   })
-  const voNow = estimateHrVo2(an, zctx.maxHr, physio.restHr, today)
-  const voPrev = estimateHrVo2(an, zctx.maxHr, physio.restHr, prevEnd)
+  const voNow = estimateHrVo2(an, zctx.maxHr, zctx.restHr.value, today)
+  const voPrev = estimateHrVo2(an, zctx.maxHr, zctx.restHr.value, prevEnd)
   const cls = body && age !== null && voNow.value !== null && voNow.confidence !== 'low' ? vo2Class(voNow.value, age, body.sex) : null
 
   // cadence rata-rata bulan ini vs bulan lalu (berbobot waktu)

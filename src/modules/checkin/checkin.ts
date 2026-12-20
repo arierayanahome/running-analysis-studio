@@ -208,6 +208,12 @@ export async function listCheckins(db: StudioDB, fromDate?: string): Promise<Che
   return rows.sort((a, b) => b.date.localeCompare(a.date))
 }
 
+/** 11M: check-in 30 hari terakhir (s.d. hari ini) untuk taksiran HR istirahat dari RHR pagi. */
+export async function rhrCheckins(db: StudioDB, today: string): Promise<Checkin[]> {
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - 30 * 86_400_000).toISOString().slice(0, 10)
+  return (await listCheckins(db, from)).filter((c) => c.date <= today)
+}
+
 export async function getCheckin(db: StudioDB, date: string): Promise<Checkin | undefined> {
   return db.checkins.get(checkinId(date))
 }

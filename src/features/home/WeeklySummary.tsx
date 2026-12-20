@@ -45,7 +45,7 @@ export async function loadWeeklyInput(today: string) {
     if (a && !a.runType) types.set(a.id, { type: classifyRun(s, ref).type, source: 'suggested' })
   })
   const plan = active ? { settings: active.plan.settings, workouts: active.workouts, holds: active.plan.holds } : null
-  const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => types.get(id)?.type ?? null, today)
+  const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => types.get(id)?.type ?? null, today, checkins)
   const loads = computeLoads(activities, { zones: zctx.zones, maxHr: zctx.maxHr.value, streams: zctx.streamMap, types: new Map([...types].map(([k, v]) => [k, v.type])), rpeByDate: rpeByDate(journal, activities) })
   const firstRun = activities.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)
   return { today, activities, types, strength, plan, checkins, shoes, zctx, loads, firstRun }

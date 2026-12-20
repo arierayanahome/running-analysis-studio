@@ -7,6 +7,7 @@ import { bestSegments, mondayOf } from '../../modules/insights'
 import { formatPace } from '../../modules/journal'
 import {
   compareLt,
+  hrReserve,
   estimateHrVo2,
   estimateVdot,
   intensityMix,
@@ -58,12 +59,12 @@ export function PhysioPanel() {
     const vdot = estimateVdot({ ...input, asOf: today })
     const months = [5, 4, 3, 2, 1, 0].map((i) => shiftMonth(today.slice(0, 7), -i))
     const series = vdotSeries(input, months, today)
-    const hrVo2 = estimateHrVo2(d.analyses, d.maxHr, d.settings.restHr, today)
+    const hrVo2 = estimateHrVo2(d.analyses, d.maxHr, d.restHr.value, today)
     return { vdot, series, hrVo2 }
   }, [d, today])
   if (!d || !view) return null
   const { vdot, series, hrVo2 } = view
-  const { settings, maxHr, lthr, lthrApp, usedSource, zones } = d
+  const { settings, maxHr, maxApp, restHr, restApp, lthr, lthrApp, usedSource, zones, zonesAuto } = d
   const zepp = settings.zeppLt
   const cmp = compareLt(zepp, lthrApp, vdot?.thresholdPace ?? null)
 
@@ -121,6 +122,9 @@ export function PhysioPanel() {
             {hrVo2.notes.map((n) => <li key={n}>• {n}</li>)}
           </ul>
         </section>
+
+        {/* 11M: dasar zona HR — isian jam vs analisa app */}
+        <HrBase settings={settings} maxHr={maxHr} maxApp={maxApp} restHr={restHr} restApp={restApp} />
 
         {/* Threshold: Zepp vs analisa app (10O) */}
         <section className="space-y-1.5" data-physio-threshold>
@@ -240,15 +244,20 @@ export function PhysioPanel() {
             <h3 className="text-xs font-medium text-ink-3">Zona HR</h3>
             <p className="text-[11px] text-ink-3">
               HR maks {maxHr.value ?? '—'}
-              {maxHr.source === 'observed' ? ' (tertinggi tercatat)' : ''} · istirahat {settings.restHr ?? '—'}
+              {maxHr.source === 'observed' ? ' (tertinggi tercatat)' : ''} · istirahat {restHr.value ?? '—'}
             </p>
           </div>
           {zones ? (
             <>
               <ZoneTable zones={zones} maxHr={maxHr.value} />
               <p className="text-[11px] text-ink-3" data-zone-method={zones.method}>
-                Metode: {zoneMethodText(zones)}.{zones.method !== 'lthr' ? ' Zona berbasis LTHR dipakai otomatis begitu LTHR diketahui (tes / usaha stabil).' : ''}
-                {maxHr.source === 'observed' ? ' HR maks belum diisi — memakai nilai tertinggi yang tercatat, bisa lebih rendah dari sebenarnya.' : ''}
+                Metode: {zoneMethodText(zones)}.
+                {zones.method === 'manual'
+                  ? ` Batas Z2–Z5 diisi sendiri lewat “Ubah”; kosongkan untuk kembali ke hitungan app${zonesAuto ? ` (${zonesAuto.bounds.join(' / ')})` : ''}.`
+                  : zones.method !== 'lthr'
+                    ? ' Zona berbasis LTHR dipakai otomatis begitu LTHR diketahui (tes / usaha stabil).'
+                    : ''}
+                {maxHr.source === 'observed' && zones.method !== 'manual' ? ' HR maks belum diisi — memakai nilai tertinggi yang tercatat, bisa lebih rendah dari sebenarnya.' : ''}
               </p>
             </>
           ) : (
@@ -277,8 +286,80 @@ export function PhysioPanel() {
 
         <p className="text-[11px] text-ink-3">Semua angka ini estimasi dari data lari, bukan hasil tes lab. Bukan diagnosis medis.</p>
       </div>
-      <PhysioSheet open={edit} onClose={() => setEdit(false)} settings={settings} runs={d.withStreams} />
+      <PhysioSheet open={edit} onClose={() => setEdit(false)} settings={settings} runs={d.withStreams} maxApp={maxApp?.value ?? null} restApp={restApp?.value ?? null} zonesAuto={zonesAuto?.bounds ?? null} />
     </Card>
+  )
+}
+
+type Base = Awaited<ReturnType<typeof loadPhysioBase>>
+
+/** 11M: HR maks / istirahat / cadangan — isian dari jam vs analisa app, mana yang dipakai. */
+function HrBase({ settings, maxHr, maxApp, restHr, restApp }: Pick<Base, 'settings' | 'maxHr' | 'maxApp' | 'restHr' | 'restApp'>) {
+  const used = <span className="ml-1 rounded-full bg-volt/15 px-1.5 py-0.5 text-[10px] text-volt">dipakai</span>
+  const resApp = hrReserve(maxApp?.value ?? null, restApp?.value ?? null)
+  const resManual = settings.maxHr && settings.restHr ? hrReserve(settings.maxHr, settings.restHr) : null
+  const resUsed = hrReserve(maxHr.value, restHr.value)
+  const cell = (v: number | null, on: boolean, attr: string) => (
+    <td className="px-2 py-1" {...{ [attr]: v ?? '' }}>
+      <span className="text-base font-semibold tabular-nums text-ink">{v ?? '—'}</span>
+      {v !== null && on && used}
+    </td>
+  )
+  const rows: { k: string; label: string; manual: number | null; app: number | null; manualOn: boolean; sub: string }[] = [
+    {
+      k: 'max',
+      label: 'HR maks',
+      manual: settings.maxHr,
+      app: maxApp?.value ?? null,
+      manualOn: maxHr.source === 'manual',
+      sub: maxApp ? `tertinggi tercatat · ${dd(maxApp.basis.date)}` : 'belum ada lari ber-HR',
+    },
+    {
+      k: 'rest',
+      label: 'HR istirahat',
+      manual: settings.restHr,
+      app: restApp?.value ?? null,
+      manualOn: restHr.source === 'manual',
+      sub: restApp ? `median RHR ${restApp.days} check-in (${restApp.windowDays} hr)` : 'isi RHR pagi di check-in',
+    },
+    { k: 'reserve', label: 'HR cadangan', manual: resManual, app: resApp, manualOn: maxHr.source === 'manual' && restHr.source === 'manual', sub: 'maks − istirahat' },
+  ]
+  return (
+    <section className="space-y-1.5" data-physio-base>
+      <h3 className="text-xs font-medium text-ink-3">Dasar zona HR</h3>
+      <div className="overflow-hidden rounded-xl bg-surface-2">
+        <table className="w-full table-fixed text-left text-xs">
+          <thead>
+            <tr className="text-ink-3">
+              <th className="w-[28%] px-3 pb-1 pt-2.5 font-medium" />
+              <th className="px-2 pb-1 pt-2.5 font-medium">Isian (jam)</th>
+              <th className="px-2 pb-1 pt-2.5 font-medium">Analisa app</th>
+            </tr>
+          </thead>
+          <tbody className="align-top">
+            {rows.map((r) => (
+              <tr key={r.k} data-base-row={r.k} data-base-used={r.k === 'reserve' ? (resUsed ?? '') : r.manualOn ? 'manual' : r.app !== null ? 'app' : ''}>
+                <td className="px-3 py-1 text-ink-3">{r.label}</td>
+                {cell(r.manual, r.manualOn, 'data-base-manual')}
+                <td className="px-2 py-1" data-base-app={r.app ?? ''}>
+                  <span className="text-base font-semibold tabular-nums text-ink">{r.app ?? '—'}</span>
+                  {r.app !== null && !r.manualOn && (r.k !== 'reserve' || resUsed === r.app) && used}
+                  <span className="block text-[10px] text-ink-3">{r.sub}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {maxApp?.skipped && (
+        <p className="text-[11px] text-warn" data-maxhr-spike>
+          • {maxApp.skipped.hr} bpm ({dd(maxApp.skipped.date)}) jauh di atas lari lain — dianggap lonjakan sensor, tidak dipakai.
+        </p>
+      )}
+      <p className="text-[11px] text-ink-3">
+        Isian dari jam/tes selalu didahulukan; kosongkan lewat “Ubah” untuk memakai analisa app. HR maks app = tertinggi saat lari (bisa lebih rendah dari aslinya). HR istirahat tidak bisa dibaca dari rekaman lari, jadi app memakai RHR pagi di check-in harian.
+      </p>
+    </section>
   )
 }
 

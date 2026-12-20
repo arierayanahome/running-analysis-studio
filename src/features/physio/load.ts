@@ -1,3 +1,4 @@
+import { rhrCheckins } from '../../modules/checkin'
 import { getActivePlan, pacesFrom } from '../../modules/plan'
 import { EMPTY_PHYSIO, PHYSIO_KEY, resolveZones, type PhysioSettings } from '../../modules/physio'
 import { getDb, getSetting } from '../../modules/storage'
@@ -21,5 +22,5 @@ export async function loadPhysioBase(today: string) {
     return stream ? [{ activity: a, type: types.get(a.id) ?? null, stream }] : []
   })
   const s = { ...EMPTY_PHYSIO, ...settings }
-  return { settings: s, activities, streams, streamById, types, withStreams, ...resolveZones(s, activities, withStreams, today) }
+  return { settings: s, activities, streams, streamById, types, withStreams, ...resolveZones(s, activities, withStreams, today, await rhrCheckins(db, today)) }
 }

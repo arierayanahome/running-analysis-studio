@@ -1,6 +1,6 @@
 /** Kumpulkan data lokal → ringkasan angka untuk Tanya AI (lihat modules/coach/context). */
 import { localDate } from '../../modules/activities'
-import { listCheckins } from '../../modules/checkin'
+import { listCheckins, rhrCheckins } from '../../modules/checkin'
 import { buildCoachContext, contextText, SPLIT_RUNS, type TypeSource } from '../../modules/coach'
 import { listCross } from '../../modules/cross'
 import { bestSegments, predict, raceTiles } from '../../modules/insights'
@@ -42,7 +42,7 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
     if (a && !a.runType) types.set(a.id, { type: classifyRun(s, ref).type, source: 'suggested' })
   })
   const plainTypes = new Map([...types].map(([k, v]) => [k, v.type]))
-  const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => plainTypes.get(id) ?? null, today)
+  const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => plainTypes.get(id) ?? null, today, await rhrCheckins(db, today))
   const loads = computeLoads(activities, { zones: zctx.zones, maxHr: zctx.maxHr.value, streams: zctx.streamMap, types: plainTypes, rpeByDate: rpeByDate(journal, activities) })
   const firstRun = activities.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)
   const runs = activities.filter((a) => a.date <= today)

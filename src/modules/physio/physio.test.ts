@@ -109,13 +109,13 @@ describe('LTHR & zona', () => {
   })
 })
 
-const Z0 = { zeppLtHr: '', zeppLtPace: '', zeppLtDate: '' }
+const Z0 = { zeppLtHr: '', zeppLtPace: '', zeppLtDate: '', z2: '', z3: '', z4: '', z5: '' }
 
 describe('isian profil', () => {
   const from = { activityId: 'a', date: '2026-12-01' }
   it('valid: koma desimal, kosong = null, sumber tes ikut tersimpan; LTHR kosong → sumber dibuang', () => {
     const r = validatePhysioForm({ maxHr: '188', restHr: '', lthr: '170', zeppVo2: '47,5', ...Z0 }, from)
-    expect(r.value).toEqual({ maxHr: 188, restHr: null, lthr: 170, lthrFrom: from, zeppVo2: 47.5, zeppLt: null, ltSource: 'zepp' })
+    expect(r.value).toEqual({ maxHr: 188, restHr: null, lthr: 170, lthrFrom: from, zeppVo2: 47.5, zeppLt: null, ltSource: 'zepp', zonesManual: null })
     expect(validatePhysioForm({ maxHr: '', restHr: '', lthr: '', zeppVo2: '', ...Z0 }, from).value?.lthrFrom).toBeNull()
     expect(validatePhysioForm({ maxHr: '', restHr: '', lthr: '170', zeppVo2: '', ...Z0 }, null).value).toMatchObject({ lthr: null, lthrFrom: null })
   })
@@ -208,7 +208,7 @@ describe('distribusi zona HR per periode (10J)', () => {
 })
 
 describe('10O ambang laktat Zepp vs analisa app', () => {
-  const F = { maxHr: '186', restHr: '', lthr: '', zeppVo2: '' }
+  const F = { maxHr: '186', restHr: '', lthr: '', zeppVo2: '', z2: '', z3: '', z4: '', z5: '' }
   it('isian Zepp: HR wajib, pace mm:ss & tanggal opsional, sumber ikut tersimpan', () => {
     const r = validatePhysioForm({ ...F, zeppLtHr: '168', zeppLtPace: '5:45', zeppLtDate: '2026-12-10' }, null, 'app', '2026-12-19')
     expect(r.value?.zeppLt).toEqual({ hr: 168, paceSec: 345, date: '2026-12-10' })

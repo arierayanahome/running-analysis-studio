@@ -7,8 +7,9 @@
  *   Panas & lembap menaikkan HR → cenderung meremehkan.
  * - LTHR: tes 30 menit (Friel: rata-rata HR 20 menit terakhir) atau otomatis dari usaha keras stabil ≥ 20 menit.
  */
-import { effortsFor, observedMaxHr, type EffortLevel } from '../insights/predict'
-import type { Activity, ActivityStream, RunType } from '../storage/types'
+import { effortsFor, type EffortLevel } from '../insights/predict'
+import type { Activity, ActivityStream, Checkin, RunType } from '../storage/types'
+import { checkManualZones, effectiveRestHr, estimateMaxHr, estimateRestHr, type MaxHrEstimate } from './baseHr'
 import type { BestEffort, StreamAnalysis } from '../streams/analyze'
 import type { Insight } from '../insights/home'
 import { formatPace, parsePace } from '../journal/validate'
@@ -33,6 +34,8 @@ export interface PhysioSettings {
   zeppLt: ZeppLt | null
   /** LTHR yang dipakai untuk zona HR bila keduanya ada. Default 'zepp'. */
   ltSource: LtSource
+  /** 11M: batas bawah Z2..Z5 disalin dari jam; bila ada, mengalahkan semua hitungan app */
+  zonesManual?: [number, number, number, number] | null
 }
 export type LtSource = 'zepp' | 'app'
 export interface ZeppLt {
@@ -40,7 +43,7 @@ export interface ZeppLt {
   paceSec: number | null
   date: string | null
 }
-export const EMPTY_PHYSIO: PhysioSettings = { maxHr: null, restHr: null, lthr: null, lthrFrom: null, zeppVo2: null, zeppLt: null, ltSource: 'zepp' }
+export const EMPTY_PHYSIO: PhysioSettings = { maxHr: null, restHr: null, lthr: null, lthrFrom: null, zeppVo2: null, zeppLt: null, ltSource: 'zepp', zonesManual: null }
 
 const validZeppLt = (v: unknown): boolean => {
   if (v === undefined || v === null) return true
@@ -66,7 +69,8 @@ export function validPhysio(v: unknown): v is PhysioSettings {
     n(s.zeppVo2, 20, 90) &&
     (s.lthrFrom === null || (typeof s.lthrFrom === 'object' && s.lthrFrom !== null)) &&
     validZeppLt(s.zeppLt) &&
-    (s.ltSource === undefined || s.ltSource === 'zepp' || s.ltSource === 'app')
+    (s.ltSource === undefined || s.ltSource === 'zepp' || s.ltSource === 'app') &&
+    (s.zonesManual === undefined || s.zonesManual === null || (Array.isArray(s.zonesManual) && s.zonesManual.length === 4 && checkManualZones(s.zonesManual as number[], null) === null))
   )
 }
 
@@ -78,6 +82,10 @@ export interface PhysioForm {
   zeppLtHr: string
   zeppLtPace: string
   zeppLtDate: string
+  z2: string
+  z3: string
+  z4: string
+  z5: string
 }
 export const toPhysioForm = (s: PhysioSettings): PhysioForm => ({
   maxHr: s.maxHr?.toString() ?? '',
@@ -87,6 +95,10 @@ export const toPhysioForm = (s: PhysioSettings): PhysioForm => ({
   zeppLtHr: s.zeppLt?.hr.toString() ?? '',
   zeppLtPace: s.zeppLt?.paceSec ? formatPace(s.zeppLt.paceSec) : '',
   zeppLtDate: s.zeppLt?.date ?? '',
+  z2: s.zonesManual?.[0]?.toString() ?? '',
+  z3: s.zonesManual?.[1]?.toString() ?? '',
+  z4: s.zonesManual?.[2]?.toString() ?? '',
+  z5: s.zonesManual?.[3]?.toString() ?? '',
 })
 
 /** Validasi isian. `lthrFrom` = sumber tes 30 menit; 10S: LTHR hanya disimpan bila berasal dari tes (analisa app tidak bisa diketik). */
@@ -130,9 +142,17 @@ export function validatePhysioForm(
     else zDate = dRaw
   }
   if (!zHr && !errors.zeppLtHr && (zPace !== null || zDate !== null)) errors.zeppLtHr = 'Isi HR ambang dari Zepp (pace & tanggal opsional).'
+  // 11M: zona manual dari jam — keempat batas atau tidak sama sekali
+  const zRaw = (['z2', 'z3', 'z4', 'z5'] as const).map((k) => {
+    const t = f[k].trim()
+    return t ? Number(t) : null
+  })
+  const zErr = checkManualZones(zRaw.map((x) => (x !== null && Number.isNaN(x) ? -1 : x)), maxHr)
+  if (zErr) errors.z2 = zErr
   if (Object.keys(errors).length) return { value: null, errors }
+  const zonesManual = zRaw.every((x) => x !== null) ? (zRaw as [number, number, number, number]) : null
   const zeppLt: ZeppLt | null = zHr ? { hr: zHr, paceSec: zPace, date: zDate } : null
-  return { value: { maxHr, restHr, lthr: lthr !== null && lthrFrom ? lthr : null, lthrFrom: lthr !== null && lthrFrom ? lthrFrom : null, zeppVo2, zeppLt, ltSource }, errors }
+  return { value: { maxHr, restHr, lthr: lthr !== null && lthrFrom ? lthr : null, lthrFrom: lthr !== null && lthrFrom ? lthrFrom : null, zeppVo2, zeppLt, ltSource, zonesManual }, errors }
 }
 
 // ---------- VDOT (Daniels) ----------
@@ -226,10 +246,10 @@ export interface HrMax {
   value: number | null
   source: 'manual' | 'observed' | null
 }
-export function effectiveMaxHr(s: PhysioSettings, activities: readonly Activity[], asOf: string): HrMax {
+/** Isian manual, atau analisa app (11M: HR tertinggi tercatat tanpa lonjakan sensor). */
+export function effectiveMaxHr(s: PhysioSettings, activities: readonly Activity[], asOf: string, est: MaxHrEstimate | null = estimateMaxHr(activities, asOf)): HrMax {
   if (s.maxHr) return { value: s.maxHr, source: 'manual' }
-  const o = observedMaxHr(activities, asOf)
-  return o ? { value: o, source: 'observed' } : { value: null, source: null }
+  return est ? { value: est.value, source: 'observed' } : { value: null, source: null }
 }
 
 // ---------- VO2max dari HR ----------
@@ -398,7 +418,7 @@ export function estimateLthr(s: PhysioSettings, streams: readonly { activity: Ac
 
 // ---------- Zona HR ----------
 
-export type ZoneMethod = 'lthr' | 'hrr' | 'hrmax'
+export type ZoneMethod = 'lthr' | 'hrr' | 'hrmax' | 'manual'
 export interface Zones {
   method: ZoneMethod
   /** batas bawah Z2..Z5 (bpm) */
@@ -407,7 +427,7 @@ export interface Zones {
   lthrFrom?: 'zepp' | 'app'
 }
 export const ZONE_LABEL = ['Z1 Pemulihan', 'Z2 Aerobik', 'Z3 Tempo', 'Z4 Ambang', 'Z5 VO2max'] as const
-export const ZONE_METHOD_LABEL: Record<ZoneMethod, string> = { lthr: 'berbasis LTHR (Friel)', hrr: 'HR cadangan / Karvonen', hrmax: '% HR maks' }
+export const ZONE_METHOD_LABEL: Record<ZoneMethod, string> = { lthr: 'berbasis LTHR (Friel)', hrr: 'HR cadangan / Karvonen', hrmax: '% HR maks', manual: 'isian manual dari jam' }
 
 export function buildZones(lthr: number | null, maxHr: number | null, restHr: number | null): Zones | null {
   if (lthr) return { method: 'lthr', bounds: [0.85, 0.9, 0.95, 1.0].map((p) => Math.round(lthr * p)) as Zones['bounds'] }
@@ -496,16 +516,29 @@ export function zeppLthr(z: ZeppLt | null | undefined): LthrEstimate | null {
  * 10O: `lthrApp` selalu dihitung app (manual/tes/otomatis/kasar); `lthrZepp` dari isian Zepp.
  * `lthr` = yang dipilih (`ltSource`, default Zepp bila diisi; bila sumber terpilih kosong → sumber lain).
  */
-export function resolveZones(s: PhysioSettings, activities: readonly Activity[], withStreams: readonly { activity: Activity; type: RunType | null; stream: ActivityStream }[], asOf: string) {
-  const maxHr = effectiveMaxHr(s, activities, asOf)
+export function resolveZones(
+  s: PhysioSettings,
+  activities: readonly Activity[],
+  withStreams: readonly { activity: Activity; type: RunType | null; stream: ActivityStream }[],
+  asOf: string,
+  checkins: readonly Pick<Checkin, 'date' | 'rhr'>[] = [],
+) {
+  const maxApp = estimateMaxHr(activities, asOf)
+  const maxHr = effectiveMaxHr(s, activities, asOf, maxApp)
+  // 11M: HR istirahat isian, atau median RHR check-in pagi
+  const restApp = estimateRestHr(checkins, asOf)
+  const restHr = effectiveRestHr(s.restHr, restApp)
   const lthrApp = estimateLthr(s, withStreams, maxHr, asOf)
   const lthrZepp = zeppLthr(s.zeppLt)
   const usedSource: LtSource = lthrZepp && (s.ltSource !== 'app' || !lthrApp) ? 'zepp' : 'app'
   const lthr = usedSource === 'zepp' ? lthrZepp : lthrApp
   const useLthr = lthr && lthr.value && lthr.confidence !== 'low' ? lthr.value : null
-  const base = buildZones(useLthr, maxHr.value, s.restHr)
-  const zones = base && base.method === 'lthr' ? { ...base, lthrFrom: usedSource } : base
-  return { maxHr, lthr, lthrApp, lthrZepp, usedSource, zones }
+  const manual = s.zonesManual && checkManualZones(s.zonesManual, null) === null ? s.zonesManual : null
+  const autoBase = buildZones(useLthr, maxHr.value, restHr.value)
+  /** zona hitungan app (tanpa isian manual Z2–Z5), untuk pembanding */
+  const zonesAuto = autoBase && autoBase.method === 'lthr' ? { ...autoBase, lthrFrom: usedSource } : autoBase
+  const zones: Zones | null = manual ? { method: 'manual', bounds: [...manual] as Zones['bounds'] } : zonesAuto
+  return { maxHr, maxApp, restHr, restApp, lthr, lthrApp, lthrZepp, usedSource, zones, zonesAuto }
 }
 
 export interface LtCompare {
@@ -582,14 +615,21 @@ export function mixInsight(m: IntensityMix | null, reliableZones: boolean): Insi
 }
 
 /** Konteks zona untuk halaman lain (Beranda/ringkasan): zona + peta rekaman + apakah zona bisa dipercaya. */
-export function zoneContext(s: PhysioSettings, activities: readonly Activity[], streams: readonly ActivityStream[], typeOf: (id: string) => RunType | null, asOf: string) {
+export function zoneContext(
+  s: PhysioSettings,
+  activities: readonly Activity[],
+  streams: readonly ActivityStream[],
+  typeOf: (id: string) => RunType | null,
+  asOf: string,
+  checkins: readonly Pick<Checkin, 'date' | 'rhr'>[] = [],
+) {
   const byId = new Map(activities.map((a) => [a.id, a]))
   const withStreams = streams.flatMap((stream) => {
     const activity = byId.get(stream.activityId)
     return activity ? [{ activity, type: typeOf(activity.id), stream }] : []
   })
-  const r = resolveZones(s, activities, withStreams, asOf)
-  return { ...r, streamMap: new Map(streams.map((x) => [x.activityId, x])), reliable: r.zones?.method === 'lthr' || r.maxHr.source === 'manual' }
+  const r = resolveZones(s, activities, withStreams, asOf, checkins)
+  return { ...r, streamMap: new Map(streams.map((x) => [x.activityId, x])), reliable: r.zones?.method === 'lthr' || r.zones?.method === 'manual' || r.maxHr.source === 'manual' }
 }
 
 /** Distribusi 4 minggu terakhir s.d. hari ini. */
