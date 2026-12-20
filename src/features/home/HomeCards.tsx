@@ -92,7 +92,7 @@ function Mini({ label, value, sub, wrap = false }: { label: string; value: strin
       </p>
       <p className="truncate text-sm font-medium tabular-nums text-ink">{value}</p>
       {sub !== undefined && (
-        <p className={`${wrap ? 'line-clamp-2 leading-tight' : 'truncate'} text-[10px] text-ink-3`} title={sub ?? undefined} data-mini-sub>
+        <p className={`${wrap ? 'line-clamp-2' : 'truncate'} min-h-[2lh] text-[10px] leading-tight text-ink-3`} title={sub ?? undefined} data-mini-sub>
           {sub ?? '\u00a0'}
         </p>
       )}

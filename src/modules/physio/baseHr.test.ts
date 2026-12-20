@@ -4,7 +4,7 @@ import { EMPTY_PHYSIO, resolveZones, toPhysioForm, validatePhysioForm } from './
 import type { Activity } from '../storage/types'
 
 const T = '2026-12-20'
-const run = (id: string, date: string, maxHr: number | null) => ({ id, date, maxHr })
+const run = (id: string, date: string, maxHr: number | null, avgHr: number | null = 140) => ({ id, date, maxHr, avgHr })
 
 describe('11M HR maks dari riwayat lari', () => {
   it('ambil tertinggi; lonjakan > 8 bpm di atas lari lain dilewati', () => {
@@ -13,6 +13,11 @@ describe('11M HR maks dari riwayat lari', () => {
     expect(r.skipped).toEqual({ hr: 199, date: '2026-12-10' })
     expect(r.basis.activityId).toBe('b')
     expect(r.confidence).toBe('medium')
+  })
+  it('lari keras yang memang tinggi (rata-rata ≥ 80% puncak) bukan lonjakan', () => {
+    const r = estimateMaxHr([run('a', '2026-12-01', 172, 150), run('b', '2026-12-09', 186, 160), run('c', '2026-12-05', 170, 150)], T)!
+    expect(r.value).toBe(186)
+    expect(r.skipped).toBeNull()
   })
   it('tanpa lonjakan, lari > 365 hari & angka tak masuk akal diabaikan', () => {
     const r = estimateMaxHr([run('a', '2025-11-01', 200), run('b', '2026-12-05', 176), run('c', '2026-12-06', 90), run('d', '2026-12-07', 171)], T)!
