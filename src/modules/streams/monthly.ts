@@ -196,7 +196,7 @@ const mondayOf = (iso: string) => {
 }
 
 const km = (a: Activity) => a.distanceKm ?? 0
-const paceOf = (a: Activity) => (a.distanceKm && a.movingSec ? a.movingSec / a.distanceKm : null)
+export const paceOf = (a: Activity) => (a.distanceKm && a.movingSec ? a.movingSec / a.distanceKm : null)
 
 function monthStat(ym: string, runs: readonly Activity[], today: string): MonthStat {
   const partial = today.slice(0, 7) === ym
@@ -271,7 +271,7 @@ function longRunSpikes(runs: readonly Activity[], ym: string): LongRunSpike[] {
 }
 
 /** Lari "sebanding" untuk efisiensi: jenis rata (atau belum diketahui), jalan, bukan trail/treadmill, tidak berbukit. */
-function comparable(a: Activity, type: RunType | undefined): boolean {
+export function comparable(a: Activity, type: RunType | undefined): boolean {
   if (a.sport !== 'run' || !a.avgHr || !paceOf(a)) return false
   if (type && !STEADY_TYPES.has(type)) return false
   if (km(a) < 3 || km(a) > 25) return false
