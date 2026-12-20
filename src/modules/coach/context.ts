@@ -3,11 +3,15 @@
  * - tidak ada video, koordinat GPS, nama pengguna, nama aktivitas, catatan bebas check-in/jurnal,
  *   data Battle (milik orang lain), maupun data medis.
  * Nilai yang tidak diketahui ditulis null — AI diminta menulisnya sebagai "—".
+ * 11I: + split per km (pace/HR/cadence/naik) untuk lari ber-rekaman terbaru, prediksi semua lomba
+ * (termasuk santai) dan prediksi 4 jarak Beranda — supaya AI melihat angka yang sama dengan aplikasi.
  */
 import type { Acwr } from '../load'
 import type { Prediction } from '../insights/predict'
+import type { RaceTile } from '../insights/tiles'
 import type { ReadinessSummary } from '../readiness'
 import type { Activity, Checkin, CrossSession, PlanRace, PlanWorkout, RunType, StrengthSession } from '../storage/types'
+import type { Split } from '../streams/analyze'
 import type { FitnessSummary } from '../training'
 
 export type TypeSource = 'confirmed' | 'suggested'
@@ -27,6 +31,10 @@ export interface CoachContextInput {
   workouts: readonly PlanWorkout[]
   strength: readonly StrengthSession[]
   cross: readonly CrossSession[]
+  /** split per km dari rekaman GPX/FIT/TCX (analyzeStream), per aktivitas */
+  splits?: ReadonlyMap<string, readonly Split[]>
+  /** prediksi 4 jarak seperti di Beranda (raceTiles) */
+  tiles?: readonly RaceTile[]
 }
 
 const DAY = 86_400_000
@@ -47,6 +55,27 @@ const pace = (sec: number | null, km: number | null) => (sec && km && km > 0.2 ?
 const CONF: Record<string, string> = { high: 'tinggi', medium: 'sedang', low: 'rendah', insufficient: 'tidak cukup' }
 
 export const RECENT_RUNS = 20
+/** split per km hanya untuk N lari ber-rekaman terbaru (hemat token) */
+export const SPLIT_RUNS = 5
+
+const TARGET: Record<string, string> = { within: 'dalam jangkauan', ahead: 'lebih cepat dari target', behind: 'lebih lambat dari target' }
+
+function splitRows(splits: readonly Split[]) {
+  return splits.map((x) => ({
+    km: x.index,
+    jarak_m: x.distM >= 990 ? undefined : Math.round(x.distM),
+    waktu: clock(x.movingSec),
+    pace: x.paceSec ? `${clock(x.paceSec)}/km` : null,
+    hr_rata: x.hr,
+    cadence_spm: x.cad,
+    naik_m: x.gainM === null ? null : Math.round(x.gainM),
+  }))
+}
+
+const predOut = (p: Prediction | null) =>
+  p && p.timeSec !== null
+    ? { waktu: clock(p.timeSec), rentang: p.range ? [clock(p.range[0]), clock(p.range[1])] : null, confidence: CONF[p.confidence], dasar_usaha: p.considered, catatan: p.notes }
+    : null
 
 export function buildCoachContext(i: CoachContextInput) {
   const { today, fitness: f } = i
@@ -57,9 +86,14 @@ export function buildCoachContext(i: CoachContextInput) {
   const crossMin = cross28.reduce((s, c) => s + (c.durationSec ?? 0), 0)
   const checkins = i.checkins.filter((c) => c.date >= shift(today, -13) && c.date <= today).sort((a, b) => a.date.localeCompare(b.date))
 
+  const withSplits = new Set(runs.filter((a) => (i.splits?.get(a.id)?.length ?? 0) > 0).slice(0, SPLIT_RUNS).map((a) => a.id))
+
   return {
     tanggal_hari_ini: today,
-    catatan: 'Nilai null = tidak diketahui. Jenis lari "saran" = tebakan otomatis aplikasi, belum dikonfirmasi pengguna.',
+    catatan:
+      'Nilai null = tidak diketahui. Jenis lari "saran" = tebakan otomatis aplikasi, belum dikonfirmasi pengguna. ' +
+      `split_per_km ada untuk ${SPLIT_RUNS} lari ber-rekaman terbaru (dari GPX/FIT jam); lari lain hanya ringkasan. ` +
+      'Prediksi dihitung aplikasi dari lari 6 minggu terakhir sampai hari ini; Beranda menampilkan prediksi untuk lomba PB terdekat.',
     ringkasan_lari: {
       total_lari: f.totalRuns,
       lari_pertama: f.firstDate,
@@ -91,6 +125,7 @@ export function buildCoachContext(i: CoachContextInput) {
         hr_maks: a.maxHr,
         naik_m: a.elevationGainM === null ? null : Math.round(a.elevationGainM),
         cadence_spm: i.cadence.has(a.id) ? Math.round(i.cadence.get(a.id)!) : null,
+        ...(withSplits.has(a.id) ? { split_per_km: splitRows(i.splits!.get(a.id)!) } : {}),
       }
     }),
     beban_latihan: i.load
@@ -131,11 +166,20 @@ export function buildCoachContext(i: CoachContextInput) {
           jarak_km: r.distanceKm,
           target: clock(r.targetSec),
           tujuan: r.goal === 'fun' ? 'santai/fun' : 'PB',
-          prediksi: p
-            ? { waktu: clock(p.timeSec), rentang: p.range ? [clock(p.range[0]), clock(p.range[1])] : null, confidence: CONF[p.confidence], dasar_usaha: p.considered, catatan: p.notes }
-            : null,
+          prediksi: predOut(p),
         }
       }),
+    prediksi_jarak: (i.tiles ?? []).map((t) => ({
+      jarak: t.key,
+      terkunci: t.locked,
+      syarat_buka_km: t.locked ? t.unlockKm : null,
+      long_run_terjauh_8_minggu_km: t.longestKm,
+      waktu: clock(t.timeSec),
+      rentang: t.range ? [clock(t.range[0]), clock(t.range[1])] : null,
+      confidence: t.confidence ? CONF[t.confidence] : null,
+      jarak_lomba_pb_berikutnya: t.next,
+      status_target: t.target ? TARGET[t.target] : null,
+    })),
     rencana_7_hari: i.workouts
       .filter((w) => w.date >= today && w.date <= shift(today, 6))
       .sort((a, b) => a.date.localeCompare(b.date))

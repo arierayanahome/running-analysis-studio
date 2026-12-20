@@ -15,6 +15,7 @@ import {
   parseChat,
   parseCoach,
   RECENT_RUNS,
+  SPLIT_RUNS,
   SYSTEM_PROMPT,
   toApiMessages,
   type ChatMsg,
@@ -190,11 +191,49 @@ describe('buildCoachContext', () => {
   })
 })
 
+describe('split per km & prediksi jarak (11I)', () => {
+  const sp = (index: number, distM = 1000) => ({ index, distM, movingSec: 360 + index, paceSec: ((360 + index) * 1000) / distM, hr: 140 + index, cad: 160, gainM: 3.4, lossM: 2 })
+  const splits = new Map(Array.from({ length: 8 }, (_, i) => [`a${i * 2 + 1}`, [sp(1), sp(2), sp(3, 307)]] as const))
+  const tiles = [
+    { key: '5K' as const, km: 5, locked: false, unlockKm: null, longestKm: 7, timeSec: 1850, range: [1800, 1900] as [number, number], confidence: 'medium' as const, next: true, target: 'behind' as const },
+    { key: '21K' as const, km: 21.0975, locked: true, unlockKm: 15, longestKm: 7, timeSec: null, range: null, confidence: null, next: false, target: null },
+  ]
+  const ctx = buildCoachContext({ ...input(), splits, tiles })
+
+  it('split per km hanya untuk lari ber-rekaman terbaru', () => {
+    const withSplits = ctx.lari_terakhir.filter((r) => 'split_per_km' in r)
+    expect(withSplits).toHaveLength(SPLIT_RUNS)
+    expect(ctx.lari_terakhir[0]).toHaveProperty('split_per_km')
+    const rows = (ctx.lari_terakhir[0] as { split_per_km: unknown[] }).split_per_km
+    expect(rows[0]).toEqual({ km: 1, jarak_m: undefined, waktu: '6:01', pace: '6:01/km', hr_rata: 141, cadence_spm: 160, naik_m: 3 })
+    expect(rows[2]).toMatchObject({ km: 3, jarak_m: 307, waktu: '6:03' })
+    expect(ctx.lari_terakhir[SPLIT_RUNS]).not.toHaveProperty('split_per_km')
+  })
+  it('tanpa rekaman → tidak ada split (bukan array kosong)', () => {
+    expect(buildCoachContext(input()).lari_terakhir.some((r) => 'split_per_km' in r)).toBe(false)
+  })
+  it('prediksi 4 jarak ikut terkirim, yang terkunci tanpa angka', () => {
+    expect(ctx.prediksi_jarak[0]).toMatchObject({ jarak: '5K', terkunci: false, waktu: '30:50', confidence: 'sedang', jarak_lomba_pb_berikutnya: true, status_target: 'lebih lambat dari target' })
+    expect(ctx.prediksi_jarak[1]).toMatchObject({ jarak: '21K', terkunci: true, syarat_buka_km: 15, waktu: null, confidence: null })
+    expect(buildCoachContext(input()).prediksi_jarak).toEqual([])
+  })
+  it('lomba santai juga dapat prediksi bila dikirim', () => {
+    const p = { distanceKm: 5, timeSec: 1850, range: null, confidence: 'low' as const, basis: null, considered: 1, notes: [] }
+    const c = buildCoachContext({ ...input(), predictions: [{ raceId: 'r2', p }] })
+    expect(c.lomba[1]).toMatchObject({ tujuan: 'santai/fun', prediksi: { waktu: '30:50', confidence: 'rendah' } })
+  })
+  it('tetap tanpa koordinat', () => {
+    expect(contextText(ctx)).not.toMatch(/"(lat|lon|lng|latitude|longitude)"/i)
+  })
+})
+
 describe('system prompt', () => {
   it('memuat aturan kejujuran data', () => {
     expect(SYSTEM_PROMPT).toMatch(/skor gabungan/)
     expect(SYSTEM_PROMPT).toMatch(/mendiagnosis/)
     expect(SYSTEM_PROMPT).toMatch(/"—"/)
     expect(SYSTEM_PROMPT).toMatch(/satu angka/)
+    expect(SYSTEM_PROMPT).toMatch(/split_per_km/)
+    expect(SYSTEM_PROMPT).toMatch(/prediksi_jarak/)
   })
 })

@@ -10,7 +10,7 @@ import { CoachError, testKey } from './client'
 import { DataPreviewSheet } from './DataPreviewSheet'
 import { coachStore, useCoach } from './store'
 
-const SENT = ['Ringkasan km mingguan & 20 lari terakhir (jarak, waktu, pace, HR, cadence, jenis lari)', 'Beban latihan, check-in 14 hari (tidur, RHR, HRV, lelah, skor nyeri)', 'Rencana 7 hari ke depan, jadwal lomba, target & prediksi waktu', 'Jumlah sesi strength & badminton 28 hari']
+const SENT = ['Ringkasan km mingguan & 20 lari terakhir (jarak, waktu, pace, HR, cadence, jenis lari)', 'Split per km (pace, HR, cadence, naik) dari 5 rekaman lari terbaru — tanpa rute GPS', 'Beban latihan, check-in 14 hari (tidur, RHR, HRV, lelah, skor nyeri)', 'Rencana 7 hari ke depan, jadwal lomba, target & prediksi waktu (per lomba dan 5K/10K/21K/42K)', 'Jumlah sesi strength & badminton 28 hari']
 const NOT_SENT = ['Video & hasil analisa video', 'Rute/koordinat GPS', 'Nama Anda & nama aktivitas', 'Catatan bebas check-in & jurnal', 'Data Battle (milik orang lain)', 'Data medis']
 
 /** Setelan › Tanya AI (9G): opsional, mati secara bawaan, kunci API milik sendiri hanya di HP ini. */
