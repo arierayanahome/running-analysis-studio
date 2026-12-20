@@ -12,6 +12,7 @@ export const HOME_CARDS = [
   { id: 'calendar', label: 'Kalender latihan' },
   { id: 'today', label: 'Latihan hari ini' },
   { id: 'dash', label: 'Progres lari' },
+  { id: 'family', label: 'Keluarga' },
   { id: 'volume', label: 'Volume lari' },
   { id: 'zones', label: 'Zona HR' },
   { id: 'weekly', label: 'Minggu lalu' },
