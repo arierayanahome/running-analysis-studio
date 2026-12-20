@@ -1,5 +1,5 @@
 export type Equipment = 'none' | 'dumbbell' | 'barbell' | 'band' | 'plate' | 'bench'
-export type ExerciseGroup = 'hip-leg' | 'calf-foot' | 'core' | 'mobility'
+export type ExerciseGroup = 'hip-leg' | 'calf-foot' | 'core' | 'upper-push' | 'upper-pull' | 'mobility'
 export type Measure = 'reps' | 'seconds'
 
 export interface Dose {

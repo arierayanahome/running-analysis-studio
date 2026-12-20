@@ -33,7 +33,10 @@ import { ZONE_LABEL, zoneOf, type Zones } from '../../modules/physio'
 import { currentRecovery } from '../../modules/recovery'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { PlanWorkout } from '../../modules/storage/types'
-import { listStrength, templateById } from '../../modules/strength'
+import { listStrength, summaryLine, templateById, templateSummary, withPlanSets } from '../../modules/strength'
+import { StrengthSessionSheet } from '../strength/StrengthSessionSheet'
+import { loadProgramStatus } from './programStatus'
+import { progressLine } from '../../modules/plan'
 import { analyzeStream } from '../../modules/streams'
 import type { StickerStats } from '../../modules/share'
 import { ShareSheet } from '../share/ShareSheet'
@@ -70,7 +73,12 @@ async function load(today: string) {
   const splits = one ? analyzeStream(one).splits.filter((x) => x.distM >= 999 && x.paceSec !== null).map((x) => Math.round(x.paceSec!)) : null
   const race = active.plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   const raceInfo = race ? { name: race.name, daysLeft: Math.round((Date.parse(race.date) - Date.parse(today)) / 86_400_000), targetSec: race.targetSec } : null
-  return { todays, nextDay, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits: splits?.length ? splits : null, race: raceInfo }
+  // 12C: ringkasan program satu baris (minggu X/N · status · skor disiplin)
+  const prog = await loadProgramStatus(today).catch(() => null)
+  const program = prog
+    ? { line: progressLine(prog.progress), score: prog.discipline.current?.score ?? null, review: dayOfWeek(today) === 0 && prog.discipline.last?.score != null ? { score: prog.discipline.last.score, label: prog.discipline.last.label } : null }
+    : null
+  return { todays, nextDay, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits: splits?.length ? splits : null, race: raceInfo, program }
 }
 
 /** 10M: durasi rekomendasi — jarak × rentang target pace, atau durasi sesi bila program memakai menit */
@@ -85,8 +93,10 @@ const save = (w: PlanWorkout, s: AdjustSuggestion, decision: 'applied' | 'kept')
 export function TodayCard({ zones = null }: { zones?: Zones | null }) {
   const today = useToday()
   const q = useLiveQuery(() => load(today), [today])
+  // 12C: lembar sesi strength (daftar gerakan + Mulai sesi)
+  const [sheet, setSheet] = useState<PlanWorkout | null>(null)
   if (q.status !== 'ready' || !q.data) return null
-  const { todays, nextDay, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race } = q.data
+  const { todays, nextDay, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race, program } = q.data
   const list = todays.length ? todays : nextDay
   const runPlan = todays.find((w) => w.kind !== 'strength' && w.adjustment?.decision !== 'applied' && !w.edit?.rest) ?? null
   const status = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), todays.length ? today : w.date)
@@ -146,11 +156,28 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
             const sug = !adj && st === 'planned' ? suggestions.get(w.id) : undefined
             // 10R/10S: sesi lari hari ini selalu format ringkas + bar; sebelum lari nilainya "—" agar tata letak tidak bergeser
             const compact = w === runPlan
+            // 12C: strength = ringkasan umum + status rest day lari; ketuk → lembar sesi
+            const strengthRow = w.kind === 'strength' && !applied && !w.edit?.rest
+            const restDay = !list.some((x) => x.kind !== 'strength' && x.date === w.date && !x.edit?.rest && x.adjustment?.decision !== 'applied')
+            const tpl = strengthRow ? templateById(w.strengthTemplateId ?? '') : undefined
             return (
               <li key={w.id} data-today-workout={w.kind}>
                 {compact && <ActualCompact actual={actual} plan={w} zones={zones} hrStream={hrStream} cad={cad} title={w.title} />}
                 {/* 10M: kiri = sesi + durasi rekomendasi; kanan = target pace besar. Keterangan usaha ("Santai — masih bisa ngobrol") ada di Jadwal. */}
-                {!compact && <div className="flex items-start justify-between gap-3">
+                {strengthRow && (
+                  <button type="button" onClick={() => setSheet(w)} className="block w-full text-left" data-today-strength={restDay ? 'rest-day' : 'after-run'}>
+                    <p className="font-medium text-ink">
+                      {restDay ? 'Rest day lari · Strength' : 'Setelah lari: Strength'}
+                      {st === 'done' && !allDone && <Check size={14} strokeWidth={3} className="ml-1 inline align-[-2px] text-ok" aria-label="Selesai" />}
+                      {w.edit && <EditedBadge />}
+                    </p>
+                    <p className="text-xs text-ink-2" data-today-strength-summary>
+                      {tpl ? summaryLine(templateSummary(withPlanSets(tpl, w.description))) : 'Latihan kekuatan'}
+                    </p>
+                    <p className="mt-0.5 text-xs font-medium text-volt">Lihat gerakan & mulai →</p>
+                  </button>
+                )}
+                {!compact && !strengthRow && <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     {applied && (
                       <p className="font-medium text-ink" data-today-adjusted>
@@ -216,6 +243,22 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
         </ul>
         {todays.length > 0 && actual && !runPlan && <ActualCompact actual={actual} plan={null} zones={zones} hrStream={hrStream} cad={cad} title="Lari di luar jadwal" />}
       </div>
+      {program && (
+        <a href={hrefFor('training', 'plan')} className="mt-3 block border-t border-line pt-2 text-xs text-ink-2" data-home-program>
+          {program.line}
+          {program.score !== null && (
+            <>
+              {' · '}disiplin <b className="font-semibold text-ink tabular-nums">{program.score}</b>
+            </>
+          )}
+          {program.review && (
+            <span className="block text-volt" data-home-review>
+              Review minggu lalu: {program.review.score} · {program.review.label} →
+            </span>
+          )}
+        </a>
+      )}
+      <StrengthSessionSheet open={sheet !== null} templateId={sheet?.strengthTemplateId ?? null} note={sheet?.description} done={sheet ? status(sheet) === 'done' : false} onClose={() => setSheet(null)} />
     </Card>
   )
 }

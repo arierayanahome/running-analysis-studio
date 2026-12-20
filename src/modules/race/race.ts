@@ -27,6 +27,13 @@ export const STRATEGY_HINT: Record<RaceStrategy, string> = {
   conservative: 'Awal sedikit lebih lambat (±3%), tengah rata, dorong di akhir. Paling aman untuk lomba pertama / cuaca panas.',
   negative: 'Paruh kedua ±2% lebih cepat dari paruh pertama.',
 }
+/** 12C: kelonggaran panas — pace target diperlambat sesuai suhu pagi lomba (patokan umum, bukan rumus pasti). */
+export type HeatLevel = 0 | 1 | 2 | 3
+export const HEAT_LABEL: Record<HeatLevel, string> = { 0: '≤ 22°C', 1: '23–26°C', 2: '27–29°C', 3: '≥ 30°C' }
+export const HEAT_PCT: Record<HeatLevel, number> = { 0: 0, 1: 0.015, 2: 0.03, 3: 0.05 }
+export const HEAT_HINT = 'Panas & lembap membuat HR naik di pace yang sama. Pakai waktu yang sudah dilonggarkan, minum sedikit-sedikit, dan jangan kejar waktu target di cuaca terik.'
+/** Waktu total setelah kelonggaran panas. */
+export const heatAdjusted = (totalSec: number, heat: HeatLevel) => Math.round(totalSec * (1 + HEAT_PCT[heat]))
 export const RACE_PLANS_KEY = 'racePlans'
 export interface RacePlanState {
   strategy: RaceStrategy
@@ -34,6 +41,8 @@ export interface RacePlanState {
   checked: string[]
   /** lari hasil lomba yang dipilih manual (null = otomatis) */
   activityId: string | null
+  /** 12C: kelonggaran panas (0 = tidak ada) */
+  heat?: HeatLevel
 }
 export type RacePlans = Record<string, RacePlanState>
 export const DEFAULT_RACE_PLAN: RacePlanState = { strategy: 'conservative', checked: [], activityId: null }
@@ -47,7 +56,8 @@ export function validRacePlans(v: unknown): v is RacePlans {
       ['even', 'conservative', 'negative'].includes((p as RacePlanState).strategy) &&
       Array.isArray((p as RacePlanState).checked) &&
       (p as RacePlanState).checked.every((c) => typeof c === 'string') &&
-      ((p as RacePlanState).activityId === null || typeof (p as RacePlanState).activityId === 'string'),
+      ((p as RacePlanState).activityId === null || typeof (p as RacePlanState).activityId === 'string') &&
+      ((p as RacePlanState).heat === undefined || [0, 1, 2, 3].includes((p as RacePlanState).heat as number)),
   )
 }
 

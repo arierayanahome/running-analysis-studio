@@ -14,6 +14,7 @@ import type { RunType } from '../../modules/storage/types'
 import { analyzeStream, classifyRun, paceReference, type Split } from '../../modules/streams'
 import { listStrength } from '../../modules/strength'
 import { summarizeFitness } from '../../modules/training'
+import { loadProgramStatus } from '../plan/programStatus'
 
 export async function loadCoachContext(now = Date.now()): Promise<string> {
   const db = getDb()
@@ -65,6 +66,7 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
       /* rekaman rusak: lewati, AI tetap dapat ringkasan */
     }
   })
+  const program = await loadProgramStatus(today, true).catch(() => null)
   const ctx = buildCoachContext({
     today,
     activities,
@@ -81,6 +83,7 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
     cross,
     splits,
     tiles,
+    program: program ? { goal: program.plan.goal ?? null, progress: program.progress, discipline: program.discipline } : null,
   })
   return contextText(ctx)
 }

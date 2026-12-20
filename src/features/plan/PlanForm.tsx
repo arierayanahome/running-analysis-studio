@@ -26,7 +26,7 @@ import {
 } from '../../modules/plan'
 import { getDb, newId } from '../../modules/storage'
 import type { GoalCompanion, GoalKind, PlanGoal, PlanRace, PlanSettings, PlanStart, RaceGoal, TrainingPlan } from '../../modules/storage/types'
-import { TEMPLATES, templatesForEquipment } from '../../modules/strength'
+import { hasUpper, TEMPLATES, templatesForEquipment } from '../../modules/strength'
 import { CoachCard, EquipmentFields, FactsCard, GoalCard, TimeFields, type GoalForm } from './GoalSteps'
 import { weekStart } from '../../modules/training'
 import { PlanPreview } from './PlanPreview'
@@ -95,10 +95,12 @@ export interface PlanFormProps {
   facts?: CoachFacts | null
   /** 12B: ada program aktif yang akan diganti (pilih arsip / hapus) */
   replacing?: boolean
+  /** 12C: program cepat — langsung ke langkah Cek coach */
+  quickTitle?: string
 }
 
 /** Form buat / susun ulang program: lomba, hari lari, strength, titik awal → pratinjau → simpan. */
-export function PlanForm({ today, suggestedStart, initial, existing, onDone, facts = null, replacing = false }: PlanFormProps) {
+export function PlanForm({ today, suggestedStart, initial, existing, onDone, facts = null, replacing = false, quickTitle }: PlanFormProps) {
   const [races, setRaces] = useState<RaceRow[]>(() =>
     initial?.races.filter((r) => r.date >= today).map(toRow) ?? [{ id: newId(), name: '', date: '', distance: '10', target: '', goal: 'pb' }],
   )
@@ -125,7 +127,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone, fac
   const [error, setError] = useState<string | null>(null)
   // Program baru: wizard 3 langkah. Susun ulang: semua bagian sekaligus (11C).
   const wizard = !existing
-  const [step, setStepRaw] = useState<Step>(0)
+  const [step, setStepRaw] = useState<Step>(quickTitle ? LAST : 0)
   const top = useRef<HTMLDivElement>(null)
   const setStep = (n: Step) => {
     setStepRaw(n)
@@ -237,8 +239,9 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone, fac
   }
   const setEquipment = (p: Partial<PlanGoal>) => {
     patchGoal(p)
-    if (p.equipment) setSettings((s) => ({ ...s, strengthTemplates: templatesForEquipment(p.equipment!) }))
+    if (p.equipment) setSettings((s) => ({ ...s, strengthTemplates: templatesForEquipment(p.equipment!, hasUpper(s.strengthTemplates)) }))
   }
+  const setUpper = (v: boolean) => setSettings((s) => ({ ...s, strengthTemplates: templatesForEquipment(goal.equipment, v) }))
   const paceHint = facts?.vdot && facts.vdot.confidence !== 'low' ? paceForVdot(facts.vdot.value, num(gf.paceKm) ?? 5) : null
 
   const preview = useMemo(() => {
@@ -271,6 +274,11 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone, fac
   return (
     <div ref={top} className="scroll-mt-20 space-y-3" data-plan-form data-plan-step={wizard ? step : undefined}>
       {wizard && <StepTabs step={step} onPick={setStep} />}
+      {quickTitle && (
+        <p className="rounded-xl border border-volt/40 bg-volt/5 p-3 text-xs text-ink-2" data-quick-banner>
+          <b className="text-ink">Program cepat: {quickTitle}.</b> Angka diisi otomatis dari riwayatmu. Cek saran coach di bawah lalu Simpan — atau ubah langkah lain lewat tab di atas.
+        </p>
+      )}
       {shows(0) && (
       <GoalCard kind={goal.kind} onKind={setKind} form={gf} onForm={(p) => setGf((f) => ({ ...f, ...p }))} endDate={goal.kind === 'race' ? null : (parsed.input.goal?.endDate ?? null)} hint={{ pace: paceHint, hr: facts?.zoneBounds ? facts.zoneBounds[1] - 1 : null }}>
       {goal.kind === 'race' && (
@@ -406,7 +414,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone, fac
           </label>
         </div>
         {goal.masters && <p className="mt-1 text-[11px] text-ink-3">Pola 40+: minggu ringan tiap 3 minggu (2 naik 1 turun).</p>}
-        {settings.strengthPerWeek > 0 && <EquipmentFields goal={goal} onGoal={setEquipment} templates={settings.strengthTemplates} />}
+        {settings.strengthPerWeek > 0 && <EquipmentFields goal={goal} onGoal={setEquipment} templates={settings.strengthTemplates} upper={hasUpper(settings.strengthTemplates)} onUpper={setUpper} />}
         {settings.strengthPerWeek > 0 && (
           <details className="mt-3">
           <summary className="cursor-pointer text-xs text-ink-2">Atur template manual</summary>

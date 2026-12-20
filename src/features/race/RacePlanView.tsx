@@ -19,6 +19,11 @@ import {
   goalTime,
   hrBand,
   pacePlan,
+  heatAdjusted,
+  HEAT_HINT,
+  HEAT_LABEL,
+  HEAT_PCT,
+  type HeatLevel,
   RACE_PLANS_KEY,
   raceChecklist,
   raceResult,
@@ -62,6 +67,8 @@ async function load(raceId: string, today: string) {
   return { race, active, prediction, state, plans, checkins, recChecks, activities: base.activities, shoe, lthr: base.zones?.method === 'lthr' ? (base.lthr?.value ?? null) : null, candidates, chosen, stream }
 }
 
+const HEAT_LEVELS: HeatLevel[] = [0, 1, 2, 3]
+
 /** Halaman rencana hari lomba: waktu acuan, pacing per km, checklist race week, hasil setelah lomba. */
 export function RacePlanView({ raceId }: { raceId: string }) {
   const today = useToday()
@@ -76,7 +83,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
     if (!d) return null
     const fun = d.race.goal === 'fun'
     const goal = goalTime(d.race, d.prediction)
-    const rows = goal.sec ? pacePlan(d.race.distanceKm, goal.sec, fun ? 'even' : d.state.strategy) : []
+    const rows = goal.sec ? pacePlan(d.race.distanceKm, heatAdjusted(goal.sec, d.state.heat ?? 0), fun ? 'even' : d.state.strategy) : []
     const days = daysTo(today, d.race.date)
     const pain = recentPain(d.checkins, today)
     const checklist = raceChecklist({ race: d.race, today, workouts: d.active?.workouts ?? null, checkins: d.checkins, pain, shoe: d.shoe })
@@ -180,6 +187,28 @@ export function RacePlanView({ raceId }: { raceId: string }) {
             <p className="text-xs text-ink-2">{STRATEGY_HINT[state.strategy]}</p>
               </>
             )}
+            <div data-race-heat={state.heat ?? 0}>
+              <p className="mb-1 text-xs font-medium text-ink">Suhu pagi lomba (perkiraan)</p>
+              <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Suhu">
+                {HEAT_LEVELS.map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    aria-pressed={(state.heat ?? 0) === h}
+                    onClick={() => save({ heat: h })}
+                    className={cn('rounded-lg border px-1 py-1.5 text-[11px] font-medium', (state.heat ?? 0) === h ? 'border-volt bg-volt/15 text-ink' : 'border-line text-ink-2')}
+                    data-heat={h}
+                  >
+                    {HEAT_LABEL[h]}
+                  </button>
+                ))}
+              </div>
+              {(state.heat ?? 0) > 0 && goal.sec && (
+                <p className="mt-1 text-xs text-warn" data-heat-note>
+                  Dilonggarkan +{Math.round(HEAT_PCT[state.heat!] * 1000) / 10}% → {formatRaceTime(heatAdjusted(goal.sec, state.heat!))}. {HEAT_HINT}
+                </p>
+              )}
+            </div>
             <table className="w-full text-xs" data-pace-table>
               <thead>
                 <tr className="text-left text-ink-3">

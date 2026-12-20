@@ -16,6 +16,7 @@ const GOAL_HINT: Record<GoalKind, string> = {
   pace: 'Mengejar pace tertentu di jarak uji (5K/10K/…), diakhiri uji waktu.',
   hr: 'Membangun aerobik: lari santai di HR target makin cepat. Sesi berat maks 1×/minggu.',
   base: 'Rutin & volume naik bertahap — cocok untuk kembali lari atau jaga kebugaran.',
+  vo2: 'Kejar VO2max: interval 1–2×/minggu di fase bangun, diakhiri uji 5 km.',
 }
 
 export interface GoalForm {
@@ -185,7 +186,7 @@ const EQUIP: { v: HomeEquip; l: string }[] = [
   { v: 'kettlebell', l: 'Kettlebell' },
 ]
 /** Alat di rumah & akses gym → template strength otomatis. */
-export function EquipmentFields({ goal, onGoal, templates }: { goal: PlanGoal; onGoal: (p: Partial<PlanGoal>) => void; templates: string[] }) {
+export function EquipmentFields({ goal, onGoal, templates, upper, onUpper }: { goal: PlanGoal; onGoal: (p: Partial<PlanGoal>) => void; templates: string[]; upper?: boolean; onUpper?: (v: boolean) => void }) {
   const eq = goal.equipment
   const toggle = (v: HomeEquip) => onGoal({ equipment: { ...eq, home: eq.home.includes(v) ? eq.home.filter((x) => x !== v) : [...eq.home, v] } })
   return (
@@ -204,6 +205,12 @@ export function EquipmentFields({ goal, onGoal, templates }: { goal: PlanGoal; o
         <input type="checkbox" checked={eq.gym} onChange={(e) => onGoal({ equipment: { ...eq, gym: e.target.checked } })} className="size-4 accent-volt" aria-label="Akses gym" />
         Punya akses gym
       </label>
+      {onUpper && (
+        <label className="flex items-center gap-2 text-sm text-ink">
+          <input type="checkbox" checked={!!upper} onChange={(e) => onUpper(e.target.checked)} className="size-4 accent-volt" aria-label="Tambah badan atas" data-strength-upper />
+          Tambah badan atas (lewat full body, maks ±1×/minggu)
+        </label>
+      )}
       <p className="text-[11px] text-ink-3" data-strength-auto>
         Template otomatis: {templates.map((t) => templateById(t)?.name ?? t).join(' · ')}.
         {eq.gym ? ' Tiap sesi di jadwal bisa ditukar Rumah/Gym — latihan diganti versi setara.' : ''}

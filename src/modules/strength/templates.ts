@@ -96,6 +96,56 @@ export const TEMPLATES: SessionTemplate[] = [
       { exerciseId: 'side-plank' },
     ],
   },
+  // ---------- 12C: badan atas, core lanjutan, full body (versi rumah & gym) ----------
+  {
+    id: 'upper-push-home',
+    name: 'Badan atas dorong — rumah',
+    minutes: 20,
+    description: 'Dada, bahu & lengan belakang tanpa alat (kursi untuk dip).',
+    items: [{ exerciseId: 'push-up' }, { exerciseId: 'chair-dip' }, { exerciseId: 'plank-shoulder-tap', dose: { sets: 2 } }],
+  },
+  {
+    id: 'upper-push-gym',
+    name: 'Badan atas dorong — gym',
+    minutes: 30,
+    description: 'Bench press dumbel, overhead press, push-up.',
+    items: [{ exerciseId: 'dumbbell-bench-press' }, { exerciseId: 'dumbbell-overhead-press' }, { exerciseId: 'push-up', dose: { sets: 2 } }],
+  },
+  {
+    id: 'upper-pull-home',
+    name: 'Badan atas tarik — rumah',
+    minutes: 20,
+    description: 'Punggung atas & bahu belakang: band row, face pull, Y-raise.',
+    items: [{ exerciseId: 'band-row' }, { exerciseId: 'band-face-pull' }, { exerciseId: 'prone-y-raise' }],
+  },
+  {
+    id: 'upper-pull-gym',
+    name: 'Badan atas tarik — gym',
+    minutes: 25,
+    description: 'Row dumbel, reverse fly, face pull.',
+    items: [{ exerciseId: 'dumbbell-row' }, { exerciseId: 'reverse-fly' }, { exerciseId: 'band-face-pull' }],
+  },
+  {
+    id: 'core-advanced',
+    name: 'Core lanjutan',
+    minutes: 20,
+    description: 'Hollow hold, shoulder tap, Pallof press, Copenhagen, side plank. Setelah Core & stabilitas terasa mudah.',
+    items: [{ exerciseId: 'hollow-hold' }, { exerciseId: 'plank-shoulder-tap' }, { exerciseId: 'pallof-press' }, { exerciseId: 'copenhagen-plank' }, { exerciseId: 'side-plank' }],
+  },
+  {
+    id: 'full-body-home',
+    name: 'Full body — rumah',
+    minutes: 30,
+    description: 'Kaki, dorong, tarik & core dalam satu sesi — cara mudah memasukkan badan atas 1×/minggu.',
+    items: [{ exerciseId: 'split-squat' }, { exerciseId: 'push-up' }, { exerciseId: 'glute-bridge' }, { exerciseId: 'band-row' }, { exerciseId: 'dead-bug', dose: { sets: 2 } }],
+  },
+  {
+    id: 'full-body-gym',
+    name: 'Full body — gym',
+    minutes: 40,
+    description: 'Goblet squat, bench press dumbel, single-leg RDL, row, plank.',
+    items: [{ exerciseId: 'goblet-squat' }, { exerciseId: 'dumbbell-bench-press' }, { exerciseId: 'single-leg-rdl' }, { exerciseId: 'dumbbell-row' }, { exerciseId: 'plank' }],
+  },
 ]
 
 export function templateById(id: string): SessionTemplate | undefined {
@@ -105,17 +155,28 @@ export function templateById(id: string): SessionTemplate | undefined {
 type Equip = 'band' | 'dumbbell' | 'kettlebell'
 const hasWeights = (home: readonly Equip[]) => home.includes('dumbbell') || home.includes('kettlebell')
 const HOME_OF_GYM = new Set(['barbell-home-db', 'barbell-home-bw'])
+/** 12C: pasangan rumah ↔ gym untuk template badan atas & full body */
+const PAIRS: Record<string, string> = { 'upper-push-home': 'upper-push-gym', 'upper-pull-home': 'upper-pull-gym', 'full-body-home': 'full-body-gym' }
+const GYM_OF = PAIRS
+const HOME_OF = Object.fromEntries(Object.entries(PAIRS).map(([h, g]) => [g, h]))
 
-/** 12B: template yang dirotasi sesuai alat. Gym → barbel; rumah berbeban → dumbel; tanpa beban → tanpa alat. */
-export function templatesForEquipment(eq: { home: readonly Equip[]; gym: boolean }): string[] {
-  if (eq.gym) return ['barbell', 'hip-leg', 'calf-foot']
-  if (hasWeights(eq.home)) return ['dumbbell-full', 'hip-leg', 'calf-foot']
-  return ['beginner-bw', 'calf-foot']
+/**
+ * 12B: template yang dirotasi sesuai alat. Gym → barbel; rumah berbeban → dumbel; tanpa beban → tanpa alat.
+ * 12C: upper = tambah full body (badan atas lewat full body, ±1×/minggu atau kurang di rotasi).
+ */
+export function templatesForEquipment(eq: { home: readonly Equip[]; gym: boolean }, upper = false): string[] {
+  const base = eq.gym ? ['barbell', 'hip-leg', 'calf-foot'] : hasWeights(eq.home) ? ['dumbbell-full', 'hip-leg', 'calf-foot'] : ['beginner-bw', 'calf-foot']
+  if (!upper) return base
+  return [base[0]!, eq.gym ? 'full-body-gym' : 'full-body-home', ...base.slice(1)]
 }
+
+/** 12C: rotasi berisi badan atas (full body)? */
+export const hasUpper = (ids: readonly string[]) => ids.some((id) => id.startsWith('full-body'))
 
 /** 12B: tukar template ke versi setara untuk tempat latihan (Rumah/Gym). Template yang tidak butuh alat gym tetap. */
 export function templateForPlace(id: string, place: 'home' | 'gym', eq: { home: readonly Equip[] }): string {
-  if (place === 'gym') return HOME_OF_GYM.has(id) ? 'barbell' : id
+  if (place === 'gym') return HOME_OF_GYM.has(id) ? 'barbell' : (GYM_OF[id] ?? id)
+  if (HOME_OF[id]) return HOME_OF[id]!
   const w = hasWeights(eq.home)
   if (id === 'barbell') return w ? 'barbell-home-db' : 'barbell-home-bw'
   if ((id === 'hip-leg' || id === 'dumbbell-full') && !w) return 'beginner-bw'
