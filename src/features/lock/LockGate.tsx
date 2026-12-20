@@ -1,0 +1,216 @@
+import { Lock } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { clearAllData } from '../../modules/backup'
+import { AUTO_LOCK_MS, checkPin, LOCK_FAILS_KEY, LOCK_KEY, lockoutMs, validLock, type AppLock } from '../../modules/lock'
+import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
+import { verifyBiometric } from './biometric'
+import { PinPad } from './PinPad'
+
+export const LOCK_NOW_EVENT = 'rt40-lock-now'
+/** Kunci aplikasi sekarang (tombol di Setelan). */
+export const lockNow = () => window.dispatchEvent(new Event(LOCK_NOW_EVENT))
+
+interface Fails {
+  n: number
+  until: number
+}
+const readFails = (): Fails => {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOCK_FAILS_KEY) ?? 'null') as Fails | null
+    return v && typeof v.n === 'number' && typeof v.until === 'number' ? v : { n: 0, until: 0 }
+  } catch {
+    return { n: 0, until: 0 }
+  }
+}
+const writeFails = (f: Fails) => {
+  try {
+    localStorage.setItem(LOCK_FAILS_KEY, JSON.stringify(f))
+  } catch {
+    /* penyimpanan penuh/diblokir: jeda hanya berlaku di sesi ini */
+  }
+}
+
+/**
+ * Gerbang kunci aplikasi (11F). Saat dibuka: isi aplikasi belum dirender sama sekali sampai PIN/sidik jari benar.
+ * Ditinggal ≥ 1 menit di latar belakang → dikunci lagi, tapi isi tetap terpasang di bawah layar kunci (form/import
+ * yang sedang berjalan tidak hilang) dan dibuat `inert` supaya tidak bisa disentuh/difokus.
+ */
+export function LockGate({ children }: { children: ReactNode }) {
+  const q = useLiveQuery(async () => validLock(await getSetting<unknown>(getDb(), LOCK_KEY, null)), [])
+  const lock = q.status === 'ready' ? q.data : q.status === 'error' ? null : undefined
+  const [unlocked, setUnlocked] = useState(false)
+  const [mounted, setMounted] = useState(false)
+  const hiddenAt = useRef<number | null>(null)
+
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') hiddenAt.current = Date.now()
+      else if (hiddenAt.current !== null) {
+        if (Date.now() - hiddenAt.current >= AUTO_LOCK_MS) setUnlocked(false)
+        hiddenAt.current = null
+      }
+    }
+    const onLockNow = () => setUnlocked(false)
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener(LOCK_NOW_EVENT, onLockNow)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener(LOCK_NOW_EVENT, onLockNow)
+    }
+  }, [])
+
+  const open = useCallback(() => {
+    setUnlocked(true)
+    setMounted(true)
+  }, [])
+
+  // Tanpa kunci = sesi ini sudah terbuka; kunci yang baru diaktifkan di Setelan tidak langsung mengunci layar
+  if (lock === null && !unlocked) {
+    setUnlocked(true)
+    setMounted(true)
+  }
+  if (lock === undefined) return <div className="min-h-dvh bg-bg" />
+  const locked = !!lock && !unlocked
+  const showContent = !lock || mounted
+  return (
+    <>
+      {showContent && (
+        <div inert={locked || undefined} aria-hidden={locked || undefined}>
+          {children}
+        </div>
+      )}
+      {locked && <LockScreen lock={lock} onOpen={open} />}
+    </>
+  )
+}
+
+function LockScreen({ lock, onOpen }: { lock: AppLock; onOpen: () => void }) {
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [reset, setReset] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
+  const [fails, setFails] = useState(readFails)
+  const [forgot, setForgot] = useState(false)
+  const waitMs = Math.max(0, fails.until - now)
+  const tried = useRef(false)
+
+  useEffect(() => {
+    if (fails.until <= Date.now()) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [fails.until])
+
+  // Sidik jari berjalan terpisah dari PIN: papan PIN tetap bisa dipakai selama dialog sensor terbuka/menggantung
+  const [bioBusy, setBioBusy] = useState(false)
+  const abort = useRef<AbortController | null>(null)
+  useEffect(() => () => abort.current?.abort(), [])
+  const bio = useCallback(async () => {
+    if (!lock.credId || abort.current) return
+    const ac = new AbortController()
+    abort.current = ac
+    setBioBusy(true)
+    const ok = await verifyBiometric(lock.credId, ac.signal)
+    abort.current = null
+    setBioBusy(false)
+    if (ac.signal.aborted) return
+    if (ok) {
+      writeFails({ n: 0, until: 0 })
+      onOpen()
+    } else setError('Sidik jari tidak dikenali atau dibatalkan. Pakai PIN.')
+  }, [lock.credId, onOpen])
+
+  // sidik jari langsung diminta sekali saat layar kunci muncul
+  useEffect(() => {
+    if (tried.current || !lock.credId) return
+    tried.current = true
+    const t = setTimeout(() => void bio(), 300)
+    return () => clearTimeout(t)
+  }, [bio, lock.credId])
+
+  const onPin = async (pin: string) => {
+    setBusy(true)
+    const ok = await checkPin(lock, pin)
+    setBusy(false)
+    if (ok) {
+      abort.current?.abort()
+      writeFails({ n: 0, until: 0 })
+      onOpen()
+      return
+    }
+    const n = fails.n + 1
+    const f = { n, until: Date.now() + lockoutMs(n) }
+    writeFails(f)
+    setFails(f)
+    setNow(Date.now())
+    setError(lockoutMs(n) ? `PIN salah ${n}×. Coba lagi sebentar lagi.` : `PIN salah. Sisa ${5 - n} percobaan sebelum dijeda.`)
+    setReset((r) => r + 1)
+  }
+
+  return (
+    <div className="fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-bg px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+env(safe-area-inset-top))]" role="dialog" aria-modal="true" aria-label="Aplikasi terkunci" data-lock-screen>
+      <div className="mb-6 flex flex-col items-center gap-2 text-center">
+        <span className="grid h-12 w-12 place-items-center rounded-full bg-volt/15 text-volt">
+          <Lock size={22} aria-hidden />
+        </span>
+        <p className="text-[13px] text-ink-3">Road To 40</p>
+      </div>
+      {forgot ? (
+        <ForgotPin onBack={() => setForgot(false)} />
+      ) : (
+        <>
+          <PinPad
+            title="Masukkan PIN"
+            hint={lock.credId ? 'atau sentuh ikon sidik jari' : null}
+            error={waitMs ? `Terlalu banyak salah. Coba lagi dalam ${Math.ceil(waitMs / 1000)} detik.` : error}
+            busy={busy}
+            disabled={waitMs > 0}
+            resetKey={reset}
+            onPin={(p) => void onPin(p)}
+            onBiometric={lock.credId && !bioBusy ? () => void bio() : null}
+          />
+          <button type="button" onClick={() => setForgot(true)} className="mx-auto mt-6 text-[13px] text-ink-2 underline" data-lock-forgot>
+            Lupa PIN?
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** PIN tidak bisa dipulihkan (tidak ada server). Satu-satunya jalan: hapus semua data di HP ini. */
+function ForgotPin({ onBack }: { onBack: () => void }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="mx-auto w-full max-w-xs space-y-3 text-sm text-ink-2" data-lock-forgot-panel>
+      <p className="text-lg font-semibold text-ink">Lupa PIN</p>
+      <p>PIN hanya tersimpan di HP ini (tanpa akun/server), jadi tidak bisa dipulihkan. Kalau sidik jari aktif, kembali dan pakai sidik jari.</p>
+      <p>
+        Jalan terakhir: <strong className="text-ink">hapus semua data di HP ini</strong> (lari, jurnal, program, video, setelan). Data bisa dikembalikan dari file cadangan JSON kalau
+        pernah Export.
+      </p>
+      <label className="block text-xs">
+        Ketik HAPUS untuk menghapus semua data
+        <input value={text} onChange={(e) => setText(e.target.value)} className="mt-1 block h-10 w-full rounded-lg border border-line-strong bg-surface-2 px-3 text-ink" data-lock-wipe-input />
+      </label>
+      <button
+        type="button"
+        disabled={text !== 'HAPUS' || busy}
+        onClick={() => {
+          setBusy(true)
+          void clearAllData(getDb()).then(() => {
+            writeFails({ n: 0, until: 0 })
+            location.reload()
+          })
+        }}
+        className="h-10 w-full rounded-lg bg-bad font-semibold text-white disabled:opacity-40"
+        data-lock-wipe
+      >
+        Hapus semua data
+      </button>
+      <button type="button" onClick={onBack} className="h-10 w-full rounded-lg border border-line-strong font-semibold text-ink">
+        Kembali
+      </button>
+    </div>
+  )
+}

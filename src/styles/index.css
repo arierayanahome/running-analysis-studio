@@ -188,3 +188,10 @@ html[data-theme='light'] {
 @media (prefers-reduced-motion: reduce) {
   .day-in-next, .day-in-prev { animation: none; }
 }
+
+/* 11F: getar kecil saat PIN salah */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
