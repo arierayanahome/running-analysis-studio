@@ -180,29 +180,34 @@ export interface PhysioInput {
 
 const ORDER: EffortLevel[] = ['hard', 'moderate', 'easy']
 
+/**
+ * VDOT = usaha TERBAIK dalam 6 minggu dari semua tingkat usaha (11L). Usaha yang tidak maksimal pun membuktikan
+ * kemampuan minimal setinggi itu, jadi lari "keras" yang lambat (mis. HR tinggi karena panas) tidak boleh
+ * menurunkan angka di bawah lari lain yang lebih baik. Dulu usaha keras selalu didahulukan walau lebih lambat.
+ * Seri: utamakan tingkat yang lebih keras, lalu yang terbaru. Keyakinan mengikuti tingkat usaha yang terpilih.
+ */
 export function estimateVdot(input: PhysioInput): VdotEstimate | null {
   const efforts = effortsFor({ ...input, distanceKm: 10 }).filter((e) => e.timeSec >= 720 && e.timeSec <= 150 * 60)
-  for (const lvl of ORDER) {
-    const pool = efforts.filter((e) => e.level === lvl).map((e) => ({ e, v: vdotOf(e.km * 1000, e.timeSec) }))
-    if (!pool.length) continue
-    const { e, v } = pool.sort((a, b) => b.v - a.v || b.e.date.localeCompare(a.e.date))[0]!
-    const mins = e.timeSec / 60
-    const confidence: Conf = lvl === 'hard' ? (mins <= 60 ? 'high' : 'medium') : 'low'
-    const value = r1(v)
-    const range: [number, number] = confidence === 'high' ? [r1(v - 1.5), r1(v + 1.5)] : confidence === 'medium' ? [r1(v - 2.5), r1(v + 2.5)] : [value, r1(v * 1.12)]
-    const notes: string[] = []
-    if (lvl !== 'hard') notes.push('Dasarnya bukan usaha maksimal — VO2max sebenarnya kemungkinan lebih tinggi. Time trial 5K atau lomba memberi angka yang lebih tepat.')
-    if (lvl === 'hard' && mins > 60) notes.push('Dasarnya usaha > 60 menit; daya tahan ikut berpengaruh.')
-    return {
-      value,
-      range,
-      confidence,
-      basis: { activityId: e.activityId, name: e.name, date: e.date, km: e.km, timeSec: e.timeSec, kind: e.kind, level: e.level },
-      thresholdPace: [paceAt(v, 0.89), paceAt(v, 0.86)],
-      notes,
-    }
+  if (!efforts.length) return null
+  const pool = efforts.map((e) => ({ e, v: vdotOf(e.km * 1000, e.timeSec) }))
+  const rank = (l: EffortLevel) => ORDER.indexOf(l)
+  const { e, v } = pool.sort((a, b) => r1(b.v) - r1(a.v) || rank(a.e.level) - rank(b.e.level) || b.e.date.localeCompare(a.e.date))[0]!
+  const lvl = e.level
+  const mins = e.timeSec / 60
+  const confidence: Conf = lvl === 'hard' ? (mins <= 60 ? 'high' : 'medium') : 'low'
+  const value = r1(v)
+  const range: [number, number] = confidence === 'high' ? [r1(v - 1.5), r1(v + 1.5)] : confidence === 'medium' ? [r1(v - 2.5), r1(v + 2.5)] : [value, r1(v * 1.12)]
+  const notes: string[] = []
+  if (lvl !== 'hard') notes.push('Dasarnya bukan usaha maksimal — VO2max sebenarnya kemungkinan lebih tinggi. Time trial 5K atau lomba memberi angka yang lebih tepat.')
+  if (lvl === 'hard' && mins > 60) notes.push('Dasarnya usaha > 60 menit; daya tahan ikut berpengaruh.')
+  return {
+    value,
+    range,
+    confidence,
+    basis: { activityId: e.activityId, name: e.name, date: e.date, km: e.km, timeSec: e.timeSec, kind: e.kind, level: e.level },
+    thresholdPace: [paceAt(v, 0.89), paceAt(v, 0.86)],
+    notes,
   }
-  return null
 }
 
 /** VDOT terbaik per akhir bulan (6 minggu ke belakang dari tiap titik). */

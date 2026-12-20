@@ -129,8 +129,10 @@ export function predict(input: PredictInput): Prediction {
   const D = input.distanceKm
   if (!efforts.length)
     return { distanceKm: D, timeSec: null, range: null, confidence: 'low', basis: null, considered: 0, notes: [`Belum ada lari ≥ 3 km dalam ${(input.windowDays ?? 42) / 7} minggu terakhir — belum bisa diprediksi.`] }
-  const pick = (lvl: EffortLevel) => efforts.filter((e) => e.level === lvl).sort((a, b) => a.equivSec - b.equivSec || b.date.localeCompare(a.date))[0]
-  const basis = pick('hard') ?? pick('moderate') ?? pick('easy')!
+  // 11L: usaha tercepat dari semua tingkat (usaha tidak maksimal pun membuktikan kemampuan minimal);
+  // seri → utamakan yang lebih keras, lalu terbaru. Dulu usaha keras selalu didahulukan walau lebih lambat.
+  const rank = (l: EffortLevel) => (l === 'hard' ? 0 : l === 'moderate' ? 1 : 2)
+  const basis = [...efforts].sort((a, b) => Math.round(a.equivSec) - Math.round(b.equivSec) || rank(a.level) - rank(b.level) || b.date.localeCompare(a.date))[0]!
   const ratio = D / basis.km
   const near = ratio >= 0.5 && ratio <= 2.1
   const confidence: Confidence = basis.level === 'hard' ? (near ? 'high' : 'medium') : basis.level === 'moderate' && near ? 'medium' : 'low'
