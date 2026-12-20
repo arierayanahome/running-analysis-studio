@@ -4,6 +4,7 @@
  * Video tetap SEMENTARA: hanya object URL di memori. clear() mencabut URL dan
  * menghentikan sampling. Tidak ada yang ditulis ke IndexedDB pada Phase 2.
  */
+import { appDate } from '../../lib/tz'
 import { useSyncExternalStore } from 'react'
 import type { CameraAngle } from '../../modules/storage/types'
 import { capsText, checkDecodeSupport, probeCodecCaps, type CodecCaps, type DecodeSupport } from '../../modules/video/capabilities'
@@ -126,8 +127,7 @@ void getSetting<PoseView>(getDb(), POSE_VIEW_KEY, poseView)
   .catch(() => {})
 
 export function localIsoDate(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  return appDate(d.getTime())
 }
 
 const initial = (): StudioState => ({

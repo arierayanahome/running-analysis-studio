@@ -1,3 +1,4 @@
+import { appDate } from '../../lib/tz'
 import { HeartPulse, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { hrefFor, navigate } from '../../app/router'
@@ -14,11 +15,7 @@ import { getDb, listSessions, useLiveQuery } from '../../modules/storage'
 import type { Activity, PerformanceJournalEntry } from '../../modules/storage/types'
 import { activityPace, listActivities, runDisplayName } from '../../modules/activities'
 
-const today = () => {
-  const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
+const today = () => appDate(Date.now())
 const num = (v: number | null, d = 0) => (v === null ? '—' : v.toLocaleString('id-ID', { maximumFractionDigits: d }))
 
 /**

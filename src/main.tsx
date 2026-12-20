@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
+import { onTzChange } from './lib/tz'
+import { realignActivityDates } from './modules/activities'
 import { LockGate } from './features/lock/LockGate'
 import { requestPersistenceIfInstalled } from './modules/pwa/storage'
 import { deleteStaleProcessing, getDb } from './modules/storage'
@@ -21,3 +23,7 @@ createRoot(root).render(
 
 void requestPersistenceIfInstalled()
 void deleteStaleProcessing(getDb()).catch(() => {})
+// 11J: tanggal lari mengikuti zona aplikasi — saat dibuka dan saat setelan zona diganti
+const realign = () => void realignActivityDates(getDb()).catch(() => {})
+realign()
+onTzChange(realign)

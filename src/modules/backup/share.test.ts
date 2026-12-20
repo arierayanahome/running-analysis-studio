@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { _setOffsetForTest } from '../../lib/tz'
 import { backupToFile, canShareFiles, lastBackupText, shareFile, validBackupVia, type ShareNav } from './share'
 import type { BackupFile } from './backup'
 
@@ -6,6 +7,9 @@ const data = { app: 'running-analysis-studio', format: 1, dbVersion: 9, exported
 const err = (name: string) => Object.assign(new Error(name), { name })
 const nav = (share: ShareNav['share'], can = true): ShareNav => ({ share, canShare: () => can })
 
+
+// tes lama memakai jam lokal perangkat (zona 'Ikuti HP'); zona tetap diuji di tz.test.ts
+beforeAll(() => _setOffsetForTest(null))
 describe('9C share cadangan', () => {
   it('file JSON bernama tanggal lokal, isi = cadangan', async () => {
     const f = backupToFile(data, new Date(2026, 11, 18, 23, 30))

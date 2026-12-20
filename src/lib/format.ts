@@ -1,8 +1,10 @@
+import { appDate } from './tz'
+
 const dateFmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** 'yyyy-mm-dd' atau epoch ms -> '12 Des 2026'. */
 export function formatDate(value: string | number): string {
-  const d = typeof value === 'number' ? new Date(value) : new Date(`${value}T00:00:00`)
+  const d = new Date(`${typeof value === 'number' ? (Number.isFinite(value) ? appDate(value) : 'x') : value}T00:00:00`)
   return Number.isNaN(d.getTime()) ? '—' : dateFmt.format(d)
 }
 

@@ -1,3 +1,4 @@
+import { appDate } from '../../lib/tz'
 import { CheckSquare, GitCompareArrows, History, Plus, Square, Video, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { hrefFor, navigate } from '../../app/router'
@@ -26,10 +27,7 @@ const remember = (patch: Partial<typeof saved>) => Object.assign(saved, patch)
 
 function fromDate(range: RangeFilter): string | null {
   if (range === 'all') return null
-  const d = new Date()
-  d.setDate(d.getDate() - Number(range))
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  return appDate(Date.now() - Number(range) * 86_400_000)
 }
 
 export function SessionHistory() {

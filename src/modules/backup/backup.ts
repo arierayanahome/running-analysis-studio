@@ -6,6 +6,7 @@
  * - Import menggabungkan berdasarkan UUID: baris yang sudah ada dilewati (tidak ditimpa).
  * - Seluruh import dalam satu transaksi: gagal = tidak ada yang berubah.
  */
+import { appDate } from '../../lib/tz'
 import type { StudioDB } from '../storage/db'
 import { RUN_TYPES } from '../streams/classify'
 import { validCheckinRow } from '../checkin/checkin'
@@ -138,8 +139,7 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
 }
 
 export function backupFileName(d = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `road-to-40-backup-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`
+  return `road-to-40-backup-${appDate(d.getTime())}.json`
 }
 
 // ---------- Validasi ----------

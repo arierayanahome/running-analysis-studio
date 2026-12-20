@@ -792,3 +792,12 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - **Prompt.** `SYSTEM_PROMPT` menyebut `split_per_km` dan `prediksi_jarak`, meminta AI memakai prediksi aplikasi apa adanya dan tidak menghitung sendiri.
 - **Privasi.** Tetap tanpa koordinat GPS, nama aktivitas, atau catatan bebas. Daftar "yang dikirim" di Pengaturan ikut diperbarui.
 
+## Zona waktu aplikasi (Phase 11J)
+
+- **Masalah.** Tanggal lari (`Activity.date`) dan "hari ini" dihitung dari zona waktu yang dilaporkan browser. Di sebagian iPhone browser melaporkan UTC, jadi lari 06:03 WIB (23:03 UTC hari sebelumnya) tersimpan di tanggal kemarin. Kartu yang menjumlah per minggu tetap benar, tapi kartu Latihan hari ini mencari lari bertanggal hari ini sehingga kosong ("—").
+- **`src/lib/tz.ts`.** Satu sumber zona: `TzPref` = `auto | wib | wita | wit | device` di localStorage `rt40-tz` (per HP, tidak ikut cadangan). `auto` memakai zona HP bila HP melaporkan zona Indonesia (Asia/Jakarta, Pontianak, Makassar, Jayapura), selain itu WIB. Zona Indonesia tanpa DST, jadi dihitung dengan offset tetap (+7/+8/+9). `device` = perilaku lama.
+- **Pemakai.** `appDate`, `appHour`, `appTime`, `msToNextAppMidnight` dipakai oleh `localDate` (impor CSV/GPX/FIT/TCX), `localDay` + timer tengah malam (`lib/today`), `dayPart` (nama lari pagi/siang/…), `formatDate(epoch)`, tanggal jurnal/metronom/studio/riwayat sesi, nama file cadangan, dan jam di Beranda.
+- **Data lama.** `realignActivityDates` menghitung ulang `date` dari `startTime` untuk semua lari; dipanggil saat app dibuka dan setiap kali setelan zona berganti (`onTzChange`). Olahraga lain (badminton) dari Strava hanya menyimpan tanggal, jadi tidak dihitung ulang.
+- **UI.** Setelan › Zona waktu: 5 pilihan, zona yang dipakai + jam sekarang, zona yang dilaporkan HP, peringatan bila HP bukan zona Indonesia.
+- **Tes.** Unit test lama yang memakai jam lokal perangkat dipasang ke zona HP (`_setOffsetForTest(null)`); `tz.test.ts` menguji zona tetap. `ux11j-test.mjs` memakai emulasi iPhone dengan zona UTC.
+
