@@ -1,4 +1,5 @@
-import { Flag } from 'lucide-react'
+import { ChevronRight, Flag } from 'lucide-react'
+import { useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
@@ -8,6 +9,8 @@ import { ZONE_LABEL } from '../../modules/physio'
 import { AG_CLASS_LABEL, VO2_CLASS_LABEL } from '../../modules/profile'
 import { cadVerdict, easyHrVerdict, ltVerdict, pred5kVerdict, vdotLevel, type Verdict, type WidgetSummary } from '../../modules/widget'
 import { useWidgetLine } from '../widget/SendToWidget'
+import { MetricTrendSheet } from './MetricTrendSheet'
+import type { TrendMetric } from '../../modules/widget'
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
@@ -36,10 +39,12 @@ function Tone({ d, className }: { d: Delta | null; className?: string }) {
 const chipOf = (v: Verdict | null): Chip => (v ? { text: v.text, warn: v.tone === 'warn' } : null)
 type Chip = { text: string; warn: boolean } | null
 
-function Metric({ id, name, value, chip, d }: { id: string; name: string; value: string; chip?: Chip | string; d: Delta | null }) {
+function Metric({ id, name, value, chip, d, onOpen }: { id: string; name: string; value: string; chip?: Chip | string; d: Delta | null; onOpen: () => void }) {
   const c = typeof chip === 'string' ? { text: chip, warn: false } : (chip ?? null)
+  // 11O: ketuk → grafik mingguan/bulanan
   return (
-    <li className="flex items-center gap-3 py-2" data-dash-metric={id}>
+    <li data-dash-metric={id}>
+      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 py-2 text-left" aria-label={`${name}: lihat grafik`} data-dash-open={id}>
       <div className="min-w-0 flex-1">
         <p className="text-[15px] font-semibold text-ink">{name}</p>
         <p className="flex flex-wrap gap-x-2 text-[13px] text-ink-2 tabular-nums">
@@ -52,6 +57,8 @@ function Metric({ id, name, value, chip, d }: { id: string; name: string; value:
         </p>
       </div>
       <Tone d={d} />
+      <ChevronRight size={14} className="shrink-0 text-ink-3" aria-hidden />
+      </button>
     </li>
   )
 }
@@ -143,6 +150,7 @@ function Week({ s }: { s: WidgetSummary }) {
  */
 export function ProgressDashCard() {
   const { s } = useWidgetLine()
+  const [open, setOpen] = useState<TrendMetric | null>(null)
   if (!s) return null
   const cur = s.months[s.months.length - 1]
   const prev = s.months[s.months.length - 2]
@@ -173,14 +181,15 @@ export function ProgressDashCard() {
           <div>
             {cur && prev && (
               <p className="text-[11px] text-ink-3" data-dash-basis>
-                Angka {mon(cur.ym)} sampai hari ini (ikut berubah tiap lari baru) · ▲▼ dibanding akhir {mon(prev.ym)}
+                Angka {mon(cur.ym)} sampai hari ini (ikut berubah tiap lari baru) · ▲▼ dibanding akhir {mon(prev.ym)} · ketuk baris untuk grafik
               </p>
             )}
-            <ul className="divide-y divide-line">{metrics.map((m) => <Metric key={m.id} {...m} />)}</ul>
+            <ul className="divide-y divide-line">{metrics.map((m) => <Metric key={m.id} {...m} onOpen={() => setOpen(m.id as TrendMetric)} />)}</ul>
           </div>
         )}
         <Week s={s} />
       </div>
+      <MetricTrendSheet metric={open} onClose={() => setOpen(null)} />
     </Card>
   )
 }

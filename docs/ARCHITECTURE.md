@@ -836,3 +836,19 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
   - Prediksi 5K: vs target lomba 5K, atau pace setara per km.
   - `WidgetSummary` mendapat `maxHr` dan `easyZone` (opsional).
 - **Volume mingguan.** "Lari N" = semua lari; teks bawah "program selesai/terjadwal · +N tambahan" (lari di hari tanpa sesi). Porsi santai dihitung dari km (easy/long/recovery/run-walk dibagi km yang jenisnya diketahui), patokan 75–80%.
+
+## Grafik per angka di kartu Progres (Phase 11O)
+
+- **Modul murni.** `modules/widget/trend.ts`:
+  - `trendPeriods(grain, today)`: 12 minggu (mulai Senin) atau 12 bulan; periode berjalan berakhir hari ini.
+  - `confFromN`: keyakinan dari jumlah lari.
+  - `trendSummary`: titik berisi pertama vs terakhir dan arah baiknya (`TREND_BETTER`).
+- **Pemuat.** `features/widget/trend.ts` `loadTrend(metric, grain, today)`:
+  - VO2max, VDOT, LT, prediksi 5K: `estimateHrVo2`, `estimateVdot`, `paceAt` dan `predict` dengan `asOf` = akhir tiap periode, sama dengan kartu.
+  - HR rata-rata dan cadence: dari lari dalam periode itu.
+  - HR di pace easy: median lari `comparable` dengan pace band laporan bulanan (pace band yang sama dengan kartu).
+  - Dihitung hanya saat panel dibuka.
+- **Tampilan.** `features/home/MetricTrendSheet.tsx`:
+  - grafik SVG; sumbu dibalik untuk pace dan waktu (atas = lebih cepat)
+  - titik kosong = keyakinan rendah; celah = tanpa data
+  - garis atau pita patokan, dan tabel per periode
