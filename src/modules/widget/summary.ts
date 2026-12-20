@@ -44,6 +44,10 @@ export interface WidgetSummary {
   cad: { now: number | null; prev: number | null }
   hrEasy: { now: number | null; prev: number | null; pace: number | null }
   pred5k: { now: number | null; prev: number | null; target: number | null }
+  /** 11N: HR maks yang dipakai (untuk LTHR % HR maks) */
+  maxHr?: number | null
+  /** 11N: zona (1..5) dari HR di pace easy */
+  easyZone?: number | null
   week: WeekDay[]
   streak: number
   target: number

@@ -107,6 +107,8 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
     cad: { now: cadOf(ym), prev: cadOf(prevYm) },
     hrEasy: { ...hrEasy, prev: pv.hrEasy },
     pred5k: { now: p5Now.timeSec, prev: pv.p5, target },
+    maxHr: zctx.maxHr.value,
+    easyZone: hrEasy.now && zctx.zones ? zoneOf(hrEasy.now, zctx.zones) + 1 : null,
     week: weekDays(runs, hard, today),
     streak: weekStreak(runs, today),
     target: WEEK_TARGET,

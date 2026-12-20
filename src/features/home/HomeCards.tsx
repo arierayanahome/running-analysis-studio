@@ -84,7 +84,7 @@ function Row({ label, value, sub, pct }: { label: string; value: ReactNode; sub?
 }
 
 /** sub: baris keterangan kecil (10M); undefined = tanpa baris, null = baris kosong (supaya tinggi kotak antar-tab sama) */
-function Mini({ label, value, sub }: { label: string; value: string; sub?: string | null }) {
+function Mini({ label, value, sub, wrap = false }: { label: string; value: string; sub?: string | null; wrap?: boolean }) {
   return (
     <div className="rounded-xl bg-surface-2 px-1 py-2">
       <p className="truncate text-[10px] text-ink-3" title={label}>
@@ -92,7 +92,7 @@ function Mini({ label, value, sub }: { label: string; value: string; sub?: strin
       </p>
       <p className="truncate text-sm font-medium tabular-nums text-ink">{value}</p>
       {sub !== undefined && (
-        <p className="truncate text-[10px] text-ink-3" title={sub ?? undefined} data-mini-sub>
+        <p className={`${wrap ? 'line-clamp-2 leading-tight' : 'truncate'} text-[10px] text-ink-3`} title={sub ?? undefined} data-mini-sub>
           {sub ?? '\u00a0'}
         </p>
       )}
@@ -345,14 +345,21 @@ function WeekView({ home, fitness, hasPlan, weeks }: { home: HomeReport; fitness
       <div className="grid grid-cols-3 gap-2 text-center">
         {/* 10M: jumlah lari nyata + sesi program terpisah (lari di hari tanpa jadwal tetap terhitung); porsi santai hanya bila ≥ 50% km berjenis */}
         <div data-week-runs={recap.runs.length}>
-          <Mini label="Lari" value={String(recap.runs.length)} sub={hasPlan && c.planned > 0 ? `jadwal ${c.done}/${c.planned}${c.upcoming ? ` · ${c.upcoming} nanti` : ''}` : null} />
+          {/* 11N: "program 2/2 · +3 tambahan" — sesi program yang dijalani + lari di hari tanpa jadwal */}
+          <Mini
+            wrap
+            label="Lari"
+            value={String(recap.runs.length)}
+            sub={hasPlan && c.planned > 0 ? `program ${c.done}/${c.planned}${c.upcoming ? ` · ${c.upcoming} nanti` : ''}${recap.extras.length ? ` · +${recap.extras.length} tambahan` : ''}` : null}
+          />
         </div>
         <Mini label="Strength" value={strengthTarget ? `${strengthDone}/${strengthTarget}` : String(strengthDone)} sub={strengthTarget ? 'sesi program' : null} />
         <div data-week-easy={recap.mix.easyPct ?? ''}>
           <Mini
-            label="Porsi santai"
+            wrap
+            label="Porsi santai (km)"
             value={recap.mix.easyPct !== null ? `${recap.mix.easyPct}%` : '—'}
-            sub={recap.mix.totalRuns ? `${recap.mix.easyPct !== null ? 'dari' : 'jenis diketahui'} ${recap.mix.typedRuns}/${recap.mix.totalRuns} lari` : null}
+            sub={recap.mix.totalRuns ? `${recap.mix.easyPct !== null ? 'dari' : 'jenis diketahui'} ${recap.mix.typedRuns}/${recap.mix.totalRuns} lari · ideal 75–80%` : null}
           />
         </div>
       </div>
