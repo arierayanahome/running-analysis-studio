@@ -26,7 +26,7 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 
 const homeOrder = () => page.locator('[data-home-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-home-card')))
 const editOrder = () => page.locator('[data-layout-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layout-row')))
-const DEFAULT = ['race', 'tiles', 'calendar', 'today', 'dash', 'volume', 'zones', 'weekly', 'fitness', 'month'] // 11D: + Progres lari; Progres bulanan tersembunyi bawaan
+const DEFAULT = ['race', 'tiles', 'calendar', 'today', 'dash', 'family', 'volume', 'zones', 'weekly', 'fitness', 'month'] // 11D: + Progres lari; Progres bulanan tersembunyi bawaan · 11E: + Keluarga
 
 // data sintetis: 6 bulan lari
 await page.goto(`${BASE}/#runs/import`)
@@ -41,7 +41,7 @@ check('tombol "Atur Beranda" di bawah', (await page.locator('[data-home-layout-o
 // 1) masuk mode edit
 await page.locator('[data-home-layout-open]').click()
 await page.locator('[data-home-layout-editor]').waitFor()
-check('mode edit: 10 kartu, urutan bawaan, #dashboard/layout', (await editOrder()).join() === DEFAULT.join() && page.url().endsWith('#dashboard/layout'))
+check('mode edit: 11 kartu, urutan bawaan, #dashboard/layout', (await editOrder()).join() === DEFAULT.join() && page.url().endsWith('#dashboard/layout'))
 check('judul "Atur Beranda" = satu-satunya h1', (await page.getByRole('heading', { level: 1 }).allInnerTexts()).join('|') === 'Atur Beranda')
 check('belum ada perubahan → Simpan nonaktif', await page.locator('[data-layout-save]').isDisabled())
 
@@ -66,7 +66,7 @@ check('drag: Lomba berikutnya turun 3 posisi (2 → 5)', (await editOrder()).ind
 
 // 3) tombol ▲▼
 await page.locator('[data-layout-up="month"]').click()
-check('▲: Bulan ini naik satu', (await editOrder()).indexOf('month') === 8, (await editOrder()).join(','))
+check('▲: Bulan ini naik satu', (await editOrder()).indexOf('month') === 9, (await editOrder()).join(','))
 check('▲ kartu teratas nonaktif', await page.locator('[data-layout-up="calendar"]').isDisabled())
 
 // 4) sembunyikan

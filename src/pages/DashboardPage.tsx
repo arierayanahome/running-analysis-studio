@@ -10,6 +10,8 @@ import { DotCalendarCard, RaceTilesCard } from '../features/home/HomeTop'
 import { WEEKLY_DISMISSED_KEY } from '../features/home/homeData'
 import { useHomeData } from '../features/home/useHomeData'
 import { ProgressDashCard } from '../features/home/ProgressDashCard'
+import { FamilyHomeCard } from '../features/family/FamilyCards'
+import { FamilyPage } from '../features/family/FamilyPage'
 import { WeeklyCard } from '../features/home/WeeklySummary'
 import { ZonesCard } from '../features/home/ZonesCard'
 import { TodayCard } from '../features/plan/TodayCard'
@@ -35,6 +37,7 @@ export default function DashboardPage() {
   // Kartu mana yang punya isi sekarang (10H) — dipakai Beranda & kedua mode atur, supaya nomor di daftar = posisi di Beranda
   const avail: HomeCardAvailability | null = d && {
     dash: d.hasRuns,
+    family: d.hasRuns,
     race: !!d.home.race,
     tiles: d.hasRuns,
     calendar: true,
@@ -48,6 +51,7 @@ export default function DashboardPage() {
   // Isi tiap kartu yang bisa diatur; dipakai di Beranda biasa & mode atur langsung (10G, #dashboard/edit)
   const cards: Record<HomeCardId, ReactNode> | null = d && {
     dash: <ProgressDashCard />,
+    family: <FamilyHomeCard />,
     race: d.home.race && <RaceChip race={d.home.race} />,
     tiles: <RaceTilesCard tiles={d.home.tiles} />,
     calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
@@ -59,6 +63,8 @@ export default function DashboardPage() {
     month: <MonthCard months={d.runMonths} report={d.monthReport} today={today} />,
   }
 
+  // 11E: #dashboard/family = kelola Keluarga; #dashboard/family/<RAF1…> = tautan dari anggota keluarga
+  if (params[0] === 'family') return <FamilyPage raw={params[1] ?? null} />
   if (params[0] === 'layout') return d && avail ? <HomeLayoutEditor layout={d.layout} avail={avail} /> : null
   if (params[0] === 'edit') return d && cards ? <HomeInlineEditor layout={d.layout} cards={cards} avail={avail!} /> : null
 

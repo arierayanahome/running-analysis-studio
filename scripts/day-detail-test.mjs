@@ -155,7 +155,7 @@ await s14.waitFor({ state: 'detached' })
 await page.goto(`${BASE}/#dashboard/layout`)
 await page.locator('[data-layout-row]').first().waitFor()
 const rowsL = await page.locator('[data-layout-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layout-row')))
-check('Atur Beranda: 10 kartu (+ Zona HR 10J, + Progres lari 11D), "Volume lari" menggantikan dua kartu lama', rowsL.length === 10 && rowsL.includes('volume') && /Volume lari/.test(await page.locator('[data-layout-row="volume"]').innerText()), rowsL.join(','))
+check('Atur Beranda: 11 kartu (+ Zona HR 10J, + Progres lari 11D, + Keluarga 11E), "Volume lari" menggantikan dua kartu lama', rowsL.length === 11 && rowsL.includes('volume') && /Volume lari/.test(await page.locator('[data-layout-row="volume"]').innerText()), rowsL.join(','))
 
 // 9) 360 px + Terang: popup hari
 await page.setViewportSize({ width: 360, height: 780 })

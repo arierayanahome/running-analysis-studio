@@ -13,7 +13,7 @@ const showAllCards = (p) => p.evaluate(() => new Promise((res) => {
   r.onsuccess = () => {
     const db = r.result
     const tx = db.transaction('settings', 'readwrite')
-    tx.objectStore('settings').put({ id: 'homeLayout', key: 'homeLayout', value: { order: ['race', 'tiles', 'calendar', 'today', 'dash', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: [] } })
+    tx.objectStore('settings').put({ id: 'homeLayout', key: 'homeLayout', value: { order: ['race', 'tiles', 'calendar', 'today', 'dash', 'family', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: [] } })
     tx.oncomplete = () => { db.close(); res() }
   }
 }))
