@@ -35,7 +35,7 @@ const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
 const pin = async (digits) => {
   for (const d of digits) await page.locator(`[data-pin-key="${d}"]:visible`).last().click()
 }
-const locked = () => page.locator('[data-lock-screen]').count().then((n) => n === 1)
+const locked = () => page.locator('[data-lock-screen=""]').count().then((n) => n === 1) // 11G: layar yang sedang memudar (leaving) = sudah terbuka
 const background = async (ms) => {
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
@@ -53,6 +53,15 @@ const background = async (ms) => {
 // 0) bawaan: tanpa kunci
 await page.goto(`${BASE}/#dashboard`)
 await page.locator('main').waitFor()
+// nama di Setelan (dipakai sapaan layar kunci, 11G)
+await page.evaluate(() => new Promise((ok) => {
+  const r = indexedDB.open('running-analysis-studio')
+  r.onsuccess = () => {
+    const tx = r.result.transaction('settings', 'readwrite')
+    tx.objectStore('settings').put({ id: 'profileName', key: 'profileName', value: 'Ayah Lari' })
+    tx.oncomplete = () => ok()
+  }
+}))
 check('bawaan: tanpa layar kunci', !(await locked()))
 
 // 1) aktifkan PIN di Setelan
@@ -90,14 +99,23 @@ await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: fa
 await page.reload()
 await page.locator('[data-lock-screen]').waitFor()
 check('buka aplikasi → layar kunci, Beranda belum dirender', (await page.locator('main').count()) === 0)
+await page.locator('[data-lock-greeting]').waitFor()
+check('sapaan di layar kunci: "Hi, Ayah Lari" + inisial AL (11G)', (await page.locator('[data-lock-greeting]').innerText()) === 'Hi, Ayah Lari' && /AL/.test(await page.locator('[data-lock-hello]').innerText()))
+await page.waitForTimeout(250)
 await page.screenshot({ path: `${outDir}/layar-kunci.png` })
 await page.waitForTimeout(1500)
 check('sidik jari tidak dikenali → tetap terkunci, PIN tetap bisa dipakai', (await locked()) && !(await page.locator('[data-lock-screen] [data-pin-key="1"]').isDisabled()))
 await pin('000000')
 check('PIN salah → pesan + tetap terkunci', (await locked()) && /PIN salah/.test(await page.locator('[data-lock-screen] [data-pin-error]').innerText()))
+await page.evaluate(() => {
+  window.__fade = false
+  new MutationObserver(() => { if (document.querySelector('[data-lock-screen="leaving"].lock-out')) window.__fade = true }).observe(document.body, { childList: true, subtree: true, attributes: true })
+})
 await pin('271828')
 await page.locator('main').waitFor()
 check('PIN benar → terbuka', !(await locked()))
+await page.waitForFunction(() => !document.querySelector('[data-lock-screen]'), null, { timeout: 3000 })
+check('layar kunci memudar lalu hilang (11G)', await page.evaluate(() => window.__fade))
 
 // 4) kunci otomatis setelah 1 menit di latar belakang; isi tetap terpasang
 await page.goto(`${BASE}/#settings`)

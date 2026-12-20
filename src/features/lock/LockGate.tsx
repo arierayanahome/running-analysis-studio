@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { clearAllData } from '../../modules/backup'
 import { AUTO_LOCK_MS, checkPin, LOCK_FAILS_KEY, LOCK_KEY, lockoutMs, validLock, type AppLock } from '../../modules/lock'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
+import { greeting, initialsOf, PROFILE_NAME_KEY } from '../../modules/profile'
 import { verifyBiometric } from './biometric'
 import { PinPad } from './PinPad'
 
@@ -40,6 +41,8 @@ export function LockGate({ children }: { children: ReactNode }) {
   const lock = q.status === 'ready' ? q.data : q.status === 'error' ? null : undefined
   const [unlocked, setUnlocked] = useState(false)
   const [mounted, setMounted] = useState(false)
+  // 11G: layar kunci memudar saat terbuka (isi sudah aktif di bawahnya)
+  const [fading, setFading] = useState(false)
   const hiddenAt = useRef<number | null>(null)
 
   useEffect(() => {
@@ -62,7 +65,14 @@ export function LockGate({ children }: { children: ReactNode }) {
   const open = useCallback(() => {
     setUnlocked(true)
     setMounted(true)
+    setFading(true)
   }, [])
+  // cadangan bila animationend tidak datang (tab di latar belakang, dsb.)
+  useEffect(() => {
+    if (!fading) return
+    const t = setTimeout(() => setFading(false), 500)
+    return () => clearTimeout(t)
+  }, [fading])
 
   // Tanpa kunci = sesi ini sudah terbuka; kunci yang baru diaktifkan di Setelan tidak langsung mengunci layar
   if (lock === null && !unlocked) {
@@ -79,12 +89,14 @@ export function LockGate({ children }: { children: ReactNode }) {
           {children}
         </div>
       )}
-      {locked && <LockScreen lock={lock} onOpen={open} />}
+      {(locked || fading) && lock && <LockScreen lock={lock} leaving={!locked} onOpen={open} onGone={() => setFading(false)} />}
     </>
   )
 }
 
-function LockScreen({ lock, onOpen }: { lock: AppLock; onOpen: () => void }) {
+function LockScreen({ lock, leaving, onOpen, onGone }: { lock: AppLock; leaving: boolean; onOpen: () => void; onGone: () => void }) {
+  const nameQ = useLiveQuery(() => getSetting<string | null>(getDb(), PROFILE_NAME_KEY, null), [])
+  const name = nameQ.status === 'ready' ? nameQ.data : undefined
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [reset, setReset] = useState(0)
@@ -147,13 +159,15 @@ function LockScreen({ lock, onOpen }: { lock: AppLock; onOpen: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-bg px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+env(safe-area-inset-top))]" role="dialog" aria-modal="true" aria-label="Aplikasi terkunci" data-lock-screen>
-      <div className="mb-6 flex flex-col items-center gap-2 text-center">
-        <span className="grid h-12 w-12 place-items-center rounded-full bg-volt/15 text-volt">
-          <Lock size={22} aria-hidden />
-        </span>
-        <p className="text-[13px] text-ink-3">Road To 40</p>
-      </div>
+    <div
+      className={`fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-bg px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+env(safe-area-inset-top))] ${leaving ? 'lock-out pointer-events-none' : 'lock-in'}`}
+      onAnimationEnd={(e) => leaving && e.target === e.currentTarget && onGone()}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Aplikasi terkunci"
+      data-lock-screen={leaving ? 'leaving' : ''}
+    >
+      <LockHello name={name} />
       {forgot ? (
         <ForgotPin onBack={() => setForgot(false)} />
       ) : (
@@ -211,6 +225,31 @@ function ForgotPin({ onBack }: { onBack: () => void }) {
       <button type="button" onClick={onBack} className="h-10 w-full rounded-lg border border-line-strong font-semibold text-ink">
         Kembali
       </button>
+    </div>
+  )
+}
+
+/** 11G: sapaan + inisial dari nama di Setelan (supaya jelas HP siapa); tanpa nama → "Hi, Pelari" + ikon gembok. */
+function LockHello({ name }: { name: string | null | undefined }) {
+  const ini = initialsOf(name)
+  return (
+    <div className="mb-6 flex min-h-[5.5rem] flex-col items-center gap-2 text-center" data-lock-hello>
+      {name !== undefined && (
+        <>
+          <span className="relative grid h-14 w-14 place-items-center rounded-full bg-volt text-lg font-bold text-volt-ink" aria-hidden>
+            {ini ?? <Lock size={22} />}
+            {ini && (
+              <span className="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full border-2 border-bg bg-surface-2 text-ink">
+                <Lock size={10} />
+              </span>
+            )}
+          </span>
+          <p className="text-lg font-semibold text-ink" data-lock-greeting>
+            {greeting(name)}
+          </p>
+          <p className="-mt-1.5 text-[12px] text-ink-3">Road To 40</p>
+        </>
+      )}
     </div>
   )
 }
