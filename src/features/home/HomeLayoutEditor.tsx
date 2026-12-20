@@ -147,7 +147,7 @@ export function HomeLayoutEditor({ layout, avail }: { layout: HomeLayout; avail:
         })}
       </ol>
 
-      <button type="button" disabled={isDefault} onClick={() => setDraft({ order: [...DEFAULT_LAYOUT.order], hidden: [] })} className="inline-flex items-center gap-1.5 px-1 text-sm text-ink-2 disabled:opacity-40" data-layout-reset>
+      <button type="button" disabled={isDefault} onClick={() => setDraft({ order: [...DEFAULT_LAYOUT.order], hidden: [...DEFAULT_LAYOUT.hidden] })} className="inline-flex items-center gap-1.5 px-1 text-sm text-ink-2 disabled:opacity-40" data-layout-reset>
         <RotateCcw size={14} aria-hidden /> Kembalikan ke bawaan
       </button>
 

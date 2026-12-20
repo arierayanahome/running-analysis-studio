@@ -27,7 +27,7 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 
 const homeOrder = () => page.locator('[data-home-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-home-card')))
 const editOrder = () => page.locator('[data-edit-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-edit-card')))
-const DEFAULT = ['race', 'tiles', 'calendar', 'today', 'volume', 'zones', 'weekly', 'fitness', 'month']
+const DEFAULT = ['race', 'tiles', 'calendar', 'today', 'dash', 'volume', 'zones', 'weekly', 'fitness', 'month'] // 11D: + Progres lari; Progres bulanan tersembunyi bawaan
 
 await page.goto(`${BASE}/#runs/import`)
 await page.getByTestId('activity-input').setInputFiles([resolve('tests/fixtures/strava/monthly-6m.csv')])
@@ -40,8 +40,8 @@ check('Beranda: tombol "Atur Beranda" + "Daftar"', (await page.locator('[data-ho
 await page.locator('[data-home-edit-open]').click()
 await page.locator('[data-home-inline-editor]').waitFor()
 await page.waitForTimeout(300)
-check('mode atur: #dashboard/edit, 9 kartu urutan bawaan', page.url().endsWith('#dashboard/edit') && (await editOrder()).join() === DEFAULT.join(), (await editOrder()).join(','))
-check('tiap kartu punya pegangan ⠿, ▲▼, mata', (await page.locator('[data-edit-handle]').count()) === 9 && (await page.locator('[data-edit-up]').count()) === 9 && (await page.locator('[data-edit-eye]').count()) === 9)
+check('mode atur: #dashboard/edit, 10 kartu urutan bawaan', page.url().endsWith('#dashboard/edit') && (await editOrder()).join() === DEFAULT.join(), (await editOrder()).join(','))
+check('tiap kartu punya pegangan ⠿, ▲▼, mata', (await page.locator('[data-edit-handle]').count()) === 10 && (await page.locator('[data-edit-up]').count()) === 10 && (await page.locator('[data-edit-eye]').count()) === 10)
 check('isi kartu tampil sebagai pratinjau (tak bisa diketuk, maks 200 px)', await page.locator('[data-edit-preview]').first().evaluate((e) => e.inert && e.getBoundingClientRect().height <= 201))
 check('kartu tanpa data tetap bisa diatur (keterangan "belum ada isinya")', /belum ada isinya/.test(await page.locator('[data-edit-card="race"]').innerText()))
 check('satu h1 saja', (await page.locator('h1').count()) === 1)
@@ -91,7 +91,7 @@ await page.screenshot({ path: `${outDir}/atur-langsung.png` })
 // 4) Batal tidak menyimpan
 await page.locator('[data-edit-cancel]').click()
 await page.locator('[data-home-card="calendar"]').waitFor()
-check('Batal: urutan Beranda tetap', (await homeOrder())[0] === 'tiles' && (await homeOrder()).at(-1) === 'month')
+check('Batal: urutan Beranda tetap', (await homeOrder())[0] === 'tiles' && (await homeOrder()).at(-1) === 'fitness')
 
 // 5) seret dengan jari (CDP touch) lalu simpan
 await page.goto(`${BASE}/#dashboard/edit`)
@@ -106,6 +106,8 @@ o = await editOrder()
 check('seret jari: Bulan ini ke paling atas (gulir otomatis)', o[0] === 'month', o.join(','))
 check('setelah jari dilepas: tidak ada kartu nyangkut', (await page.locator('[data-edit-card][data-dragging]').count()) === 0)
 await page.locator('[data-edit-eye="weekly"]').click()
+// 11D: Progres bulanan tersembunyi bawaan → tampilkan lagi lewat mata
+await page.locator('[data-edit-eye="month"]').click()
 await page.locator('[data-edit-save]').click()
 await page.locator('[data-home-card]').first().waitFor()
 const saved = await homeOrder()

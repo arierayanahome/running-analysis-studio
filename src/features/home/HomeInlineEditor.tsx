@@ -203,7 +203,7 @@ export function HomeInlineEditor({ layout, cards, avail }: { layout: HomeLayout;
       })}
 
       <div className="flex items-center justify-between gap-2 px-1">
-        <button type="button" disabled={isDefault} onClick={() => setDraft({ order: [...DEFAULT_LAYOUT.order], hidden: [] })} className="inline-flex items-center gap-1.5 text-sm text-ink-2 disabled:opacity-40" data-edit-reset>
+        <button type="button" disabled={isDefault} onClick={() => setDraft({ order: [...DEFAULT_LAYOUT.order], hidden: [...DEFAULT_LAYOUT.hidden] })} className="inline-flex items-center gap-1.5 text-sm text-ink-2 disabled:opacity-40" data-edit-reset>
           <RotateCcw size={14} aria-hidden /> Kembalikan ke bawaan
         </button>
         <a href={hrefFor('dashboard', 'layout')} className="inline-flex items-center gap-1.5 text-sm text-ink-2" data-edit-list>

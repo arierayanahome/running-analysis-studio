@@ -11,6 +11,7 @@ export const HOME_CARDS = [
   { id: 'tiles', label: 'Prediksi waktu lomba' },
   { id: 'calendar', label: 'Kalender latihan' },
   { id: 'today', label: 'Latihan hari ini' },
+  { id: 'dash', label: 'Progres lari' },
   { id: 'volume', label: 'Volume lari' },
   { id: 'zones', label: 'Zona HR' },
   { id: 'weekly', label: 'Minggu lalu' },
@@ -28,7 +29,10 @@ const IDS: readonly string[] = HOME_CARDS.map((c) => c.id)
 const isId = (v: unknown): v is HomeCardId => typeof v === 'string' && IDS.includes(v)
 export const HOME_CARD_LABEL = Object.fromEntries(HOME_CARDS.map((c) => [c.id, c.label])) as Record<HomeCardId, string>
 
-export const DEFAULT_LAYOUT: HomeLayout = { order: HOME_CARDS.map((c) => c.id), hidden: [] }
+/** Kartu baru yang menggantikan kartu lama: saat kartu baru pertama kali ditambahkan ke tata letak, kartu lamanya disembunyikan (masih bisa dinyalakan). 11D: dashboard Progres lari ⊃ Progres bulanan. */
+const SUPERSEDES: Partial<Record<HomeCardId, HomeCardId[]>> = { dash: ['month'] }
+
+export const DEFAULT_LAYOUT: HomeLayout = { order: HOME_CARDS.map((c) => c.id), hidden: ['month'] }
 
 /** Id lama (≤ 0.10.8) → id sekarang. 10I: "Minggu ini" & "Mileage bulanan" digabung jadi "Volume lari". */
 const LEGACY: Record<string, HomeCardId> = { week: 'volume', monthly: 'volume' }
@@ -64,16 +68,18 @@ export function validHomeLayout(v: unknown): v is HomeLayout {
 
 /** Layout lengkap dari nilai tersimpan apa pun: id lama dimigrasi, kartu baru (versi app lebih baru) ditambahkan di posisi bawaannya. */
 export function normalizeLayout(raw: unknown): HomeLayout {
-  if (!validHomeLayout(raw)) return { order: [...DEFAULT_LAYOUT.order], hidden: [] }
+  if (!validHomeLayout(raw)) return { order: [...DEFAULT_LAYOUT.order], hidden: [...DEFAULT_LAYOUT.hidden] }
   const v = migrateLayout(raw) as HomeLayout
   const order = [...v.order]
+  const hidden = new Set(v.hidden)
   DEFAULT_LAYOUT.order.forEach((id, i) => {
     if (order.includes(id)) return
+    SUPERSEDES[id]?.forEach((old) => hidden.add(old))
     // sisipkan setelah kartu bawaan sebelumnya yang ada
     const before = DEFAULT_LAYOUT.order.slice(0, i).reverse().find((x) => order.includes(x))
     order.splice(before ? order.indexOf(before) + 1 : 0, 0, id)
   })
-  return { order, hidden: v.hidden.filter((id) => order.includes(id)) }
+  return { order, hidden: [...hidden].filter((id) => order.includes(id)) }
 }
 
 export function sameLayout(a: HomeLayout, b: HomeLayout): boolean {
