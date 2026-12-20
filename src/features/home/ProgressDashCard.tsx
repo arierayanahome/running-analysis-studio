@@ -6,7 +6,7 @@ import { formatRaceTime } from '../../modules/insights'
 import { formatPace } from '../../modules/journal'
 import { ZONE_LABEL } from '../../modules/physio'
 import { AG_CLASS_LABEL, VO2_CLASS_LABEL } from '../../modules/profile'
-import type { WidgetSummary } from '../../modules/widget'
+import { cadVerdict, easyHrVerdict, ltVerdict, pred5kVerdict, vdotLevel, type Verdict, type WidgetSummary } from '../../modules/widget'
 import { useWidgetLine } from '../widget/SendToWidget'
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -32,14 +32,23 @@ function Tone({ d, className }: { d: Delta | null; className?: string }) {
   return <span className={cn('shrink-0 text-sm font-semibold tabular-nums', d.good === null ? 'text-ink-3' : d.good ? 'text-ok' : 'text-low', className)}>{d.text}</span>
 }
 
-function Metric({ id, name, value, chip, d }: { id: string; name: string; value: string; chip?: string | null; d: Delta | null }) {
+/** 11N: kesimpulan per baris — teks berwarna (bukan tombol); oranye bila perlu perhatian. */
+const chipOf = (v: Verdict | null): Chip => (v ? { text: v.text, warn: v.tone === 'warn' } : null)
+type Chip = { text: string; warn: boolean } | null
+
+function Metric({ id, name, value, chip, d }: { id: string; name: string; value: string; chip?: Chip | string; d: Delta | null }) {
+  const c = typeof chip === 'string' ? { text: chip, warn: false } : (chip ?? null)
   return (
     <li className="flex items-center gap-3 py-2" data-dash-metric={id}>
       <div className="min-w-0 flex-1">
         <p className="text-[15px] font-semibold text-ink">{name}</p>
-        <p className="truncate text-[13px] text-ink-2 tabular-nums">
-          {value}
-          {chip && <span className="ml-2 font-semibold text-sky">{chip}</span>}
+        <p className="flex flex-wrap gap-x-2 text-[13px] text-ink-2 tabular-nums">
+          <span>{value}</span>
+          {c && (
+            <span className={cn('font-semibold', c.warn ? 'text-warn' : 'text-sky')} data-dash-chip>
+              {c.text}
+            </span>
+          )}
         </p>
       </div>
       <Tone d={d} />
@@ -141,12 +150,12 @@ export function ProgressDashCard() {
   const hrNow = cur?.hr ?? null
   const metrics = [
     s.vo2.now !== null && { id: 'vo2', name: 'VO2max', value: `${n1(s.vo2.now)} ml/kg/mnt`, chip: s.vo2.cls ? VO2_CLASS_LABEL[s.vo2.cls] : null, d: delta(s.vo2.now, s.vo2.prev, 1, n1) },
-    s.vdot.now !== null && { id: 'vdot', name: 'VDOT', value: n1(s.vdot.now), chip: s.vdot.ag ? `${AG_CLASS_LABEL[s.vdot.ag.cls]} · ${Math.round(s.vdot.ag.pct)}%` : null, d: delta(s.vdot.now, s.vdot.prev, 1, n1) },
-    s.lt.pace !== null && { id: 'lt', name: 'Lactate threshold', value: `pace ${formatPace(s.lt.pace)}/km${s.lt.hr ? ` · HR ${s.lt.hr} bpm` : ''}`, d: delta(s.lt.pace, s.lt.prevPace, -1, (v) => `${v} dtk`, 0) },
+    s.vdot.now !== null && { id: 'vdot', name: 'VDOT', value: n1(s.vdot.now), chip: s.vdot.ag ? `${AG_CLASS_LABEL[s.vdot.ag.cls]} · ${Math.round(s.vdot.ag.pct)}%` : chipOf(vdotLevel(s.vdot.now)), d: delta(s.vdot.now, s.vdot.prev, 1, n1) },
+    s.lt.pace !== null && { id: 'lt', name: 'Lactate threshold', value: `pace ${formatPace(s.lt.pace)}/km${s.lt.hr ? ` · HR ${s.lt.hr} bpm` : ''}`, chip: chipOf(ltVerdict(s.lt.hr, s.maxHr ?? null)), d: delta(s.lt.pace, s.lt.prevPace, -1, (v) => `${v} dtk`, 0) },
     hrNow !== null && { id: 'hr', name: 'HR rata-rata / sesi', value: `${hrNow} bpm`, chip: s.zone ? ZONE_LABEL[s.zone - 1] : null, d: delta(hrNow, prev?.hr ?? null, -1, (v) => `${v} bpm`, 0) },
-    s.cad.now !== null && { id: 'cad', name: 'Cadence rata-rata', value: `${s.cad.now} spm`, d: delta(s.cad.now, s.cad.prev, 1, (v) => `${v} spm`, 0) },
-    s.hrEasy.now !== null && { id: 'easy', name: `HR di pace easy${s.hrEasy.pace ? ` ${formatPace(s.hrEasy.pace)}` : ''}`, value: `${s.hrEasy.now} bpm`, d: delta(s.hrEasy.now, s.hrEasy.prev, -1, (v) => `${v} bpm`, 0) },
-    s.pred5k.now !== null && { id: 'p5', name: 'Prediksi 5K', value: `${formatRaceTime(s.pred5k.now)}${s.pred5k.target ? ` · target ${formatRaceTime(s.pred5k.target)}` : ''}`, d: delta(s.pred5k.now, s.pred5k.prev, -1, (v) => formatRaceTime(v), 0) },
+    s.cad.now !== null && { id: 'cad', name: 'Cadence rata-rata', value: `${s.cad.now} spm`, chip: chipOf(cadVerdict(s.cad.now)), d: delta(s.cad.now, s.cad.prev, 1, (v) => `${v} spm`, 0) },
+    s.hrEasy.now !== null && { id: 'easy', name: `HR di pace easy${s.hrEasy.pace ? ` ${formatPace(s.hrEasy.pace)}` : ''}`, value: `${s.hrEasy.now} bpm`, chip: chipOf(easyHrVerdict(s.easyZone ?? null, s.easyZone ? ZONE_LABEL[s.easyZone - 1]! : null)), d: delta(s.hrEasy.now, s.hrEasy.prev, -1, (v) => `${v} bpm`, 0) },
+    s.pred5k.now !== null && { id: 'p5', name: 'Prediksi 5K', value: `${formatRaceTime(s.pred5k.now)}${s.pred5k.target ? ` · target ${formatRaceTime(s.pred5k.target)}` : ''}`, chip: chipOf(pred5kVerdict(s.pred5k.now, s.pred5k.target)), d: delta(s.pred5k.now, s.pred5k.prev, -1, (v) => formatRaceTime(v), 0) },
   ].filter((m) => !!m)
   return (
     <Card

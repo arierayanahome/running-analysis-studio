@@ -62,11 +62,11 @@ await page.waitForTimeout(600)
 // 1) Kartu Volume mingguan
 const vol = page.locator('[data-home-week]')
 const runsMini = await vol.locator('[data-week-runs]').innerText()
-check('Volume: "Lari 3" + "jadwal 0/2 · 2 nanti"', (await vol.locator('[data-week-runs]').getAttribute('data-week-runs')) === '3' && /Lari\s*3\s*jadwal 0\/2 · 2 nanti/.test(runsMini), runsMini.replace(/\n/g, ' | '))
+check('Volume: "Lari 3" + "program 0/2 · 2 nanti"', (await vol.locator('[data-week-runs]').getAttribute('data-week-runs')) === '3' && /Lari\s*3\s*program 0\/2 · 2 nanti/.test(runsMini), runsMini.replace(/\n/g, ' | '))
 const cut = await vol.locator('[data-mini-sub]').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))
 check('keterangan kotak tidak terpotong (412 px)', cut.length === 0, cut.join(' | '))
 const easy = await vol.locator('[data-week-easy]').innerText()
-check('Porsi santai "—" bila km berjenis < 50% (10 dari 22 km) + "jenis diketahui 2/3 lari"', (await vol.locator('[data-week-easy]').getAttribute('data-week-easy')) === '' && /—\s*jenis diketahui 2\/3 lari/.test(easy), easy.replace(/\n/g, ' | '))
+check('Porsi santai "—" bila km berjenis < 50% (10 dari 22 km) + "jenis diketahui 2/3 lari"', (await vol.locator('[data-week-easy]').getAttribute('data-week-easy')) === '' && /—\s*jenis diketahui 2\/3 lari · ideal 75–80%/.test(easy), easy.replace(/\n/g, ' | '))
 await vol.locator('xpath=ancestor::section[1]').screenshot({ path: `${outDir}/volume-mingguan.png` })
 
 // 2) Kartu Latihan hari ini

@@ -270,7 +270,8 @@ function ActualCompact({ actual: a, plan, zones, hrStream, cad: c, title }: { ac
       )}
 
       {((plan && plan.kind !== 'strength') || cad) && (
-        <div className="mt-1.5" data-bar="cad">
+        // 11N: jarak Jarak → Cadence disamakan dengan Cadence → HR (bar + baris skala 14 px + 6 px)
+        <div className={dist && plan?.distanceKm ? 'mt-5' : 'mt-1.5'} data-bar="cad">
           <div className="mb-0.5 flex justify-between gap-2 text-[11px] text-ink-2">
             <span>Cadence</span>
             <span data-cad-value>

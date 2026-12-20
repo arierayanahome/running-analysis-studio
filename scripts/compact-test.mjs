@@ -93,8 +93,8 @@ await page.locator('[data-home-readiness="done"]').waitFor()
 
 // 5) Header
 check('header: sapaan nama', (await page.locator('[data-home-greeting]').innerText()).includes('Hi, Budi Santoso'))
-const days = Number(await page.locator('[data-total-days]').innerText())
-check('header: total hari lari & km & sejak', days > 40 && /km · sejak 2026/.test(await page.locator('[data-home-totals]').innerText()), await page.locator('[data-home-totals]').innerText())
+// 11N: ada program aktif → header menampilkan latihan berikutnya (bukan total lari)
+check('header: latihan berikutnya dari program', (await page.locator('[data-home-next]').count()) === 1 && /(Hari ini|Besok|Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu|\d+ \w+):|selesai ✓|istirahat/.test(await page.locator('[data-home-totals]').innerText()), await page.locator('[data-home-totals]').innerText())
 check('header: ikon check-in ✓ (sudah diisi)', (await page.locator('[data-checkin-icon="done"]').count()) === 1)
 const nIns = await page.locator('[data-insight-icon]').getAttribute('data-insight-icon')
 check('header: angka insight = jumlah di popup', Number(nIns) > 0 && (await page.locator('[data-insight-count]').innerText()) === nIns)
@@ -142,9 +142,12 @@ check('kalender: hari badminton berikon kok', (await cal.locator('[data-day="202
 const fit = await page.evaluate(() => {
   const nav = document.querySelector('nav[aria-label="Navigasi utama"]').getBoundingClientRect().top
   const q = (s) => document.querySelector(s)?.getBoundingClientRect()
-  return { nav, race: q('[data-home-race]')?.bottom, tiles: q('[data-race-tiles]')?.bottom, ready: q('[data-home-readiness]')?.bottom, cal: q('[data-cal-legend]')?.bottom, today: q('[data-today-card]')?.bottom, week: q('[data-home-week]')?.top }
+  return { nav, race: q('[data-home-race]')?.bottom, tiles: q('[data-race-tiles]')?.bottom, ready: q('[data-home-readiness]')?.bottom, cal: q('[data-cal-legend]')?.bottom, today: q('[data-today-card]')?.bottom, todayHead: q('[data-today-card] [data-actual-head]')?.bottom ?? q('[data-today-card] h2, [data-today-card] h3')?.bottom, week: q('[data-home-week]')?.top }
 })
-check('layar pertama: lomba, prediksi, kesiapan, kalender, latihan hari ini muat', fit.today !== undefined && fit.today <= fit.nav && fit.cal <= fit.nav, JSON.stringify(fit))
+const weekKmBefore = await page.locator('[data-week-km]').innerText()
+// 11N: jarak antarbaris bar Latihan hari ini dilonggarkan atas permintaan (label skala cadence 11K + jarak Jarak→Cadence),
+// jadi kartu itu boleh sedikit lewat layar pertama — judul sesinya tetap harus terlihat
+check('layar pertama: lomba, prediksi, kesiapan, kalender muat + judul latihan hari ini terlihat', fit.todayHead !== undefined && fit.todayHead <= fit.nav && fit.cal <= fit.nav, JSON.stringify(fit))
 // 10J: header besar di atas; setelah header mengecil (scroll sejauh data-collapse) kartu Volume lari mulai terlihat
 const weekTop = await page.evaluate(async () => {
   window.scrollTo(0, Number(document.querySelector('[data-app-header]').dataset.collapse))
@@ -177,7 +180,8 @@ check('catat badminton manual → item muncul', (await page.locator('[data-day-i
 await page.screenshot({ path: `${outDir}/detail-hari.png` })
 await page.keyboard.press('Escape')
 check('kalender: 16 Des jadi 3 jenis (titik terbelah)', (await cal.locator('[data-day="2026-12-16"]').getAttribute('data-kinds')) === 'run,badminton,strength')
-check('badminton tidak menambah km lari', (await page.locator('[data-total-km]').innerText()) === (await page.locator('[data-total-km]').innerText()))
+// 11N: header berisi latihan berikutnya (ada program) — km lari dibaca dari kartu Volume
+check('badminton tidak menambah km lari', (await page.locator('[data-week-km]').innerText()) === weekKmBefore, weekKmBefore)
 await cal.locator('[data-day="2026-12-16"]').click()
 await page.locator('[data-cross-delete]').click()
 await page.locator('[data-day-item="badminton"]').waitFor({ state: 'detached' })

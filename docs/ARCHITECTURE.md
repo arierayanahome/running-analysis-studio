@@ -824,3 +824,15 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - **Urutan pakai.** Isian manual selalu menang (HR maks, HR istirahat, LTHR jam, zona manual). `resolveZones(..., checkins)` mengembalikan `maxApp`, `restHr` (`manual` | `checkin`), `restApp`, `zones` (bisa `method: 'manual'`) dan `zonesAuto` (hitungan app tanpa isian zona, untuk pembanding).
 - **Pemanggil.** Panel fisiologi, Beranda, ringkasan mingguan, konteks Tanya AI, dan widget memberi check-in 30 hari (`rhrCheckins`), jadi zona Karvonen dan VO2max dari HR memakai HR istirahat yang sama di semua kartu.
 - **Pembanding bulan lalu (11K).** Tetap ditandai dari setelan manual saja, sehingga perubahan median RHR harian tidak membuat pembanding dihitung ulang.
+
+## Lebih mudah dibaca (Phase 11N)
+
+- **Header.** `modules/plan/next.ts` `nextUp(workouts, matches, today)`: sesi hari ini yang belum selesai (lari dulu, strength sesudahnya), atau sesi terdekat berikutnya. Sesi yang disesuaikan jadi istirahat dilewati; penyesuaian lain memakai `adjustedLabel`. Label hari: Hari ini / Besok / nama hari (< 7 hari) / tanggal. Tanpa program aktif, header tetap menampilkan total lari.
+- **Kesimpulan kartu Progres.** `modules/widget/verdict.ts` (patokan umum, kasar):
+  - VDOT tanpa profil: Pemula < 30, Rekreasi < 40, Terlatih < 50, Kompetitif < 60, Elite. Dengan profil 18+: age-grade seperti sebelumnya.
+  - Lactate threshold: LTHR / HR maks (< 85% bisa dinaikkan, < 90% terlatih, sisanya sangat terlatih). Tanpa HR ambang: "≈ pace lomba ±1 jam".
+  - Cadence: < 160 rendah, < 170 cukup, ≤ 180 baik, > 180 tinggi.
+  - HR di pace easy: zona HR-nya; Z1–Z2 "pas", Z3 ke atas "pace easy kecepatan" (oranye).
+  - Prediksi 5K: vs target lomba 5K, atau pace setara per km.
+  - `WidgetSummary` mendapat `maxHr` dan `easyZone` (opsional).
+- **Volume mingguan.** "Lari N" = semua lari; teks bawah "program selesai/terjadwal · +N tambahan" (lari di hari tanpa sesi). Porsi santai dihitung dari km (easy/long/recovery/run-walk dibagi km yang jenisnya diketahui), patokan 75–80%.

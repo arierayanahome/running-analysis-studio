@@ -2,7 +2,8 @@
  * 11M: angka dasar zona HR dari analisa app — HR maks, HR istirahat, HR cadangan.
  *
  * - HR maks: HR tertinggi per lari dalam 365 hari. Satu angka yang jauh di atas lari lain (> 8 bpm di atas
- *   angka tertinggi berikutnya) dianggap lonjakan sensor jam dan dilewati.
+ *   angka tertinggi berikutnya) dianggap lonjakan sensor jam dan dilewati — hanya bila HR rata-rata lari itu
+ *   rendah dibanding puncaknya (< 80%). Lari keras/lomba yang memang tinggi (rata-rata ≥ 80% puncak) tetap dipakai.
  * - HR istirahat: tidak bisa diukur dari rekaman lari (saat lari HR tidak pernah istirahat). Diambil dari RHR
  *   pagi di check-in harian (biasanya disalin dari jam): median 14 hari, atau 30 hari bila kurang.
  * - HR cadangan (Karvonen) = HR maks − HR istirahat.
@@ -16,6 +17,8 @@ const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
 
 /** Selisih (bpm) di atas angka tertinggi berikutnya yang dianggap lonjakan sensor. */
 export const MAXHR_SPIKE_BPM = 8
+/** HR rata-rata / HR maks lari itu di bawah ini → puncaknya tidak sejalan dengan usahanya (curiga sensor). */
+export const MAXHR_SPIKE_AVG_RATIO = 0.8
 
 export interface MaxHrEstimate {
   value: number
@@ -29,16 +32,17 @@ export interface MaxHrEstimate {
   notes: string[]
 }
 
-export function estimateMaxHr(activities: readonly Pick<Activity, 'id' | 'date' | 'maxHr'>[], asOf: string): MaxHrEstimate | null {
+export function estimateMaxHr(activities: readonly Pick<Activity, 'id' | 'date' | 'maxHr' | 'avgHr'>[], asOf: string): MaxHrEstimate | null {
   const from = dms(asOf) - 365 * DAY
   const vals = activities
     .filter((a) => a.maxHr !== null && a.maxHr >= 120 && a.maxHr <= 230 && dms(a.date) >= from && dms(a.date) <= dms(asOf))
-    .map((a) => ({ hr: a.maxHr!, date: a.date, id: a.id }))
+    .map((a) => ({ hr: a.maxHr!, date: a.date, id: a.id, avg: a.avgHr ?? null }))
     .sort((a, b) => b.hr - a.hr || b.date.localeCompare(a.date))
   if (!vals.length) return null
   let i = 0
   let skipped: MaxHrEstimate['skipped'] = null
-  if (vals.length >= 2 && vals[0]!.hr - vals[1]!.hr > MAXHR_SPIKE_BPM) {
+  const v0 = vals[0]!
+  if (vals.length >= 2 && v0.hr - vals[1]!.hr > MAXHR_SPIKE_BPM && (v0.avg === null || v0.avg < v0.hr * MAXHR_SPIKE_AVG_RATIO)) {
     skipped = { hr: vals[0]!.hr, date: vals[0]!.date }
     i = 1
   }
