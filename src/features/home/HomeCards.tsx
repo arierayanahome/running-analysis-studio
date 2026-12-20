@@ -162,10 +162,10 @@ export function FitnessCard({ s }: { s: FitnessSummary }) {
     <Card title="Kondisi lari" icon={<Gauge size={14} aria-hidden />} action={more(['runs', 'progress'])}>
       <div data-home-fitness>
         <div className="grid grid-cols-2 gap-2">
-          <Mini label="Rata-rata / minggu (4 mg)" value={s.avg4Km !== null ? `${n1(s.avg4Km)} km` : '—'} />
-          <Mini label="Lari / minggu (4 mg)" value={s.runsPerWeek4 !== null ? `${n1(s.runsPerWeek4)}×` : '—'} />
-          <Mini label="Terjauh (8 mg)" value={s.longest8 ? `${n1(s.longest8.km)} km` : '—'} />
-          <Mini label="Pace tipikal (8 mg)" value={s.typicalPaceSec !== null ? `${formatPace(s.typicalPaceSec)} /km` : '—'} />
+          <Mini label="Rata-rata / minggu" value={s.avg4Km !== null ? `${n1(s.avg4Km)} km` : '—'} />
+          <Mini label="Lari / minggu" value={s.runsPerWeek4 !== null ? `${n1(s.runsPerWeek4)}×` : '—'} />
+          <Mini label="Terjauh" value={s.longest8 ? `${n1(s.longest8.km)} km` : '—'} />
+          <Mini label="Pace tipikal" value={s.typicalPaceSec !== null ? `${formatPace(s.typicalPaceSec)} /km` : '—'} />
         </div>
         <div className="mt-3 flex h-14 items-end gap-1" aria-label="Volume 12 minggu terakhir" data-home-volume>
           {weeks.map((w, i) => (

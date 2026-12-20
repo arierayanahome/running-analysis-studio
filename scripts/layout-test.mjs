@@ -26,7 +26,7 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 
 const homeOrder = () => page.locator('[data-home-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-home-card')))
 const editOrder = () => page.locator('[data-layout-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layout-row')))
-const DEFAULT = ['race', 'tiles', 'calendar', 'today', 'volume', 'zones', 'weekly', 'fitness', 'month']
+const DEFAULT = ['race', 'tiles', 'calendar', 'today', 'dash', 'volume', 'zones', 'weekly', 'fitness', 'month'] // 11D: + Progres lari; Progres bulanan tersembunyi bawaan
 
 // data sintetis: 6 bulan lari
 await page.goto(`${BASE}/#runs/import`)
@@ -41,7 +41,7 @@ check('tombol "Atur Beranda" di bawah', (await page.locator('[data-home-layout-o
 // 1) masuk mode edit
 await page.locator('[data-home-layout-open]').click()
 await page.locator('[data-home-layout-editor]').waitFor()
-check('mode edit: 9 kartu, urutan bawaan, #dashboard/layout', (await editOrder()).join() === DEFAULT.join() && page.url().endsWith('#dashboard/layout'))
+check('mode edit: 10 kartu, urutan bawaan, #dashboard/layout', (await editOrder()).join() === DEFAULT.join() && page.url().endsWith('#dashboard/layout'))
 check('judul "Atur Beranda" = satu-satunya h1', (await page.getByRole('heading', { level: 1 }).allInnerTexts()).join('|') === 'Atur Beranda')
 check('belum ada perubahan → Simpan nonaktif', await page.locator('[data-layout-save]').isDisabled())
 
@@ -66,7 +66,7 @@ check('drag: Lomba berikutnya turun 3 posisi (2 → 5)', (await editOrder()).ind
 
 // 3) tombol ▲▼
 await page.locator('[data-layout-up="month"]').click()
-check('▲: Bulan ini naik satu', (await editOrder()).indexOf('month') === 7, (await editOrder()).join(','))
+check('▲: Bulan ini naik satu', (await editOrder()).indexOf('month') === 8, (await editOrder()).join(','))
 check('▲ kartu teratas nonaktif', await page.locator('[data-layout-up="calendar"]').isDisabled())
 
 // 4) sembunyikan
@@ -93,7 +93,7 @@ await page.locator('[data-home-card="calendar"]').waitFor()
 const saved = await homeOrder()
 const visibleWant = want.filter((id) => id !== 'fitness' && saved.includes(id))
 check('Simpan: Beranda mengikuti urutan baru, Kondisi lari tersembunyi', saved.join() === visibleWant.join() && saved[0] === 'calendar' && !saved.includes('fitness'), saved.join(','))
-check('tombol Atur menyebut 1 disembunyikan', /1 disembunyikan/.test(await page.locator('[data-home-edit-open]').innerText()))
+check('tombol Atur menyebut 2 disembunyikan (Kondisi lari + Progres bulanan bawaan 11D)', /2 disembunyikan/.test(await page.locator('[data-home-edit-open]').innerText()))
 check('kartu kalender di posisi teratas layar Beranda', await page.evaluate(() => { const c = document.querySelector('[data-home-card="calendar"]'); const t = document.querySelector('[data-home-card]'); return c === t }))
 await page.screenshot({ path: `${outDir}/beranda-urutan-baru.png` })
 
@@ -109,7 +109,7 @@ await page.getByRole('button', { name: 'Export JSON' }).click()
 const file = `${outDir}/backup.json`
 await (await dl).saveAs(file)
 const json = JSON.parse(readFileSync(file, 'utf8'))
-check('file cadangan berisi tata letak Beranda', json.data.homeLayout?.order?.join() === want.join() && json.data.homeLayout.hidden.join() === 'fitness')
+check('file cadangan berisi tata letak Beranda', json.data.homeLayout?.order?.join() === want.join() && [...json.data.homeLayout.hidden].sort().join() === 'fitness,month', JSON.stringify(json.data.homeLayout))
 
 // 9) kembalikan ke bawaan
 await page.goto(`${BASE}/#dashboard/layout`)
@@ -133,10 +133,10 @@ await page.locator('[data-home-layout-editor]').waitFor()
   check('sentuhan jari: seret pegangan memindah kartu 2 baris, halaman tidak ikut scroll', after.indexOf('month') === before.indexOf('month') - 2 && (await page.evaluate(() => scrollY)) === y0s && (await page.locator('[data-dragging]').count()) === 0, `${before.indexOf('month') + 1} → ${after.indexOf('month') + 1}`)
 }
 await page.locator('[data-layout-reset]').click()
-check('Kembalikan ke bawaan: urutan bawaan, tidak ada yang tersembunyi', (await editOrder()).join() === DEFAULT.join() && (await page.locator('[data-layout-row][data-hidden]').count()) === 0)
+check('Kembalikan ke bawaan: urutan bawaan, hanya Progres bulanan yang tersembunyi (11D)', (await editOrder()).join() === DEFAULT.join() && (await page.locator('[data-layout-row][data-hidden]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layout-row')))).join() === 'month', (await editOrder()).join(',') + ' | ' + (await page.locator('[data-layout-row][data-hidden]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layout-row')))).join(','))
 await page.locator('[data-layout-save]').click()
 await page.locator('[data-home-card="calendar"]').waitFor()
-check('tersimpan: Beranda kembali ke urutan bawaan', (await homeOrder()).join() === base.join())
+check('tersimpan: Beranda kembali ke urutan bawaan', (await homeOrder()).join() === base.join(), (await homeOrder()).join(',') + ' vs ' + base.join(','))
 
 // 10) pulihkan dari cadangan setelah hapus semua → tata letak kembali
 await page.goto(`${BASE}/#settings`)

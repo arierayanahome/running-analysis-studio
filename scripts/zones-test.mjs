@@ -8,6 +8,16 @@
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 
+// 11D: Progres bulanan tersembunyi bawaan — tampilkan semua kartu untuk uji ini
+const showAllCards = (p) => p.evaluate(() => new Promise((res) => {
+  const r = indexedDB.open('running-analysis-studio')
+  r.onsuccess = () => {
+    const db = r.result
+    const tx = db.transaction('settings', 'readwrite')
+    tx.objectStore('settings').put({ id: 'homeLayout', key: 'homeLayout', value: { order: ['race', 'tiles', 'calendar', 'today', 'dash', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: [] } })
+    tx.oncomplete = () => { db.close(); res() }
+  }
+}))
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
 const outDir = process.argv[2] ?? 'test-results/zones'
@@ -143,8 +153,11 @@ await zc.screenshot({ path: `${outDir}/zona-hr-bulanan.png` })
 await zc.locator('[data-zones-tab="year"]').click()
 check('Tahunan: tab berpindah', (await zc.locator('[data-home-zones="year"]').count()) === 1)
 
-// 6) Progres bulanan: dropdown bulan
+// 6) Progres bulanan: dropdown bulan (11D: tersembunyi bawaan → tampilkan dulu)
+await showAllCards(page)
+await page.reload()
 const mc = page.locator('[data-home-card="month"]')
+await mc.waitFor()
 const sel = mc.locator('[data-month-select]')
 const opts = await sel.locator('option').allInnerTexts()
 check('dropdown bulan: hanya bulan yang ada larinya, bulan ini "(berjalan)"', opts.join('|') === 'Desember 2026 (berjalan)|November 2026|Desember 2025', opts.join('|'))

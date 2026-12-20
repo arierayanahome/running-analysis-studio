@@ -7,6 +7,16 @@ import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+// 11D: Progres bulanan tersembunyi bawaan — tampilkan semua kartu untuk uji ini
+const showAllCards = (p) => p.evaluate(() => new Promise((res) => {
+  const r = indexedDB.open('running-analysis-studio')
+  r.onsuccess = () => {
+    const db = r.result
+    const tx = db.transaction('settings', 'readwrite')
+    tx.objectStore('settings').put({ id: 'homeLayout', key: 'homeLayout', value: { order: ['race', 'tiles', 'calendar', 'today', 'dash', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: [] } })
+    tx.oncomplete = () => { db.close(); res() }
+  }
+}))
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
 const outDir = process.argv[2] ?? 'test-results/home'
@@ -44,7 +54,9 @@ check('langkah 1 → halaman Lari + panduan import terbuka', page.url().endsWith
 // 2) Import 6 bulan sintetis
 await page.getByTestId('activity-input').setInputFiles([resolve('tests/fixtures/strava/monthly-6m.csv')])
 await page.locator('[data-import-report]').waitFor()
+await showAllCards(page)
 await page.goto(`${BASE}/#dashboard`)
+await page.reload()
 await page.locator('[data-home-week]').waitFor()
 await page.locator('[data-insight-icon]').click()
 await page.locator('[data-insight-sheet]').waitFor()
