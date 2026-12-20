@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
+import { LockGate } from './features/lock/LockGate'
 import { requestPersistenceIfInstalled } from './modules/pwa/storage'
 import { deleteStaleProcessing, getDb } from './modules/storage'
 import { initTheme } from './modules/theme'
@@ -12,7 +13,9 @@ initTheme()
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <LockGate>
+      <App />
+    </LockGate>
   </StrictMode>,
 )
 
