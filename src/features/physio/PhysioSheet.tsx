@@ -10,20 +10,29 @@ import { dd } from '../home/PredictionCard'
 type Run = { activity: Activity; type: RunType | null; stream: ActivityStream }
 
 const FIELDS: { k: keyof PhysioForm; label: string; unit: string; hint: string; ph: string }[] = [
-  { k: 'maxHr', label: 'HR maksimal', unit: 'bpm', hint: 'Dari tes/lomba yang benar-benar maksimal. Kosongkan bila tidak tahu — aplikasi memakai HR tertinggi yang tercatat.', ph: 'mis. 186' },
-  { k: 'restHr', label: 'HR istirahat', unit: 'bpm', hint: 'Pagi hari setelah bangun, sebelum turun dari kasur (rata-rata beberapa hari).', ph: 'mis. 52' },
+  { k: 'maxHr', label: 'HR maksimal', unit: 'bpm', hint: 'Dari jam (Zepp/Garmin/…) atau tes/lomba yang benar-benar maksimal.', ph: 'mis. 186' },
+  { k: 'restHr', label: 'HR istirahat', unit: 'bpm', hint: 'Dari jam, atau pagi hari setelah bangun sebelum turun dari kasur (rata-rata beberapa hari).', ph: 'mis. 52' },
   { k: 'zeppVo2', label: 'VO2max dari jam (Zepp)', unit: '', hint: 'Opsional, hanya sebagai pembanding.', ph: 'mis. 48' },
 ]
 
-export function PhysioSheet({ open, onClose, settings, runs }: { open: boolean; onClose: () => void; settings: PhysioSettings; runs: readonly Run[] }) {
+interface AppVals {
+  /** angka analisa app, dipakai bila isian dikosongkan */
+  maxApp?: number | null
+  restApp?: number | null
+  zonesAuto?: readonly number[] | null
+}
+
+export function PhysioSheet({ open, onClose, settings, runs, ...app }: { open: boolean; onClose: () => void; settings: PhysioSettings; runs: readonly Run[] } & AppVals) {
   return (
     <BottomSheet open={open} title="Profil HR & VO2max" onClose={onClose}>
-      {open && <PhysioFormView settings={settings} runs={runs} onDone={onClose} />}
+      {open && <PhysioFormView settings={settings} runs={runs} onDone={onClose} {...app} />}
     </BottomSheet>
   )
 }
 
-function PhysioFormView({ settings, runs, onDone }: { settings: PhysioSettings; runs: readonly Run[]; onDone: () => void }) {
+const ZK = ['z2', 'z3', 'z4', 'z5'] as const
+
+function PhysioFormView({ settings, runs, onDone, maxApp = null, restApp = null, zonesAuto = null }: { settings: PhysioSettings; runs: readonly Run[]; onDone: () => void } & AppVals) {
   const [f, setF] = useState<PhysioForm>(() => toPhysioForm(settings))
   const [from, setFrom] = useState(settings.lthrFrom)
   const [errors, setErrors] = useState<Partial<Record<keyof PhysioForm, string>>>({})
@@ -80,6 +89,15 @@ function PhysioFormView({ settings, runs, onDone }: { settings: PhysioSettings; 
             {unit && <span className="text-sm text-ink-3">{unit}</span>}
           </div>
           <p className="mt-1 text-[11px] text-ink-3">{hint}</p>
+          {(k === 'maxHr' || k === 'restHr') && (
+            <p className="mt-0.5 text-[11px] text-ink-3" data-physio-app-hint={k}>
+              {(k === 'maxHr' ? maxApp : restApp) !== null
+                ? `Kosongkan → pakai analisa app: ${k === 'maxHr' ? maxApp : restApp} bpm${k === 'maxHr' ? ' (tertinggi tercatat saat lari)' : ' (median RHR check-in)'}.`
+                : k === 'maxHr'
+                  ? 'Kosongkan → app memakai HR tertinggi yang tercatat saat lari.'
+                  : 'Kosongkan → app memakai median RHR pagi dari check-in harian (belum ada).'}
+            </p>
+          )}
           {errors[k] && <p className="mt-1 text-xs text-bad">{errors[k]}</p>}
         </label>
       ))}
@@ -147,8 +165,8 @@ function PhysioFormView({ settings, runs, onDone }: { settings: PhysioSettings; 
         </div>
       </section>
       <fieldset className="space-y-2.5 rounded-xl border border-line p-3" data-zepp-lt-form>
-        <legend className="px-1 text-sm font-medium text-ink">Ambang laktat dari Zepp</legend>
-        <p className="text-[11px] text-ink-3">Salin dari aplikasi Zepp (Ambang laktat). Dipakai sebagai pembanding hasil analisa app.</p>
+        <legend className="px-1 text-sm font-medium text-ink">Ambang laktat dari jam (Zepp/Garmin/…)</legend>
+        <p className="text-[11px] text-ink-3">Salin dari aplikasi jam (Ambang laktat / LTHR). Dipakai sebagai pembanding hasil analisa app.</p>
         <div className="flex flex-wrap gap-3">
           <label className="block">
             <span className="block text-xs text-ink-2">HR</span>
@@ -213,6 +231,40 @@ function PhysioFormView({ settings, runs, onDone }: { settings: PhysioSettings; 
           </div>
           <p className="text-[11px] text-ink-3">Bila pilihan ini belum punya angka, app memakai yang tersedia.</p>
         </div>
+      </fieldset>
+      <fieldset className="space-y-2.5 rounded-xl border border-line p-3" data-zones-manual-form>
+        <legend className="px-1 text-sm font-medium text-ink">Zona HR dari jam (opsional)</legend>
+        <p className="text-[11px] text-ink-3">
+          Isi batas bawah Z2–Z5 persis seperti di aplikasi jam. Bila diisi, zona ini yang dipakai di semua kartu. Kosongkan semua untuk memakai hitungan app
+          {zonesAuto ? ` (sekarang ${zonesAuto.join(' / ')})` : ''}.
+        </p>
+        <div className="grid grid-cols-4 gap-2">
+          {ZK.map((k, i) => (
+            <label key={k} className="block">
+              <span className="block text-xs text-ink-2">Z{i + 2} mulai</span>
+              <input
+                inputMode="numeric"
+                value={f[k]}
+                onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))}
+                placeholder={zonesAuto?.[i] ? String(zonesAuto[i]) : '—'}
+                className="mt-1 h-10 w-full rounded-lg border border-line bg-surface-2 px-2 text-sm text-ink"
+                data-physio-input={k}
+                aria-invalid={!!errors.z2}
+              />
+            </label>
+          ))}
+        </div>
+        <p className="text-[11px] text-ink-3">Z1 = di bawah batas Z2. Satuan bpm.</p>
+        {errors.z2 && (
+          <p className="text-xs text-bad" data-zones-manual-error>
+            {errors.z2}
+          </p>
+        )}
+        {ZK.some((k) => f[k]) && (
+          <button type="button" onClick={() => setF((x) => ({ ...x, z2: '', z3: '', z4: '', z5: '' }))} className="text-xs font-medium text-ink-2" data-zones-manual-clear>
+            Kosongkan zona → pakai hitungan app
+          </button>
+        )}
       </fieldset>
       <button type="submit" disabled={busy} className="h-11 w-full rounded-xl bg-volt text-sm font-semibold text-volt-ink disabled:opacity-60" data-physio-save>
         Simpan

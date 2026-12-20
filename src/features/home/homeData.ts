@@ -4,7 +4,7 @@ import { listCross } from '../../modules/cross'
 import { greeting, initialsOf, PROFILE_NAME_KEY } from '../../modules/profile'
 import { readinessSummary } from '../../modules/readiness'
 import { LAST_BACKUP_KEY } from '../../modules/backup'
-import { listCheckins, painKey } from '../../modules/checkin'
+import { listCheckins, painKey, rhrCheckins } from '../../modules/checkin'
 import { checkupDue, checkupInsight, injuryDay, injuryInsights, injuryName, injurySuggestions, isActive, listCheckups, listInjuries, listParq, parqDue, parqInsight } from '../../modules/health'
 import { listShoes } from '../../modules/shoes'
 import { localDate, streamChannels } from '../../modules/activities'
@@ -49,7 +49,7 @@ export async function loadHome(today: string) {
   const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
   const lastBackupDate = lastBackupAt ? localDate(lastBackupAt) : null
-  const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => types.get(id)?.type ?? null, today)
+  const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => types.get(id)?.type ?? null, today, await rhrCheckins(db, today))
   const hrLow = mixInsight(lastFourWeeksMix(zctx, activities, today), zctx.reliable)
   const plainTypes = new Map([...types].map(([k, v]) => [k, v.type]))
   const loads = computeLoads(activities, { zones: zctx.zones, maxHr: zctx.maxHr.value, streams: zctx.streamMap, types: plainTypes, rpeByDate: rpeByDate(journal, activities) })

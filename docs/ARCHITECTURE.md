@@ -814,3 +814,13 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - **Perbaikan.** Dasar = usaha terbaik dari semua tingkat (VDOT tertinggi / waktu setara tercepat). Usaha yang tidak maksimal tetap membuktikan kemampuan minimal setinggi itu. Seri: utamakan tingkat yang lebih keras, lalu yang terbaru. Keyakinan dan rentang tetap mengikuti tingkat usaha lari yang terpilih (lari santai → keyakinan rendah, rentang condong ke atas/cepat).
 - **Yang tetap.** Jendela 6 minggu: lari terbaik yang keluar dari jendela tetap membuat VDOT turun ke lari terbaik berikutnya. VO2max dari HR (`estimateHrVo2`) tidak berubah.
 
+## Dasar zona HR: analisa app + isian jam (Phase 11M)
+
+- **Modul.** `modules/physio/baseHr.ts`:
+  - `estimateMaxHr`: HR maks per lari dalam 365 hari. Angka teratas dilewati bila > `MAXHR_SPIKE_BPM` (8) di atas angka berikutnya (lonjakan sensor).
+  - `estimateRestHr`: median RHR check-in 14 hari; 30 hari bila kurang dari 3 data. Rekaman lari tidak bisa memberi HR istirahat.
+  - `hrReserve`: cadangan = maks − istirahat, null bila selisih < 40.
+  - `checkManualZones`: validasi batas Z2–Z5 manual (semua atau kosong, 60–230, naik, di bawah HR maks).
+- **Urutan pakai.** Isian manual selalu menang (HR maks, HR istirahat, LTHR jam, zona manual). `resolveZones(..., checkins)` mengembalikan `maxApp`, `restHr` (`manual` | `checkin`), `restApp`, `zones` (bisa `method: 'manual'`) dan `zonesAuto` (hitungan app tanpa isian zona, untuk pembanding).
+- **Pemanggil.** Panel fisiologi, Beranda, ringkasan mingguan, konteks Tanya AI, dan widget memberi check-in 30 hari (`rhrCheckins`), jadi zona Karvonen dan VO2max dari HR memakai HR istirahat yang sama di semua kartu.
+- **Pembanding bulan lalu (11K).** Tetap ditandai dari setelan manual saja, sehingga perubahan median RHR harian tidak membuat pembanding dihitung ulang.
