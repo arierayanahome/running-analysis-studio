@@ -39,6 +39,8 @@ export function matchWorkouts(workouts: readonly PlanWorkout[], activities: read
 export function effectiveStatus(w: PlanWorkout, match: WorkoutMatch | undefined, today: string): EffectiveStatus {
   if (w.status === 'skipped') return 'skipped'
   if (w.status === 'done' || match) return 'done'
+  // 12A: diubah jadi istirahat (manual / mode minggu) → bukan "terlewat"
+  if (w.edit?.rest) return 'adjusted'
   // disesuaikan jadi istirahat karena kondisi badan → bukan "terlewat"
   if (w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest') return 'adjusted'
   return w.date < today ? 'missed' : 'planned'
@@ -65,7 +67,7 @@ export function weekSummaries(workouts: readonly PlanWorkout[], activities: read
     const end = addDays(week, 7)
     const actualKm = Math.round(activities.filter((a) => a.date >= week && a.date < end).reduce((s, a) => s + (a.distanceKm ?? 0), 0) * 10) / 10
     const plannedKm = runKm(ws)
-    const keys = ws.filter((w) => w.key)
+    const keys = ws.filter((w) => w.key && !w.edit?.rest)
     const strs = ws.filter((w) => w.kind === 'strength')
     const done = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), today) === 'done'
     const phase = ws.find((w) => w.kind !== 'strength')?.phase ?? ws[0]!.phase

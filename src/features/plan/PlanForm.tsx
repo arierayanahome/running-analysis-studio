@@ -102,7 +102,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone, fac
   const [races, setRaces] = useState<RaceRow[]>(() =>
     initial?.races.filter((r) => r.date >= today).map(toRow) ?? [{ id: newId(), name: '', date: '', distance: '10', target: '', goal: 'pb' }],
   )
-  const [settings, setSettings] = useState<PlanSettings>(() => initial?.settings ?? { runDays: [1, 3, 5, 6], longRunDay: 6, strengthPerWeek: 2, recoveryEvery: 4, strengthTemplates: ['barbell', 'hip-leg', 'calf-foot'] })
+  const [settings, setSettings] = useState<PlanSettings>(() => initial?.settings ?? { runDays: [1, 3, 5, 6], longRunDay: 6, strengthPerWeek: 2, recoveryEvery: 4, strengthTemplates: templatesForEquipment({ home: [], gym: false }) })
   const startInit = initial?.start ?? suggestedStart
   const [weekly, setWeekly] = useState(String(startInit.weeklyKm || ''))
   const [longest, setLongest] = useState(String(startInit.longestKm || ''))

@@ -131,7 +131,7 @@ export function buildRecap(input: {
     const rs = usedDates.has(w.date) ? [] : (byDate.get(w.date) ?? [])
     if (rs.length) usedDates.add(w.date)
     if (!rs.length) {
-      const rest = w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest'
+      const rest = (w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest') || !!w.edit?.rest
       const status: SessionStatus = w.status === 'skipped' ? 'skipped' : rest && w.status !== 'done' ? 'adjusted' : w.date < today ? (w.status === 'done' ? 'done-unknown' : 'missed') : w.status === 'done' ? 'done-unknown' : 'upcoming'
       return { workout: w, status, runs: [], actual: null, actualSource: null }
     }

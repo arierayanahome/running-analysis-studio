@@ -107,3 +107,8 @@ export async function listArchivedPlans(db: StudioDB): Promise<{ plan: TrainingP
 export async function setStrengthPlace(db: StudioDB, id: string, place: 'home' | 'gym', templateId: string): Promise<void> {
   await db.planWorkouts.update(id, { strengthPlace: place, strengthTemplateId: templateId })
 }
+
+/** 12A: simpan sesi yang diubah (satu atau beberapa sekaligus). */
+export async function saveWorkouts(db: StudioDB, ws: readonly PlanWorkout[]): Promise<void> {
+  if (ws.length) await db.planWorkouts.bulkPut([...ws])
+}

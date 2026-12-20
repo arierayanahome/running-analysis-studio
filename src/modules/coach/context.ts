@@ -194,6 +194,7 @@ export function buildCoachContext(i: CoachContextInput) {
         effort: w.effort || null,
         status: w.status,
         penyesuaian: w.adjustment ? `${w.adjustment.decision}:${w.adjustment.to}` : null,
+        diubah: w.edit ? (w.edit.rest ? `${w.edit.reason}:istirahat` : w.edit.reason) : null,
       })),
     strength_28_hari: { sesi: strength28.length, terakhir: strength28.map((s) => s.date).sort().at(-1) ?? null },
     badminton_28_hari: { sesi: cross28.length, total_menit: crossMin ? Math.round(crossMin / 60) : null },

@@ -147,7 +147,7 @@ const HARD = new Set<PlanWorkout['kind']>(['quality', 'long'])
 
 /** Sesi berat terjadwal di dalam masa pemulihan (mis. setelah susun ulang atau tanggal lomba berubah). */
 export function hardInWindow(r: Recovery, workouts: readonly PlanWorkout[], today: string): PlanWorkout[] {
-  return workouts.filter((w) => HARD.has(w.kind) && w.date >= today && w.date > r.race.date && w.date < r.hardFrom && w.status === 'planned' && !w.adjustment)
+  return workouts.filter((w) => HARD.has(w.kind) && w.date >= today && w.date > r.race.date && w.date < r.hardFrom && w.status === 'planned' && !w.adjustment && !w.edit)
 }
 
 const fmtDate = (iso: string) => {

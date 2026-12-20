@@ -185,7 +185,7 @@ export function HomeHeader({
             </Greet>
             <p className="mt-0.5 text-[13px] leading-snug text-ink-2" data-home-totals>
               {nextUp ? (
-                <span data-home-next={nextUp.today}>
+                <a href={hrefFor('training', 'plan')} data-home-next={nextUp.today}>
                   {nextUp.today === 'done' && <>Hari ini selesai ✓{nextUp.day ? ' · ' : ''}</>}
                   {nextUp.today === 'rest' && nextUp.day && <>Hari ini istirahat · </>}
                   {nextUp.day ? (
@@ -199,7 +199,7 @@ export function HomeHeader({
                   ) : nextUp.today === 'rest' ? (
                     'Program selesai — buat program baru di Latihan'
                   ) : null}
-                </span>
+                </a>
               ) : totals.since ? (
                 <>
                   <b className="font-semibold text-volt" data-total-days>

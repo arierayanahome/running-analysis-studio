@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, Flag, Info, ListChecks, Pencil, Plus, SkipForward, Target, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Flag, Info, ListChecks, Pencil, Plus, SkipForward, Target, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
@@ -14,6 +14,18 @@ import {
   formatDuration,
   formatPaceRange,
   GOAL_LABEL,
+  activeWeekMode,
+  applyWeekMode,
+  editContext,
+  missedMoveDay,
+  moveTo,
+  saveWorkouts,
+  sessionNote,
+  undoWeekMode,
+  WEEK_MODE,
+  weekWarnings,
+  type EditCtx,
+  type WeekMode,
   matchWorkouts,
   setStrengthPlace,
   PHASE_LABEL,
@@ -28,6 +40,8 @@ import type { Activity, PlanGoal, PlanWorkout, StrengthSession, TrainingPlan } f
 import { templateById, templateForPlace } from '../../modules/strength'
 import { weekStart } from '../../modules/training'
 import { PHASE_TONE } from './PlanPreview'
+import { EditedBadge } from './EditedBadge'
+import { WorkoutEditSheet } from './WorkoutEditSheet'
 
 interface Props {
   plan: TrainingPlan
@@ -61,6 +75,15 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   const i = Math.min(idx, Math.max(0, weeks.length - 1))
   const sum = summaries[i]
   const days = workouts.filter((w) => w.week === sum?.week)
+  // 12A: ubah sesi & mode minggu
+  const ctx = useMemo(() => editContext(plan, today), [plan, today])
+  const [editing, setEditing] = useState<PlanWorkout | null>(null)
+  const closeEdit = useCallback(() => setEditing(null), [])
+  const warnings = useMemo(() => weekWarnings(days), [days])
+  const mode = activeWeekMode(days)
+  const doneIds = useMemo(() => new Set(days.filter((w) => effectiveStatus(w, matches.get(w.id), today) === 'done').map((w) => w.id)), [days, matches, today])
+  const setMode = (m: WeekMode) => void saveWeekMode(m, days, today, ctx, doneIds)
+  const clearMode = () => void saveWorkouts(getDb(), undoWeekMode(days))
   const upcoming = plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))
   const holds = plan.holds.filter((h) => h.week === curWeek)
   const recentDone = plan.races.filter((r) => r.date < today && daysBetween(r.date, today) <= 30).sort((a, b) => b.date.localeCompare(a.date))
@@ -174,9 +197,41 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
               Kembali ke minggu ini
             </button>
           )}
+          {sum.week === curWeek && (
+            <div className="mt-3" data-week-mode={mode ?? 'none'}>
+              {mode ? (
+                <p className="flex items-start justify-between gap-2 rounded-lg bg-sky-400/10 p-2 text-xs text-ink">
+                  <span>
+                    <b>Mode {WEEK_MODE[mode].label.toLowerCase()} aktif.</b> {WEEK_MODE[mode].text}
+                  </span>
+                  <button type="button" onClick={clearMode} className="shrink-0 font-medium text-volt" data-week-mode-undo>
+                    Batalkan
+                  </button>
+                </p>
+              ) : (
+                <div className="flex items-center gap-1.5 text-xs text-ink-2">
+                  <span className="shrink-0">Minggu ini:</span>
+                  {(Object.keys(WEEK_MODE) as WeekMode[]).map((m) => (
+                    <button key={m} type="button" onClick={() => setMode(m)} className="rounded-lg border border-line px-2 py-1 text-xs text-ink-2" data-week-mode-set={m}>
+                      {WEEK_MODE[m].label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {warnings.length > 0 && (
+            <ul role="alert" className="mt-2 space-y-1 rounded-lg bg-warn/10 p-2 text-xs text-ink" data-week-warnings>
+              {warnings.map((x) => (
+                <li key={x.id} className="flex gap-1.5">
+                  <TriangleAlert size={13} className="mt-0.5 shrink-0 text-warn" aria-hidden /> {x.text}
+                </li>
+              ))}
+            </ul>
+          )}
           <ul className="mt-3 space-y-2" data-days>
             {days.map((w) => (
-              <DayCard key={w.id} w={w} match={matches.get(w.id)} today={today} goal={plan.goal} />
+              <DayCard key={w.id} w={w} match={matches.get(w.id)} today={today} goal={plan.goal} week={days} onEdit={setEditing} />
             ))}
           </ul>
         </Card>
@@ -239,6 +294,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
       <button type="button" onClick={() => setDeleting(true)} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-2.5 text-sm text-ink-3">
         <Trash2 size={14} aria-hidden /> Hapus program
       </button>
+      {editing && <WorkoutEditSheet key={editing.id} w={editing} week={workouts.filter((x) => x.week === editing.week)} ctx={ctx as EditCtx} today={today} now={nowMs} onClose={closeEdit} />}
       <BottomSheet open={deleting} title="Hapus program?" onClose={closeDelete}>
         <p className="text-sm text-ink-2">Seluruh jadwal & statusnya dihapus dari HP ini. Riwayat lari Strava dan sesi strength tidak tersentuh.</p>
         <button type="button" onClick={() => void deletePlan(getDb(), plan.id).then(closeDelete)} className="mt-4 w-full rounded-lg bg-bad px-3 py-2.5 text-sm font-semibold text-white">
@@ -248,6 +304,11 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
     </div>
   )
 }
+
+/** di luar render: memakai waktu sekarang */
+const nowMs = () => Date.now()
+const moveMissed = (w: PlanWorkout, day: string) => saveWorkouts(getDb(), [moveTo(w, day, Date.now(), 'moved')])
+const saveWeekMode = (m: WeekMode, days: PlanWorkout[], today: string, ctx: EditCtx, done: ReadonlySet<string>) => saveWorkouts(getDb(), applyWeekMode(m, days, today, ctx, Date.now(), done))
 
 const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
 
@@ -283,7 +344,10 @@ function GoalSummary({ goal, today }: { goal: PlanGoal; today: string }) {
   )
 }
 
-function DayCard({ w, match, today, goal }: { w: PlanWorkout; match: WorkoutMatch | undefined; today: string; goal?: PlanGoal }) {
+function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; match: WorkoutMatch | undefined; today: string; goal?: PlanGoal; week: readonly PlanWorkout[]; onEdit: (w: PlanWorkout) => void }) {
+  const moveDay = effectiveStatus(w, match, today) === 'missed' ? missedMoveDay(w, week, today) : null
+  const note = sessionNote(w)
+  const o = w.edit?.original
   const st = effectiveStatus(w, match, today)
   const s = STATUS[st]
   const isToday = w.date === today
@@ -301,12 +365,34 @@ function DayCard({ w, match, today, goal }: { w: PlanWorkout; match: WorkoutMatc
             {w.kind === 'strength' ? `Strength: ${tpl?.name ?? 'latihan kekuatan'}` : w.title}
             {w.distanceKm !== null ? ` · ${km(w.distanceKm)}` : ''}
             {w.key && w.kind !== 'race' ? <span className="ml-1.5 rounded bg-volt/15 px-1 text-[10px] font-semibold uppercase text-volt">kunci</span> : null}
+            {w.edit && <EditedBadge />}
           </p>
+          {o && (
+            <p className="text-[11px] text-ink-3" data-edit-original>
+              Rencana awal: {o.kind === 'strength' ? 'Strength' : o.title}
+              {o.distanceKm ? ` ${o.distanceKm.toLocaleString('id-ID')} km` : ''}
+              {o.date !== w.date ? ` · ${DAY_LONG[dayOfWeek(o.date)]}` : ''}
+            </p>
+          )}
           <p className="text-xs text-ink-2">{w.paceSec ? `${formatPaceRange(w.paceSec)} (perkiraan) · ${w.effort}` : w.effort}</p>
         </div>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${s.tone}`}>{s.label}</span>
       </div>
       <p className="mt-1.5 text-xs text-ink-2">{w.description}</p>
+      {note && (
+        <details className="mt-1.5 text-xs" data-coach-session>
+          <summary className="cursor-pointer text-ink-3">Catatan coach</summary>
+          <p className="mt-1 text-ink-2">{note.purpose}</p>
+          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
+            {note.steps.map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="text-ink-3">{k}</dt>
+                <dd className="text-ink">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
       {w.adjustment?.decision === 'applied' && (
         <p className="mt-1.5 rounded-lg bg-surface px-2 py-1 text-xs text-ink" data-adjusted>
           ↳ Disesuaikan: {adjustedLabel(w.adjustment)} · {w.adjustment.reason}
@@ -341,6 +427,16 @@ function DayCard({ w, match, today, goal }: { w: PlanWorkout; match: WorkoutMatc
           <a href={hrefFor('training', 'strength')} className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink-2">
             Buka Strength
           </a>
+        )}
+        {st !== 'done' && w.status === 'planned' && (w.date >= today || st === 'missed') && (
+          <button type="button" onClick={() => onEdit(w)} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink" data-edit-open>
+            <Pencil size={12} aria-hidden /> Ubah
+          </button>
+        )}
+        {moveDay && (
+          <button type="button" onClick={() => void moveMissed(w, moveDay)} className="inline-flex items-center gap-1 rounded-lg border border-volt/60 px-2.5 py-1.5 text-xs font-medium text-volt" data-missed-move>
+            <ArrowRight size={12} aria-hidden /> Pindah ke {DAY_LONG[dayOfWeek(moveDay)]}
+          </button>
         )}
         {w.status === 'planned' && !match && (
           <>

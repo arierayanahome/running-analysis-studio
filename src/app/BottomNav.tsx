@@ -1,4 +1,4 @@
-import { ChevronRight, Dumbbell, Feather, FileUp, Footprints, HeartPulse, House, Plus, Video, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ChevronRight, Dumbbell, Feather, FileUp, Footprints, HeartPulse, House, Plus, Video, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { BottomSheet } from '../components/ui/BottomSheet'
 import { cn } from '../lib/cn'
@@ -28,6 +28,7 @@ const RIGHT: NavItem[] = [
 const ACTIONS: { label: string; hint: string; icon: LucideIcon; go: () => void }[] = [
   { label: 'Import lari', hint: 'GPX Zepp atau arsip Strava', icon: FileUp, go: () => navigate('runs', 'import') },
   { label: 'Check-in pagi', hint: 'Angka Zepp, rasa badan, nyeri', icon: HeartPulse, go: () => navigate('dashboard', 'checkin') },
+  { label: 'Jadwal latihan', hint: 'Lihat & ubah sesi minggu ini', icon: CalendarDays, go: () => navigate('training', 'plan') },
   { label: 'Catat strength', hint: 'Mulai sesi latihan beban', icon: Dumbbell, go: () => navigate('training', 'strength') },
   { label: 'Catat badminton', hint: 'Titik biru di kalender', icon: Feather, go: () => navigate('dashboard', 'badminton') },
   { label: 'Analisa video', hint: 'Teknik lari dari video', icon: Video, go: () => navigate('analysis') },
