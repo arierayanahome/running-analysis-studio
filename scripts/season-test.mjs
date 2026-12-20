@@ -88,7 +88,7 @@ for (let i = 0; i < RACES.length; i++) {
   await page.getByLabel(`Target lomba ${i + 1}`).fill(target)
   await row.locator(`[data-race-goal="${goal}"]`).click()
 }
-await page.locator('[data-plan-step-tab="2"]').click()
+await page.locator('[data-plan-step-tab="4"]').click()
 await page.getByRole('button', { name: 'Simpan program' }).click()
 await page.locator('[data-plan-view]').waitFor()
 const ids = Object.fromEntries((await table(page, 'trainingPlans'))[0].races.map((r) => [r.name.split(' ')[0], r.id]))

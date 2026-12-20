@@ -30,7 +30,9 @@ export interface PlanAssessment {
 
 export function assessPlan(input: PlanInput, workouts: readonly Pick<PlanWorkout, 'week' | 'kind' | 'distanceKm' | 'date'>[]): PlanAssessment {
   const { start, today } = input
-  const races = upcomingRaces(input.races, today)
+  // 12B: tujuan non-lomba dicek oleh coach (coachReview), bukan per lomba
+  const goalPlan = !!input.goal && input.goal.kind !== 'race'
+  const races = goalPlan ? [] : upcomingRaces(input.races, today)
   const warnings: string[] = []
   const byWeek = new Map<string, number>()
   let maxLongKm = 0
@@ -41,8 +43,8 @@ export function assessPlan(input: PlanInput, workouts: readonly Pick<PlanWorkout
   }
   const peakWeekKm = Math.round(Math.max(0, ...byWeek.values()) * 10) / 10
 
-  if (!races.length) warnings.push('Belum ada lomba di masa depan — tambahkan minimal satu lomba.')
-  else if (races.every(isFunRace)) warnings.push('Semua lomba santai — program dibangun menuju lomba terakhir tanpa taper. Tandai satu lomba sebagai "Kejar PB" bila ingin ada puncak & taper.')
+  if (!goalPlan && !races.length) warnings.push('Belum ada lomba di masa depan — tambahkan minimal satu lomba.')
+  else if (!goalPlan && races.every(isFunRace)) warnings.push('Semua lomba santai — program dibangun menuju lomba terakhir tanpa taper. Tandai satu lomba sebagai "Kejar PB" bila ingin ada puncak & taper.')
   if (start.weeklyKm <= 0) warnings.push('Belum ada volume lari terbaru. Program dimulai dari volume kecil; dengarkan badan di minggu-minggu awal.')
   if (!start.ref) warnings.push('Tidak ada lari acuan dalam 12 minggu terakhir — pace ditampilkan sebagai panduan effort saja.')
   else {

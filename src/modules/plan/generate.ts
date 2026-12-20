@@ -9,7 +9,8 @@
  * - Pace = PERKIRAAN dari lari acuan (rumus Riegel); tanpa acuan → panduan effort saja.
  */
 import { weekStart } from '../training/fitness'
-import type { PlanPhase, PlanRace, PlanSettings, PlanStart, PlanWorkout, PlanWorkoutKind } from '../storage/types'
+import type { PlanGoal, PlanPhase, PlanRace, PlanSettings, PlanStart, PlanWorkout, PlanWorkoutKind } from '../storage/types'
+import { templateForPlace } from '../strength/templates'
 
 export interface PlanInput {
   /** Hari ini (yyyy-mm-dd): workout sebelum tanggal ini tidak dibuat */
@@ -17,7 +18,30 @@ export interface PlanInput {
   races: PlanRace[]
   settings: PlanSettings
   start: PlanStart
+  /** 12B: tujuan & opsi coach; kosong = program lomba lama */
+  goal?: PlanGoal | null
 }
+
+/** Id lomba sintetis untuk uji akhir tujuan non-lomba (tidak disimpan di plan.races). */
+export const GOAL_TEST_ID = 'goal-test'
+const isAerobicGoal = (g: PlanGoal | null | undefined) => g?.kind === 'hr' || g?.kind === 'base'
+
+/**
+ * Lomba yang membentuk siklus. Tujuan non-lomba (pace/hr/base) = satu "uji akhir" sintetis di tanggal akhir:
+ * pace → uji waktu di jarak target (PB: ada puncak & taper), hr/base → tes aerobik santai (tanpa taper).
+ */
+export function planRaces(input: Pick<PlanInput, 'races' | 'goal'>): PlanRace[] {
+  const g = input.goal
+  if (!g || g.kind === 'race' || !g.endDate) return input.races
+  if (g.kind === 'pace') {
+    const km = g.distanceKm ?? 5
+    return [{ id: GOAL_TEST_ID, name: `Uji ${km.toLocaleString('id-ID')} km`, date: g.endDate, distanceKm: km, targetSec: g.targetPaceSec ? Math.round(g.targetPaceSec * km) : null, goal: 'pb' }]
+  }
+  return [{ id: GOAL_TEST_ID, name: 'Tes akhir', date: g.endDate, distanceKm: 5, targetSec: null, goal: 'fun' }]
+}
+
+/** Tanggal uji akhir untuk program N minggu: hari long run di minggu terakhir. */
+export const goalEndDate = (today: string, weeks: number, longRunDay: number) => addDays(weekStart(today), (Math.max(1, weeks) - 1) * 7 + longRunDay)
 
 export type DistClass = '5K' | '10K' | 'HM' | 'FM'
 export const distClass = (km: number): DistClass => (km <= 7 ? '5K' : km <= 15 ? '10K' : km <= 30 ? 'HM' : 'FM')
@@ -97,7 +121,8 @@ export function upcomingRaces(races: PlanRace[], today: string) {
 
 export function buildFrames(input: PlanInput): WeekFrame[] {
   const { settings, start, today } = input
-  const all = upcomingRaces(input.races, today)
+  const cautious = !!input.goal?.conservative
+  const all = upcomingRaces(planRaces(input), today)
   // Hanya lomba PB yang membentuk siklus (base → build → taper → lomba → pemulihan).
   // Bila semua lomba santai, lomba terakhir jadi acuan siklus tanpa taper.
   const pb = all.filter((r) => !isFunRace(r))
@@ -149,7 +174,8 @@ export function buildFrames(input: PlanInput): WeekFrame[] {
         frames.push({ week: weeks[i++]!, phase, race, easyWeek, volKm: r1(level * 0.75), longKm: r1(Math.min(long * 0.75, level * 0.75 * share)), phaseWeek, afterRace: null })
         continue
       }
-      if (!first && level < peakVol) level = Math.min(peakVol, level + Math.max(level * 0.1, 3))
+      // 12B mode hati-hati: naik murni ±10% (min. 1 km), tanpa lompatan 3 km
+      if (!first && level < peakVol) level = Math.min(peakVol, level + (cautious ? Math.max(level * 0.1, 1) : Math.max(level * 0.1, 3)))
       first = false
       long = Math.min(rule.longCap, level * share, long + 2)
       frames.push({ week: weeks[i++]!, phase, race, easyWeek, volKm: r1(level), longKm: r1(long), phaseWeek, afterRace: null })
@@ -193,6 +219,7 @@ const EFFORT = {
 }
 
 type Draft = Omit<PlanWorkout, 'id' | 'planId' | 'status'>
+const RUN_WALK = 'Run-walk: 4 menit lari santai, 1 menit jalan, ulangi. Mulai hati-hati — hentikan bila nyeri bertambah.'
 
 interface Quality {
   title: string
@@ -230,11 +257,13 @@ function qualitySession(type: 'tempo' | 'interval' | 'race-pace', km: number, cl
 const QUALITY_PREF = [1, 3, 2, 4, 0, 5, 6]
 const adjacent = (a: number, b: number) => Math.abs(a - b) === 1 || Math.abs(a - b) === 6
 
-export function pickQualityDays(runDays: number[], longDay: number, count: number): number[] {
+/** gap = jarak hari minimum antar sesi berat (2 = tidak bersebelahan; 40+: 3 = minimal 2 hari santai di antaranya). */
+export function pickQualityDays(runDays: number[], longDay: number, count: number, gap = 2): number[] {
   const out: number[] = []
+  const near = (a: number, b: number) => Math.min(Math.abs(a - b), 7 - Math.abs(a - b)) < gap
   for (const d of QUALITY_PREF) {
     if (out.length >= count) break
-    if (!runDays.includes(d) || d === longDay || adjacent(d, longDay) || out.some((o) => adjacent(o, d))) continue
+    if (!runDays.includes(d) || d === longDay || adjacent(d, longDay) || out.some((o) => near(o, d))) continue
     out.push(d)
   }
   return out.sort((a, b) => a - b)
@@ -379,13 +408,17 @@ function cycleWeek(f: WeekFrame, input: PlanInput, paces: Paces | null, weekNo: 
 
   // base / build / peak / taper
   const long = f.longKm >= MIN_EASY ? round05(f.longKm) : 0
-  const hard = f.phase !== 'base' && !f.easyWeek
-  const qCount = f.phase === 'taper' ? 1 : hard ? (runDays.length <= 3 ? 1 : 2) : 1
-  const qDays = pickQualityDays(runDays, long ? settings.longRunDay : -9, qCount)
+  const goal = input.goal
+  // 12B: mode hati-hati = 3 minggu pertama tanpa sesi berat & strides, easy run sebagai run-walk
+  const cautious = !!goal?.conservative && weekNo < 3
+  const aerobic = isAerobicGoal(goal)
+  const hard = f.phase !== 'base' && !f.easyWeek && !cautious
+  const qCount = f.phase === 'taper' || aerobic ? 1 : hard ? (runDays.length <= 3 ? 1 : 2) : 1
+  const qDays = pickQualityDays(runDays, long ? settings.longRunDay : -9, qCount, goal?.masters ? 3 : 2)
   let fixed = long
   const qualities: Draft[] = []
   if (hard) {
-    const types = f.phase === 'taper' ? (['race-pace'] as const) : qualityTypes(f, qDays.length, weekNo, cls)
+    const types = f.phase === 'taper' ? (['race-pace'] as const) : aerobic ? (['tempo'] as const) : qualityTypes(f, qDays.length, weekNo, cls)
     qDays.forEach((d, k) => {
       const km = round05(Math.min(12, Math.max(5, f.volKm * (f.phase === 'taper' ? 0.18 : 0.2))))
       const q = qualitySession(types[k] ?? 'tempo', km, cls, rp, paces)
@@ -397,9 +430,10 @@ function cycleWeek(f: WeekFrame, input: PlanInput, paces: Paces | null, weekNo: 
   // Easy run tidak melebihi 80% long run (sisa volume tidak dipaksakan).
   const easyCap = long ? Math.max(MIN_EASY, round05(long * 0.8)) : Infinity
   const each = others.length ? Math.min(easyCap, Math.max(MIN_EASY, round05((f.volKm - fixed) / others.length))) : 0
-  const stridesDay = hard ? undefined : qDays[0]
+  const stridesDay = hard || cautious ? undefined : qDays[0]
   for (const d of others) {
-    if (d === stridesDay) {
+    if (cautious) out.push(easy(dateOf(d), f, each, paces, RUN_WALK))
+    else if (d === stridesDay) {
       out.push({
         ...easy(dateOf(d), f, each, paces),
         kind: 'strides',
@@ -421,7 +455,7 @@ function cycleWeek(f: WeekFrame, input: PlanInput, paces: Paces | null, weekNo: 
       durationMin: null,
       paceSec: paces ? [paces.easy[0] + 5, paces.easy[1] + 5] : null,
       effort: EFFORT.long,
-      description: f.phase === 'taper' ? 'Long run dipersingkat (taper). Santai.' : 'Lari jauh santai. Bawa minum bila > 75 menit.',
+      description: f.phase === 'taper' ? 'Long run dipersingkat (taper). Santai.' : cautious ? `${RUN_WALK} Ini long run minggu ini — boleh lebih pendek bila badan belum siap.` : 'Lari jauh santai. Bawa minum bila > 75 menit.',
       key: true,
       strengthTemplateId: null,
     })
@@ -471,7 +505,7 @@ export interface Generated {
 
 /** Buat seluruh jadwal dari hari ini sampai lomba terakhir. */
 export function generatePlan(input: PlanInput): Generated {
-  const races = upcomingRaces(input.races, input.today)
+  const races = upcomingRaces(planRaces(input), input.today)
   const frames = buildFrames(input)
   const paces = pacesFrom(input.start.ref)
   const templates = input.settings.strengthTemplates.length ? input.settings.strengthTemplates : ['hip-leg']
@@ -494,6 +528,7 @@ export function generatePlan(input: PlanInput): Generated {
         effort: EFFORT.strength,
         description:
           (light ? 'Versi ringan (core & stabilitas) — menjelang/setelah lomba jangan sampai pegal.' : 'Latihan kekuatan sesuai template. Hentikan bila ada nyeri tajam.') +
+          (input.goal && !light ? ` ${strengthDose(weekNo, f.easyWeek)}` : '') +
           (runs.some((r) => r.date === addDays(f.week, d)) ? ' Lakukan setelah lari (jeda beberapa jam bila bisa).' : ''),
         key: false,
         strengthTemplateId: tpl,
@@ -501,9 +536,120 @@ export function generatePlan(input: PlanInput): Generated {
     })
     workouts.push(...[...runs, ...str].filter((w) => w.date >= input.today))
   })
+  if (input.goal) applyGoal(workouts, frames, input, paces)
   workouts.sort((a, b) => a.date.localeCompare(b.date) || kindOrder(a.kind) - kindOrder(b.kind))
   return { frames, workouts }
 }
 const kindOrder = (k: PlanWorkoutKind) => (k === 'strength' ? 1 : 0)
 
 export const runKm = (ws: readonly Pick<PlanWorkout, 'kind' | 'distanceKm'>[]) => r1(ws.reduce((s, w) => s + (w.kind !== 'strength' ? (w.distanceKm ?? 0) : 0), 0))
+
+// ---------- 12B: tujuan & coach ----------
+
+/** Progres strength: 2×10 → 3×10 → 3×8–12 (+beban); minggu ringan lari = 2 set ringan. */
+export function strengthDose(weekNo: number, easyWeek: boolean): string {
+  if (easyWeek) return 'Minggu ringan: 2 set, beban ringan.'
+  if (weekNo < 2) return 'Dosis: 2 set × 10, beban ringan — fokus teknik.'
+  if (weekNo < 4) return 'Dosis: 3 set × 10.'
+  return 'Dosis: 3 set × 8–12; naikkan beban sedikit bila set terakhir masih sisa ≥ 3 repetisi.'
+}
+
+const isWeekend = (iso: string) => dayOfWeek(iso) >= 5
+/** Pace (detik/km) untuk menghitung durasi: sisi lambat pace easy, atau 7:30/km bila tanpa acuan. */
+const slowPace = (paces: Paces | null) => (paces ? Math.max(...paces.easy) : 450)
+
+function checkpointDraft(base: Draft, goal: PlanGoal, kind: 'tt' | 'hr', paces: Paces | null): Draft {
+  if (kind === 'hr') {
+    const hr = goal.targetHr ?? goal.hr?.easy[1] ?? null
+    return {
+      ...base,
+      kind: 'quality',
+      key: true,
+      title: 'Checkpoint: tes aerobik 30 menit',
+      paceSec: paces?.easy ?? null,
+      effort: hr ? `Santai, jaga HR ≤ ${hr} bpm` : 'Santai — masih bisa ngobrol',
+      description: `Pemanasan 10 menit jalan/jogging, lalu 30 menit lari stabil${hr ? ` di HR ≤ ${hr} bpm` : ' santai'}. Catat pace rata-rata: makin cepat di HR yang sama = aerobik membaik.`,
+      strengthTemplateId: null,
+    }
+  }
+  const km = Math.min(goal.kind === 'pace' && goal.distanceKm ? goal.distanceKm : 5, 5)
+  return {
+    ...base,
+    kind: 'quality',
+    key: true,
+    title: `Checkpoint: uji ${km.toLocaleString('id-ID')} km`,
+    distanceKm: round05(km + 3.5),
+    paceSec: null,
+    effort: 'Usaha penuh terkendali — mulai sedikit lebih pelan dari target',
+    description: `Pemanasan 2 km + 3 akselerasi, uji ${km.toLocaleString('id-ID')} km usaha penuh (rute datar, pagi), pendinginan 1,5 km. Hasilnya dipakai menilai progres & menyesuaikan pace.`,
+    strengthTemplateId: null,
+  }
+}
+
+/**
+ * Sesudah jadwal dasar: tes minggu 1, checkpoint tiap 4 minggu, uji akhir, batas waktu luang, panduan HR, Rumah/Gym strength.
+ * Mengubah `workouts` di tempat.
+ */
+function applyGoal(workouts: Draft[], frames: WeekFrame[], input: PlanInput, paces: Paces | null) {
+  const goal = input.goal!
+  const longDay = input.settings.longRunDay
+  const swappable = (w: Draft) => (w.kind === 'easy' || w.kind === 'strides' || (w.kind === 'quality' && !w.title.startsWith('Checkpoint'))) && dayOfWeek(w.date) !== longDay
+  const replaceIn = (week: string, make: (w: Draft) => Draft) => {
+    const i = workouts.findIndex((w) => w.week === week && w.kind !== 'strength' && swappable(w) && w.date >= input.today && Math.abs(dayOfWeek(w.date) - longDay) >= 2)
+    if (i >= 0) workouts[i] = make(workouts[i]!)
+  }
+  const ckKind: 'tt' | 'hr' = isAerobicGoal(goal) ? 'hr' : 'tt'
+  // tes minggu 1 (opsional)
+  if (goal.weekOneTest !== 'none' && frames[0]) {
+    replaceIn(frames[0].week, (w) =>
+      goal.weekOneTest === 'lthr30'
+        ? {
+            ...w,
+            kind: 'quality',
+            key: true,
+            title: 'Tes LTHR 30 menit',
+            paceSec: null,
+            effort: 'Usaha lomba 30 menit, sendirian, stabil',
+            description: 'Pemanasan 15 menit. Lari 30 menit seperti lomba (sendiri, rute datar). Rata-rata HR 20 menit terakhir ≈ LTHR — aplikasi membacanya dari rekaman jam (Profil fisiologis).',
+            strengthTemplateId: null,
+          }
+        : { ...checkpointDraft(w, goal, 'tt', paces), title: 'Tes awal: uji 5 km' },
+    )
+  }
+  // checkpoint tiap 4 minggu (minggu ke-4, 8, …) di fase dasar/bangun/puncak
+  frames.forEach((f, k) => {
+    if (!goal.checkpoints || (k + 1) % 4 !== 0 || k === frames.length - 1) return
+    if (f.phase !== 'base' && f.phase !== 'build' && f.phase !== 'peak') return
+    replaceIn(f.week, (w) => checkpointDraft(w, goal, ckKind, paces))
+  })
+  // uji akhir tujuan non-lomba
+  const end = workouts.findIndex((w) => w.kind === 'race' && goal.kind !== 'race' && w.date === goal.endDate)
+  if (end >= 0 && isAerobicGoal(goal)) workouts[end] = { ...checkpointDraft(workouts[end]!, goal, 'hr', paces), title: 'Tes akhir: aerobik 30 menit' }
+  else if (end >= 0) workouts[end] = { ...workouts[end]!, title: `Uji akhir — ${workouts[end]!.distanceKm} km`, description: 'Uji akhir program: lari usaha penuh di jarak target. Bandingkan dengan tes awal & checkpoint.' }
+  // batas waktu luang (easy/long/strides saja; sesi berat tidak dipotong)
+  if (goal.minutes) {
+    const sp = slowPace(paces)
+    workouts.forEach((w, i) => {
+      if ((w.kind !== 'easy' && w.kind !== 'long' && w.kind !== 'strides') || !w.distanceKm) return
+      const min = isWeekend(w.date) ? goal.minutes!.weekend : goal.minutes!.weekday
+      if (!min) return
+      const cap = Math.max(MIN_EASY, round05((min * 60) / sp))
+      if (w.distanceKm > cap) workouts[i] = { ...w, distanceKm: cap, description: `${w.description} (Dibatasi waktu luang ±${min} menit.)` }
+    })
+  }
+  // panduan HR
+  if (goal.intensity === 'hr' && goal.hr) {
+    const hr = goal.hr
+    workouts.forEach((w, i) => {
+      if (w.kind === 'strength' || w.kind === 'race') return
+      const band = w.kind === 'quality' ? (w.title === 'Interval' ? hr.interval : w.title.startsWith('Checkpoint') || w.title.startsWith('Tes') ? null : hr.tempo) : hr.easy
+      if (band) workouts[i] = { ...w, hrBpm: band, effort: `HR ${band[0]}–${band[1]} bpm · ${w.effort}` }
+    })
+  }
+  // strength: tempat default (gym bila ada akses) & template setara
+  workouts.forEach((w, i) => {
+    if (w.kind !== 'strength' || !w.strengthTemplateId) return
+    const place: 'home' | 'gym' = goal.equipment.gym ? 'gym' : 'home'
+    workouts[i] = { ...w, strengthPlace: place, strengthTemplateId: templateForPlace(w.strengthTemplateId, place, goal.equipment) }
+  })
+}
