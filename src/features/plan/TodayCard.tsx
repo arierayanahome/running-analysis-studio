@@ -37,6 +37,7 @@ import { listStrength, summaryLine, templateById, templateSummary, withPlanSets 
 import { StrengthSessionSheet } from '../strength/StrengthSessionSheet'
 import { loadProgramStatus } from './programStatus'
 import { progressLine, skipText } from '../../modules/plan'
+import { ZONE_COLORS } from '../physio/zoneColors'
 import { analyzeStream } from '../../modules/streams'
 import type { StickerStats } from '../../modules/share'
 import { ShareSheet } from '../share/ShareSheet'
@@ -381,7 +382,6 @@ function ActualCompact({ actual: a, plan, zones, hrStream, cad: c, title }: { ac
   )
 }
 
-const ZONE_COLORS = ['bg-sky-500', 'bg-emerald-500', 'bg-amber-400', 'bg-orange-500', 'bg-red-500'] as const
 
 /** 10T: segitiga hijau timbul (bisa ditekan) → popup bagikan stiker PNG. */
 function ShareBadge({ stats }: { stats: StickerStats }) {
