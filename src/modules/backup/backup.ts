@@ -20,6 +20,7 @@ import { BODY_KEY, validBody, type BodyProfile } from '../profile/body'
 import { PHYSIO_KEY, validPhysio, type PhysioSettings } from '../physio/physio'
 import { HOME_LAYOUT_KEY, validHomeLayout, type HomeLayout } from '../layout/homeLayout'
 import { RACE_PLANS_KEY, validRacePlans, type RacePlans } from '../race/race'
+import { CALENDAR_MAX, RACE_CALENDAR_KEY, validCalendar, type CalendarRace } from '../race/calendar'
 import type { Activity, ActivityStream, AnalysisResult, Checkin, Checkup, CrossSession, Injury, ParqRecord, Shoe, LandmarkFrame, PerformanceJournalEntry, PlanWorkout, Session, StrengthSession, TrainingPlan } from '../storage/types'
 
 export const BACKUP_APP = 'running-analysis-studio'
@@ -58,6 +59,8 @@ export interface BackupFile {
     homeLayout?: HomeLayout
     /** Phase 9 tahap 8B: strategi pacing, checklist, lari hasil lomba per lomba */
     racePlans?: RacePlans
+    /** Jadwal lomba (terpisah dari program) */
+    raceCalendar?: CalendarRace[]
     /** Phase 9A: badminton untuk kalender */
     crossSessions?: CrossSession[]
     /** Phase 9A: nama sapaan Beranda */
@@ -97,7 +100,7 @@ const round = (v: number) => (Number.isFinite(v) ? Math.round(v * 1e5) / 1e5 : n
 
 export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): Promise<BackupFile> {
   return db.transaction('r', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.crossSessions, db.checkups, db.parq, db.injuries, db.landmarks, db.settings], async () => {
-    const [sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, physioRow, raceRow, nameRow, layoutRow, bodyRow] = await Promise.all([
+    const [sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, physioRow, raceRow, nameRow, layoutRow, bodyRow, calRow] = await Promise.all([
       db.sessions.toArray(),
       db.analysisResults.toArray(),
       db.performanceJournal.toArray(),
@@ -117,9 +120,11 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       db.settings.get(PROFILE_NAME_KEY),
       db.settings.get(HOME_LAYOUT_KEY),
       db.settings.get(BODY_KEY),
+      db.settings.get(RACE_CALENDAR_KEY),
     ])
     const profileName = nameRow && validProfileName(nameRow.value) ? nameRow.value : undefined
     const profileBody = bodyRow && validBody(bodyRow.value) ? bodyRow.value : undefined
+    const raceCalendar = calRow && validCalendar(calRow.value) && calRow.value.length ? calRow.value : undefined
     const racePlans = raceRow && validRacePlans(raceRow.value) && Object.keys(raceRow.value).length ? raceRow.value : undefined
     const physio = physioRow && validPhysio(physioRow.value) ? physioRow.value : undefined
     const homeLayout = layoutRow && validHomeLayout(layoutRow.value) ? layoutRow.value : undefined
@@ -133,7 +138,7 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
       counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, crossSessions: crossSessions.length, checkups: checkups.length, parq: parq.length, injuries: injuries.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(racePlans ? { racePlans } : {}), ...(landmarks ? { landmarks } : {}) },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -397,6 +402,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       ...(validPhysio(d.physio) ? { physio: d.physio } : {}),
       ...(validHomeLayout(d.homeLayout) ? { homeLayout: d.homeLayout } : {}),
       ...(validRacePlans(d.racePlans) ? { racePlans: d.racePlans } : {}),
+      ...(validCalendar(d.raceCalendar) ? { raceCalendar: d.raceCalendar } : {}),
       landmarks: take('landmarks', d.landmarks, validLandmark),
     },
   }
@@ -572,6 +578,14 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
       const cur = (await db.settings.get(RACE_PLANS_KEY))?.value
       const have: RacePlans = validRacePlans(cur) ? cur : {}
       await db.settings.put({ id: RACE_PLANS_KEY, key: RACE_PLANS_KEY, value: { ...file.data.racePlans, ...have } })
+    }
+
+    // jadwal lomba: gabung per id, yang sudah ada di perangkat tidak ditimpa
+    if (file.data.raceCalendar) {
+      const cur = (await db.settings.get(RACE_CALENDAR_KEY))?.value
+      const have: CalendarRace[] = validCalendar(cur) ? cur : []
+      const ids = new Set(have.map((r) => r.id))
+      await db.settings.put({ id: RACE_CALENDAR_KEY, key: RACE_CALENDAR_KEY, value: [...have, ...file.data.raceCalendar.filter((r) => !ids.has(r.id))].slice(0, CALENDAR_MAX) })
     }
 
     // tata letak Beranda: hanya dipulihkan bila perangkat belum mengaturnya

@@ -13,6 +13,7 @@ import { acwr, computeLoads, loadInsight, rpeByDate, weekLoad } from '../../modu
 import { bestSegments, buildHome, buildWeekly, lastWeekOf, showWeeklyOnHome } from '../../modules/insights'
 import { getActivePlan, matchWorkouts, nextUp } from '../../modules/plan'
 import { getDb, getSetting } from '../../modules/storage'
+import { RACE_CALENDAR_KEY, validCalendar } from '../../modules/race'
 import { HOME_LAYOUT_KEY, normalizeLayout } from '../../modules/layout'
 import { currentRecovery, hardInWindow, postRaceDays, recoveryInsights, returnReadiness, showRecovery } from '../../modules/recovery'
 import { listStrength } from '../../modules/strength'
@@ -26,7 +27,7 @@ export const WEEKLY_DISMISSED_KEY = 'weeklyDismissed'
 export async function loadHome(today: string) {
   const db = getDb()
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
-  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries, layoutRaw] = await Promise.all([
+  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries, layoutRaw, calendarRaw] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
@@ -44,7 +45,9 @@ export async function loadHome(today: string) {
     listParq(db),
     listInjuries(db),
     getSetting<unknown>(db, HOME_LAYOUT_KEY, null),
+    getSetting<unknown>(db, RACE_CALENDAR_KEY, []),
   ])
+  const raceCalendar = validCalendar(calendarRaw) ? calendarRaw : []
   const { types, pending, suggestions: typeHints } = runTypes(activities, streams, active, Date.now())
   const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
@@ -62,7 +65,7 @@ export async function loadHome(today: string) {
   const recovery = rec && readiness && showRecovery(rec, readiness.ready) ? { r: rec, readiness } : null
   const suggestions = injurySuggestions(checkins, injuries, today)
   const extra = [hrLow, loadIns, ...recIns, ...injuryInsights(injuries, suggestions, today), activities.length ? checkupInsight(checkupDue(checkups, today)) : null, activities.length || parq.length ? parqInsight(parqDue(parq, today)) : null].filter((x): x is NonNullable<typeof x> => x !== null)
-  const home0 = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra })
+  const home0 = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra, calendar: raceCalendar })
   // ajakan catat cedera menggantikan insight nyeri untuk area+sisi yang sama (nasihatnya sama, tidak dobel)
   const dupPain = new Set(suggestions.map((g) => `pain-${painKey(g)}`))
   const home = { ...home0, insights: home0.insights.filter((i) => !dupPain.has(i.id)) }

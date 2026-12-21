@@ -38,7 +38,12 @@ export function RaceChip({ race }: { race: HomeRace }) {
   const pace = race.targetSec ? race.targetSec / race.distanceKm : null
   const fun = race.goal === 'fun'
   return (
-    <a href={race.daysLeft <= 14 ? hrefFor('training', 'plan', 'race', race.id) : hrefFor('training', 'plan')} className="flex items-center gap-3 rounded-2xl border border-volt/30 bg-volt/10 py-2 pl-3 pr-2" data-home-race>
+    <a
+      href={race.source === 'calendar' ? hrefFor('training', 'plan', 'races') : race.daysLeft <= 14 ? hrefFor('training', 'plan', 'race', race.id) : hrefFor('training', 'plan')}
+      className="flex items-center gap-3 rounded-2xl border border-volt/30 bg-volt/10 py-2 pl-3 pr-2"
+      data-home-race
+      data-race-source={race.source}
+    >
       <Flag size={18} className="shrink-0 text-volt" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">
@@ -46,8 +51,14 @@ export function RaceChip({ race }: { race: HomeRace }) {
         </p>
         <p className="truncate text-xs text-ink-2">
           {race.daysLeft === 0 ? 'Hari ini' : `${race.daysLeft} hari lagi`} · {formatDate(race.date)}
+          {race.startTime ? ` · start ${race.startTime}` : ''}
         </p>
-        {race.daysLeft <= 14 && (
+        {race.reminder && (
+          <p className="truncate text-xs text-ink" data-home-race-reminder>
+            {race.reminder}
+          </p>
+        )}
+        {race.source === 'plan' && race.daysLeft <= 14 && (
           <p className="text-xs font-medium text-volt" data-home-race-plan>
             Rencana pacing & checklist race week →
           </p>

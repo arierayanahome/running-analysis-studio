@@ -15,6 +15,7 @@ import { buildRecap, type Recap, type TypeSource } from '../streams/recap'
 import type { BestEffort } from '../streams/analyze'
 import { checkTarget, formatRaceTime, predict, type Prediction, type TargetCheck } from './predict'
 import { raceTiles, type RaceTile } from './tiles'
+import { daysUntil, nextRace, raceReminder, type CalendarRace, type NextRace } from '../race/calendar'
 
 export type InsightTone = 'warn' | 'info' | 'ok'
 export interface Insight {
@@ -50,6 +51,8 @@ export interface HomeInput {
   shoes?: readonly Shoe[]
   /** insight dari modul lain (mis. distribusi intensitas 7E), ikut diurutkan */
   extra?: readonly Insight[]
+  /** jadwal lomba (terpisah dari program) — ikut dipakai untuk kartu lomba berikutnya */
+  calendar?: readonly CalendarRace[]
 }
 
 export interface HomeWeek {
@@ -70,6 +73,14 @@ export interface HomeRace {
   /** Target waktu finish (detik) dari program; null = tanpa target (10I) */
   targetSec: number | null
   goal: 'pb' | 'fun'
+  /** 'plan' = lomba di program (ada rencana pacing); 'calendar' = dari jadwal lomba */
+  source: 'plan' | 'calendar'
+  startTime?: string
+  location?: string
+  /** status daftar dari jadwal lomba; null = tidak diketahui */
+  registered: boolean | null
+  /** pengingat singkat (H-7, H-3, besok, belum daftar) */
+  reminder: string | null
 }
 
 export interface HomeReport {
@@ -116,15 +127,26 @@ export function racePrediction(i: { today: string; activities: readonly Activity
   return { prediction, target, raceName: nextPb?.name ?? null, hasTarget: !!nextPb?.targetSec }
 }
 
+function homeRace(nr: NextRace, today: string): HomeRace {
+  const daysLeft = daysUntil(nr.race.date, today)
+  const cal = nr.source === 'calendar' ? nr.race : nr.extra
+  const registered = cal ? cal.registered : null
+  const base = { id: nr.race.id, name: nr.race.name, date: nr.race.date, distanceKm: nr.race.distanceKm, daysLeft, source: nr.source, registered, reminder: raceReminder(daysLeft, registered) }
+  const extra = { ...(cal?.startTime ? { startTime: cal.startTime } : {}), ...(cal?.location ? { location: cal.location } : {}) }
+  return nr.source === 'plan'
+    ? { ...base, ...extra, targetSec: nr.race.targetSec, goal: nr.race.goal ?? 'pb' }
+    : { ...base, ...extra, targetSec: nr.race.targetSec ?? null, goal: 'pb' }
+}
+
 export function buildHome(input: HomeInput): HomeReport {
   const { today, activities, types, plan } = input
   const runs = activities.filter((a) => a.date <= today)
 
   // ---- lomba berikutnya
-  const next = plan?.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
   // lomba "Santai" tidak dipakai untuk prediksi/target — fokus ke lomba Kejar PB berikutnya
   const nextPb = plan?.races.filter((r) => r.date >= today && r.goal !== 'fun').sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
-  const race: HomeRace | null = next ? { id: next.id, name: next.name, date: next.date, distanceKm: next.distanceKm, daysLeft: Math.round((dms(next.date) - dms(today)) / DAY), targetSec: next.targetSec, goal: next.goal ?? 'pb' } : null
+  const nr = nextRace(plan?.races ?? [], input.calendar ?? [], today)
+  const race: HomeRace | null = nr ? homeRace(nr, today) : null
 
   // ---- minggu ini
   const from = mondayOf(today)
