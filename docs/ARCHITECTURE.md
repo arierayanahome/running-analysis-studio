@@ -910,3 +910,12 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - `IntensityMix.zonePct` (Z1–Z5, % waktu) dihitung di `intensityMix()` bersama rendah/sedang/tinggi.
 - `WeeklyBody` mode `compact` (kartu Beranda): hanya kotak angka, bar zona, catatan, fokus. Mode penuh (Lari › Ringkasan) tetap memuat terjauh, beban, pemulihan.
 - `ZoneMixBar`: 5 segmen warna `ZONE_COLORS` (bersama dengan bar HR kartu lari hari ini, `features/physio/zoneColors.ts`); kecerahan segmen sebanding porsi waktunya, label "Zn x%".
+
+### Jadwal lomba (12C+, v0.10.45)
+
+- `modules/race/calendar.ts`: `CalendarRace` disimpan di settings `raceCalendar` (maks 50), `validCalendar`, `parseCalendarForm`, `upsertRace`/`removeRace`, `splitCalendar`, `nextRace(planRaces, calendar, today)` (terdekat dari keduanya; tanggal sama & jarak ±0,5 km dianggap satu, data program diutamakan, jam/lokasi diambil dari jadwal), `raceReminder`.
+- Tidak mengubah program latihan; untuk jadwal latihan menuju lomba tetap lewat program (Tujuan: Lomba).
+- Beranda: `HomeRace` + `source`, `startTime`, `location`, `registered`, `reminder`; lomba dari jadwal → tautan ke `#training/plan/races`.
+- UI: `features/race/RaceCalendar.tsx` (`RaceCalendarShortcut` di Latihan › Jadwal, `RaceCalendarView` + lembar isian). Aksi cepat "Jadwal lomba" di menu ＋.
+- Cadangan: `data.raceCalendar` (gabung per id, yang ada di perangkat tidak ditimpa).
+- Uji: `src/modules/race/calendar.test.ts`, `scripts/racecal-test.mjs`.

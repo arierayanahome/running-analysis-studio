@@ -6,6 +6,7 @@ import { JournalPanel } from '../features/journal/JournalPanel'
 import { MetronomePanel } from '../features/metronome/MetronomePanel'
 import { PlanPanel } from '../features/plan/PlanPanel'
 import { RacePlanView } from '../features/race/RacePlanView'
+import { RaceCalendarShortcut, RaceCalendarView } from '../features/race/RaceCalendar'
 import { SeasonView } from '../features/season/SeasonView'
 import { StrengthPanel } from '../features/strength/StrengthPanel'
 import { HealthShortcut } from '../features/health/HealthShortcut'
@@ -29,11 +30,12 @@ export default function TrainingPage() {
       <Tabs items={TABS} value={tab} onChange={(k) => navigate('training', k)} label="Bagian latihan" />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'plan' && !params[1] && (
-          <div className="mb-3">
+          <div className="mb-3 space-y-2">
             <HealthShortcut />
+            <RaceCalendarShortcut />
           </div>
         )}
-        {tab === 'plan' && (params[1] === 'race' && params[2] ? <RacePlanView raceId={params[2]} /> : params[1] === 'season' ? <SeasonView /> : <PlanPanel />)}
+        {tab === 'plan' && (params[1] === 'race' && params[2] ? <RacePlanView raceId={params[2]} /> : params[1] === 'season' ? <SeasonView /> : params[1] === 'races' ? <RaceCalendarView /> : <PlanPanel />)}
         {tab === 'strength' && <StrengthPanel />}
         {tab === 'journal' && <JournalPanel runId={params[1] === 'run' ? params[2] : undefined} />}
         {tab === 'metronome' && <MetronomePanel />}
