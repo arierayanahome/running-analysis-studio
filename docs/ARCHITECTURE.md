@@ -904,3 +904,9 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - Disiplin: sesi dilewati karena sakit/cedera tidak dinilai (seperti mode minggu sakit); alasan lain tetap dihitung tidak selesai.
 - Tanya AI: `dilewati` = label alasan saja (keterangan bebas tidak dikirim).
 - UI: `features/plan/SkipSheet.tsx` (tombol simpan mati sampai alasan valid), badge di `PlanView` & `TodayCard`.
+
+### Kartu Minggu lalu ringkas (12C+, v0.10.44)
+
+- `IntensityMix.zonePct` (Z1–Z5, % waktu) dihitung di `intensityMix()` bersama rendah/sedang/tinggi.
+- `WeeklyBody` mode `compact` (kartu Beranda): hanya kotak angka, bar zona, catatan, fokus. Mode penuh (Lari › Ringkasan) tetap memuat terjauh, beban, pemulihan.
+- `ZoneMixBar`: 5 segmen warna `ZONE_COLORS` (bersama dengan bar HR kartu lari hari ini, `features/physio/zoneColors.ts`); kecerahan segmen sebanding porsi waktunya, label "Zn x%".

@@ -1,5 +1,6 @@
 import { CalendarCheck, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useToday } from '../../lib/today'
+import { ZONE_COLORS } from '../physio/zoneColors'
 import { useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -61,6 +62,34 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   )
 }
 
+/** Zona HR minggu ini — format sama dengan bar zona di kartu lari hari ini (5 warna Z1–Z5); makin terang = makin banyak waktunya. */
+function ZoneMixBar({ mix }: { mix: IntensityMix }) {
+  const max = Math.max(...mix.zonePct, 1)
+  const dom = mix.zonePct.indexOf(Math.max(...mix.zonePct))
+  return (
+    <div className="mt-2.5" data-bar="zones" data-weekly-zones={mix.lowPct} data-zone-dominant={dom + 1}>
+      <div className="mb-0.5 flex justify-between gap-2 text-[11px] text-ink-2">
+        <span>Zona HR</span>
+        <span>
+          <b className="font-semibold text-ink">Z{dom + 1} terbanyak</b> · {mix.runs}/{mix.totalRuns} lari ber-HR
+        </span>
+      </div>
+      <div className="flex gap-[3px]">
+        {ZONE_COLORS.map((c, i) => (
+          <div key={c} className={`h-2.5 flex-1 rounded-[3px] ${c}`} style={{ opacity: 0.2 + (0.8 * mix.zonePct[i]!) / max }} data-zone-seg={mix.zonePct[i]} />
+        ))}
+      </div>
+      <div className="mt-0.5 flex h-3 text-[10px] leading-3 tabular-nums text-ink-3">
+        {mix.zonePct.map((p, i) => (
+          <span key={i} className={`flex-1 text-center ${i === dom ? 'font-semibold text-ink' : ''}`}>
+            Z{i + 1} {p}%
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** Isi ringkasan satu minggu. */
 export function WeeklyBody({ r, compact = false, mix = null, load = null }: { r: WeeklyReport; compact?: boolean; mix?: IntensityMix | null; load?: WeekLoad | null }) {
   const { run, recovery, strength, focus } = r
@@ -74,27 +103,24 @@ export function WeeklyBody({ r, compact = false, mix = null, load = null }: { r:
             <Stat label="Sesi kunci" value={run.keyPlanned ? `${run.keyDone}/${run.keyPlanned}` : '—'} sub={run.sessionsDue ? `sesi ${run.sessionsDone}/${run.sessionsDue}` : undefined} />
             <Stat label="vs 3 mgg" value={run.changePct === null ? '—' : `${run.changePct > 0 ? '+' : ''}${run.changePct}%`} sub={run.baseKm !== null ? `rata-rata ${fmt(run.baseKm)} km` : undefined} />
           </div>
-          <p className="mt-1.5 text-xs text-ink-2">
-            Terjauh {run.longestKm !== null ? `${fmt(run.longestKm)} km` : '—'}
-            {run.easyPct !== null && ` · porsi santai ${run.easyPct}%${run.plannedEasyPct !== null ? ` (rencana ${run.plannedEasyPct}%)` : ''}`}
-            {strength.target !== null ? ` · strength ${strength.done}/${strength.target}` : strength.done ? ` · strength ${strength.done}` : ''}
-          </p>
-          {run.adjusted > 0 && <p className="mt-1 text-xs text-ink-2">{run.adjusted} sesi diistirahatkan karena kondisi badan (bukan terlewat).</p>}
-          {load && load.runs > 0 && (
-            <p className="mt-1 text-xs text-ink-2" data-weekly-load={load.run}>
-              Beban lari {load.run}
-              {load.prevAvg !== null ? ` · rata-rata 4 minggu sebelumnya ${load.prevAvg}` : ''}{' '}
-              <span className="text-ink-3">({load.measuredPct}% dari HR terukur)</span>
-            </p>
+          {!compact && (
+            <>
+              <p className="mt-1.5 text-xs text-ink-2">
+                Terjauh {run.longestKm !== null ? `${fmt(run.longestKm)} km` : '—'}
+                {run.easyPct !== null && ` · porsi santai ${run.easyPct}%${run.plannedEasyPct !== null ? ` (rencana ${run.plannedEasyPct}%)` : ''}`}
+                {strength.target !== null ? ` · strength ${strength.done}/${strength.target}` : strength.done ? ` · strength ${strength.done}` : ''}
+              </p>
+              {run.adjusted > 0 && <p className="mt-1 text-xs text-ink-2">{run.adjusted} sesi diistirahatkan karena kondisi badan (bukan terlewat).</p>}
+              {load && load.runs > 0 && (
+                <p className="mt-1 text-xs text-ink-2" data-weekly-load={load.run}>
+                  Beban lari {load.run}
+                  {load.prevAvg !== null ? ` · rata-rata 4 minggu sebelumnya ${load.prevAvg}` : ''}{' '}
+                  <span className="text-ink-3">({load.measuredPct}% dari HR terukur)</span>
+                </p>
+              )}
+            </>
           )}
-          {mix && (
-            <p className="mt-1 text-xs text-ink-2" data-weekly-zones={mix.lowPct}>
-              Zona HR: rendah {mix.lowPct}% · sedang {mix.midPct}% · tinggi {mix.highPct}%{' '}
-              <span className="text-ink-3">
-                ({mix.runs} dari {mix.totalRuns} lari ber-HR)
-              </span>
-            </p>
-          )}
+          {mix && <ZoneMixBar mix={mix} />}
         </div>
       ) : (
         <a href={hrefFor('runs', 'import')} className="block rounded-lg bg-warn/10 p-2.5 text-xs text-ink" data-weekly-incomplete>
@@ -102,8 +128,9 @@ export function WeeklyBody({ r, compact = false, mix = null, load = null }: { r:
         </a>
       )}
 
-      {/* Pemulihan */}
-      <div data-weekly-recovery>
+      {/* Pemulihan (hanya di detail) */}
+      {!compact && (
+        <div data-weekly-recovery>
         <p className="text-xs font-medium text-ink-2">Pemulihan · check-in {recovery.days}/7 hari</p>
         {recovery.enough ? (
           <p className="mt-0.5 text-xs text-ink">
@@ -113,7 +140,8 @@ export function WeeklyBody({ r, compact = false, mix = null, load = null }: { r:
           <p className="mt-0.5 text-xs text-ink-3">{recovery.days ? 'Kurang dari 3 hari — data kurang untuk rata-rata.' : 'Tidak ada check-in pada minggu ini.'}</p>
         )}
         {recovery.pains.length > 0 && <p className="mt-0.5 text-xs text-ink-2">Nyeri: {recovery.pains.map((p) => `${p.label.toLowerCase()} maks ${p.max}/10 (${p.days} hari)`).join(' · ')}</p>}
-      </div>
+        </div>
+      )}
 
       {/* Catatan */}
       {r.notes.length > 0 && (

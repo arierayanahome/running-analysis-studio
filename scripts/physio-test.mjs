@@ -142,7 +142,10 @@ await page.locator('[data-insight-sheet]').waitFor()
 const ins = page.locator('[data-insight="hr-low"]')
 check('Beranda: insight intensitas rendah (keyakinan sedang, ada saran Z2)', (await ins.count()) === 1 && (await ins.getAttribute('data-confidence')) === 'medium' && /Z2/.test(await ins.innerText()))
 await page.keyboard.press('Escape')
-check('ringkasan minggu lalu: baris zona HR + jumlah lari ber-HR', /Zona HR: rendah \d+% · sedang \d+% · tinggi \d+%/.test(await page.locator('[data-weekly-zones]').innerText()) && /dari \d+ lari ber-HR/.test(await page.locator('[data-weekly-zones]').innerText()))
+const zb = page.locator('[data-home-weekly] [data-bar="zones"]')
+const zbt = await zb.innerText()
+check('ringkasan minggu lalu: bar zona HR Z1–Z5 (format kartu lari hari ini) + % per zona + lari ber-HR', (await zb.locator('[data-zone-seg]').count()) === 5 && /Z1 \d+%[\s\S]*Z5 \d+%/.test(zbt) && /Z\d terbanyak/.test(zbt) && /\d+\/\d+ lari ber-HR/.test(zbt), zbt.replace(/\n/g, ' | '))
+await page.locator('[data-home-weekly]').locator('xpath=ancestor::section').screenshot({ path: `${outDir}/minggu-lalu.png` })
 await page.screenshot({ path: `${outDir}/beranda.png`, fullPage: true })
 
 // ---- 360 px

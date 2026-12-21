@@ -105,7 +105,7 @@ describe('LTHR & zona', () => {
     const a2 = act('2026-12-11', 5, 30 * 60)
     const s2 = stream(a2.id, [[30, 400, null]])
     const mix = intensityMix([a1, a2], new Map([[a1.id, s1], [a2.id, s2]]), z, 190, '2026-12-07', '2026-12-14')!
-    expect(mix).toMatchObject({ lowPct: 75, midPct: 0, highPct: 25, runs: 1, totalRuns: 2 })
+    expect(mix).toMatchObject({ lowPct: 75, midPct: 0, highPct: 25, zonePct: [0, 75, 0, 0, 25], runs: 1, totalRuns: 2 })
   })
 })
 
@@ -134,7 +134,7 @@ describe('distribusi intensitas & insight', () => {
   })
   it('saran hanya bila ≥ 4 lari ber-HR; < 72% rendah → info, keyakinan rendah tanpa saran bila zona perkiraan', () => {
     expect(mixAdvice(null)).toBeNull()
-    const m = { lowPct: 60, midPct: 25, highPct: 15, runs: 3, totalRuns: 5, sec: 1 }
+    const m = { lowPct: 60, midPct: 25, highPct: 15, zonePct: [20, 40, 25, 10, 5] as [number, number, number, number, number], runs: 3, totalRuns: 5, sec: 1 }
     expect(mixAdvice(m)).toBeNull()
     expect(mixAdvice({ ...m, runs: 4 })!.tone).toBe('warn')
     expect(mixAdvice({ ...m, runs: 4, lowPct: 80 })!.tone).toBe('ok')

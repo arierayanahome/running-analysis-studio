@@ -478,6 +478,8 @@ export interface IntensityMix {
   lowPct: number
   midPct: number
   highPct: number
+  /** porsi waktu per zona Z1–Z5 (%) */
+  zonePct: [number, number, number, number, number]
   /** lari yang dihitung (rekaman HR ≥ 60% terisi) */
   runs: number
   /** semua lari di periode */
@@ -489,6 +491,7 @@ export interface IntensityMix {
 export function intensityMix(activities: readonly Activity[], streams: ReadonlyMap<string, ActivityStream>, z: Zones, maxHr: number | null, from: string, to: string): IntensityMix | null {
   const inRange = activities.filter((a) => a.date >= from && a.date < to)
   const acc: [number, number, number] = [0, 0, 0]
+  const zs = [0, 0, 0, 0, 0]
   let runs = 0
   for (const a of inRange) {
     const s = streams.get(a.id)
@@ -498,11 +501,12 @@ export function intensityMix(activities: readonly Activity[], streams: ReadonlyM
     acc[0] += t.sec[0] + t.sec[1]
     acc[1] += t.sec[2]
     acc[2] += t.sec[3] + t.sec[4]
+    for (let i = 0; i < 5; i++) zs[i]! += t.sec[i]!
   }
   const total = acc[0] + acc[1] + acc[2]
   if (!runs || !total) return null
   const pct = (x: number) => Math.round((x / total) * 100)
-  return { lowPct: pct(acc[0]), midPct: pct(acc[1]), highPct: pct(acc[2]), runs, totalRuns: inRange.length, sec: total }
+  return { lowPct: pct(acc[0]), midPct: pct(acc[1]), highPct: pct(acc[2]), zonePct: zs.map(pct) as IntensityMix['zonePct'], runs, totalRuns: inRange.length, sec: total }
 }
 
 /** LTHR versi Zepp sebagai estimasi (keyakinan sedang: perkiraan jam, bukan tes lab). */
