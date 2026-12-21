@@ -10,6 +10,7 @@ import {
   dayOfWeek,
   deletePlan,
   adjustedLabel,
+  SKIP_LABEL,
   effectiveStatus,
   formatDuration,
   formatPaceRange,
@@ -36,6 +37,7 @@ import {
   type WorkoutMatch,
 } from '../../modules/plan'
 import { getDb } from '../../modules/storage'
+import { SkipSheet } from './SkipSheet'
 import type { Activity, PlanGoal, PlanWorkout, StrengthSession, TrainingPlan } from '../../modules/storage/types'
 import { summaryLine, templateById, templateForPlace, templateSummary, withPlanSets } from '../../modules/strength'
 import { StrengthSessionSheet } from '../strength/StrengthSessionSheet'
@@ -359,6 +361,7 @@ function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; matc
   const tpl = w.strengthTemplateId ? templateById(w.strengthTemplateId) : undefined
   const set = (status: PlanWorkout['status']) => void setWorkoutStatus(getDb(), w.id, status)
   const [sheet, setSheet] = useState(false)
+  const [skipping, setSkipping] = useState(false)
   return (
     <li data-workout={w.kind} data-status={st} className={`rounded-xl p-3 ${isToday ? 'border border-volt/60 bg-volt/5' : 'bg-surface-2'}`}>
       <div className="flex items-start justify-between gap-2">
@@ -387,7 +390,9 @@ function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; matc
           )}
           <p className="text-xs text-ink-2">{w.paceSec ? `${formatPaceRange(w.paceSec)} (perkiraan) · ${w.effort}` : w.effort}</p>
         </div>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${s.tone}`}>{s.label}</span>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${s.tone}`} data-status-label>
+          {st === 'skipped' && w.skip ? `Dilewati · ${SKIP_LABEL[w.skip.reason]}` : s.label}
+        </span>
       </div>
       <p className="mt-1.5 text-xs text-ink-2">{w.description}</p>
       {note && (
@@ -454,7 +459,7 @@ function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; matc
             <button type="button" onClick={() => set('done')} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink">
               <Check size={12} aria-hidden /> Selesai
             </button>
-            <button type="button" onClick={() => set('skipped')} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink-2">
+            <button type="button" onClick={() => setSkipping(true)} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink-2" data-skip-open>
               <SkipForward size={12} aria-hidden /> Lewati
             </button>
           </>
@@ -465,6 +470,12 @@ function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; matc
           </button>
         )}
       </div>
+      {st === 'skipped' && w.skip?.note && (
+        <p className="mt-1.5 text-xs text-ink-2" data-skip-note-text>
+          Alasan: {w.skip.note}
+        </p>
+      )}
+      {skipping && <SkipSheet w={w} onClose={() => setSkipping(false)} />}
       {sheet && <StrengthSessionSheet open templateId={w.strengthTemplateId} note={w.description} done={st === 'done'} onClose={() => setSheet(false)} />}
     </li>
   )
