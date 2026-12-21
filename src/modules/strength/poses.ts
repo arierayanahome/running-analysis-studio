@@ -21,11 +21,39 @@ export interface Pose {
   e2: Pt
   w2: Pt
 }
-export type PoseKey = 'squat' | 'lunge' | 'hinge' | 'rdl' | 'bridge' | 'calf' | 'plank' | 'tap' | 'pushup' | 'row' | 'press' | 'deadbug'
+export type PoseKey =
+  | 'squat'
+  | 'lunge'
+  | 'hinge'
+  | 'rdl'
+  | 'bridge'
+  | 'calf'
+  | 'plank'
+  | 'tap'
+  | 'pushup'
+  | 'row'
+  | 'press'
+  | 'deadbug'
+  | 'stepup'
+  | 'bandwalk'
+  | 'tibialis'
+  | 'rocker'
+  | 'birddog'
+  | 'sideplank'
+  | 'pallof'
+  | 'copenhagen'
+  | 'bench'
+  | 'dip'
+  | 'facepull'
+  | 'fly'
+  | 'yraise'
+  | 'hollow'
+/** Alat statis (bangku, kursi, dinding): kotak x, y, lebar, tinggi */
+export type Prop = readonly [number, number, number, number]
 
 const STAND: Pose = { h: [50, 13], s: [50, 22], p: [50, 44], k1: [51, 59], f1: [50, 73], k2: [49, 59], f2: [48, 73], e1: [51, 33], w1: [52, 43], e2: [49, 33], w2: [49, 43] }
 
-export const POSES: Record<PoseKey, { frames: Pose[]; caption: string[] }> = {
+export const POSES: Record<PoseKey, { frames: Pose[]; caption: string[]; props?: Prop[] }> = {
   squat: {
     caption: ['Berdiri tegak', 'Turun seperti duduk'],
     frames: [
@@ -107,6 +135,110 @@ export const POSES: Record<PoseKey, { frames: Pose[]; caption: string[] }> = {
       { h: [17, 64], s: [26, 67], p: [48, 68], k1: [49, 52], f1: [61, 52], k2: [62, 63], f2: [76, 67], e1: [18, 60], w1: [9, 58], e2: [26, 57], w2: [26, 47] },
     ],
   },
+  // ---------- 12C+: sisa library ----------
+  stepup: {
+    caption: ['Satu kaki di bangku', 'Naik, berdiri di atas bangku'],
+    props: [[55, 60, 22, 14]],
+    frames: [
+      { h: [45, 13], s: [45, 22], p: [45, 44], k1: [56, 50], f1: [60, 59], t1: [65, 59], k2: [44, 59], f2: [44, 73], e1: [46, 33], w1: [47, 43], e2: [44, 33], w2: [44, 43] },
+      { h: [60, 5], s: [60, 13], p: [60, 33], k1: [61, 46], f1: [62, 59], t1: [67, 59], k2: [56, 47], f2: [51, 57], e1: [61, 24], w1: [62, 33], e2: [59, 24], w2: [59, 33] },
+    ],
+  },
+  bandwalk: {
+    caption: ['Setengah jongkok (tampak depan)', 'Langkah ke samping, band tetap tegang'],
+    frames: [
+      { h: [50, 18], s: [50, 27], p: [50, 46], k1: [56, 59], f1: [58, 73], t1: [61, 74], k2: [44, 59], f2: [42, 73], t2: [39, 74], e1: [56, 36], w1: [56, 45], e2: [44, 36], w2: [44, 45] },
+      { h: [54, 18], s: [54, 27], p: [54, 46], k1: [64, 59], f1: [68, 73], t1: [71, 74], k2: [48, 59], f2: [46, 73], t2: [43, 74], e1: [60, 36], w1: [60, 45], e2: [48, 36], w2: [48, 45] },
+    ],
+  },
+  tibialis: {
+    caption: ['Punggung bersandar dinding', 'Angkat ujung kaki, tumit tetap'],
+    props: [[30, 0, 2, 74]],
+    frames: [
+      { h: [37, 13], s: [36, 22], p: [38, 44], k1: [46, 59], f1: [52, 73], t1: [57, 74], k2: [45, 59], f2: [51, 73], t2: [56, 74], e1: [38, 33], w1: [39, 43], e2: [37, 33], w2: [38, 43] },
+      { h: [37, 13], s: [36, 22], p: [38, 44], k1: [46, 59], f1: [52, 73], t1: [56, 67], k2: [45, 59], f2: [51, 73], t2: [55, 67], e1: [38, 33], w1: [39, 43], e2: [37, 33], w2: [38, 43] },
+    ],
+  },
+  rocker: {
+    caption: ['Setengah berlutut', 'Lutut depan maju, tumit menempel'],
+    frames: [
+      { h: [46, 20], s: [46, 29], p: [46, 51], k1: [57, 58], f1: [57, 73], t1: [62, 74], k2: [41, 73], f2: [29, 72], t2: [27, 74], e1: [52, 40], w1: [56, 52], e2: [51, 40], w2: [55, 52] },
+      { h: [51, 20], s: [51, 29], p: [50, 51], k1: [64, 59], f1: [57, 73], t1: [62, 74], k2: [43, 73], f2: [31, 72], t2: [29, 74], e1: [58, 40], w1: [63, 53], e2: [57, 40], w2: [62, 53] },
+    ],
+  },
+  birddog: {
+    caption: ['Merangkak: tangan di bawah bahu', 'Julurkan tangan & kaki berlawanan'],
+    frames: [
+      { h: [77, 44], s: [68, 49], p: [41, 50], k1: [41, 73], f1: [27, 73], t1: [25, 71], k2: [40, 73], f2: [26, 73], t2: [24, 71], e1: [68, 61], w1: [68, 73], e2: [67, 61], w2: [67, 73] },
+      { h: [77, 44], s: [68, 49], p: [41, 50], k1: [41, 73], f1: [27, 73], t1: [25, 71], k2: [27, 49], f2: [13, 48], t2: [11, 52], e1: [78, 47], w1: [89, 45], e2: [67, 61], w2: [67, 73] },
+    ],
+  },
+  sideplank: {
+    caption: ['Miring, siku di bawah bahu', 'Angkat pinggul, badan lurus'],
+    frames: [
+      { h: [76, 52], s: [68, 57], p: [43, 70], k1: [30, 72], f1: [17, 72], t1: [15, 74], k2: [30, 72], f2: [17, 72], t2: [15, 74], e1: [68, 72], w1: [78, 72], e2: [62, 64], w2: [54, 68] },
+      { h: [76, 46], s: [68, 52], p: [43, 62], k1: [30, 67], f1: [17, 71], t1: [15, 74], k2: [30, 67], f2: [17, 71], t2: [15, 74], e1: [68, 72], w1: [78, 72], e2: [58, 56], w2: [48, 60] },
+    ],
+  },
+  pallof: {
+    caption: ['Band di depan dada', 'Dorong lurus, badan tidak berputar'],
+    frames: [
+      { ...STAND, e1: [56, 32], w1: [58, 27], e2: [55, 32], w2: [57, 27] },
+      { ...STAND, e1: [61, 26], w1: [71, 26], e2: [60, 26], w2: [70, 26] },
+    ],
+  },
+  copenhagen: {
+    caption: ['Kaki atas di bangku, pinggul di lantai', 'Angkat pinggul, badan lurus'],
+    props: [[8, 58, 18, 16]],
+    frames: [
+      { h: [76, 52], s: [68, 57], p: [44, 70], k1: [28, 61], f1: [16, 57], t1: [13, 55], k2: [33, 72], f2: [22, 72], t2: [20, 74], e1: [68, 72], w1: [78, 72], e2: [61, 64], w2: [53, 68] },
+      { h: [76, 46], s: [68, 52], p: [44, 61], k1: [28, 59], f1: [16, 57], t1: [13, 55], k2: [34, 67], f2: [26, 73], t2: [24, 74], e1: [68, 72], w1: [78, 72], e2: [58, 56], w2: [48, 60] },
+    ],
+  },
+  bench: {
+    caption: ['Berbaring di bangku, dumbel di samping dada', 'Dorong ke atas'],
+    props: [[20, 58, 50, 5], [42, 63, 4, 11]],
+    frames: [
+      { h: [74, 52], s: [65, 55], p: [38, 55], k1: [24, 51], f1: [18, 73], t1: [23, 74], k2: [25, 52], f2: [20, 73], t2: [25, 74], e1: [60, 63], w1: [64, 50], e2: [59, 63], w2: [63, 50] },
+      { h: [74, 52], s: [65, 55], p: [38, 55], k1: [24, 51], f1: [18, 73], t1: [23, 74], k2: [25, 52], f2: [20, 73], t2: [25, 74], e1: [65, 44], w1: [65, 33], e2: [64, 44], w2: [64, 33] },
+    ],
+  },
+  dip: {
+    caption: ['Tangan di tepi kursi, lengan lurus', 'Tekuk siku ±90°'],
+    props: [[16, 50, 16, 4], [17, 54, 3, 20], [28, 54, 3, 20]],
+    frames: [
+      { h: [35, 22], s: [33, 31], p: [37, 55], k1: [53, 56], f1: [56, 73], t1: [61, 74], k2: [52, 57], f2: [55, 73], t2: [60, 74], e1: [32, 41], w1: [30, 50], e2: [31, 41], w2: [29, 50] },
+      { h: [36, 34], s: [34, 43], p: [38, 66], k1: [53, 62], f1: [56, 73], t1: [61, 74], k2: [52, 63], f2: [55, 73], t2: [60, 74], e1: [24, 44], w1: [30, 50], e2: [23, 44], w2: [29, 50] },
+    ],
+  },
+  facepull: {
+    caption: ['Lengan lurus ke depan setinggi wajah', 'Tarik ke wajah, siku tinggi'],
+    frames: [
+      { ...STAND, e1: [61, 19], w1: [72, 17], e2: [60, 19], w2: [71, 17] },
+      { ...STAND, e1: [53, 17], w1: [58, 11], e2: [52, 17], w2: [57, 11] },
+    ],
+  },
+  fly: {
+    caption: ['Condong, lengan menggantung', 'Buka lengan setinggi bahu'],
+    frames: [
+      { h: [72, 37], s: [64, 40], p: [42, 46], k1: [47, 60], f1: [45, 73], k2: [41, 60], f2: [39, 73], e1: [64, 51], w1: [64, 61], e2: [63, 50], w2: [63, 60] },
+      { h: [72, 37], s: [64, 40], p: [42, 46], k1: [47, 60], f1: [45, 73], k2: [41, 60], f2: [39, 73], e1: [66, 31], w1: [68, 22], e2: [65, 31], w2: [67, 22] },
+    ],
+  },
+  yraise: {
+    caption: ['Tengkurap, lengan membentuk Y', 'Angkat lengan dari lantai'],
+    frames: [
+      { h: [79, 68], s: [70, 71], p: [44, 71], k1: [30, 72], f1: [16, 72], t1: [13, 69], k2: [30, 72], f2: [16, 72], t2: [13, 69], e1: [80, 73], w1: [90, 73], e2: [79, 73], w2: [89, 73] },
+      { h: [79, 66], s: [70, 70], p: [44, 71], k1: [30, 72], f1: [16, 72], t1: [13, 69], k2: [30, 72], f2: [16, 72], t2: [13, 69], e1: [80, 64], w1: [90, 57], e2: [79, 64], w2: [89, 57] },
+    ],
+  },
+  hollow: {
+    caption: ['Versi tuck (lebih mudah)', 'Lengan & kaki lurus, punggung bawah menempel'],
+    frames: [
+      { h: [22, 60], s: [30, 64], p: [50, 71], k1: [57, 58], f1: [67, 61], t1: [70, 58], k2: [56, 59], f2: [66, 62], t2: [69, 59], e1: [40, 58], w1: [49, 53], e2: [39, 59], w2: [48, 54] },
+      { h: [24, 60], s: [31, 64], p: [50, 71], k1: [64, 67], f1: [78, 63], t1: [80, 59], k2: [63, 68], f2: [77, 64], t2: [79, 60], e1: [22, 58], w1: [12, 56], e2: [21, 59], w2: [11, 57] },
+    ],
+  },
 }
 
 const BY_EXERCISE: Record<string, PoseKey> = {
@@ -129,6 +261,20 @@ const BY_EXERCISE: Record<string, PoseKey> = {
   'band-row': 'row',
   'dumbbell-overhead-press': 'press',
   'dead-bug': 'deadbug',
+  'step-up': 'stepup',
+  'lateral-band-walk': 'bandwalk',
+  'tibialis-raise': 'tibialis',
+  'ankle-rocker': 'rocker',
+  'bird-dog': 'birddog',
+  'side-plank': 'sideplank',
+  'pallof-press': 'pallof',
+  'copenhagen-plank': 'copenhagen',
+  'dumbbell-bench-press': 'bench',
+  'chair-dip': 'dip',
+  'band-face-pull': 'facepull',
+  'reverse-fly': 'fly',
+  'prone-y-raise': 'yraise',
+  'hollow-hold': 'hollow',
 }
 
 /** Pola ilustrasi untuk latihan (undefined = belum ada ilustrasi). */

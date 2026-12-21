@@ -882,3 +882,10 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - Strength: +11 latihan (badan atas dorong/tarik, hollow hold, shoulder tap) dan +7 template (badan atas rumah/gym, core lanjutan, full body rumah/gym). Opsi "Tambah badan atas" di wizard menyisipkan full body ke rotasi (`templatesForEquipment(eq, true)`); Rumah/Gym menukar pasangan template.
 - UI: `ProgramProgress` (paket minggu lomba ≤ 7 hari, review Senin, progres, skor disiplin) di atas halaman Program; `StrengthSessionSheet` dari kartu Hari ini & jadwal; baris program di kartu Hari ini (Beranda). Race: kelonggaran suhu (`HEAT_PCT` 0/1,5/3/5%) disimpan per lomba (`racePlans[id].heat`, opsional — cadangan lama tetap valid).
 - `features/plan/programStatus.ts` dipakai Jadwal, Beranda, dan Tanya AI (`program` di konteks: tujuan, minggu, fase, % sesi selesai, status, skor disiplin).
+
+## Rapikan sisa 12C (Phase 12C+)
+
+- **Batalkan mode minggu**: `WorkoutEdit.prev?: PlanWorkout` — `applyWeekMode()` menyimpan keadaan sesi sebelum mode bila sesi itu sudah diedit/dipindah; `undoWeekMode()` mengembalikan `prev` (bila ada) alih-alih `restoreOriginal()`, jadi "Pindah ke" sebelumnya tetap. Field opsional — cadangan lama tetap valid.
+- **Ilustrasi**: `poses.ts` memetakan semua 33 latihan (+14 pose: stepup, bandwalk, tibialis, rocker, birddog, sideplank, pallof, copenhagen, bench, dip, facepull, fly, yraise, hollow). Pose boleh punya `props` (persegi statis: kotak, bangku, kursi, dinding) yang digambar `ExercisePose` di atas garis lantai. Uji memastikan tiap latihan punya pose dan alat ada di dalam kanvas.
+- **Bundle**: `vite.config.ts` → `rolldownOptions.output.codeSplitting.groups` memisah `react` (react, react-dom, scheduler; ±218 kB) dan `dexie` (±98 kB). Chunk utama ±280 kB (sebelumnya ±826 kB); pustaka jarang berubah sehingga tetap ter-cache setelah update. Peringatan ukuran chunk build hilang.
+- Uji: `src/modules/plan/edit.test.ts`, `src/modules/strength/summary.test.ts`, `scripts/ux12c-test.mjs`.

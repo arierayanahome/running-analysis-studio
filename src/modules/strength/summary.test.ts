@@ -53,12 +53,11 @@ describe('12C ilustrasi gerakan', () => {
       for (const f of p.frames) for (const v of Object.values(f)) expect(v[0] >= 0 && v[0] <= 100 && v[1] >= 0 && v[1] <= 80, `${k} ${v}`).toBe(true)
     }
   })
-  it('minimal 12 latihan punya ilustrasi; semua id pemetaan ada di library', () => {
-    const withPose = EXERCISES.filter((e) => poseFor(e.id))
-    expect(withPose.length).toBeGreaterThanOrEqual(12)
+  it('semua latihan di library punya ilustrasi; alat (bangku/kursi/dinding) di dalam kanvas', () => {
+    expect(EXERCISES.filter((e) => !poseFor(e.id)).map((e) => e.id)).toEqual([])
     expect(poseFor('goblet-squat')).toBe('squat')
-    expect(poseFor('glute-bridge')).toBe('bridge')
-    expect(poseFor('copenhagen-plank')).toBeUndefined()
+    expect(poseFor('copenhagen-plank')).toBe('copenhagen')
+    for (const [k, p] of Object.entries(POSES)) for (const [x, y, w, h] of p.props ?? []) expect(x >= 0 && y >= 0 && x + w <= 100 && y + h <= 80, k).toBe(true)
   })
 })
 

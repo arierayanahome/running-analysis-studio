@@ -192,6 +192,15 @@ export const WEEK_MODE: Record<WeekMode, { label: string; text: string }> = {
 
 /** Terapkan mode ke sesi minggu ini mulai hari ini yang masih rencana. Mengembalikan sesi yang berubah. */
 export function applyWeekMode(mode: WeekMode, week: readonly PlanWorkout[], today: string, ctx: EditCtx, now: number, doneIds: ReadonlySet<string> = new Set()): PlanWorkout[] {
+  // sesi yang sudah diubah/dipindah sebelumnya: simpan keadaannya agar Batalkan kembali ke situ, bukan ke rencana awal
+  const byId = new Map(week.map((w) => [w.id, w]))
+  return applyMode(mode, week, today, ctx, now, doneIds).map((x) => {
+    const before = byId.get(x.id)
+    return before?.edit && x.edit ? { ...x, edit: { ...x.edit, prev: before } } : x
+  })
+}
+
+function applyMode(mode: WeekMode, week: readonly PlanWorkout[], today: string, ctx: EditCtx, now: number, doneIds: ReadonlySet<string>): PlanWorkout[] {
   const open = week.filter((w) => w.date >= today && w.status === 'planned' && !doneIds.has(w.id) && w.kind !== 'race' && !isRest(w)).sort((a, b) => a.date.localeCompare(b.date))
   const out: PlanWorkout[] = []
   const shorter = (w: PlanWorkout, f: number) => Math.max(MIN_KM, round05((w.distanceKm ?? MIN_KM) * f))
@@ -225,9 +234,9 @@ export function activeWeekMode(week: readonly PlanWorkout[]): WeekMode | null {
   return r === 'busy' || r === 'sick' || r === 'holiday' ? r : null
 }
 
-/** Batalkan mode minggu: kembalikan sesi yang diubah oleh mode itu. */
+/** Batalkan mode minggu: kembalikan sesi yang diubah oleh mode itu — ke keadaan sebelum mode (pindahan/ubahan manual tetap). */
 export function undoWeekMode(week: readonly PlanWorkout[]): PlanWorkout[] {
-  return week.filter((w) => w.edit && (w.edit.reason === 'busy' || w.edit.reason === 'sick' || w.edit.reason === 'holiday')).map(restoreOriginal)
+  return week.filter((w) => w.edit && (w.edit.reason === 'busy' || w.edit.reason === 'sick' || w.edit.reason === 'holiday')).map((w) => w.edit!.prev ?? restoreOriginal(w))
 }
 
 export interface CoachNoteSession {

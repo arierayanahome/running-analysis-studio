@@ -110,11 +110,13 @@ await shot('01-sibuk')
 await page.locator('[data-week-mode-undo]').click()
 await page.locator('[data-week-mode="none"]').waitFor()
 check('batalkan mode: kembali ke rencana', (await wos()).every((w) => w.edit?.reason !== 'busy'))
+check('batalkan mode: sesi yang dipindah sebelumnya tetap dipindah', (await wos()).find((w) => w.id === moved.id)?.edit?.reason === 'moved' && (await wos()).find((w) => w.id === moved.id).date === moved.date)
 await page.locator('[data-week-mode-set="sick"]').click()
 await page.locator('[data-week-mode="sick"]').waitFor()
 check('mode sakit: sisa minggu istirahat (tidak dihitung terlewat)', (await wos()).filter((w) => w.edit?.reason === 'sick').every((w) => w.edit.rest && w.distanceKm === null))
 await page.locator('[data-week-mode-undo]').click()
 await page.locator('[data-week-mode="none"]').waitFor()
+check('batalkan mode sakit: pindahan tetap', (await wos()).find((w) => w.id === moved.id)?.edit?.reason === 'moved')
 
 // minggu dengan Tempo/Interval: ubah sesi berat → easy, tawaran coach
 let found = false

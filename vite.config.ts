@@ -84,6 +84,17 @@ export default defineConfig({
   ],
   build: {
     target: 'es2022',
+    rolldownOptions: {
+      output: {
+        // 12C+: pustaka yang jarang berubah dipisah → tetap ter-cache saat aplikasi diperbarui; chunk utama lebih kecil.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'dexie', test: /node_modules[\\/](dexie|dexie-react-hooks)[\\/]/ },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: 'node',
