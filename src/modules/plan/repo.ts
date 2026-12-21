@@ -1,5 +1,5 @@
 import type { StudioDB } from '../storage/db'
-import type { PlanWorkout, TrainingPlan } from '../storage/types'
+import type { PlanWorkout, TrainingPlan, WorkoutSkip } from '../storage/types'
 import { generatePlan, type PlanInput } from './generate'
 
 type Draft = ReturnType<typeof generatePlan>['workouts'][number]
@@ -75,7 +75,18 @@ export async function setAdjustment(db: StudioDB, id: string, adjustment: PlanWo
 }
 
 export async function setWorkoutStatus(db: StudioDB, id: string, status: PlanWorkout['status']): Promise<void> {
-  await db.planWorkouts.update(id, { status })
+  const w = await db.planWorkouts.get(id)
+  if (!w) return
+  const { skip: _skip, ...rest } = w
+  void _skip
+  await db.planWorkouts.put({ ...rest, status })
+}
+
+/** Tandai sesi dilewati beserta alasannya. */
+export async function skipWorkout(db: StudioDB, id: string, skip: WorkoutSkip): Promise<void> {
+  const w = await db.planWorkouts.get(id)
+  if (!w) return
+  await db.planWorkouts.put({ ...w, status: 'skipped', skip })
 }
 
 export async function saveHold(db: StudioDB, plan: TrainingPlan, changed: PlanWorkout[]): Promise<void> {

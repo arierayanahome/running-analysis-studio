@@ -10,6 +10,7 @@
 import type { Activity, Checkin, PlanWorkout } from '../storage/types'
 import { addDays, runKm } from './generate'
 import { effectiveStatus, type WorkoutMatch } from './track'
+import { healthSkip } from './skip'
 
 export type DisciplineLabel = 'Sangat disiplin' | 'Disiplin' | 'Cukup' | 'Perlu dibenahi'
 
@@ -47,8 +48,8 @@ export function disciplineLabel(score: number): DisciplineLabel {
   return 'Perlu dibenahi'
 }
 
-/** Sesi dihitung? Sesi yang diubah jadi istirahat (12A) tidak dinilai; lomba juga tidak. */
-const countable = (w: PlanWorkout) => !w.edit?.rest && w.kind !== 'race'
+/** Sesi dihitung? Sesi yang diubah jadi istirahat (12A) tidak dinilai; lomba & sesi dilewati karena sakit/cedera juga tidak. */
+const countable = (w: PlanWorkout) => !w.edit?.rest && w.kind !== 'race' && !healthSkip(w)
 
 /** Resep lari terpenuhi? 1 = sesuai, 0,5 = terlalu cepat untuk sesi santai atau jarak < 70%. */
 function prescriptionOf(w: PlanWorkout, runs: readonly Activity[]): number {

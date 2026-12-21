@@ -36,7 +36,7 @@ import type { PlanWorkout } from '../../modules/storage/types'
 import { listStrength, summaryLine, templateById, templateSummary, withPlanSets } from '../../modules/strength'
 import { StrengthSessionSheet } from '../strength/StrengthSessionSheet'
 import { loadProgramStatus } from './programStatus'
-import { progressLine } from '../../modules/plan'
+import { progressLine, skipText } from '../../modules/plan'
 import { analyzeStream } from '../../modules/streams'
 import type { StickerStats } from '../../modules/share'
 import { ShareSheet } from '../share/ShareSheet'
@@ -195,7 +195,7 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
                         Durasi <span className="font-medium text-ink tabular-nums">{durationOf(w) ?? '—'}</span>
                       </p>
                     )}
-                    {st === 'skipped' && <span className="mt-1 inline-block rounded-full bg-line px-2 py-0.5 text-[11px] font-medium text-ink-2">Dilewati</span>}
+                    {st === 'skipped' && <span className="mt-1 inline-block rounded-full bg-line px-2 py-0.5 text-[11px] font-medium text-ink-2" data-today-skip>{skipText(w)}</span>}
                     {applied && <span className="mt-1 inline-block rounded-full bg-line px-2 py-0.5 text-[11px] font-medium text-ink-2">Disesuaikan</span>}
                   </div>
                   {!applied && w.kind !== 'strength' && !w.edit?.rest && (

@@ -291,7 +291,12 @@ export function validPlanWorkout(v: unknown): v is PlanWorkout {
         oneOf(v.adjustment.to, ['rest', 'easy', 'shorten'] as const) &&
         numOrNull(v.adjustment.km) &&
         typeof v.adjustment.reason === 'string' &&
-        typeof v.adjustment.at === 'number'))
+        typeof v.adjustment.at === 'number')) &&
+    (v.skip === undefined ||
+      (isObj(v.skip) &&
+        oneOf(v.skip.reason, ['sick', 'injury', 'family', 'work', 'travel', 'weather', 'tired', 'other'] as const) &&
+        (v.skip.note === undefined || typeof v.skip.note === 'string') &&
+        typeof v.skip.at === 'number'))
   )
 }
 const nums = (v: unknown, n: number, nullable: boolean) =>

@@ -369,6 +369,16 @@ export interface PlanWorkout {
   strengthPlace?: 'home' | 'gym'
   /** 12A: diubah manual / pindah / mode minggu sibuk-sakit-liburan; rencana awal tersimpan untuk "Kembalikan" */
   edit?: WorkoutEdit
+  /** Alasan saat sesi ditandai "Lewati" (wajib di UI sejak v0.10.43; data lama tanpa alasan tetap valid) */
+  skip?: WorkoutSkip
+}
+
+export type SkipReason = 'sick' | 'injury' | 'family' | 'work' | 'travel' | 'weather' | 'tired' | 'other'
+export interface WorkoutSkip {
+  reason: SkipReason
+  /** catatan bebas; wajib untuk 'other' */
+  note?: string
+  at: number
 }
 
 export type EditReason = 'manual' | 'moved' | 'busy' | 'sick' | 'holiday'

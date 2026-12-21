@@ -895,3 +895,12 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - `exercises.ts`: `wall-sit` (detik), `single-leg-wall-sit` (detik, per sisi), `sissy-squat` (rep) — semua tanpa alat, grup `hip-leg`. `bent-knee-calf-raise` bernama "Soleus raise (calf raise lutut ditekuk)"; id tetap sehingga riwayat lama aman.
 - `poses.ts`: pose `soleus`, `wallsit`, `wallsit1` (dinding sebagai prop), `sissy`.
 - `templates.ts`: `quad-knee` "Paha depan & lutut (dinding)" — tidak masuk rotasi otomatis (`templatesForEquipment` tidak berubah); bisa dipilih di tab Strength.
+
+### Alasan lewati sesi (12C+, v0.10.43)
+
+- `PlanWorkout.skip?: WorkoutSkip` = `{ reason: SkipReason, note?, at }`; `SkipReason` = sick | injury | family | work | travel | weather | tired | other. Opsional — data & cadangan lama tanpa alasan tetap valid; `validPlanWorkout` memeriksa isinya bila ada.
+- `modules/plan/skip.ts`: `SKIP_REASONS`, `SKIP_LABEL`, `canSubmitSkip` (alasan wajib, "other" wajib keterangan ≥ 3 huruf), `buildSkip` (keterangan dirapikan, maks 120), `skipText`, `healthSkip`.
+- `repo.ts`: `skipWorkout()` menyimpan status + alasan; `setWorkoutStatus()` menghapus alasan saat status berubah.
+- Disiplin: sesi dilewati karena sakit/cedera tidak dinilai (seperti mode minggu sakit); alasan lain tetap dihitung tidak selesai.
+- Tanya AI: `dilewati` = label alasan saja (keterangan bebas tidak dikirim).
+- UI: `features/plan/SkipSheet.tsx` (tombol simpan mati sampai alasan valid), badge di `PlanView` & `TodayCard`.

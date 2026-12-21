@@ -13,6 +13,7 @@ import type { ReadinessSummary } from '../readiness'
 import type { Activity, Checkin, CrossSession, PlanGoal, PlanRace, PlanWorkout, RunType, StrengthSession } from '../storage/types'
 import type { DisciplineSummary } from '../plan/discipline'
 import type { ProgramProgress } from '../plan/progress'
+import { SKIP_LABEL } from '../plan/skip'
 import type { Split } from '../streams/analyze'
 import type { FitnessSummary } from '../training'
 
@@ -232,6 +233,7 @@ export function buildCoachContext(i: CoachContextInput) {
         status: w.status,
         penyesuaian: w.adjustment ? `${w.adjustment.decision}:${w.adjustment.to}` : null,
         diubah: w.edit ? (w.edit.rest ? `${w.edit.reason}:istirahat` : w.edit.reason) : null,
+        dilewati: w.status === 'skipped' ? (w.skip ? SKIP_LABEL[w.skip.reason] : 'tanpa alasan') : null,
       })),
     program: i.program ? programOut(i.program) : null,
     strength_28_hari: { sesi: strength28.length, terakhir: strength28.map((s) => s.date).sort().at(-1) ?? null },

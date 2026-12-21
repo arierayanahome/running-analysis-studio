@@ -114,6 +114,16 @@ describe('12C skor disiplin', () => {
     expect(r.parts.accuracy).toBeCloseTo((1 + 1 + 0.5) / 3)
   })
 
+  it('dilewati karena sakit/cedera tidak dinilai; dilewati karena acara keluarga tetap dinilai', () => {
+    const acts = [run('a', 0, 5, 415), run('c', 3, 5, 420), run('d', 5, 12, 425)]
+    const sick = { ...WEEKWS[1]!, status: 'skipped' as const, skip: { reason: 'sick' as const, at: 1 } }
+    const family = { ...WEEKWS[1]!, status: 'skipped' as const, skip: { reason: 'family' as const, at: 1 } }
+    const a = weekDiscipline(WEEK, inp([WEEKWS[0]!, sick, ...WEEKWS.slice(2)], acts))
+    const b = weekDiscipline(WEEK, inp([WEEKWS[0]!, family, ...WEEKWS.slice(2)], acts))
+    expect(a.counted).toBe(b.counted - 1)
+    expect(a.score!).toBeGreaterThan(b.score!)
+  })
+
   it('volume > 110% → peringatan; lari tambahan tidak menambah skor', () => {
     const acts = [run('a', 0, 5, 415), run('b', 1, 8, 330), run('c', 3, 5, 420), run('d', 5, 12, 425), run('x', 6, 10, 420)]
     const r = weekDiscipline(WEEK, inp(WEEKWS, acts))
