@@ -43,6 +43,19 @@ export const TEMPLATES: SessionTemplate[] = [
     items: [{ exerciseId: 'calf-raise' }, { exerciseId: 'bent-knee-calf-raise' }, { exerciseId: 'tibialis-raise' }, { exerciseId: 'ankle-rocker' }],
   },
   {
+    id: 'quad-knee',
+    name: 'Paha depan & lutut (dinding)',
+    minutes: 20,
+    description: 'Tanpa alat, cukup dinding: wall sit, wall sit satu kaki lurus, sissy squat, soleus & tibialis raise.',
+    items: [
+      { exerciseId: 'wall-sit' },
+      { exerciseId: 'single-leg-wall-sit' },
+      { exerciseId: 'sissy-squat' },
+      { exerciseId: 'bent-knee-calf-raise', dose: { sets: 2 } },
+      { exerciseId: 'tibialis-raise' },
+    ],
+  },
+  {
     id: 'dumbbell-full',
     name: 'Dumbel lengkap',
     minutes: 35,

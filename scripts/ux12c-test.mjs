@@ -84,7 +84,7 @@ const runOnStrDay = ws.some((w) => w.date === firstStr.date && w.kind !== 'stren
 // tab Strength: library & ilustrasi
 await p1.goto(`${BASE}/#training/strength`)
 await p1.locator('[data-templates]').waitFor()
-check('tab Strength: 15 template termasuk badan atas & full body', (await p1.locator('[data-templates] li').count()) === 15 && /Badan atas dorong — rumah[\s\S]*Full body — gym/.test(await p1.locator('[data-templates]').innerText()))
+check('tab Strength: 16 template termasuk badan atas & full body', (await p1.locator('[data-templates] li').count()) === 16 && /Badan atas dorong — rumah[\s\S]*Full body — gym/.test(await p1.locator('[data-templates]').innerText()))
 await p1.close()
 
 // B: hari strength pertama — kartu Hari ini + lembar sesi

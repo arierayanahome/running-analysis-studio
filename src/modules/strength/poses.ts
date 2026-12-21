@@ -48,6 +48,10 @@ export type PoseKey =
   | 'fly'
   | 'yraise'
   | 'hollow'
+  | 'soleus'
+  | 'wallsit'
+  | 'wallsit1'
+  | 'sissy'
 /** Alat statis (bangku, kursi, dinding): kotak x, y, lebar, tinggi */
 export type Prop = readonly [number, number, number, number]
 
@@ -239,6 +243,36 @@ export const POSES: Record<PoseKey, { frames: Pose[]; caption: string[]; props?:
       { h: [24, 60], s: [31, 64], p: [50, 71], k1: [64, 67], f1: [78, 63], t1: [80, 59], k2: [63, 68], f2: [77, 64], t2: [79, 60], e1: [22, 58], w1: [12, 56], e2: [21, 59], w2: [11, 57] },
     ],
   },
+  soleus: {
+    caption: ['Lutut ditekuk, tumit di lantai', 'Naik ke ujung kaki, lutut tetap ditekuk'],
+    frames: [
+      { h: [47, 17], s: [47, 26], p: [45, 48], k1: [54, 60], f1: [50, 73], t1: [55, 74], k2: [53, 61], f2: [49, 73], t2: [54, 74], e1: [48, 37], w1: [50, 46], e2: [47, 37], w2: [49, 46] },
+      { h: [48, 12], s: [48, 21], p: [46, 43], k1: [55, 55], f1: [51, 67], t1: [56, 74], k2: [54, 56], f2: [50, 67], t2: [55, 74], e1: [49, 32], w1: [51, 41], e2: [48, 32], w2: [50, 41] },
+    ],
+  },
+  wallsit: {
+    caption: ['Punggung menempel dinding', 'Turun sampai paha datar, tahan'],
+    props: [[30, 0, 2, 74]],
+    frames: [
+      { h: [37, 13], s: [36, 22], p: [37, 44], k1: [44, 59], f1: [48, 73], t1: [53, 74], k2: [43, 59], f2: [47, 73], t2: [52, 74], e1: [38, 33], w1: [40, 42], e2: [37, 33], w2: [39, 42] },
+      { h: [35, 28], s: [34, 37], p: [35, 59], k1: [50, 59], f1: [50, 73], t1: [55, 74], k2: [49, 59], f2: [49, 73], t2: [54, 74], e1: [38, 47], w1: [44, 56], e2: [37, 47], w2: [43, 56] },
+    ],
+  },
+  wallsit1: {
+    caption: ['Wall sit, paha datar', 'Satu kaki diluruskan ke depan, tahan'],
+    props: [[30, 0, 2, 74]],
+    frames: [
+      { h: [35, 28], s: [34, 37], p: [35, 59], k1: [50, 59], f1: [50, 73], t1: [55, 74], k2: [49, 59], f2: [49, 73], t2: [54, 74], e1: [38, 47], w1: [44, 56], e2: [37, 47], w2: [43, 56] },
+      { h: [35, 28], s: [34, 37], p: [35, 59], k1: [50, 59], f1: [64, 59], t1: [66, 54], k2: [49, 59], f2: [49, 73], t2: [54, 74], e1: [38, 47], w1: [44, 55], e2: [37, 47], w2: [43, 55] },
+    ],
+  },
+  sissy: {
+    caption: ['Berdiri, tangan ke depan', 'Lutut maju, tumit naik, badan condong ke belakang'],
+    frames: [
+      { ...STAND, e1: [57, 27], w1: [66, 28], e2: [56, 28], w2: [65, 29] },
+      { h: [33, 24], s: [37, 32], p: [50, 49], k1: [62, 62], f1: [53, 69], t1: [58, 74], k2: [61, 63], f2: [52, 69], t2: [57, 74], e1: [47, 34], w1: [57, 35], e2: [46, 35], w2: [56, 36] },
+    ],
+  },
 }
 
 const BY_EXERCISE: Record<string, PoseKey> = {
@@ -253,7 +287,7 @@ const BY_EXERCISE: Record<string, PoseKey> = {
   'single-leg-hip-thrust': 'bridge',
   'barbell-hip-thrust': 'bridge',
   'calf-raise': 'calf',
-  'bent-knee-calf-raise': 'calf',
+  'bent-knee-calf-raise': 'soleus',
   plank: 'plank',
   'plank-shoulder-tap': 'tap',
   'push-up': 'pushup',
@@ -275,6 +309,9 @@ const BY_EXERCISE: Record<string, PoseKey> = {
   'reverse-fly': 'fly',
   'prone-y-raise': 'yraise',
   'hollow-hold': 'hollow',
+  'wall-sit': 'wallsit',
+  'single-leg-wall-sit': 'wallsit1',
+  'sissy-squat': 'sissy',
 }
 
 /** Pola ilustrasi untuk latihan (undefined = belum ada ilustrasi). */

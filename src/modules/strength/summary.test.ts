@@ -61,6 +61,19 @@ describe('12C ilustrasi gerakan', () => {
   })
 })
 
+describe('12C+ gerakan dinding & paha depan', () => {
+  it('wall sit, wall sit satu kaki lurus, sissy squat, soleus raise ada + template tanpa alat', () => {
+    expect(exerciseById('wall-sit')).toMatchObject({ measure: 'seconds', unilateral: false, needs: [] })
+    expect(exerciseById('single-leg-wall-sit')).toMatchObject({ measure: 'seconds', unilateral: true, needs: [] })
+    expect(exerciseById('sissy-squat')).toMatchObject({ measure: 'reps', needs: [] })
+    expect(exerciseById('bent-knee-calf-raise')?.name).toMatch(/^Soleus raise/)
+    expect([poseFor('wall-sit'), poseFor('single-leg-wall-sit'), poseFor('sissy-squat'), poseFor('bent-knee-calf-raise')]).toEqual(['wallsit', 'wallsit1', 'sissy', 'soleus'])
+    const t = templateById('quad-knee')!
+    expect(t.items.every((i) => exerciseById(i.exerciseId)!.needs.length === 0)).toBe(true)
+    expect(summaryLine(templateSummary(t), false)).toMatch(/5 gerakan/)
+  })
+})
+
 describe('12C kelonggaran panas lomba', () => {
   it('waktu dilonggarkan sesuai suhu; setelan lama tanpa heat tetap valid', () => {
     expect(heatAdjusted(1800, 0)).toBe(1800)
