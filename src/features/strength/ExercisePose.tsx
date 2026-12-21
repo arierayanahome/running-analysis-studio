@@ -1,5 +1,5 @@
 /** 12C: ilustrasi figur garis — animasi bolak-balik antar posisi kunci (SVG, offline, warna tema). */
-import { POSES, poseFor, type Pose, type Pt } from '../../modules/strength'
+import { POSES, poseFor, type Pose, type Prop, type Pt } from '../../modules/strength'
 
 type Seg = [keyof Pose, keyof Pose]
 const NEAR: Seg[] = [['s', 'p'], ['p', 'k1'], ['k1', 'f1'], ['s', 'e1'], ['e1', 'w1']]
@@ -36,12 +36,15 @@ function Line({ frames, a, b, far, animate }: { frames: Pose[]; a: keyof Pose; b
   )
 }
 
-function Figure({ frames, animate, className }: { frames: Pose[]; animate: boolean; className?: string }) {
+function Figure({ frames, animate, className, props = [] }: { frames: Pose[]; animate: boolean; className?: string; props?: readonly Prop[] }) {
   const f0 = frames[0]!
   const many = animate && frames.length > 1
   return (
     <svg viewBox="0 0 100 80" className={className} aria-hidden>
       <line x1="4" y1="75" x2="96" y2="75" className="stroke-line" strokeWidth="1.5" />
+      {props.map(([x, y, w, h], i) => (
+        <rect key={i} x={x} y={y} width={w} height={h} rx="1" className="fill-line" />
+      ))}
       <g className="stroke-current" strokeWidth="3.2" strokeLinecap="round" fill="none">
         {FAR.map(([a, b]) => (
           <Line key={`${a}${b}`} frames={frames} a={a} b={b} far animate={animate} />
@@ -71,16 +74,16 @@ const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(p
 export function ExercisePose({ exerciseId, compact = false }: { exerciseId: string; compact?: boolean }) {
   const key = poseFor(exerciseId)
   if (!key) return null
-  const { frames, caption } = POSES[key]
+  const { frames, caption, props } = POSES[key]
   const animate = !reduced()
-  if (compact) return <Figure frames={frames} animate={animate} className="h-10 w-12 shrink-0 text-volt" />
+  if (compact) return <Figure frames={frames} props={props} animate={animate} className="h-10 w-12 shrink-0 text-volt" />
   return (
     <div className="rounded-xl bg-surface-2 p-3" data-exercise-pose={key}>
-      {frames.length > 1 && animate && <Figure frames={frames} animate className="mx-auto h-28 w-full max-w-[220px] text-volt" />}
+      {frames.length > 1 && animate && <Figure frames={frames} props={props} animate className="mx-auto h-28 w-full max-w-[220px] text-volt" />}
       <ol className={`grid gap-2 ${frames.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} ${frames.length > 1 && animate ? 'mt-2' : ''}`} data-pose-frames={frames.length}>
         {frames.map((f, i) => (
           <li key={i} className="text-center">
-            <Figure frames={[f]} animate={false} className={`mx-auto w-full text-ink ${frames.length > 1 ? 'h-16 max-w-[120px]' : 'h-24 max-w-[200px]'}`} />
+            <Figure frames={[f]} props={props} animate={false} className={`mx-auto w-full text-ink ${frames.length > 1 ? 'h-16 max-w-[120px]' : 'h-24 max-w-[200px]'}`} />
             <p className="mt-0.5 text-[11px] text-ink-2">
               {frames.length > 1 ? `${i + 1}. ` : ''}
               {caption[i]}

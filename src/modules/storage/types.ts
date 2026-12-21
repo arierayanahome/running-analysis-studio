@@ -379,6 +379,8 @@ export interface WorkoutEdit {
   /** Sesi jadi istirahat (tidak dihitung terlewat, tidak menambah km) */
   rest: boolean
   at: number
+  /** 12C+: keadaan sesi sebelum mode minggu (sibuk/sakit/liburan) — bila sesi sudah diubah/dipindah sebelumnya */
+  prev?: PlanWorkout
 }
 
 export interface WorkoutAdjustment {
