@@ -889,3 +889,9 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - **Ilustrasi**: `poses.ts` memetakan semua 33 latihan (+14 pose: stepup, bandwalk, tibialis, rocker, birddog, sideplank, pallof, copenhagen, bench, dip, facepull, fly, yraise, hollow). Pose boleh punya `props` (persegi statis: kotak, bangku, kursi, dinding) yang digambar `ExercisePose` di atas garis lantai. Uji memastikan tiap latihan punya pose dan alat ada di dalam kanvas.
 - **Bundle**: `vite.config.ts` → `rolldownOptions.output.codeSplitting.groups` memisah `react` (react, react-dom, scheduler; ±218 kB) dan `dexie` (±98 kB). Chunk utama ±280 kB (sebelumnya ±826 kB); pustaka jarang berubah sehingga tetap ter-cache setelah update. Peringatan ukuran chunk build hilang.
 - Uji: `src/modules/plan/edit.test.ts`, `src/modules/strength/summary.test.ts`, `scripts/ux12c-test.mjs`.
+
+### Gerakan dinding & paha depan (12C+, v0.10.42)
+
+- `exercises.ts`: `wall-sit` (detik), `single-leg-wall-sit` (detik, per sisi), `sissy-squat` (rep) — semua tanpa alat, grup `hip-leg`. `bent-knee-calf-raise` bernama "Soleus raise (calf raise lutut ditekuk)"; id tetap sehingga riwayat lama aman.
+- `poses.ts`: pose `soleus`, `wallsit`, `wallsit1` (dinding sebagai prop), `sissy`.
+- `templates.ts`: `quad-knee` "Paha depan & lutut (dinding)" — tidak masuk rotasi otomatis (`templatesForEquipment` tidak berubah); bisa dipilih di tab Strength.
