@@ -296,6 +296,8 @@ export interface PlanSettings {
   recoveryEvery: 3 | 4
   /** Template strength yang dirotasi (id dari modul strength) */
   strengthTemplates: string[]
+  /** v0.10.53: program pencegahan 1×/minggu (id `prevent-*`); kosong/null = tidak ada */
+  preventTemplate?: string | null
 }
 
 /** Titik awal: dari riwayat Strava (bisa diedit) atau isian manual. */

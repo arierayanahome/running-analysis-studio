@@ -26,7 +26,7 @@ import {
 } from '../../modules/plan'
 import { getDb, newId } from '../../modules/storage'
 import type { GoalCompanion, GoalKind, PlanGoal, PlanRace, PlanSettings, PlanStart, RaceGoal, TrainingPlan } from '../../modules/storage/types'
-import { hasUpper, TEMPLATES, templatesForEquipment } from '../../modules/strength'
+import { hasUpper, PREVENTION_TEMPLATES, TEMPLATES, templatesForEquipment } from '../../modules/strength'
 import { CoachCard, EquipmentFields, FactsCard, GoalCard, TimeFields, type GoalForm } from './GoalSteps'
 import { weekStart } from '../../modules/training'
 import { PlanPreview } from './PlanPreview'
@@ -414,6 +414,20 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone, fac
           </label>
         </div>
         {goal.masters && <p className="mt-1 text-[11px] text-ink-3">Pola 40+: minggu ringan tiap 3 minggu (2 naik 1 turun).</p>}
+        <fieldset className="mt-3" data-plan-prevent>
+          <legend className="text-xs text-ink-2">Program pencegahan di jadwal (1× / minggu)</legend>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {[{ id: null, name: 'Tidak ada' }, ...PREVENTION_TEMPLATES].map((t) => {
+              const on = (settings.preventTemplate ?? null) === t.id
+              return (
+                <button key={t.id ?? 'none'} type="button" aria-pressed={on} className={chip(on)} onClick={() => setSettings((s) => ({ ...s, preventTemplate: t.id }))} data-plan-prevent-opt={t.id ?? 'none'}>
+                  {t.name}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-1.5 text-xs text-ink-3">±20 menit tanpa beban berat, di hari libur atau easy run, tidak menggeser strength biasa. Dilewati di minggu taper &amp; lomba. Untuk mencegah, bukan mengobati.</p>
+        </fieldset>
         {settings.strengthPerWeek > 0 && <EquipmentFields goal={goal} onGoal={setEquipment} templates={settings.strengthTemplates} upper={hasUpper(settings.strengthTemplates)} onUpper={setUpper} />}
         {settings.strengthPerWeek > 0 && (
           <details className="mt-3">

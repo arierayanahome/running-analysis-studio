@@ -468,23 +468,50 @@ function cycleWeek(f: WeekFrame, input: PlanInput, paces: Paces | null, weekNo: 
   return out
 }
 
-/** Hari strength: hindari hari & sehari sebelum sesi kunci; utamakan hari tanpa lari; jarak ≥ 2 hari. */
-function strengthDays(f: WeekFrame, runs: Draft[], settings: PlanSettings): number[] {
-  let count: number = settings.strengthPerWeek
-  if (f.phase === 'taper' || f.phase === 'race' || (f.phase === 'recovery' && f.phaseWeek === 0)) count = Math.min(1, count)
-  if (!count) return []
+/** Hari terlarang untuk strength: hari & sehari sebelum sesi kunci/fun run, 3 hari menjelang lomba, setelah lomba, 2 hari pasca-lomba. */
+function blockedDays(f: WeekFrame, runs: Draft[], allowBeforeQuality = false): (d: number) => boolean {
   const keyDays = runs.filter((w) => w.key).map((w) => dayOfWeek(w.date))
-  const runDays = new Set(runs.map((w) => dayOfWeek(w.date)))
+  const beforeOk = allowBeforeQuality ? runs.filter((w) => w.key && w.kind === 'quality').map((w) => dayOfWeek(w.date)) : []
   const raceDay = runs.find((w) => w.kind === 'race' && w.key)
   const funDays = runs.filter((w) => w.kind === 'race' && !w.key).map((w) => dayOfWeek(w.date))
-  const blocked = (d: number) =>
+  return (d: number) =>
     keyDays.includes(d) ||
-    keyDays.includes(d + 1) ||
+    (keyDays.includes(d + 1) && !beforeOk.includes(d + 1)) ||
     funDays.includes(d) ||
     funDays.includes(d + 1) ||
     (raceDay !== undefined && dayOfWeek(raceDay.date) - d >= 0 && dayOfWeek(raceDay.date) - d <= 3) ||
     (raceDay !== undefined && d > dayOfWeek(raceDay.date)) ||
     (f.afterRace !== null && daysBetween(f.afterRace, addDays(f.week, d)) <= 2)
+}
+
+/**
+ * v0.10.53: 1 sesi program pencegahan per minggu (bukan minggu taper/lomba). Hari libur atau easy run yang tidak
+ * terlarang & bukan hari strength lain; utamakan berjarak ≥ 1 hari dari strength. Bila penuh, boleh sehari sebelum
+ * interval/tempo (tidak sebelum long run/lomba). null = tidak ada hari yang cocok.
+ */
+export function preventionDay(f: WeekFrame, runs: Draft[], strengthDays: readonly number[]): number | null {
+  if (f.phase === 'taper' || f.phase === 'race') return null
+  const runOn = (d: number) => runs.find((w) => dayOfWeek(w.date) === d)
+  const rest = (ds: number[]) => [...ds.filter((d) => !runOn(d)), ...ds.filter((d) => runOn(d))]
+  // ketat dulu; bila tidak ada hari, boleh sehari sebelum interval/tempo (program ringan tanpa beban) — tidak sebelum long run/lomba
+  for (const loose of [false, true]) {
+    const blocked = blockedDays(f, runs, loose)
+    const ok = (d: number) => !blocked(d) && !strengthDays.includes(d) && (!runOn(d) || runOn(d)!.kind === 'easy' || runOn(d)!.kind === 'strides')
+    const pref = [3, 1, 5, 0, 2, 4, 6].filter(ok)
+    const apart = pref.filter((d) => strengthDays.every((s) => Math.abs(s - d) >= 2))
+    const day = rest(apart)[0] ?? rest(pref)[0]
+    if (day !== undefined) return day
+  }
+  return null
+}
+
+/** Hari strength: hindari hari & sehari sebelum sesi kunci; utamakan hari tanpa lari; jarak ≥ 2 hari. */
+function strengthDays(f: WeekFrame, runs: Draft[], settings: PlanSettings): number[] {
+  let count: number = settings.strengthPerWeek
+  if (f.phase === 'taper' || f.phase === 'race' || (f.phase === 'recovery' && f.phaseWeek === 0)) count = Math.min(1, count)
+  if (!count) return []
+  const runDays = new Set(runs.map((w) => dayOfWeek(w.date)))
+  const blocked = blockedDays(f, runs)
   const pref = [0, 2, 4, 1, 3, 5, 6]
   const cands = [...pref.filter((d) => !runDays.has(d)), ...pref.filter((d) => runDays.has(d))].filter((d) => !blocked(d))
   const out: number[] = []
@@ -540,7 +567,30 @@ export function generatePlan(input: PlanInput): Generated {
         strengthTemplateId: tpl,
       }
     })
-    workouts.push(...[...runs, ...str].filter((w) => w.date >= input.today))
+    const prevId = input.settings.preventTemplate
+    const pd = prevId ? preventionDay(f, runs, str.map((w) => dayOfWeek(w.date))) : null
+    const prev: Draft[] =
+      pd === null
+        ? []
+        : [
+            {
+              date: addDays(f.week, pd),
+              week: f.week,
+              phase: f.phase,
+              kind: 'strength',
+              title: 'Pencegahan',
+              distanceKm: null,
+              durationMin: null,
+              paceSec: null,
+              effort: EFFORT.strength,
+              description:
+                'Program pencegahan ±20 menit, tanpa beban berat — untuk mencegah, bukan mengobati. Lewati bila sedang nyeri di area itu.' +
+                (runs.some((r) => r.date === addDays(f.week, pd)) ? ' Boleh setelah easy run.' : ''),
+              key: false,
+              strengthTemplateId: prevId!,
+            },
+          ]
+    workouts.push(...[...runs, ...str, ...prev].filter((w) => w.date >= input.today))
   })
   if (input.goal) applyGoal(workouts, frames, input, paces)
   workouts.sort((a, b) => a.date.localeCompare(b.date) || kindOrder(a.kind) - kindOrder(b.kind))
