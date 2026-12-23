@@ -1,3 +1,4 @@
+import type { PainArea } from '../storage/types'
 import type { SessionTemplate } from './types'
 
 /** Template awal sesuai alat yang tersedia (tanpa alat, dumbel, band, plate, bangku/kursi). */
@@ -161,8 +162,77 @@ export const TEMPLATES: SessionTemplate[] = [
   },
 ]
 
+/**
+ * v0.10.51: program pencegahan per keluhan umum pelari. Untuk MENCEGAH/menguatkan saat tidak nyeri, bukan
+ * mengobati cedera. Tidak masuk rotasi jadwal otomatis; dipilih sendiri atau disarankan dari area nyeri.
+ */
+export const PREVENTION_TEMPLATES: SessionTemplate[] = [
+  {
+    id: 'prevent-shin',
+    name: 'Cegah shin splint',
+    minutes: 20,
+    description: 'Otot depan & dalam tulang kering, betis tekuk, keseimbangan. Band untuk inversi.',
+    prevent: ['shin'],
+    items: [
+      { exerciseId: 'tibialis-raise' },
+      { exerciseId: 'heel-walk' },
+      { exerciseId: 'band-inversion' },
+      { exerciseId: 'bent-knee-calf-raise', dose: { sets: 2 } },
+      { exerciseId: 'single-leg-balance' },
+    ],
+  },
+  {
+    id: 'prevent-ankle',
+    name: 'Ankle stabil',
+    minutes: 20,
+    description: 'Keseimbangan satu kaki, otot sisi luar & dalam pergelangan, jinjit, pantulan ringan.',
+    prevent: ['foot', 'calf'],
+    items: [
+      { exerciseId: 'single-leg-balance' },
+      { exerciseId: 'band-eversion' },
+      { exerciseId: 'band-inversion' },
+      { exerciseId: 'toe-walk' },
+      { exerciseId: 'ankle-rocker' },
+      { exerciseId: 'pogo-hop', dose: { sets: 2 } },
+    ],
+  },
+  {
+    id: 'prevent-knee',
+    name: 'Lutut pelari',
+    minutes: 25,
+    description: 'Kontrol lutut satu kaki: step-down, wall sit, bokong & pinggul samping. Band untuk jalan samping.',
+    prevent: ['knee', 'quad', 'hip'],
+    items: [
+      { exerciseId: 'step-down' },
+      { exerciseId: 'wall-sit' },
+      { exerciseId: 'glute-bridge' },
+      { exerciseId: 'lateral-band-walk' },
+      { exerciseId: 'side-plank', dose: { sets: 2 } },
+    ],
+  },
+  {
+    id: 'prevent-achilles',
+    name: 'Achilles & telapak',
+    minutes: 20,
+    description: 'Heel drop eksentrik, betis tekuk, otot telapak & jari kaki.',
+    prevent: ['achilles', 'calf', 'foot'],
+    items: [
+      { exerciseId: 'eccentric-heel-drop' },
+      { exerciseId: 'bent-knee-calf-raise', dose: { sets: 2 } },
+      { exerciseId: 'short-foot' },
+      { exerciseId: 'towel-curl' },
+      { exerciseId: 'toe-walk' },
+    ],
+  },
+]
+
+/** Program pencegahan yang menyasar area nyeri ini (urutan: paling spesifik dulu). */
+export function preventionFor(area: PainArea): SessionTemplate[] {
+  return PREVENTION_TEMPLATES.filter((t) => t.prevent?.includes(area)).sort((a, b) => a.prevent!.length - b.prevent!.length)
+}
+
 export function templateById(id: string): SessionTemplate | undefined {
-  return TEMPLATES.find((t) => t.id === id)
+  return TEMPLATES.find((t) => t.id === id) ?? PREVENTION_TEMPLATES.find((t) => t.id === id)
 }
 
 type Equip = 'band' | 'dumbbell' | 'kettlebell'

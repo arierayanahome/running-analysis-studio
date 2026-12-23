@@ -1,6 +1,6 @@
 export * from './types'
 export { EQUIPMENT_LABEL, EXERCISES, exerciseById, GROUP_LABEL } from './exercises'
-export { GYM_HOME_SWAPS, hasUpper, TEMPLATES, templateById, templateForPlace, templatesForEquipment } from './templates'
+export { GYM_HOME_SWAPS, hasUpper, PREVENTION_TEMPLATES, preventionFor, TEMPLATES, templateById, templateForPlace, templatesForEquipment } from './templates'
 export * from './summary'
 export * from './poses'
 export * from './session'

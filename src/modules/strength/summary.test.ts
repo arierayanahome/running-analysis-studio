@@ -98,3 +98,25 @@ describe('12C dosis set dari program', () => {
     expect(withPlanSets(t, null)).toBe(t)
   })
 })
+
+describe('program pencegahan (v0.10.51)', () => {
+  it('semua merujuk latihan yang ada, punya area, durasi wajar, tidak masuk rotasi jadwal', async () => {
+    const { PREVENTION_TEMPLATES, preventionFor } = await import('.')
+    expect(PREVENTION_TEMPLATES.map((t) => t.id)).toEqual(['prevent-shin', 'prevent-ankle', 'prevent-knee', 'prevent-achilles'])
+    for (const t of PREVENTION_TEMPLATES) {
+      expect(t.prevent?.length, t.id).toBeGreaterThan(0)
+      for (const it of t.items) expect(exerciseById(it.exerciseId), `${t.id}/${it.exerciseId}`).toBeDefined()
+      expect(templateById(t.id)).toBe(t)
+      const total = templateSummary(t).items.reduce((a, i) => a + i.minutes, 0)
+      expect(total, t.id).toBeLessThanOrEqual(t.minutes + 10)
+    }
+    const all = [{ home: [], gym: false }, { home: ['dumbbell'], gym: false }, { home: ['band'], gym: true }] as const
+    for (const eq of all) for (const id of [...templatesForEquipment(eq), ...templatesForEquipment(eq, true)]) expect(id.startsWith('prevent-')).toBe(false)
+    expect(preventionFor('shin').map((t) => t.id)).toEqual(['prevent-shin'])
+    expect(preventionFor('knee').map((t) => t.id)).toEqual(['prevent-knee'])
+    expect(preventionFor('foot').map((t) => t.id)).toEqual(['prevent-ankle', 'prevent-achilles'])
+    expect(preventionFor('achilles')[0]!.id).toBe('prevent-achilles')
+    expect(preventionFor('other')).toEqual([])
+    expect(preventionFor('lower-back')).toEqual([])
+  })
+})

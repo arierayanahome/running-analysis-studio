@@ -1,8 +1,10 @@
-import { BookOpenText, ChevronRight, History, Play, Plus, Trash2, TrendingUp } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { BookOpenText, ChevronRight, History, Play, Plus, ShieldCheck, Trash2, TrendingUp } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
+import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
+import { PAIN_LABEL } from '../../modules/checkin'
 import { localDate } from '../../modules/activities'
 import { getDb, newId, useLiveQuery } from '../../modules/storage'
 import type { StrengthSession } from '../../modules/storage/types'
@@ -15,6 +17,7 @@ import {
   EXERCISES,
   GROUP_LABEL,
   listStrength,
+  PREVENTION_TEMPLATES,
   saveStrength,
   startSession,
   summarizeSets,
@@ -42,7 +45,7 @@ async function beginSession(history: StrengthSession[], opts: { template?: Sessi
 }
 
 /** Tab Strength: mulai sesi (template/kustom), sesi berjalan, library, riwayat & progres. */
-export function StrengthPanel() {
+export function StrengthPanel({ focus }: { focus?: string }) {
   const q = useLiveQuery(() => listStrength(getDb()), [])
   const all = useMemo(() => (q.status === 'ready' ? q.data : []), [q])
   const active = all.find((s) => s.finishedAt === null) ?? null
@@ -53,6 +56,10 @@ export function StrengthPanel() {
   const closeCustom = useCallback(() => setCustom(false), [])
 
   const start = (opts: { template?: SessionTemplate; exerciseIds?: string[] }) => beginSession(history, opts)
+  const ready = q.status === 'ready' && !active
+  useEffect(() => {
+    if (ready && focus) document.getElementById(`prevent-${focus}`)?.scrollIntoView({ block: 'center' })
+  }, [ready, focus])
 
   if (q.status === 'loading') return <p className="py-6 text-center text-sm text-ink-3">Memuat…</p>
   if (q.status === 'error')
@@ -69,23 +76,7 @@ export function StrengthPanel() {
         <ul className="space-y-2" data-templates>
           {TEMPLATES.map((t) => (
             <li key={t.id}>
-              <button
-                type="button"
-                onClick={() => void start({ template: t })}
-                className="flex w-full items-center gap-3 rounded-xl border border-line bg-surface-2 p-3 text-left"
-                aria-label={`Mulai ${t.name}`}
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-ink">
-                    {t.name} <span className="font-normal text-ink-3">· ±{t.minutes} menit</span>
-                  </p>
-                  <p className="mt-0.5 text-xs text-ink-2">{t.description}</p>
-                  <p className="mt-1 text-xs text-ink-3">
-                    {t.items.length} latihan · {equipmentOf(t)}
-                  </p>
-                </div>
-                <Play size={16} className="shrink-0 text-volt" aria-hidden />
-              </button>
+              <TemplateButton t={t} onStart={() => void start({ template: t })} />
             </li>
           ))}
         </ul>
@@ -94,6 +85,19 @@ export function StrengthPanel() {
         </button>
         <p className="mt-3 text-xs text-ink-3">
           Dosis di template adalah titik awal umum. Berhenti bila terasa nyeri (bukan sekadar pegal) dan konsultasikan ke tenaga kesehatan bila berlanjut.
+        </p>
+      </Card>
+
+      <Card title="Program pencegahan" icon={<ShieldCheck size={14} aria-hidden />}>
+        <ul className="space-y-2" data-prevention>
+          {PREVENTION_TEMPLATES.map((t) => (
+            <li key={t.id} id={`prevent-${t.id}`}>
+              <TemplateButton t={t} focused={focus === t.id} onStart={() => void start({ template: t })} />
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-ink-3" data-prevention-note>
+          Untuk mencegah &amp; menguatkan saat tidak nyeri — bukan pengobatan. Kalau sedang cedera atau nyeri, ikuti saran dokter/fisio dulu. Mulai 2× seminggu, hari lari ringan atau libur.
         </p>
       </Card>
 
@@ -106,6 +110,32 @@ export function StrengthPanel() {
       </BottomSheet>
       <CustomPicker open={custom} onClose={closeCustom} onStart={(ids) => void start({ exerciseIds: ids }).then(closeCustom)} />
     </div>
+  )
+}
+
+/** Tombol mulai satu template (program biasa & pencegahan). */
+function TemplateButton({ t, onStart, focused = false }: { t: SessionTemplate; onStart: () => void; focused?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onStart}
+      className={cn('flex w-full items-center gap-3 rounded-xl border bg-surface-2 p-3 text-left', focused ? 'border-volt ring-1 ring-volt' : 'border-line')}
+      aria-label={`Mulai ${t.name}`}
+      data-template={t.id}
+      data-template-focused={focused ? '1' : undefined}
+    >
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-ink">
+          {t.name} <span className="font-normal text-ink-3">· ±{t.minutes} menit</span>
+        </p>
+        <p className="mt-0.5 text-xs text-ink-2">{t.description}</p>
+        {t.prevent && <p className="mt-1 text-xs text-ink-2" data-template-areas>Area: {t.prevent.map((a) => PAIN_LABEL[a]).join(', ')}</p>}
+        <p className="mt-1 text-xs text-ink-3">
+          {t.items.length} latihan · {equipmentOf(t)}
+        </p>
+      </div>
+      <Play size={16} className="shrink-0 text-volt" aria-hidden />
+    </button>
   )
 }
 

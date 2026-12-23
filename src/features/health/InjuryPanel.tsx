@@ -1,4 +1,4 @@
-import { Activity, Bandage, ChevronRight, Lightbulb, Plus, Trash2 } from 'lucide-react'
+import { Activity, Bandage, ChevronRight, Lightbulb, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { hrefFor, navigate } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -7,6 +7,7 @@ import { cn } from '../../lib/cn'
 import { CENTER_AREAS, PAIN_AREAS, PAIN_LABEL, SIDE_LABEL } from '../../modules/checkin'
 import { deleteInjury, INJURY_LIMITS, injuryDay, injuryDraftError, injuryName, injurySuggestions, isActive, painSeries, painSummary, saveInjury, type PainPoint } from '../../modules/health'
 import { getDb } from '../../modules/storage'
+import { preventionFor } from '../../modules/strength'
 import type { Checkin, Injury, PainArea, Side } from '../../modules/storage/types'
 
 const fmtDate = (d: string, m: 'long' | 'short' = 'long') => new Date(`${d}T00:00:00Z`).toLocaleDateString('id-ID', { day: 'numeric', month: m, year: 'numeric', timeZone: 'UTC' })
@@ -133,6 +134,32 @@ function InjuryEditor({ editing, today, preset }: { editing: Injury | null; toda
   )
 }
 
+/** Saran program pencegahan untuk area cedera ini (penguatan, bukan pengobatan). */
+function PreventionLinks({ inj, active }: { inj: Injury; active: boolean }) {
+  const list = preventionFor(inj.area)
+  if (!list.length) return null
+  return (
+    <Card title="Program pencegahan" icon={<ShieldCheck size={14} aria-hidden />}>
+      <ul className="space-y-1" data-injury-prevention>
+        {list.map((t) => (
+          <li key={t.id}>
+            <a href={hrefFor('training', 'strength', 'prevent', t.id)} className="flex items-center gap-2 py-1.5 text-sm font-medium text-ink" data-injury-prevention-link={t.id}>
+              <span className="flex-1">{t.name}</span>
+              <span className="text-xs font-normal text-ink-3">±{t.minutes} mnt</span>
+              <ChevronRight size={14} className="text-ink-3" aria-hidden />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-ink-3" data-injury-prevention-note>
+        {active
+          ? 'Untuk mencegah kambuh, bukan mengobati. Selama masih nyeri, mulai hanya bila dokter/fisio mengizinkan.'
+          : 'Untuk mencegah kambuh, bukan pengobatan. Mulai ringan, 2× seminggu.'}
+      </p>
+    </Card>
+  )
+}
+
 function InjuryDetail({ inj, checkins, today }: { inj: Injury; checkins: Checkin[]; today: string }) {
   const [confirm, setConfirm] = useState(false)
   const pts = painSeries(inj, checkins, today)
@@ -175,6 +202,7 @@ function InjuryDetail({ inj, checkins, today }: { inj: Injury; checkins: Checkin
           </>
         )}
       </Card>
+      <PreventionLinks inj={inj} active={active} />
       {inj.notes && (
         <Card title="Catatan dokter / fisio">
           <p className="whitespace-pre-wrap text-sm text-ink-2" data-injury-notes-view>

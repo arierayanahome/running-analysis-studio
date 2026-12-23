@@ -1,3 +1,5 @@
+import type { PainArea } from '../storage/types'
+
 export type Equipment = 'none' | 'dumbbell' | 'barbell' | 'band' | 'plate' | 'bench'
 export type ExerciseGroup = 'hip-leg' | 'calf-foot' | 'core' | 'upper-push' | 'upper-pull' | 'mobility'
 export type Measure = 'reps' | 'seconds'
@@ -43,4 +45,6 @@ export interface SessionTemplate {
   minutes: number
   description: string
   items: TemplateItem[]
+  /** Program pencegahan: area nyeri (check-in/cedera) yang dituju. */
+  prevent?: PainArea[]
 }
