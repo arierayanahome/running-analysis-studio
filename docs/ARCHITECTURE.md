@@ -942,3 +942,9 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 ### Zona HR ringkas (12C+, v0.10.49)
 
 - `features/home/ZonesCard.tsx`: selisih poin per zona (`zoneDelta`, `[data-zone-delta]`) tidak lagi ditampilkan. Satu perbandingan di baris Mudah: `easyPrevPct(p)` (`modules/physio`) = porsi Z1–2 periode sebelumnya, hanya bila kedua periode punya ≥ 2 lari berekaman HR; `[data-zones-easy-prev]`.
+
+### Animasi form lari (12C+, v0.10.50)
+
+- `modules/runform/runForm.ts`: `RUN_FORM_MODELS` (5 model: pace, cadence, waktu napak, pantulan, angkat tumit, condong, ayunan & sudut siku, lebar napak, poin form). `poseAt(model, φ, faults)` menghitung pose 3D (x maju, y naik, z ke kanan pelari) per fase siklus φ (kaki kiri mendarat di 0, kanan di 0,5): pinggul naik-turun (terendah di tengah napak), pergelangan kaki napak bergerak mundur seirama tanah (tidak meluncur), lintasan ayun Catmull-Rom (tumit naik ke belakang → lutut ke depan → mendarat), lutut dari IK dua ruas, sudut telapak per fase, pinggul miring, lengan berlawanan dengan kaki. `derive` (kecepatan, panjang langkah, fraksi napak, tinggi pinggul dari jangkauan kaki saat mendarat). Mode salah: overstriding (mendarat jauh di depan, kaki lurus, tumit dulu), crossover, pinggul turun 8°, lutut masuk, tangan menyilang.
+- UI `features/runform/RunFormPanel.tsx` (tab Latihan › Form, `#training/form`): proyeksi tampak belakang (z, y) & samping (x, y) dari pose yang sama → sinkron; sisi kiri volt. `requestAnimationFrame`, 1 siklus = 120/cadence dtk ÷ kecepatan (1 / 0,5 / 0,25); reduced motion = mulai dijeda. Model tersimpan di `localStorage` (`rt40-runform-model`). `Tabs` mendapat opsi `dense` (ikon disembunyikan di layar HP, dipakai Latihan dengan 5 tab).
+- Uji: `runForm.test.ts`, `scripts/runform-test.mjs`.
