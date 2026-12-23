@@ -40,6 +40,13 @@ export async function saveActivities(
     const existing = await db.activities.toArray()
     const keys = new Map(existing.map((a) => [a.dedupeKey, a.id]))
     const pool: Pick<Activity, 'id' | 'startTime' | 'distanceKm'>[] = [...existing]
+    // lari gabungan: lari aslinya tetap dikenali (import ulang tidak memunculkannya lagi)
+    for (const a of existing)
+      for (const p of a.merged?.parts ?? []) {
+        if (!keys.has(p.activity.dedupeKey)) keys.set(p.activity.dedupeKey, a.id)
+        pool.push({ id: a.id, startTime: p.activity.startTime, distanceKm: p.activity.distanceKm })
+      }
+    const mergedIds = new Set(existing.filter((a) => a.merged).map((a) => a.id))
     const rows: Activity[] = []
     const idOf = new Map<string, string>()
     let duplicates = 0
@@ -60,7 +67,7 @@ export async function saveActivities(
     let streamsAdded = 0
     for (const { dedupeKey, stream } of streams) {
       const activityId = idOf.get(dedupeKey)
-      if (!activityId || (await db.activityStreams.get(activityId))) continue
+      if (!activityId || mergedIds.has(activityId) || (await db.activityStreams.get(activityId))) continue
       await db.activityStreams.add({ ...stream, activityId, importedAt: now })
       streamsAdded++
     }

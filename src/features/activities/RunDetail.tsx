@@ -19,6 +19,7 @@ import { RunFeelCard } from '../journal/RunFeelCard'
 import { ShoePicker } from '../shoes/ShoePicker'
 import { RunZones } from '../physio/RunZones'
 import { TargetVsCard } from './TargetVsCard'
+import { MergedParts } from './MergeRuns'
 
 const C = { line: 'var(--color-volt)', hr: 'var(--color-bad)', ele: 'var(--color-sky)', grid: 'var(--color-line)', axis: 'var(--color-ink-3)', surface: 'var(--color-surface-2)' }
 const km = (m: number, d = 2) => `${(m / 1000).toLocaleString('id-ID', { maximumFractionDigits: d })} km`
@@ -72,6 +73,7 @@ export default function RunDetail({ id }: { id: string }) {
         <h2 className="text-lg font-semibold text-ink">{runDisplayName(activity)}</h2>
       </div>
 
+      {activity.merged && <MergedParts activity={activity} />}
       {activity && <RunTypeCard activity={activity} cls={cls} planned={planned} />}
       {activity && <RunFeelCard activityId={activity.id} />}
       {!an ? (

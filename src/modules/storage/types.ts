@@ -196,6 +196,39 @@ export interface Activity {
   runType?: { type: RunType; confirmedAt: number }
   /** Sepatu (tahap 7C): id = dipilih manual, null = tanpa sepatu tercatat, tidak ada = otomatis (sepatu default). */
   shoeId?: string | null
+  /** Lari gabungan (v0.10.48): beberapa lari di hari yang sama digabung manual jadi satu sesi. Lari asli tersimpan di sini untuk "Pisahkan lagi". */
+  merged?: ActivityMerge
+}
+
+/** Rekaman satu bagian di dalam rekaman gabungan: indeks titik [from, to) + metadata aslinya. */
+export interface MergedPartStream {
+  from: number
+  to: number
+  /** nilai `moving` asli titik pertama (di rekaman gabungan diganti false untuk jeda) */
+  firstMoving?: boolean
+  fileName: string
+  startTime: number
+  importedAt: number
+  quality: ActivityStream['quality']
+  ele: boolean
+  hr: boolean
+  cad: boolean
+}
+
+export interface MergedPart {
+  /** aktivitas asli (tanpa `merged`) */
+  activity: Activity
+  stream: MergedPartStream | null
+  /** id catatan rasa (jurnal) yang dipindah ke lari gabungan; dikembalikan saat dipisah */
+  journalIds?: string[]
+}
+
+export interface ActivityMerge {
+  /** urut jam mulai; bagian pertama memakai id yang sama dengan lari gabungan */
+  parts: MergedPart[]
+  /** jeda antar bagian (detik), panjang = parts.length - 1 */
+  gapsSec: number[]
+  mergedAt: number
 }
 
 /** Jenis lari (Phase 7 tahap 5). */
@@ -440,6 +473,8 @@ export interface ActivityStream {
     cadDoubled: boolean
   }
   importedAt: number
+  /** Lari gabungan: jarak (m) awal tiap bagian setelah yang pertama. Segmen tercepat tidak dihitung melewati titik ini. */
+  breaks?: number[]
 }
 
 // ---------- Check-in pemulihan (Phase 9 tahap 7B) ----------
