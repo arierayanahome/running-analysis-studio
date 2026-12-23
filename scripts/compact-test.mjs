@@ -164,8 +164,7 @@ check('grafik progres tetap ada di bawah', (await page.locator('[data-home-card=
 await page.screenshot({ path: `${outDir}/beranda-9a-full.png`, fullPage: true })
 
 // 10) Catat badminton lewat aksi cepat ＋ (10I: form tidak lagi di popup hari), lalu ketuk hari → detail
-await page.locator('[data-quick-actions]').click()
-await page.locator('[data-quick-action="Catat badminton"]').click()
+await page.locator('[data-cal-add-badminton]').click()
 await page.locator('[data-badminton-form]').waitFor()
 await page.locator('[data-badminton-date]').fill('2026-12-16')
 await page.locator('[data-badminton-minutes]').fill('75')
@@ -191,8 +190,7 @@ await page.locator('[data-cal-nav="-1"]').click()
 check('navigasi bulan ‹ → November', (await page.locator('[data-calendar="2026-11"]').count()) === 1)
 
 // 11) Aksi cepat: catat badminton hari ini
-await page.locator('[data-quick-actions]').click()
-await page.locator('[data-quick-action="Catat badminton"]').click()
+await page.locator('[data-cal-add-badminton]').click()
 await page.locator('[data-badminton-form]').waitFor()
 check('aksi cepat ＋ → sheet catat badminton, tanggal hari ini', (await page.locator('[data-badminton-date]').inputValue()) === '2026-12-17')
 await page.keyboard.press('Escape')

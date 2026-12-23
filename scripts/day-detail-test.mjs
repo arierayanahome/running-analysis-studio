@@ -106,8 +106,7 @@ check('pilihan Tahunan diingat setelah muat ulang', (await page.locator('[data-v
 await page.locator('[data-volume-tab="week"]').click()
 
 // 5) Catat badminton lewat ＋ (sheet sendiri) di hari yang ada lari → titik terbelah rata + ikon kok
-await page.locator('[data-quick-actions]').click()
-await page.locator('[data-quick-action="Catat badminton"]').click()
+await page.locator('[data-cal-add-badminton]').click()
 await page.locator('[data-badminton-form]').waitFor()
 check('sheet Catat badminton: tanggal hari ini, bisa diganti', (await page.locator('[data-badminton-date]').inputValue()) === '2026-12-19')
 await page.locator('[data-badminton-date]').fill('2026-12-10')
