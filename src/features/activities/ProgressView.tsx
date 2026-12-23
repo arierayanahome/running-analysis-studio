@@ -17,6 +17,7 @@ import { LoadPanel } from '../load/LoadPanel'
 import { IntensityPanel, PhysioPanel } from '../physio/PhysioPanel'
 import { MonthlyCard } from './MonthlyCard'
 import { PredictionPanel } from './PredictionPanel'
+import { TargetTrendCard } from './TargetTrendCard'
 import { WeeklyChart } from './WeeklyChart'
 
 const ProgressCard = lazy(() => import('./ProgressCard'))
@@ -31,7 +32,7 @@ const dur = (sec: number) => {
 }
 
 /** Bagian detail Progres (urutan tampil). id dipakai tautan #runs/progress/<id>. */
-export const PROGRESS_SECTIONS = ['monthly', 'load', 'physio', 'prediction', 'intensity', 'trend', 'best', 'volume', 'habit', 'weekly', 'widget'] as const
+export const PROGRESS_SECTIONS = ['monthly', 'load', 'physio', 'prediction', 'intensity', 'trend', 'target', 'best', 'volume', 'habit', 'weekly', 'widget'] as const
 export type ProgressSection = (typeof PROGRESS_SECTIONS)[number]
 const OPEN_KEY = 'rt40-progress-open'
 
@@ -87,6 +88,7 @@ export function ProgressView({ summary, hasStreams, section }: { summary: Fitnes
         </Card>
       ),
     },
+    { id: 'target', label: 'Target vs real', hint: 'HR & pace easy/long per minggu vs target jadwal', body: <TargetTrendCard /> },
     { id: 'best', label: 'Lari tercepat per jarak', hint: '12 minggu terakhir', body: <BestCard s={summary} />, show: summary.best.length > 0 },
     { id: 'volume', label: 'Volume mingguan', hint: 'Grafik km per minggu', body: <VolumeCard s={summary} /> },
     { id: 'habit', label: 'Kebiasaan lari', hint: 'Lari per minggu, terpanjang, pace tipikal', body: <FitnessCard s={summary} /> },
