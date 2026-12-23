@@ -34,10 +34,13 @@ export function dayPart(startTime: number): string {
   return 'malam'
 }
 
-export function runDisplayName(a: Pick<Activity, 'name' | 'sportRaw' | 'startTime' | 'distanceKm' | 'runType'>): string {
+export function runDisplayName(a: Pick<Activity, 'name' | 'sportRaw' | 'startTime' | 'distanceKm' | 'runType' | 'merged'>): string {
   if (!isGenericRunName(a.name, a.sportRaw)) return a.name
   const t = a.runType?.type
-  const label = t ? (SHORT[t] ?? RUN_TYPE_LABEL[t]) : 'Lari'
+  const short = (x: RunType) => SHORT[x] ?? RUN_TYPE_LABEL[x]
+  // lari gabungan: jenis tiap bagian, mis. "Tempo + Interval pagi · 10 km"
+  const partTypes = a.merged ? a.merged.parts.map((p) => p.activity.runType?.type ?? null) : []
+  const label = partTypes.length && partTypes.every((x) => x) ? [...new Set(partTypes.map((x) => short(x!)))].join(' + ') : t ? short(t) : 'Lari'
   const km = a.distanceKm && a.distanceKm > 0 ? ` · ${a.distanceKm.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km` : ''
   return `${label} ${dayPart(a.startTime)}${km}`
 }

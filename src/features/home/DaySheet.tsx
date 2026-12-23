@@ -15,6 +15,7 @@ import type { TypeSource } from '../../modules/streams'
 import { DOT_COLOR, MARK_LABEL } from './HomeTop'
 import type { DayIntensity, IntensityReason } from '../../modules/calendar'
 import { RUN_TYPE_LABEL, RUN_TYPES } from '../../modules/streams/classify'
+import { MergeOffer } from '../activities/MergeRuns'
 
 const CONF_LABEL = { high: 'keyakinan tinggi', medium: 'keyakinan sedang' } as const
 function reasonText(r: IntensityReason, many: boolean, names: ReadonlyMap<string, string>): string {
@@ -166,6 +167,17 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
             <RunStats a={a} data={data} />
           </li>
         ))}
+        {runs.length > 1 && (
+          <li>
+            <MergeOffer
+              runs={runs}
+              date={date}
+              hasStream={(id) => data.streamInfo?.has(id) ?? false}
+              typeOf={(a) => a.runType?.type ?? data.types?.get(a.id)?.type ?? data.typeHints?.get(a.id)?.type ?? null}
+              planned={data.workouts}
+            />
+          </li>
+        )}
         {cross.map((c) => (
           <li key={c.id} className="flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2" data-day-item="badminton">
             <Dot c={DOT_COLOR.badminton} />

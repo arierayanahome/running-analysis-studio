@@ -210,8 +210,21 @@ export function validActivity(v: unknown): v is Activity {
     ['distanceKm', 'movingSec', 'elapsedSec', 'elevationGainM', 'avgHr', 'maxHr'].every((k) => numOrNull(v[k])) &&
     typeof v.importedAt === 'number' &&
     (v.shoeId === undefined || v.shoeId === null || id(v.shoeId)) &&
-    (v.runType === undefined || (isObj(v.runType) && oneOf(v.runType.type, RUN_TYPES) && typeof v.runType.confirmedAt === 'number'))
+    (v.runType === undefined || (isObj(v.runType) && oneOf(v.runType.type, RUN_TYPES) && typeof v.runType.confirmedAt === 'number')) &&
+    (v.merged === undefined || validMerge(v.merged, v.id))
   )
+}
+/** Lari gabungan: bagian = aktivitas valid (tanpa gabungan bersarang), bagian pertama ber-id sama, jeda angka. */
+function validMerge(m: unknown, ownId: unknown): boolean {
+  if (!isObj(m) || !Array.isArray(m.parts) || m.parts.length < 2 || m.parts.length > 20 || !Array.isArray(m.gapsSec) || m.gapsSec.length !== m.parts.length - 1) return false
+  if (!m.gapsSec.every((g) => typeof g === 'number' && Number.isFinite(g) && g >= 0) || typeof m.mergedAt !== 'number') return false
+  return m.parts.every((p, i) => {
+    if (!isObj(p) || !validActivity(p.activity) || (p.activity as Activity).merged !== undefined) return false
+    if (i === 0 && (p.activity as Activity).id !== ownId) return false
+    if (p.journalIds !== undefined && !(Array.isArray(p.journalIds) && p.journalIds.every(id))) return false
+    const st = p.stream
+    return st === null || (isObj(st) && Number.isInteger(st.from) && Number.isInteger(st.to) && (st.from as number) >= 0 && (st.to as number) > (st.from as number) && typeof st.fileName === 'string' && typeof st.startTime === 'number' && typeof st.importedAt === 'number' && isObj(st.quality) && ['ele', 'hr', 'cad'].every((k) => typeof st[k] === 'boolean'))
+  })
 }
 const validSet = (x: unknown) =>
   isObj(x) && (x.side === null || x.side === 'L' || x.side === 'R') && ['reps', 'seconds', 'weightKg'].every((k) => numOrNull(x[k])) && typeof x.done === 'boolean'
@@ -329,7 +342,8 @@ export function validStream(v: unknown): v is ActivityStream {
     isObj(q) &&
     ['points', 'medianSampleSec', 'gaps', 'jumps'].every((k) => typeof q[k] === 'number') &&
     typeof q.cadDoubled === 'boolean' &&
-    typeof v.importedAt === 'number'
+    typeof v.importedAt === 'number' &&
+    (v.breaks === undefined || (Array.isArray(v.breaks) && v.breaks.length <= 20 && v.breaks.every((x) => typeof x === 'number' && Number.isFinite(x))))
   )
 }
 export function validLandmark(v: unknown): v is LandmarkJson {
@@ -472,8 +486,10 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
 
     // Riwayat lari: UUID baru tapi lari yang sama (dedupeKey) sudah ada → dilewati, bukan error.
     const acts = await newRows('activities', file.data.activities ?? [], db.activities)
-    const keys = new Set((await db.activities.toArray()).map((a) => a.dedupeKey))
-    const actsOk = acts.filter((a) => !keys.has(a.dedupeKey) && keys.add(a.dedupeKey))
+    // lari gabungan membawa kunci lari aslinya juga
+    const keysOf = (a: Activity) => [a.dedupeKey, ...(a.merged?.parts.map((p) => p.activity.dedupeKey) ?? [])]
+    const keys = new Set((await db.activities.toArray()).flatMap(keysOf))
+    const actsOk = acts.filter((a) => keysOf(a).every((k) => !keys.has(k)) && keysOf(a).every((k) => keys.add(k)))
     skipped.activities += acts.length - actsOk.length
     await db.activities.bulkAdd(actsOk)
     added.activities = actsOk.length

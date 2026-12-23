@@ -4,3 +4,4 @@ export { gunzip, listZip, readZipBytes, readZipText, ZipError, type ZipEntry } f
 export { parseCsv } from './csv'
 export * from './status'
 export * from './displayName'
+export * from './merge'

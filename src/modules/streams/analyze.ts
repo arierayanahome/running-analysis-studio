@@ -218,6 +218,8 @@ export function analyzeStream(s: ActivityStream): StreamAnalysis {
     for (let j = 0; j < n; j++) {
       if (s.d[j]! < b.m) continue
       const startD = s.d[j]! - b.m
+      // lari gabungan: segmen tidak boleh melewati jeda antar bagian
+      if (s.breaks?.some((bd) => startD < bd && bd < s.d[j]!)) continue
       const tt = mt[j]! - movingAt(startD)
       if (tt < bestT) {
         bestT = tt
