@@ -38,7 +38,7 @@ export default function TrainingPage() {
           </div>
         )}
         {tab === 'plan' && (params[1] === 'race' && params[2] ? <RacePlanView raceId={params[2]} /> : params[1] === 'season' ? <SeasonView /> : params[1] === 'races' ? <RaceCalendarView /> : <PlanPanel />)}
-        {tab === 'strength' && <StrengthPanel />}
+        {tab === 'strength' && <StrengthPanel focus={params[1] === 'prevent' ? params[2] : undefined} />}
         {tab === 'form' && <RunFormPanel />}
         {tab === 'journal' && <JournalPanel runId={params[1] === 'run' ? params[2] : undefined} />}
         {tab === 'metronome' && <MetronomePanel />}

@@ -52,6 +52,14 @@ export type PoseKey =
   | 'wallsit'
   | 'wallsit1'
   | 'sissy'
+  | 'heelwalk'
+  | 'toewalk'
+  | 'balance'
+  | 'stepdown'
+  | 'heeldrop'
+  | 'pogo'
+  | 'seatedband'
+  | 'seatedfoot'
 /** Alat statis (bangku, kursi, dinding): kotak x, y, lebar, tinggi */
 export type Prop = readonly [number, number, number, number]
 
@@ -273,6 +281,59 @@ export const POSES: Record<PoseKey, { frames: Pose[]; caption: string[]; props?:
       { h: [33, 24], s: [37, 32], p: [50, 49], k1: [62, 62], f1: [53, 69], t1: [58, 74], k2: [61, 63], f2: [52, 69], t2: [57, 74], e1: [47, 34], w1: [57, 35], e2: [46, 35], w2: [56, 36] },
     ],
   },
+  heelwalk: {
+    caption: ['Ujung kaki terangkat, hanya tumit di lantai', 'Jalan pelan maju di atas tumit'],
+    frames: [
+      { h: [50, 13], s: [50, 22], p: [50, 44], k1: [54, 58], f1: [57, 72], t1: [62, 66], k2: [47, 58], f2: [45, 72], t2: [50, 66], e1: [47, 33], w1: [45, 42], e2: [53, 33], w2: [56, 41] },
+      { h: [53, 13], s: [53, 22], p: [53, 44], k1: [50, 58], f1: [48, 72], t1: [53, 66], k2: [57, 58], f2: [60, 72], t2: [65, 66], e1: [56, 33], w1: [59, 41], e2: [50, 33], w2: [48, 42] },
+    ],
+  },
+  toewalk: {
+    caption: ['Naik ke ujung kaki setinggi mungkin', 'Jalan pelan maju, tumit tetap tinggi'],
+    frames: [
+      { h: [50, 8], s: [50, 17], p: [50, 39], k1: [54, 53], f1: [55, 67], t1: [59, 74], k2: [47, 53], f2: [44, 67], t2: [48, 74], e1: [47, 28], w1: [45, 37], e2: [53, 28], w2: [56, 36] },
+      { h: [53, 8], s: [53, 17], p: [53, 39], k1: [50, 53], f1: [47, 67], t1: [51, 74], k2: [57, 53], f2: [59, 67], t2: [63, 74], e1: [56, 28], w1: [59, 36], e2: [50, 28], w2: [48, 37] },
+    ],
+  },
+  balance: {
+    caption: ['Berdiri satu kaki, lutut sedikit ditekuk, pinggul rata'],
+    frames: [{ h: [50, 14], s: [50, 23], p: [50, 45], k1: [52, 59], f1: [50, 73], t1: [55, 74], k2: [57, 54], f2: [51, 64], t2: [55, 66], e1: [53, 33], w1: [58, 40], e2: [47, 33], w2: [42, 40] }],
+  },
+  stepdown: {
+    caption: ['Berdiri satu kaki di anak tangga', 'Turun pelan sampai tumit lain menyentuh lantai'],
+    props: [[34, 59, 24, 15]],
+    frames: [
+      { h: [47, 5], s: [47, 13], p: [47, 33], k1: [48, 46], f1: [47, 59], t1: [52, 59], k2: [55, 45], f2: [61, 56], t2: [65, 57], e1: [50, 24], w1: [55, 31], e2: [44, 24], w2: [40, 31] },
+      { h: [49, 13], s: [47, 21], p: [44, 42], k1: [54, 50], f1: [47, 59], t1: [52, 59], k2: [55, 55], f2: [63, 69], t2: [67, 73], e1: [52, 30], w1: [58, 35], e2: [44, 31], w2: [41, 39] },
+    ],
+  },
+  heeldrop: {
+    caption: ['Di ujung anak tangga, naik dengan dua kaki', 'Satu kaki: turunkan tumit pelan ±3 detik'],
+    props: [[48, 68, 30, 6]],
+    frames: [
+      { h: [47, 7], s: [47, 15], p: [47, 35], k1: [47, 49], f1: [46, 63], t1: [51, 68], k2: [48, 49], f2: [47, 63], t2: [52, 68], e1: [51, 25], w1: [57, 31], e2: [44, 25], w2: [42, 34] },
+      { h: [47, 15], s: [47, 23], p: [47, 44], k1: [47, 58], f1: [46, 72], t1: [51, 68], k2: [45, 58], f2: [38, 62], t2: [36, 66], e1: [51, 33], w1: [57, 39], e2: [44, 33], w2: [42, 42] },
+    ],
+  },
+  pogo: {
+    caption: ['Mendarat di ujung kaki, lutut hampir lurus', 'Pantul cepat & rendah, tumit tidak turun'],
+    frames: [
+      { h: [50, 8], s: [50, 17], p: [50, 39], k1: [51, 54], f1: [50, 68], t1: [55, 74], k2: [49, 54], f2: [48, 68], t2: [53, 74], e1: [51, 33], w1: [53, 42], e2: [49, 33], w2: [47, 42] },
+      { h: [50, 5], s: [50, 14], p: [50, 36], k1: [51, 51], f1: [50, 65], t1: [54, 71], k2: [49, 51], f2: [48, 65], t2: [52, 71], e1: [51, 30], w1: [53, 39], e2: [49, 30], w2: [47, 39] },
+    ],
+  },
+  seatedband: {
+    caption: ['Duduk, band di telapak; putar telapak keluar atau ke dalam melawan band'],
+    frames: [{ h: [39, 41], s: [36, 50], p: [30, 71], k1: [48, 70], f1: [64, 71], t1: [66, 65], k2: [48, 72], f2: [64, 73], t2: [66, 67], e1: [44, 57], w1: [53, 63], e2: [43, 58], w2: [52, 64] }],
+  },
+  seatedfoot: {
+    caption: ['Duduk, telapak rata di lantai', 'Gerak hanya dari telapak & jari kaki, tumit diam'],
+    props: [[26, 52, 18, 4], [27, 56, 3, 18], [41, 56, 3, 18]],
+    frames: [
+      { h: [37, 19], s: [37, 28], p: [38, 50], k1: [53, 51], f1: [54, 73], t1: [59, 74], k2: [52, 52], f2: [53, 73], t2: [58, 74], e1: [41, 39], w1: [48, 46], e2: [40, 39], w2: [47, 46] },
+      { h: [37, 19], s: [37, 28], p: [38, 50], k1: [53, 51], f1: [54, 72], t1: [58, 73], k2: [52, 52], f2: [53, 73], t2: [58, 74], e1: [41, 39], w1: [48, 46], e2: [40, 39], w2: [47, 46] },
+    ],
+  },
 }
 
 const BY_EXERCISE: Record<string, PoseKey> = {
@@ -312,6 +373,16 @@ const BY_EXERCISE: Record<string, PoseKey> = {
   'wall-sit': 'wallsit',
   'single-leg-wall-sit': 'wallsit1',
   'sissy-squat': 'sissy',
+  'heel-walk': 'heelwalk',
+  'toe-walk': 'toewalk',
+  'single-leg-balance': 'balance',
+  'step-down': 'stepdown',
+  'eccentric-heel-drop': 'heeldrop',
+  'pogo-hop': 'pogo',
+  'band-eversion': 'seatedband',
+  'band-inversion': 'seatedband',
+  'short-foot': 'seatedfoot',
+  'towel-curl': 'seatedfoot',
 }
 
 /** Pola ilustrasi untuk latihan (undefined = belum ada ilustrasi). */
