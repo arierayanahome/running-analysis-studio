@@ -5,7 +5,7 @@ import { greeting, initialsOf, PROFILE_NAME_KEY } from '../../modules/profile'
 import { readinessSummary } from '../../modules/readiness'
 import { LAST_BACKUP_KEY } from '../../modules/backup'
 import { listCheckins, painKey, rhrCheckins } from '../../modules/checkin'
-import { checkupDue, checkupInsight, injuryDay, injuryInsights, injuryName, injurySuggestions, isActive, listCheckups, listInjuries, listParq, parqDue, parqInsight } from '../../modules/health'
+import { checkupDue, checkupInsight, injuryDay, injuryInsights, injuryName, injurySuggestions, isActive, PREVENT_WINDOW, preventionHint, preventionInsight, listCheckups, listInjuries, listParq, parqDue, parqInsight } from '../../modules/health'
 import { listShoes } from '../../modules/shoes'
 import { localDate, streamChannels } from '../../modules/activities'
 import { EMPTY_PHYSIO, lastFourWeeksMix, mixInsight, PHYSIO_KEY, weekMix, zoneContext, zoneStats, type PhysioSettings } from '../../modules/physio'
@@ -27,12 +27,14 @@ export const WEEKLY_DISMISSED_KEY = 'weeklyDismissed'
 export async function loadHome(today: string) {
   const db = getDb()
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
-  const [activities, streams, active, strength, checkins, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries, layoutRaw, calendarRaw] = await Promise.all([
+  // saran pencegahan (v0.10.52) melihat pola nyeri 28 hari; bagian lain tetap 14 hari
+  const since28 = new Date(Date.parse(`${today}T00:00:00Z`) - (PREVENT_WINDOW - 1) * 86_400_000).toISOString().slice(0, 10)
+  const [activities, streams, active, strength, checkins28, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries, layoutRaw, calendarRaw] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
     listStrength(db),
-    listCheckins(db, since),
+    listCheckins(db, since28),
     getSetting<number | null>(db, LAST_BACKUP_KEY, null),
     Promise.all([db.sessions.count(), db.performanceJournal.count()]).then(([a, b]) => a + b > 0),
     listShoes(db),
@@ -47,6 +49,7 @@ export async function loadHome(today: string) {
     getSetting<unknown>(db, HOME_LAYOUT_KEY, null),
     getSetting<unknown>(db, RACE_CALENDAR_KEY, []),
   ])
+  const checkins = checkins28.filter((c) => c.date >= since)
   const raceCalendar = validCalendar(calendarRaw) ? calendarRaw : []
   const { types, pending, suggestions: typeHints } = runTypes(activities, streams, active, Date.now())
   const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
@@ -64,7 +67,7 @@ export async function loadHome(today: string) {
   const recIns = rec ? recoveryInsights(rec, postRaceDays(rec.race.date, checkins, today), hardInWindow(rec, active!.workouts, today)) : []
   const recovery = rec && readiness && showRecovery(rec, readiness.ready) ? { r: rec, readiness } : null
   const suggestions = injurySuggestions(checkins, injuries, today)
-  const extra = [hrLow, loadIns, ...recIns, ...injuryInsights(injuries, suggestions, today), activities.length ? checkupInsight(checkupDue(checkups, today)) : null, activities.length || parq.length ? parqInsight(parqDue(parq, today)) : null].filter((x): x is NonNullable<typeof x> => x !== null)
+  const extra = [hrLow, loadIns, ...recIns, ...injuryInsights(injuries, suggestions, today), preventionInsight(preventionHint({ checkins: checkins28, injuries, suggestions, strength, today })), activities.length ? checkupInsight(checkupDue(checkups, today)) : null, activities.length || parq.length ? parqInsight(parqDue(parq, today)) : null].filter((x): x is NonNullable<typeof x> => x !== null)
   const home0 = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra, calendar: raceCalendar })
   // ajakan catat cedera menggantikan insight nyeri untuk area+sisi yang sama (nasihatnya sama, tidak dobel)
   const dupPain = new Set(suggestions.map((g) => `pain-${painKey(g)}`))

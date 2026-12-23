@@ -955,3 +955,9 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - 10 latihan baru di `exercises.ts` + 8 pola ilustrasi di `poses.ts` (eversi/inversi berbagi `seatedband`, short foot/tarik handuk berbagi `seatedfoot`).
 - UI: kartu "Program pencegahan" di `StrengthPanel` (`TemplateButton` dipakai bersama); rute `#training/strength/prevent/<id>` menyorot & menggulir ke program. `InjuryPanel` › detail cedera: `PreventionLinks` (catatan berbeda untuk cedera aktif vs pulih).
 - Uji: `summary.test.ts` (program pencegahan), `scripts/prevent-test.mjs`.
+
+### Saran pencegahan dari check-in (12C+, v0.10.52)
+
+- `modules/health/prevention.ts`: `preventionHint({checkins, injuries, suggestions, strength, today})` — per area (sisi digabung; sisi ditulis bila selalu sama) hitung hari check-in dengan nyeri > 0 dalam `PREVENT_WINDOW` = 28 hari. Lolos bila ≥ `PREVENT_MIN_DAYS` = 4 dan: area tidak di `painFlags` (akut), tidak ada cedera aktif, tidak ada ajakan catat cedera, ada program `preventionFor(area)` yang belum diselesaikan dalam 14 hari. Ambil yang paling sering. `preventionInsight` → insight `prevent-<area>` (info, keyakinan sedang) ke `#training/strength/prevent/<id>`.
+- `homeData`: check-in dimuat 28 hari untuk aturan ini; bagian lain tetap memakai 14 hari (difilter).
+- Uji: `prevention.test.ts`, `scripts/prevent-hint-test.mjs`.
