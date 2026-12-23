@@ -924,3 +924,9 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 
 - `app/BottomNav.tsx` `ACTIONS`: 5 aksi (Import lari, Check-in pagi, Jadwal latihan, Jadwal lomba, Catat strength). "Catat badminton" dan "Analisa video" keluar dari menu.
 - Catat badminton manual: tautan `[data-cal-add-badminton]` di legenda kalender Beranda (`HomeTop.tsx`) → `#dashboard/badminton` (sheet `BadmintonSheet` yang sama). Analisa video: tab Video › "Analisa video baru".
+
+### Target vs real (12C+, v0.10.47)
+
+- `modules/plan/targetVs.ts`: `workoutTarget(w, zoneBounds)` → pita pace [cepat, lambat] & HR [bawah, atas]; HR dari `hrBpm` program, selain itu `zoneHrBand` (easy/long/strides = Z2, tempo = Z3–Z4, interval = Z4–Z5, checkpoint/tes/lomba = tanpa HR). `pickPlanned` memilih sesi lari di tanggal itu dengan jarak terdekat. `compareSplits` menilai split ≥ 500 m terhadap pita (toleransi pace ±5 dtk/km, HR ±2 bpm). `weeklyTargetVs` merata-rata lari di hari sesi easy/long yang sudah lewat per minggu (HR tertimbang waktu, pace = waktu/jarak; sesi dilewati/istirahat tidak dihitung); `weeklyHrNote`.
+- UI: `features/activities/TargetVsCard.tsx` (detail lari, setelah "Rencana hari itu"; recharts `ReferenceArea` untuk pita) dan `TargetTrendCard.tsx` (bagian Progres `target`, `Area` rentang + `Line`). Zona dari `loadPhysioBase`.
+- Uji: `targetVs.test.ts`, `scripts/targetvs-test.mjs`.

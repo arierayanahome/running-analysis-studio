@@ -8,7 +8,7 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { formatDate } from '../../lib/format'
 import { runDisplayName } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
-import { DAY_LONG, dayOfWeek, formatDuration, formatPaceRange, getActivePlan, pacesFrom } from '../../modules/plan'
+import { DAY_LONG, dayOfWeek, formatDuration, formatPaceRange, getActivePlan, pacesFrom, pickPlanned } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
 import { analyzeStream, classifyRun, getStream, paceReference, RUN_TYPE_LABEL, STEADY_TYPES, type StreamAnalysis } from '../../modules/streams'
@@ -18,6 +18,7 @@ import { RunTypeCard } from './RunTypeCard'
 import { RunFeelCard } from '../journal/RunFeelCard'
 import { ShoePicker } from '../shoes/ShoePicker'
 import { RunZones } from '../physio/RunZones'
+import { TargetVsCard } from './TargetVsCard'
 
 const C = { line: 'var(--color-volt)', hr: 'var(--color-bad)', ele: 'var(--color-sky)', grid: 'var(--color-line)', axis: 'var(--color-ink-3)', surface: 'var(--color-surface-2)' }
 const km = (m: number, d = 2) => `${(m / 1000).toLocaleString('id-ID', { maximumFractionDigits: d })} km`
@@ -103,6 +104,10 @@ export default function RunDetail({ id }: { id: string }) {
               </p>
             </Card>
           )}
+          {(() => {
+            const w = pickPlanned(planned, activity.distanceKm)
+            return w ? <TargetVsCard an={an} workout={w} /> : null
+          })()}
           <Charts an={an} />
           {q.data.stream && <RunZones stream={q.data.stream} />}
           <Splits an={an} />
