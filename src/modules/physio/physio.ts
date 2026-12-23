@@ -730,6 +730,12 @@ export function zoneStats(ctx: ReturnType<typeof zoneContext>, activities: reado
 export type ZoneStats = NonNullable<ReturnType<typeof zoneStats>>
 
 /** Selisih poin persen per zona vs periode sebelumnya; null bila salah satu periode < 2 lari ber-HR. */
+/** Porsi Mudah (Z1–2) periode sebelumnya — hanya bila kedua periode punya ≥ 2 lari berekaman HR (sama dengan zoneDelta). */
+export function easyPrevPct(p: ZonePeriodStats): number | null {
+  if (!p.cur || !p.prev || p.cur.runs < 2 || p.prev.runs < 2) return null
+  return p.prev.easyPct
+}
+
 export function zoneDelta(p: ZonePeriodStats): number[] | null {
   if (!p.cur || !p.prev || p.cur.runs < 2 || p.prev.runs < 2) return null
   return p.cur.pct.map((v, i) => v - p.prev!.pct[i]!)

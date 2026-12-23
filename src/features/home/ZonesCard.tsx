@@ -2,11 +2,13 @@ import { Activity } from 'lucide-react'
 import { useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
-import { MIX_LOW_TARGET, ZONE_LABEL, zoneDelta, zoneMethodText, type ZonePeriod, type ZoneStats } from '../../modules/physio'
+import { easyPrevPct, MIX_LOW_TARGET, ZONE_LABEL, zoneMethodText, type ZonePeriod, type ZoneStats } from '../../modules/physio'
 import { ConfPill } from '../physio/PhysioPanel'
 
 const VIEW_KEY = 'rt40-zones-view'
 const LABEL: Record<ZonePeriod, string> = { week: 'Mingguan', month: 'Bulanan', year: 'Tahunan' }
+/** label periode sebelumnya untuk perbandingan porsi Mudah */
+const PREV: Record<ZonePeriod, string> = { week: 'minggu lalu', month: '30 hari sebelumnya', year: 'tahun sebelumnya' }
 const SPAN: Record<ZonePeriod, string> = { week: '7 hari terakhir', month: '30 hari terakhir', year: '365 hari terakhir' }
 /** Warna Z1..Z5: dingin → panas. */
 const ZONE_BAR = ['bg-sky', 'bg-ok', 'bg-warn', 'bg-low', 'bg-bad'] as const
@@ -38,7 +40,7 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
   }
   const p = stats?.periods[view] ?? null
   const d = p?.cur ?? null
-  const delta = p ? zoneDelta(p) : null
+  const easyPrev = p ? easyPrevPct(p) : null
   const max = d ? Math.max(1, ...d.pct) : 1
   return (
     <Card
@@ -87,12 +89,6 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
                   </span>
                   <span className="text-right tabular-nums text-ink">
                     <b className="font-semibold">{d.pct[i]}%</b>
-                    {delta && delta[i] !== 0 && (
-                      <span className={`ml-1 text-[10px] ${delta[i]! > 0 ? 'text-ink-2' : 'text-ink-3'}`} data-zone-delta={delta[i]}>
-                        {delta[i]! > 0 ? '+' : '−'}
-                        {Math.abs(delta[i]!)}
-                      </span>
-                    )}
                     <span className="block text-[10px] text-ink-3">{fmtDur(d.sec[i]!)}</span>
                   </span>
                 </li>
@@ -102,6 +98,12 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
               <div className="flex justify-between text-[11px]">
                 <span className="text-ink-2">
                   Mudah (Z1–2) <b className="font-semibold text-ink">{d.easyPct}%</b>
+                  {easyPrev !== null && (
+                    <span className="text-ink-3" data-zones-easy-prev={easyPrev}>
+                      {' '}
+                      · {PREV[view]} {easyPrev}%
+                    </span>
+                  )}
                 </span>
                 <span className="text-ink-2">
                   Keras (Z3–5) <b className="font-semibold text-ink">{100 - d.easyPct}%</b>
@@ -120,7 +122,6 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
             <span className="min-w-0 flex-1">
               Batas zona {zoneMethodText(stats.zones)}
               {stats.reliable ? '' : ' · masih perkiraan (isi HR maks/LTHR agar akurat)'}
-              {delta ? ' · angka kecil = selisih poin vs periode sebelumnya' : ''}
             </span>
             {p && <ConfPill c={p.confidence} />}
           </p>

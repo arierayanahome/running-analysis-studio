@@ -938,3 +938,7 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - Import & pulihkan cadangan: kunci (`dedupeKey`) dan jam/jarak lari asli tetap dikenali (`saveActivities`, `restoreBackup`); rekaman baru tidak ditautkan ke lari gabungan. `validActivity`/`validStream` memeriksa `merged` & `breaks`.
 - UI: `features/activities/MergeRuns.tsx` — `MergeOffer` di popup hari (`DaySheet`, pilih jenis per bagian, ringkasan, tanda vs jadwal) dan `MergedParts` di detail lari ("Pisahkan lagi"). `runDisplayName` merangkai jenis bagian ("Tempo + Interval pagi · 10 km").
 - Uji: `merge.test.ts`, `scripts/merge-test.mjs`.
+
+### Zona HR ringkas (12C+, v0.10.49)
+
+- `features/home/ZonesCard.tsx`: selisih poin per zona (`zoneDelta`, `[data-zone-delta]`) tidak lagi ditampilkan. Satu perbandingan di baris Mudah: `easyPrevPct(p)` (`modules/physio`) = porsi Z1–2 periode sebelumnya, hanya bila kedua periode punya ≥ 2 lari berekaman HR; `[data-zones-easy-prev]`.
