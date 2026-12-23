@@ -919,3 +919,8 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - UI: `features/race/RaceCalendar.tsx` (`RaceCalendarShortcut` di Latihan › Jadwal, `RaceCalendarView` + lembar isian). Aksi cepat "Jadwal lomba" di menu ＋.
 - Cadangan: `data.raceCalendar` (gabung per id, yang ada di perangkat tidak ditimpa).
 - Uji: `src/modules/race/calendar.test.ts`, `scripts/racecal-test.mjs`.
+
+### Menu ＋ ringkas (12C+, v0.10.46)
+
+- `app/BottomNav.tsx` `ACTIONS`: 5 aksi (Import lari, Check-in pagi, Jadwal latihan, Jadwal lomba, Catat strength). "Catat badminton" dan "Analisa video" keluar dari menu.
+- Catat badminton manual: tautan `[data-cal-add-badminton]` di legenda kalender Beranda (`HomeTop.tsx`) → `#dashboard/badminton` (sheet `BadmintonSheet` yang sama). Analisa video: tab Video › "Analisa video baru".

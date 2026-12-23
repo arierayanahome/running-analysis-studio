@@ -477,6 +477,10 @@ export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput;
             Lari keras
           </span>
         )}
+        {/* catat badminton manual (pindah dari menu ＋ agar menu ringkas) */}
+        <a href={hrefFor('dashboard', 'badminton')} className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-full border border-line px-2.5 text-[11px] font-medium text-ink" data-cal-add-badminton>
+          <Shuttlecock size={11} aria-hidden /> Catat badminton
+        </a>
       </div>
     </Card>
   )
