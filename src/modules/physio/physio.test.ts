@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, ActivityStream } from '../storage/types'
 import type { StreamAnalysis } from '../streams/analyze'
-import { buildZones, compareLt, EMPTY_PHYSIO, resolveZones, validPhysio, zoneMethodText, lastFourWeeksMix, mixAdvice, mixByWeek, mixInsight, validatePhysioForm, zoneContext, estimateHrVo2, estimateLthr, estimateVdot, intensityMix, lthrFromTest, paceAt, timeInZones, vdotOf, zoneOf, zoneConfidence, zoneDelta, zoneDistribution, zoneRanges, zoneStats } from './physio'
+import { buildZones, compareLt, EMPTY_PHYSIO, resolveZones, validPhysio, zoneMethodText, lastFourWeeksMix, mixAdvice, mixByWeek, mixInsight, validatePhysioForm, zoneContext, estimateHrVo2, estimateLthr, estimateVdot, intensityMix, lthrFromTest, paceAt, timeInZones, vdotOf, zoneOf, zoneConfidence, zoneDelta, easyPrevPct, zoneDistribution, zoneRanges, zoneStats } from './physio'
 
 let seq = 0
 const act = (date: string, km: number, sec: number, o: Partial<Activity> = {}): Activity => ({ id: `act-${String(++seq).padStart(4, '0')}`, source: 'gpx', dedupeKey: `k${seq}`, name: `Lari ${seq}`, sport: 'run', sportRaw: 'run', startTime: Date.parse(`${date}T06:00:00Z`), date, distanceKm: km, movingSec: sec, elapsedSec: sec, elevationGainM: 0, avgHr: null, maxHr: null, importedAt: 0, ...o })
@@ -201,6 +201,8 @@ describe('distribusi zona HR per periode (10J)', () => {
     expect(zoneDelta(st.periods.week)![1]).toBe(77 - 45)
     expect(st.periods.month.prev).toBeNull()
     expect(zoneDelta(st.periods.month)).toBeNull()
+    expect(easyPrevPct(st.periods.week)).toBe(st.periods.week.prev!.easyPct)
+    expect(easyPrevPct(st.periods.month)).toBeNull()
     expect(st.periods.year.cur!.runs).toBe(4)
     const none = zoneContext(EMPTY_PHYSIO, [], [], () => null, T)
     expect(zoneStats(none, [], T)).toBeNull()
