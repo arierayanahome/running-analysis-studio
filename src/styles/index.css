@@ -8,6 +8,8 @@
 @theme {
   --font-sans: Roboto, 'Google Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Roboto Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* Paket A: angka & judul tampilan Ringkas (dibundel lokal, offline) */
+  --font-display: 'Barlow Condensed', Roboto, system-ui, sans-serif;
 
   /* Permukaan */
   --color-bg: #0a0d12;

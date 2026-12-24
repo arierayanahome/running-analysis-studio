@@ -1017,3 +1017,16 @@ Satu halaman yang merangkum satu bulan dari data yang sudah ada — tidak ada pe
 - **Prediksi setelah lomba** — halaman lomba yang sudah lewat menampilkan prediksi sebelum lomba (s.d. H-1) dan prediksi sekarang (s.d. hari ini, termasuk lomba itu), masing-masing dengan keyakinan dari `predict`.
 - **Hari H** — `hDayItem(startTime)`: sarapan = start − 150 menit, tiba = start − 45 menit (`clockMinus`, berputar melewati tengah malam). Tanpa jam start: keterangan umum + ajakan mengisi jam start. Tampil mulai H-1.
 - **Sepatu per jenis sesi** — `shoeUsage` (`modules/shoes/shoes.ts`): km 90 hari per sepatu dikelompokkan dari jenis lari (`shoeBucket`: easy/long/recovery/lari-jalan → santai; moderate/progresif → sedang; tempo/interval/fartlek → keras; race → lomba; tanpa jenis/lainnya → belum diketahui, tidak ditebak). `rotationLine` hanya bila ≥ 2 sepatu aktif dipakai, berisi fakta ("80% santai", "dipakai di 1 lomba"), tanpa saran merek/pembelian. `raceShoe` memilih sepatu aktif dengan km keras+lomba terbanyak untuk item sepatu di checklist (else default); sepatu yang sudah dipakai di sesi keras/lomba tidak lagi disebut "masih baru".
+
+## Tampilan Ringkas (Phase 14A / Paket A)
+
+Ringkas hanyalah **tampilan lain dari data yang sama** — tidak ada perhitungan atau data baru, dan tidak ada yang dihapus. Lengkap (default) = Beranda/Jadwal sebelumnya, apa adanya.
+
+- **Modul murni** `modules/ringkas/ringkas.ts`:
+  - `raceChips(planRaces, calendar, today)` — lomba program + Jadwal lomba yang belum lewat, tanpa dobel (`sameRace`: tanggal sama & jarak ±0,5 km), terdekat dulu. Status daftar dari Jadwal lomba (`null` bila lomba program tak ada di Jadwal lomba).
+  - `ringkasWeek({today, activities, workouts, matches, planRaces})` — 7 hari Senin–Minggu. Status hari: lari tercatat / sesi cocok = `done`, lalu `skipped`, `missed` (`effectiveStatus`), `planned`, `rest`. Strength & sesi yang diubah jadi istirahat tidak dihitung sebagai sesi lari. Minggu n/N & fase dari `week` jadwal, km rencana = `runKm` (sama dengan kolom "Rencana" Jadwal, termasuk sesudah volume ditahan). Lomba utama = lomba Kejar PB/target terdekat, kalau tidak ada lomba apa pun.
+  - Tanpa program: `header = null`, status hanya `done`/`none` (tidak ada "terlewat"), tanpa target km/sesi → kotak tanpa cincin.
+  - `rowBadge(w, match, today, …)` — badge baris Jadwal Ringkas: Selesai → Dilewati · alasan → Belum tercatat → Istirahat → Hari ini → Dipindah → Diubah. Catatan "Dipindah dari <hari>" dari `edit.original.date`.
+- **Setting** `homeView` & `planView` (`'full' | 'compact'`, default `full`). Ikut backup JSON (`views`), dipulihkan hanya bila perangkat belum memilih.
+- **UI**: `features/home/RingkasView.tsx` (`ViewSwitch`, `RaceChipsRow`, `WeekStripCard`, `WeekTiles`). Beranda: alert (start, review lomba, pemulihan, cedera, widget) tetap di atas pada kedua tampilan. Tap hari → `DaySheet` yang sama. Jadwal: `CompactRow` di `PlanView.tsx`; tap → `DayCard` lengkap di tempat (semua tombol: Ubah, Selesai, Lewati, pindah).
+- **Font**: Barlow Condensed 700/800 subset latin dari `@fontsource/barlow-condensed` (OFL), dibundel & di-precache service worker — dipakai hanya lewat kelas `font-display` untuk angka besar/judul Ringkas.

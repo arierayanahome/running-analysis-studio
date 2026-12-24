@@ -1,0 +1,168 @@
+import { ArrowRight, Flag } from 'lucide-react'
+import { hrefFor } from '../../app/router'
+import { formatRaceTime } from '../../modules/insights'
+import type { DayStatus, RaceChipItem, RingkasWeek, ViewMode } from '../../modules/ringkas'
+
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const DOW = ['SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB', 'MIN']
+const shortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTH[Number(iso.slice(5, 7)) - 1]}`
+const km = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
+
+/** Switch Ringkas | Lengkap (Beranda & Jadwal). */
+export function ViewSwitch({ value, onChange, name }: { value: ViewMode; onChange: (v: ViewMode) => void; name: string }) {
+  return (
+    <div role="tablist" aria-label={`Tampilan ${name}`} className="flex rounded-xl border border-line bg-surface p-0.5" data-view-switch={name}>
+      {(['compact', 'full'] as const).map((v) => (
+        <button
+          key={v}
+          type="button"
+          role="tab"
+          aria-selected={value === v}
+          onClick={() => onChange(v)}
+          className={`h-8 flex-1 rounded-[10px] text-xs font-medium ${value === v ? 'bg-volt text-volt-ink' : 'text-ink-2'}`}
+          data-view={v}
+        >
+          {v === 'compact' ? 'Ringkas' : 'Lengkap'}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Baris chip semua lomba mendatang (geser ke samping). */
+export function RaceChipsRow({ chips }: { chips: RaceChipItem[] }) {
+  if (!chips.length) return null
+  return (
+    <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" data-ringkas-chips>
+      {chips.map((c, i) => {
+        const sub = [shortDate(c.date), c.registered === false ? 'belum daftar' : c.fun ? 'santai' : c.targetSec ? `target ${formatRaceTime(c.targetSec)}` : null].filter(Boolean).join(' · ')
+        return (
+          <a
+            key={c.id}
+            href={hrefFor('training', 'plan', 'race', c.id)}
+            className={`flex shrink-0 snap-start flex-col rounded-2xl border px-3 py-2 ${i === 0 ? 'border-volt/40 bg-volt/10' : 'border-line bg-surface'}`}
+            data-ringkas-chip={c.id}
+          >
+            <span className={`font-display text-[17px] font-bold leading-tight tracking-wide ${i === 0 ? 'text-volt' : 'text-ink-2'}`}>{c.daysLeft === 0 ? 'Hari ini' : `H-${c.daysLeft}`}</span>
+            <span className="max-w-[9.5rem] truncate text-sm font-semibold text-ink">{c.name}</span>
+            <span className={`text-[11px] ${c.registered === false ? 'text-warn' : 'text-ink-2'}`}>{sub}</span>
+          </a>
+        )
+      })}
+    </div>
+  )
+}
+
+const CIRCLE: Record<DayStatus, string> = {
+  done: 'bg-volt text-volt-ink',
+  planned: 'border-2 border-line-strong text-ink',
+  missed: 'border-2 border-warn text-warn',
+  skipped: 'border-2 border-dashed border-ink-3 text-ink-3',
+  rest: 'border-2 border-dashed border-line-strong text-ink-3',
+  none: 'text-ink-3',
+}
+const LEGEND: Record<DayStatus, string> = { done: 'selesai', planned: 'rencana lari', missed: 'belum tercatat', skipped: 'dilewati', rest: 'istirahat', none: '' }
+const STATUS_TEXT: Record<DayStatus, string> = { done: 'selesai', planned: 'rencana lari', missed: 'belum tercatat', skipped: 'dilewati', rest: 'istirahat', none: 'tanpa lari' }
+const DOT: Record<DayStatus, string> = { done: 'bg-volt', planned: 'border-2 border-line-strong', missed: 'border-2 border-warn', skipped: 'border-2 border-dashed border-ink-3', rest: 'border-2 border-dashed border-line-strong', none: '' }
+
+/** Kartu minggu: minggu ke-n · fase · hari ke lomba + 7 hari. */
+export function WeekStripCard({ w, onDay }: { w: RingkasWeek; onDay: (date: string) => void }) {
+  const h = w.header
+  const present = [...new Set(w.days.map((d) => d.status))].filter((s) => s !== 'none')
+  return (
+    <section className="rounded-2xl border border-line bg-surface p-3.5" data-ringkas-week>
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 truncate text-[15px] font-semibold text-ink" data-ringkas-week-label>
+          {h ? (
+            <>
+              Minggu {h.weekNo}/{h.totalWeeks}
+              {h.phaseLabel && <span className="font-normal text-ink-2"> · {h.phaseLabel}</span>}
+            </>
+          ) : (
+            'Minggu ini'
+          )}
+        </p>
+        {h?.race && (
+          <a href={hrefFor('training', 'plan')} className="shrink-0 text-[13px] font-semibold text-volt" data-ringkas-week-race>
+            {h.race.daysLeft === 0 ? `${h.race.name} hari ini` : `${h.race.daysLeft} hari ke ${h.race.name}`} ›
+          </a>
+        )}
+      </div>
+      {h && h.totalWeeks > 1 && h.totalWeeks <= 40 && (
+        <div className="mt-2.5 flex gap-1" aria-hidden data-ringkas-weeks>
+          {Array.from({ length: h.totalWeeks }, (_, i) => (
+            <i key={i} className={`h-1.5 flex-1 rounded-full ${i < h.current ? 'bg-volt/60' : i === h.current ? 'bg-volt' : 'bg-line-strong'}`} />
+          ))}
+        </div>
+      )}
+      <div className="mt-3.5 flex justify-between">
+        {w.days.map((d, i) => (
+          <button key={d.date} type="button" onClick={() => onDay(d.date)} className="flex flex-col items-center gap-1.5" aria-label={`${DOW[i]} ${Number(d.date.slice(8))}: ${STATUS_TEXT[d.status]}${d.today ? ', hari ini' : ''}`} data-ringkas-day={d.date} data-status={d.status} data-today={d.today ? '1' : undefined}>
+            <span className={`grid size-10 place-items-center rounded-full text-[15px] font-bold tabular-nums ${CIRCLE[d.status]} ${d.today ? 'ring-2 ring-volt ring-offset-2 ring-offset-surface' : ''}`}>{Number(d.date.slice(8))}</span>
+            <span className={`text-[10px] font-medium tracking-wide ${d.today ? 'text-volt' : 'text-ink-3'}`}>{DOW[i]}</span>
+          </button>
+        ))}
+      </div>
+      {present.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-3">
+          {present.map((s) => (
+            <span key={s} className="inline-flex items-center gap-1.5">
+              <i className={`inline-block size-2.5 rounded-full ${DOT[s]}`} />
+              {LEGEND[s]}
+            </span>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Ring({ value, max }: { value: number; max: number }) {
+  const C = 2 * Math.PI * 23
+  const p = max > 0 ? Math.min(1, value / max) : 0
+  return (
+    <svg className="size-14" viewBox="0 0 56 56" aria-hidden>
+      <circle cx="28" cy="28" r="23" fill="none" className="stroke-line" strokeWidth="6" />
+      {p > 0 && <circle cx="28" cy="28" r="23" fill="none" className="stroke-volt" strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform="rotate(-90 28 28)" />}
+    </svg>
+  )
+}
+
+/** Dua kotak: km & sesi minggu ini. Tanpa program: tanpa target & tanpa cincin. */
+export function WeekTiles({ w }: { w: RingkasWeek }) {
+  const tile = (id: string, ring: { v: number; max: number } | null, big: string, of: string | null, label: string) => (
+    <div className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3.5" data-ringkas-tile={id}>
+      {ring && <Ring value={ring.v} max={ring.max} />}
+      <p className="font-display text-[34px] font-extrabold leading-none text-ink" data-ringkas-value>
+        {big}
+        {of && <span className="text-[17px] font-bold text-ink-3"> {of}</span>}
+      </p>
+      <p className="text-xs text-ink-2">{label}</p>
+    </div>
+  )
+  const plan = w.plannedKm !== null && w.sessionsPlanned !== null
+  return (
+    <div className="grid grid-cols-2 gap-2.5" data-ringkas-tiles>
+      {tile('km', plan && w.plannedKm! > 0 ? { v: w.km, max: w.plannedKm! } : null, km(w.km), plan && w.plannedKm! > 0 ? `/ ${km(w.plannedKm!)} km` : 'km', 'Km minggu ini')}
+      {plan && w.sessionsPlanned! > 0
+        ? tile('sessions', { v: w.sessionsDone!, max: w.sessionsPlanned! }, String(w.sessionsDone), `/ ${w.sessionsPlanned} sesi`, 'Sesi lari selesai')
+        : tile('sessions', null, String(w.runs), 'lari', 'Lari minggu ini')}
+    </div>
+  )
+}
+
+export function FullStatsLink({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong py-2.5 text-sm text-ink-2" data-ringkas-full>
+      Lihat statistik lengkap <ArrowRight size={15} aria-hidden />
+    </button>
+  )
+}
+
+export function NoRaceHint() {
+  return (
+    <a href={hrefFor('training', 'plan', 'races')} className="flex items-center gap-2 rounded-2xl border border-dashed border-line-strong px-3 py-2.5 text-sm text-ink-2" data-ringkas-norace>
+      <Flag size={15} className="text-ink-3" aria-hidden /> Belum ada lomba — tambah di Jadwal lomba
+    </a>
+  )
+}

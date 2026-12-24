@@ -68,7 +68,7 @@ const DAY = 86_400_000
 export const daysUntil = (date: string, today: string) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY)
 
 /** Lomba program & jadwal lomba yang sama (tanggal sama, jarak ±0,5 km) dianggap satu. */
-const same = (a: { date: string; distanceKm: number }, b: { date: string; distanceKm: number }) => a.date === b.date && Math.abs(a.distanceKm - b.distanceKm) <= 0.5
+export const sameRace = (a: { date: string; distanceKm: number }, b: { date: string; distanceKm: number }) => a.date === b.date && Math.abs(a.distanceKm - b.distanceKm) <= 0.5
 
 export type NextRace =
   | { source: 'plan'; race: PlanRace; extra: CalendarRace | null }
@@ -77,8 +77,8 @@ export type NextRace =
 /** Lomba terdekat dari program + jadwal lomba. Bila sama, data program dipakai (ada rencana pacing) & jadwal melengkapi jam/lokasi. */
 export function nextRace(planRaces: readonly PlanRace[], calendar: readonly CalendarRace[], today: string): NextRace | null {
   const p = sortRaces(planRaces.filter((r) => r.date >= today))[0] ?? null
-  const c = sortRaces(calendar.filter((r) => r.date >= today && !planRaces.some((x) => same(x, r))))[0] ?? null
-  if (p && (!c || p.date <= c.date)) return { source: 'plan', race: p, extra: calendar.find((r) => same(p, r)) ?? null }
+  const c = sortRaces(calendar.filter((r) => r.date >= today && !planRaces.some((x) => sameRace(x, r))))[0] ?? null
+  if (p && (!c || p.date <= c.date)) return { source: 'plan', race: p, extra: calendar.find((r) => sameRace(p, r)) ?? null }
   return c ? { source: 'calendar', race: c, extra: null } : null
 }
 
@@ -168,7 +168,7 @@ export type FoundRace = { source: 'plan' | 'calendar'; race: PlanRace; startTime
 export function findRaceById(planRaces: readonly PlanRace[], calendar: readonly CalendarRace[], id: string): FoundRace | null {
   const p = planRaces.find((r) => r.id === id)
   if (p) {
-    const c = calendar.find((r) => same(p, r))
+    const c = calendar.find((r) => sameRace(p, r))
     return { source: 'plan', race: p, startTime: c?.startTime ?? null, location: c?.location ?? null }
   }
   const c = calendar.find((r) => r.id === id)
@@ -181,7 +181,7 @@ export function recentRaces(planRaces: readonly PlanRace[], calendar: readonly C
   const inWin = (d: string) => d < today && d >= from
   const out = [
     ...planRaces.filter((r) => inWin(r.date)).map((race) => ({ source: 'plan' as const, race })),
-    ...calendar.filter((c) => inWin(c.date) && !planRaces.some((p) => same(p, c))).map((c) => ({ source: 'calendar' as const, race: calendarAsPlanRace(c) })),
+    ...calendar.filter((c) => inWin(c.date) && !planRaces.some((p) => sameRace(p, c))).map((c) => ({ source: 'calendar' as const, race: calendarAsPlanRace(c) })),
   ]
   return out.sort((a, b) => b.race.date.localeCompare(a.race.date))
 }

@@ -18,6 +18,8 @@ import { TodayCard } from '../features/plan/TodayCard'
 import { AiConsultTab } from '../features/coach/AiConsultTab'
 import { RecoveryCard } from '../features/recovery/RecoveryCard'
 import { WidgetNudge } from '../features/widget/WidgetNudge'
+import { FullStatsLink, NoRaceHint, RaceChipsRow, ViewSwitch, WeekStripCard, WeekTiles } from '../features/home/RingkasView'
+import { HOME_VIEW_KEY, type ViewMode } from '../modules/ringkas'
 import { formatDate } from '../lib/format'
 import { getDb, setSetting } from '../modules/storage'
 
@@ -28,6 +30,10 @@ export default function DashboardPage() {
   // #dashboard/badminton membuka sheet "Catat badminton" (aksi cepat ＋, 10I); #dashboard/checkin ditangani header global
   const { name: routeName, params } = useRoute()
   const [day, setDay] = useState<string | null>(null)
+  const setView = useCallback((v: ViewMode) => {
+    void setSetting(getDb(), HOME_VIEW_KEY, v)
+    window.scrollTo({ top: 0 })
+  }, [])
   const closeDay = useCallback(() => setDay(null), [])
   const closeBadminton = useCallback(() => {
     if (window.location.hash.startsWith('#dashboard/badminton')) navigate('dashboard')
@@ -86,6 +92,18 @@ export default function DashboardPage() {
           {d.activeInjuries.length > 0 && <InjuryChip injuries={d.activeInjuries} />}
           {/* 10V: widget Android ketinggalan dari lari yang baru di-import */}
           {d.hasRuns && <WidgetNudge />}
+          {/* Paket A: Ringkas | Lengkap — data & perhitungan sama, hanya tampilan */}
+          <ViewSwitch value={d.homeView} onChange={setView} name="Beranda" />
+          {d.homeView === 'compact' ? (
+            <div className="space-y-2.5" data-home-view="compact">
+              {d.ringkas.chips.length ? <RaceChipsRow chips={d.ringkas.chips} /> : <NoRaceHint />}
+              <WeekStripCard w={d.ringkas.week} onDay={setDay} />
+              <WeekTiles w={d.ringkas.week} />
+              {d.hasPlan && <TodayCard zones={d.zoneStats?.zones ?? null} />}
+              <FullStatsLink onClick={() => setView('full')} />
+            </div>
+          ) : (
+          <div className="space-y-2.5" data-home-view="full">
           {/* Kartu lain mengikuti tata letak yang disimpan (10F): urutan & yang disembunyikan */}
           {d.layout.order
             .filter((id) => !d.layout.hidden.includes(id) && avail?.[id])
@@ -104,6 +122,8 @@ export default function DashboardPage() {
               <List size={15} aria-hidden /> Daftar
             </a>
           </div>
+          </div>
+          )}
         </>
       )}
 

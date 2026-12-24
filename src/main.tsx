@@ -7,6 +7,8 @@ import { LockGate } from './features/lock/LockGate'
 import { requestPersistenceIfInstalled } from './modules/pwa/storage'
 import { deleteStaleProcessing, getDb } from './modules/storage'
 import { initTheme } from './modules/theme'
+import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/barlow-condensed/latin-800.css'
 import './styles/index.css'
 
 const root = document.getElementById('root')
