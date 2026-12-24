@@ -16,6 +16,7 @@ import type { ProgramProgress } from '../plan/progress'
 import { SKIP_LABEL } from '../plan/skip'
 import type { Split } from '../streams/analyze'
 import type { FitnessSummary } from '../training'
+import { physioOut, type PhysioFacts } from './physio'
 
 export type TypeSource = 'confirmed' | 'suggested'
 
@@ -40,6 +41,8 @@ export interface CoachContextInput {
   tiles?: readonly RaceTile[]
   /** 12C: program aktif — tujuan, progres, skor disiplin */
   program?: { goal: PlanGoal | null; progress: ProgramProgress; discipline: DisciplineSummary } | null
+  /** v0.10.55: VDOT, VO2max, HR maks/istirahat, LTHR, zona HR */
+  physio?: PhysioFacts | null
 }
 
 const GOAL_ID: Record<PlanGoal['kind'], string> = { race: 'lomba', pace: 'target pace', hr: 'aerobik (HR)', base: 'konsisten & volume', vo2: 'VO2max' }
@@ -236,6 +239,7 @@ export function buildCoachContext(i: CoachContextInput) {
         dilewati: w.status === 'skipped' ? (w.skip ? SKIP_LABEL[w.skip.reason] : 'tanpa alasan') : null,
       })),
     program: i.program ? programOut(i.program) : null,
+    fisiologi: i.physio ? physioOut(i.physio) : null,
     strength_28_hari: { sesi: strength28.length, terakhir: strength28.map((s) => s.date).sort().at(-1) ?? null },
     badminton_28_hari: { sesi: cross28.length, total_menit: crossMin ? Math.round(crossMin / 60) : null },
   }

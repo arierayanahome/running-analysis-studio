@@ -6,7 +6,7 @@ import { listCross } from '../../modules/cross'
 import { bestSegments, predict, raceTiles } from '../../modules/insights'
 import { acwr, computeLoads, rpeByDate } from '../../modules/load'
 import { streamCadence } from '../../modules/metronome'
-import { EMPTY_PHYSIO, PHYSIO_KEY, zoneContext, type PhysioSettings } from '../../modules/physio'
+import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, PHYSIO_KEY, zoneContext, type PhysioSettings } from '../../modules/physio'
 import { getActivePlan, pacesFrom } from '../../modules/plan'
 import { readinessSummary } from '../../modules/readiness'
 import { getDb, getSetting } from '../../modules/storage'
@@ -66,6 +66,20 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
       /* rekaman rusak: lewati, AI tetap dapat ringkasan */
     }
   })
+  // v0.10.55: angka fisiologis seperti kartu Profil fisiologis. Profil tubuh (umur/jenis kelamin) sengaja tidak dibaca (10U).
+  const physioSet = { ...EMPTY_PHYSIO, ...physio }
+  const vdot = estimateVdot({ activities: runs, types: plainTypes, segments, asOf: today })
+  const hrFrom = new Date(Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000).toISOString().slice(0, 10)
+  const hrRuns = runs.flatMap((a) => {
+    const s = streamById.get(a.id)
+    if (!s?.hr || a.date < hrFrom) return []
+    try {
+      return [{ activity: a, type: plainTypes.get(a.id) ?? null, an: analyzeStream(s) }]
+    } catch {
+      return []
+    }
+  })
+  const hrVo2 = estimateHrVo2(hrRuns, zctx.maxHr, zctx.restHr.value, today)
   const program = await loadProgramStatus(today, true).catch(() => null)
   const ctx = buildCoachContext({
     today,
@@ -83,6 +97,17 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
     cross,
     splits,
     tiles,
+    physio: {
+      vdot,
+      hrVo2,
+      zeppVo2: physioSet.zeppVo2,
+      maxHr: zctx.maxHr,
+      restHr: zctx.restHr,
+      lthr: zctx.lthr,
+      lthrSource: zctx.usedSource,
+      zones: zctx.zones,
+      zeppLt: physioSet.zeppLt,
+    },
     program: program ? { goal: program.plan.goal ?? null, progress: program.progress, discipline: program.discipline } : null,
   })
   return contextText(ctx)

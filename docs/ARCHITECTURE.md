@@ -974,3 +974,9 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - `modules/runform/compare.ts`: `MODEL_BANDS` (rentang pace bersambung per model), `formActuals(streams, nowMs)` — rekaman 8 minggu dipotong jendela ±10 dtk yang seluruhnya bergerak, punya cadence 130–230 spm (di bawah 130 = jalan kaki), tidak melintasi `breaks` lari gabungan; tiap jendela masuk satu rentang pace; median berbobot waktu untuk cadence & panjang langkah (kecepatan ÷ cadence/60). Angka ditampilkan bila ≥ 3 menit. `cadenceNote` = kalimat netral.
 - UI: `YouVsModel` di kartu model `RunFormPanel`; query `activityStreams` berdasar `startTime` (indeks).
 - Uji: `compare.test.ts`, `scripts/form-you-test.mjs`.
+
+### Check-in hari sebelumnya & fisiologi di Tanya AI (12C+, v0.10.55)
+
+- `CheckinSheet`: state `picked` (tanggal terpilih, reset saat ditutup); daftar `CHECKIN_DAYS_BACK` (6) hari + tanggal yang dibuka dari riwayat; isian per tanggal dari `listCheckins` (live) sehingga tanggal terisi membuka form ubah. `saveCheckin(date)` tidak berubah.
+- `modules/coach/physio.ts`: `physioOut(PhysioFacts)` → `fisiologi` (VDOT + `VDOT_PACE_FRACS`, VO2max HR/Zepp, HR maks/istirahat/cadangan + sumber, LTHR, ambang Zepp, zona HR). `loadContext` menghitung dengan fungsi yang sama dengan kartu Profil fisiologis (`estimateVdot`, `estimateHrVo2`, `zoneContext`); profil tubuh tetap tidak dibaca (uji 10U), jadi tanpa kategori VO2max. System prompt & daftar "Dikirim" diperbarui.
+- Uji: `coach/physio.test.ts`, `scripts/checkin-past-test.mjs`.
