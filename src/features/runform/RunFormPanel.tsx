@@ -7,7 +7,9 @@ import { Pause, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Card } from '../../components/ui/Card'
 import { formatPace } from '../../modules/journal'
-import { FAULT_NOTES, modelById, modelStats, poseAt, RUN_FORM_MODELS, type ArmPose, type Limb, type RunFormModelId, type RunPose, type Vec3 } from '../../modules/runform'
+import { getDb, useLiveQuery } from '../../modules/storage'
+import type { RunFormModel } from '../../modules/runform'
+import { cadenceNote, COMPARE_WEEKS, formActuals, MODEL_BANDS, type FormActual, FAULT_NOTES, modelById, modelStats, poseAt, RUN_FORM_MODELS, type ArmPose, type Limb, type RunFormModelId, type RunPose, type Vec3 } from '../../modules/runform'
 
 const KEY = 'rt40-runform-model'
 const SPEEDS = [1, 0.5, 0.25] as const
@@ -16,6 +18,69 @@ type Speed = (typeof SPEEDS)[number]
 const S = 45
 const GROUND = 93
 const SIDE_HIP_X = 46
+
+const bandLabel = (id: RunFormModelId) => {
+  const [lo, hi] = MODEL_BANDS[id]
+  return lo === 0 ? `lebih cepat dari ${formatPace(hi)}/km` : hi >= 720 ? `${formatPace(lo)}/km atau lebih lambat` : `${formatPace(lo)}–${formatPace(hi - 1)}/km`
+}
+
+/** v0.10.54: angka model vs lari sendiri (GPX 8 minggu, di rentang pace model ini). */
+function YouVsModel({ m, stats, actual, loading }: { m: RunFormModel; stats: ReturnType<typeof modelStats>; actual: FormActual | null; loading: boolean }) {
+  if (loading) return null
+  const has = actual !== null && actual.cadence !== null && actual.stepM !== null
+  const diff = (a: number, b: number, unit: string, dec = 0) => {
+    const d = a - b
+    if (Math.abs(d) < (dec ? 0.005 : 0.5)) return 'sama'
+    return `${d > 0 ? '+' : '−'}${Math.abs(d).toLocaleString('id-ID', { maximumFractionDigits: dec, minimumFractionDigits: dec })}${unit}`
+  }
+  return (
+    <div className="mt-3 rounded-xl border border-line bg-surface-2 p-2.5" data-form-you={has ? 'data' : 'empty'}>
+      <p className="text-xs font-semibold text-ink">Lari kamu di pace ini</p>
+      <p className="text-[11px] text-ink-3">{bandLabel(m.id)} · {COMPARE_WEEKS} minggu terakhir</p>
+      {has ? (
+        <>
+          <table className="mt-2 w-full text-xs tabular-nums">
+            <thead>
+              <tr className="text-[10px] text-ink-3">
+                <th className="text-left font-normal" />
+                <th className="text-right font-normal">Model</th>
+                <th className="text-right font-normal">Kamu</th>
+                <th className="text-right font-normal">Selisih</th>
+              </tr>
+            </thead>
+            <tbody className="text-ink">
+              <tr data-form-you-cad={actual!.cadence}>
+                <td className="py-0.5 text-ink-2">Cadence</td>
+                <td className="text-right">{stats.cadence}</td>
+                <td className="text-right font-semibold">{actual!.cadence}</td>
+                <td className="text-right text-ink-2">{diff(actual!.cadence!, stats.cadence, '')}</td>
+              </tr>
+              <tr data-form-you-step={actual!.stepM}>
+                <td className="py-0.5 text-ink-2">Langkah</td>
+                <td className="text-right">{stats.stepM.toLocaleString('id-ID')} m</td>
+                <td className="text-right font-semibold">{actual!.stepM!.toLocaleString('id-ID', { minimumFractionDigits: 2 })} m</td>
+                <td className="text-right text-ink-2">{diff(actual!.stepM!, stats.stepM, ' m', 2)}</td>
+              </tr>
+              <tr>
+                <td className="py-0.5 text-ink-2">Napak</td>
+                <td className="text-right">{stats.contactMs} ms</td>
+                <td className="text-right text-ink-3" colSpan={2}>tidak ada di GPX</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-ink-2" data-form-you-note>{cadenceNote(stats.cadence, actual!.cadence!)}</p>
+          <p className="mt-1 text-[10px] text-ink-3">
+            Dari {Math.round(actual!.sec / 60)} menit di {actual!.runs} lari (median). Panjang langkah dihitung dari pace ÷ cadence. Waktu napak & pantulan butuh sensor khusus, tidak tercatat di GPX.
+          </p>
+        </>
+      ) : (
+        <p className="mt-1.5 text-xs text-ink-2" data-form-you-empty>
+          {actual && actual.sec > 0 ? `Baru ${Math.max(1, Math.round(actual.sec / 60))} menit data di pace ini — perlu minimal 3 menit.` : 'Belum ada rekaman GPX dengan cadence di pace ini.'} Import GPX dari jam (Zepp/Strava) untuk membandingkan.
+        </p>
+      )}
+    </div>
+  )
+}
 
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const readModel = (): RunFormModelId => {
@@ -138,6 +203,11 @@ export function RunFormPanel() {
   const [phase, setPhase] = useState(0.12)
   const m = modelById(id)
   const stats = modelStats(m)
+  const actuals = useLiveQuery(async () => {
+    const now = Date.now()
+    const since = now - COMPARE_WEEKS * 7 * 86_400_000
+    return formActuals(await getDb().activityStreams.where('startTime').aboveOrEqual(since).toArray(), now)
+  }, [])
   const cycleSec = 120 / m.cadence / speed
 
   useEffect(() => {
@@ -236,6 +306,7 @@ export function RunFormPanel() {
             </div>
           ))}
         </dl>
+        <YouVsModel m={m} stats={stats} actual={actuals.status === 'ready' ? actuals.data[m.id] : null} loading={actuals.status === 'loading'} />
         {faults ? (
           <div className="mt-3 rounded-xl border border-bad/40 bg-bad/10 p-2.5" data-form-fault-notes>
             <p className="text-xs font-semibold text-bad">Contoh salah yang ditampilkan</p>
