@@ -968,3 +968,9 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - `generate.ts`: `blockedDays(f, runs, allowBeforeQuality)` dipisah dari `strengthDays` (aturan sama). `preventionDay(f, runs, strengthDays)` → 1 hari per minggu non-taper/lomba: hari libur atau easy/strides yang tidak terlarang & bukan hari strength, utamakan jarak ≥ 2 hari dari strength, hari libur dulu; tahap kedua mengizinkan sehari sebelum interval/tempo. Workout `kind: 'strength'`, `title: 'Pencegahan'`, `strengthTemplateId` = program. Ditambahkan setelah strength biasa sehingga jadwal lain identik.
 - UI: pilihan di `PlanForm` (kartu Strength, `[data-plan-prevent]`).
 - Uji: `plan/prevent.test.ts`, `scripts/prevent-plan-test.mjs`.
+
+### Form vs data lari (12C+, v0.10.54)
+
+- `modules/runform/compare.ts`: `MODEL_BANDS` (rentang pace bersambung per model), `formActuals(streams, nowMs)` — rekaman 8 minggu dipotong jendela ±10 dtk yang seluruhnya bergerak, punya cadence 130–230 spm (di bawah 130 = jalan kaki), tidak melintasi `breaks` lari gabungan; tiap jendela masuk satu rentang pace; median berbobot waktu untuk cadence & panjang langkah (kecepatan ÷ cadence/60). Angka ditampilkan bila ≥ 3 menit. `cadenceNote` = kalimat netral.
+- UI: `YouVsModel` di kartu model `RunFormPanel`; query `activityStreams` berdasar `startTime` (indeks).
+- Uji: `compare.test.ts`, `scripts/form-you-test.mjs`.
