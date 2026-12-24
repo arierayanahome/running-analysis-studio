@@ -998,3 +998,14 @@ Widget Android tidak bisa membaca IndexedDB, jadi data lomba dikirim lewat menu 
 - UI: `features/widget/RaceWidgetCard.tsx` di `RaceCalendarView` (Jadwal › Jadwal lomba), memakai `shareText` (bagikan / salin bila tidak didukung).
 - Widget: `widget-lomba/` (kode widget Claude untuk Android, bukan bagian bundel aplikasi; diabaikan eslint). Tombol + atau Bagikan → aksi `add` mem-parse RAL1, menolak teks lain. Sampai data pertama dikirim, widget memakai jadwal lama yang bertanggal pasti. Hari tersisa dihitung dari tanggal di HP.
 - Uji: `modules/widget/races.test.ts`, `scripts/racewidget13a-test.mjs`.
+
+## Rapor bulanan (Phase 13B)
+
+Satu halaman yang merangkum satu bulan dari data yang sudah ada — tidak ada perhitungan baru selain rata-rata & hitungan sederhana.
+
+- `modules/rapor/rapor.ts`: `buildRapor(input)` — fungsi murni. Masukan: `MonthlyReport` (laporan bulanan: km, beban vs 3 bulan sebelumnya, aerobic), lari, minggu skor disiplin program (bila ada), lomba (program + jadwal lomba, tanpa duplikat), strength, badminton, km per sepatu, check-in, VDOT & prediksi 5K awal/akhir bulan. Konsistensi = minggu yang Seninnya di bulan itu dengan ≥ 5 hari lari; beruntun dihitung mundur dari akhir bulan (minggu berjalan yang belum mencapai target dilewati). Hasil lomba = lari di tanggal lomba dengan jarak ±15% (elapsed bila ada). `defaultRaporMonth`: tanggal 1–7 → bulan lalu.
+- `modules/rapor/rows.ts`: `raporSections(r, { health, forImage })` — baris yang sama untuk kartu & gambar. Nilai tidak diketahui "—"; kesimpulan membawa keyakinan. `forImage` membuang perkiraan berkeyakinan rendah dan baris kosong.
+- `modules/rapor/draw.ts`: `drawRapor` — kanvas 1080 × ≥ 1350, dua kolom, latar gelap + aksen volt. Tanpa nama, rute, GPS, atau catatan; bagian kesehatan hanya bila "Sertakan kesehatan" dicentang (default mati).
+- Nilai awal VDOT/prediksi 5K hanya dipakai bila keyakinannya sendiri bukan rendah.
+- UI: `features/rapor/RaporCard.tsx` (bagian pertama di Lari › Progres, `#runs/progress/rapor`), data dari `features/rapor/load.ts`. Bagikan memakai `navigator.share` dengan file PNG; bila tidak didukung → Simpan PNG.
+- Uji: `modules/rapor/rapor.test.ts`, `scripts/rapor13b-test.mjs`.
