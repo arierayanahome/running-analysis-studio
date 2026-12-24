@@ -4,6 +4,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/header-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -90,9 +91,9 @@ for (const [hash, name] of [['#runs/history', 'Lari'], ['#dashboard', 'Beranda']
   await page.waitForTimeout(300)
   const r = await page.locator('[data-app-header]').evaluate((e) => ({ top: e.getBoundingClientRect().top, h: e.getBoundingClientRect().height, collapse: Number(e.dataset.collapse), y: window.scrollY, pos: getComputedStyle(e).position, blur: getComputedStyle(e).backdropFilter }))
   if (name === 'Beranda') {
-    // 10J: header besar (≥ 120 px) yang menempel dengan top negatif — sisa terlihat = baris ringkas ±60 px
+    // 10J: header besar (14E: ≥ 90 px) yang menempel dengan top negatif — sisa terlihat = baris ringkas ±60 px
     check(`${name}: header menempel di atas saat scroll (mengecil jadi baris ringkas)`, r.y > 300 && r.pos === 'sticky' && r.collapse > 0 && Math.abs(r.top + r.collapse) < 1, JSON.stringify(r))
-    check(`${name}: latar semi-transparan + blur, besar ≥ 120 px, ringkas 56–72 px (10J)`, /blur/.test(r.blur) && r.h >= 120 && r.top + r.h >= 56 && r.top + r.h <= 72, `${r.blur} · ${Math.round(r.h)} → ${Math.round(r.top + r.h)} px`)
+    check(`${name}: latar semi-transparan + blur, besar ≥ 90 px, ringkas 56–72 px (10J/14E)`, /blur/.test(r.blur) && r.h >= 90 && r.top + r.h >= 56 && r.top + r.h <= 72, `${r.blur} · ${Math.round(r.h)} → ${Math.round(r.top + r.h)} px`)
   } else {
     check(`${name}: header tipis menempel di atas saat scroll (11A)`, r.y > 300 && r.pos === 'sticky' && r.collapse <= 1 && Math.abs(r.top + r.collapse) < 1 && /blur/.test(r.blur) && r.h >= 56 && r.h <= 72, JSON.stringify(r))
     await page.screenshot({ path: `${outDir}/lari-scroll.png` })
@@ -130,36 +131,36 @@ check('scroll jari/roda sampai paling bawah tetap bisa (paskan kartu tidak mengu
 
 // 5) Popup insight & kesiapan dari menu lain
 await page.goto(`${BASE}/#training`)
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 check('Latihan: popup insight terbuka (isi sama dengan jumlah ikon)', (await page.locator('[data-insight-sheet] [data-insight]').count()) === Number(base.insights), `${await page.locator('[data-insight-sheet] [data-insight]').count()} vs ${base.insights}`)
 await page.screenshot({ path: `${outDir}/latihan-insight.png` })
 await page.keyboard.press('Escape')
 await page.locator('[data-insight-sheet]').waitFor({ state: 'detached' })
 // popup yang masih terbuka ditutup saat pindah menu
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 await page.goto(`${BASE}/#runs`)
 await page.waitForTimeout(300)
 check('pindah menu menutup popup yang masih terbuka', (await page.locator('[data-insight-sheet]').count()) === 0)
 
 // 6) Check-in dari menu Lari → ikon berubah di semua menu
-await page.locator('[data-readiness-icon]').click()
+await tapMenu(page, '[data-readiness-icon]')
 await page.locator('[data-checkin-form]').waitFor()
 check('Lari: belum check-in → ikon membuka form check-in', (await page.locator('[data-checkin-form]').count()) === 1)
 await page.locator('[data-checkin-sleep]').fill('7')
 await page.locator('[data-scale="fatigue"] [data-value="2"]').click()
 await page.getByRole('button', { name: 'Simpan check-in' }).click()
 await page.locator('[data-checkin-form]').waitFor({ state: 'detached' })
-await page.locator('[data-checkin-icon="done"]').waitFor()
+await page.locator('[data-checkin-icon="done"]').waitFor({ state: 'attached' })
 check('setelah simpan: tetap di #runs, ikon kesiapan sudah diisi', (await page.evaluate(() => location.hash)) === '#runs')
-await page.locator('[data-readiness-icon]').click()
+await tapMenu(page, '[data-readiness-icon]')
 await page.locator('[data-readiness-sheet]').waitFor()
 check('Lari: popup kesiapan pagi terbuka (tidur 7:00)', /7:00/.test(await page.locator('[data-readiness="sleep"]').innerText()))
 await page.screenshot({ path: `${outDir}/lari-kesiapan.png` })
 await page.keyboard.press('Escape')
 await page.goto(`${BASE}/#health`)
-await page.locator('[data-checkin-icon="done"]').waitFor({ timeout: 3000 }).catch(() => {})
+await page.locator('[data-checkin-icon="done"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {})
 check('Kesehatan: ikon kesiapan ikut berubah (data bersama)', (await page.locator('[data-checkin-icon="done"]').count()) === 1)
 
 // 7) #dashboard/checkin (aksi cepat) tetap membuka form

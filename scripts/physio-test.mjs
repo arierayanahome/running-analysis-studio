@@ -5,6 +5,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/physio-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -138,7 +139,7 @@ check('lari easy tanpa lonjakan: tidak ada peringatan sensor', (await page.locat
 // ---- Beranda: insight & ringkasan mingguan
 await page.goto(`${BASE}/`)
 await page.locator('[data-home-weekly]').waitFor()
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 const ins = page.locator('[data-insight="hr-low"]')
 check('Beranda: insight intensitas rendah (keyakinan sedang, ada saran Z2)', (await ins.count()) === 1 && (await ins.getAttribute('data-confidence')) === 'medium' && /Z2/.test(await ins.innerText()))

@@ -5,6 +5,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/prevent-hint-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -38,7 +39,7 @@ const insights = async () => {
   await page.goto(`${BASE}/#dashboard`)
   await page.reload()
   await page.locator('[data-home-readiness]').waitFor()
-  await page.locator('[data-insight-icon]').click()
+  await tapMenu(page, '[data-insight-icon]')
   await page.locator('[data-insight-sheet]').waitFor()
   return page.locator('[data-insight-sheet] [data-insight]').evaluateAll((els) => els.map((e) => e.getAttribute('data-insight')))
 }

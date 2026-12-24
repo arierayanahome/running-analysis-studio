@@ -4,6 +4,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/theme-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -133,13 +134,13 @@ for (const [hash, name] of [['#dashboard', 'beranda'], ['#runs', 'lari'], ['#tra
   await page.screenshot({ path: `${outDir}/terang-${name}.png` })
 }
 await page.goto(`${BASE}/#dashboard`)
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 const ci = await contrast()
 check('Terang popup insight: kontras teks', ci.bad.length === 0, ci.bad.slice(0, 4).join(' | '))
 await page.screenshot({ path: `${outDir}/terang-insight.png` })
 await page.keyboard.press('Escape')
-await page.locator('[data-checkin-icon]').click()
+await tapMenu(page, '[data-checkin-icon]')
 await page.locator('[data-checkin-zepp]').waitFor()
 const cf = await contrast()
 check('Terang form check-in: kontras teks', cf.bad.length === 0, cf.bad.slice(0, 4).join(' | '))

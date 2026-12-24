@@ -5,6 +5,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/share-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -63,7 +64,7 @@ const seed = (page) =>
       }),
   )
 const insightIds = async (page) => {
-  await page.locator('[data-insight-icon]').click()
+  await tapMenu(page, '[data-insight-icon]')
   await page.locator('[data-insight-sheet]').waitFor()
   const ids = await page.locator('[data-insight]').evaluateAll((els) => els.map((e) => e.getAttribute('data-insight')))
   await page.keyboard.press('Escape')

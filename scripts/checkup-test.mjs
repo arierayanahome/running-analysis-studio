@@ -5,6 +5,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/checkup-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync, readFileSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -37,7 +38,7 @@ const fill = async (g, key, vals) => {
 const insightIds = async () => {
   await page.goto(`${BASE}/#dashboard`)
   await page.reload()
-  await page.locator('[data-insight-icon]').click()
+  await tapMenu(page, '[data-insight-icon]')
   await page.locator('[data-insight-sheet]').waitFor()
   const t = await page.locator('[data-insight-sheet]').innerText()
   await page.keyboard.press('Escape')

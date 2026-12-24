@@ -5,6 +5,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/tantangan14c-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -56,10 +57,10 @@ await page.locator('[data-home-readiness]').waitFor()
 // 1) Beranda Lengkap: kartu ajakan
 const empty = page.locator('[data-home-challenge-empty]')
 check('Beranda Lengkap: ajakan "Pasang tantangan bulan ini"', (await empty.count()) === 1 && /Pasang tantangan bulan ini/.test(await empty.innerText()))
-await page.locator('[data-view-switch="Beranda"] [data-view="compact"]').click()
+await tapMenu(page, '[data-view-switch="Beranda"] [data-view="compact"]')
 await page.locator('[data-home-view="compact"]').waitFor()
 check('Ringkas tanpa tantangan: tidak ada strip', (await page.locator('[data-home-challenges]').count()) === 0)
-await page.locator('[data-view-switch="Beranda"] [data-view="full"]').click()
+await tapMenu(page, '[data-view-switch="Beranda"] [data-view="full"]')
 await page.locator('[data-home-view="full"]').waitFor()
 
 // 2) buka kelola dari kartu
@@ -143,7 +144,7 @@ check('Kartu Beranda Lengkap: progres km', (await homeKm.innerText()) === `${dec
 check('Kartu Beranda: lari panjang "Tercapai"', (await page.locator('[data-home-view="full"] [data-home-challenge="long"][data-done="1"]').count()) === 1)
 await page.locator('[data-home-view="full"] [data-home-challenge="km"]').scrollIntoViewIfNeeded()
 await page.screenshot({ path: `${outDir}/02-beranda-lengkap.png` })
-await page.locator('[data-view-switch="Beranda"] [data-view="compact"]').click()
+await tapMenu(page, '[data-view-switch="Beranda"] [data-view="compact"]')
 const strip = page.locator('[data-home-challenges="compact"]')
 await strip.waitFor()
 check('Ringkas: strip tantangan 2 baris', (await strip.locator('[data-home-challenge]').count()) === 2)

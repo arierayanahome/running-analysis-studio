@@ -4,6 +4,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/adjust-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -45,7 +46,7 @@ await today.waitFor()
 check('sesi berat tanpa check-in → ajakan check-in dulu', (await page.locator('[data-adjust-checkin-hint]').count()) === 1 && (await page.locator('[data-adjust-suggestion]').count()) === 0)
 
 // 2) Check-in: lelah 4, tidur 5,5 jam → saran easy 5 km
-await page.locator('[data-checkin-icon]').click()
+await tapMenu(page, '[data-checkin-icon]')
 await page.locator('[data-checkin-sleep]').fill('5,5')
 await page.locator('[data-scale="fatigue"] [data-value="4"]').click()
 await page.getByRole('button', { name: 'Simpan check-in' }).click()
@@ -115,7 +116,7 @@ check('km = 300 awal + lari sejak 1 Sep', total === expected, `${kmText} vs ${ex
 await page.locator('[data-shoes]').locator('xpath=ancestor::section').screenshot({ path: `${outDir}/sepatu.png` })
 await page.goto(`${BASE}/#dashboard`)
 await page.locator('[data-home-readiness]').waitFor()
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 const shoeIns = page.locator('[data-insight^="shoe-"]')
 check('insight sepatu (≥ 85% batas) di Beranda', total >= 595 ? (await shoeIns.count()) === 1 && /Daily A/.test(await shoeIns.innerText()) : (await shoeIns.count()) === 0, `${total} km`)

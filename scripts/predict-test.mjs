@@ -4,6 +4,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/predict-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -78,7 +79,7 @@ await page.waitForFunction(() => /10K April/.test(document.querySelector('[data-
 const tileTarget = await tile.getAttribute('data-prediction-target')
 check('judul kartu & ubin memakai nama lomba', /Prediksi 10K April/i.test(sec) && /Prediksi 10K April/.test(await tile.innerText()))
 await page.goto(`${BASE}/#dashboard`)
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 const insPred = await page.locator('[data-insight="prediction"]').count()
 await page.keyboard.press('Escape')

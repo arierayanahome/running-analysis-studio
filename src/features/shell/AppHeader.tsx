@@ -9,13 +9,13 @@ import { HOME_VIEW_KEY, type ViewMode } from '../../modules/ringkas'
 import { ViewSwitch } from '../home/RingkasView'
 
 /**
- * Header global (Phase 10D; 11A: besar hanya di Beranda, menu lain satu baris tipis): sapaan, total lari, ikon kesiapan, insight, setelan.
+ * Header global (Phase 10D; 11A: besar hanya di Beranda, menu lain satu baris tipis): sapaan, total lari, tombol menu (kesiapan, insight, tampilan, muat ulang, setelan).
  * Menempel di atas saat scroll di semua menu. Data dari HomeDataProvider (dimuat sekali di shell),
  * jadi angka sama di semua menu dan tidak dihitung ulang saat pindah menu.
  */
 /** Tinggi baris ringkas header setelah discroll (px). */
 const COMPACT_H = 60
-const dateLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const dateLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 export function AppHeader() {
   const route = useRoute()
@@ -37,7 +37,7 @@ function HeaderBody() {
   const d = q.status === 'ready' ? q.data : null
   // 11A: header besar (sapaan, total, tanggal) hanya di Beranda; menu lain cukup baris tipis 60 px
   const home = route.name === 'dashboard' && route.params[0] !== 'layout'
-  // Paket D: pill Ringkas | Lengkap di baris tanggal, hanya di Beranda utama (bukan atur/keluarga)
+  // Paket D/E: pill Ringkas | Lengkap di menu header, hanya di Beranda utama (bukan atur/keluarga)
   const mainHome = home && !['edit', 'family'].includes(route.params[0] ?? '')
   const setView = useCallback((v: ViewMode) => {
     void setSetting(getDb(), HOME_VIEW_KEY, v)
@@ -116,14 +116,12 @@ function HeaderBody() {
           viewSwitch={mainHome ? <ViewSwitch value={d.homeView} onChange={setView} name="Beranda" /> : null}
         />
       ) : (
-        <div className={`flex ${home ? 'min-h-[132px]' : 'h-[60px]'} items-center gap-2 py-3`} aria-busy="true" aria-label="Memuat header">
+        <div className={`flex ${home ? 'min-h-[100px]' : 'h-[60px]'} items-center gap-2 py-3`} aria-busy="true" aria-label="Memuat header">
           <div className="flex-1 space-y-1.5">
             <div className="h-4 w-32 animate-pulse rounded bg-surface-2" />
             <div className="h-3 w-44 animate-pulse rounded bg-surface-2" />
           </div>
-          <div className="size-11 animate-pulse rounded-xl bg-surface-2" />
-          <div className="size-11 animate-pulse rounded-xl bg-surface-2" />
-          <div className="size-11 animate-pulse rounded-xl bg-surface-2" />
+          <div className="size-11 animate-pulse rounded-full bg-surface-2" />
         </div>
       )}
       {d && <CheckinSheet open={open} date={today} existing={d.checkinToday} onClose={close} />}
