@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Flag, Info, ListChecks, Pencil, Plus, SkipForward, Target, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import { ArrowRight, BedDouble, Check, ChevronLeft, Dumbbell, Footprints, Mountain, Zap, ChevronRight, Flag, Info, ListChecks, Pencil, Plus, SkipForward, Target, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
@@ -40,7 +40,9 @@ import {
   removeRaceFromPlan,
 } from '../../modules/plan'
 import { AddRaceSheet } from './AddRaceSheet'
-import { getDb } from '../../modules/storage'
+import { getDb, getSetting, setSetting, useLiveQuery } from '../../modules/storage'
+import { PLAN_VIEW_KEY, rowBadge, validView, type RowBadge, type ViewMode } from '../../modules/ringkas'
+import { ViewSwitch } from '../home/RingkasView'
 import { SkipSheet } from './SkipSheet'
 import type { Activity, PlanGoal, PlanRace, PlanWorkout, StrengthSession, TrainingPlan } from '../../modules/storage/types'
 import { summaryLine, templateById, templateForPlace, templateSummary, withPlanSets } from '../../modules/strength'
@@ -90,6 +92,10 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   // 12A: ubah sesi & mode minggu
   const ctx = useMemo(() => editContext(plan, today), [plan, today])
   const [editing, setEditing] = useState<PlanWorkout | null>(null)
+  const pv = useLiveQuery(() => getSetting<unknown>(getDb(), PLAN_VIEW_KEY, 'full'), [])
+  const planView: ViewMode = pv.status === 'ready' && validView(pv.data) ? pv.data : 'full'
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const closeEdit = useCallback(() => setEditing(null), [])
   const warnings = useMemo(() => weekWarnings(days), [days])
   const mode = activeWeekMode(days)
@@ -281,11 +287,34 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
               ))}
             </ul>
           )}
-          <ul className="mt-3 space-y-2" data-days>
-            {days.map((w) => (
-              <DayCard key={w.id} w={w} match={matches.get(w.id)} today={today} goal={plan.goal} week={days} onEdit={setEditing} />
-            ))}
-          </ul>
+          {/* Paket A: Ringkas | Lengkap untuk daftar hari — Lengkap = kartu yang sudah ada */}
+          <div className="mt-3">
+            <ViewSwitch value={planView} onChange={(v) => void setSetting(getDb(), PLAN_VIEW_KEY, v)} name="Jadwal" />
+          </div>
+          {planView === 'compact' ? (
+            <ul className="mt-2 space-y-1.5" data-days data-days-view="compact">
+              {days.map((w, i) =>
+                open.has(w.id) ? (
+                  <li key={w.id} data-compact-open={w.id}>
+                    <button type="button" onClick={() => toggle(w.id)} className="mb-1 text-xs font-medium text-ink-3" data-compact-close>
+                      ▲ Ringkas
+                    </button>
+                    <ul>
+                      <DayCard w={w} match={matches.get(w.id)} today={today} goal={plan.goal} week={days} onEdit={setEditing} />
+                    </ul>
+                  </li>
+                ) : (
+                  <CompactRow key={w.id} w={w} match={matches.get(w.id)} today={today} showDate={i === 0 || days[i - 1]!.date !== w.date} onOpen={() => toggle(w.id)} />
+                ),
+              )}
+            </ul>
+          ) : (
+            <ul className="mt-3 space-y-2" data-days data-days-view="full">
+              {days.map((w) => (
+                <DayCard key={w.id} w={w} match={matches.get(w.id)} today={today} goal={plan.goal} week={days} onEdit={setEditing} />
+              ))}
+            </ul>
+          )}
         </Card>
       )}
 
@@ -533,5 +562,59 @@ export function GoalBadge({ fun }: { fun: boolean }) {
     <span className="shrink-0 rounded bg-sky-400/15 px-1.5 text-[10px] font-semibold uppercase text-sky-300" data-goal-badge="fun">Santai</span>
   ) : (
     <span className="shrink-0 rounded bg-volt/15 px-1.5 text-[10px] font-semibold uppercase text-volt" data-goal-badge="pb">PB</span>
+  )
+}
+
+/** dayOfWeek: Senin = 0 */
+const DOW3 = ['SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB', 'MIN']
+const BADGE_TONE: Record<RowBadge['kind'], string> = {
+  done: 'bg-ok/15 text-ok',
+  today: 'bg-volt text-volt-ink',
+  missed: 'bg-warn/15 text-warn',
+  skipped: 'border border-line bg-surface text-ink-3',
+  moved: 'bg-warn/15 text-warn',
+  edited: 'bg-sky-400/15 text-sky-300',
+  rest: 'border border-line bg-surface text-ink-3',
+  planned: '',
+}
+
+/** Paket A: satu baris padat per sesi. Tap → kartu lengkap di tempat. */
+function CompactRow({ w, match, today, showDate, onOpen }: { w: PlanWorkout; match: WorkoutMatch | undefined; today: string; showDate: boolean; onOpen: () => void }) {
+  const { badge, note } = rowBadge(w, match, today, (d) => DAY_LONG[dayOfWeek(d)]!, (r) => SKIP_LABEL[r as keyof typeof SKIP_LABEL] ?? r)
+  const rest = !!w.edit?.rest
+  const Icon = rest ? BedDouble : w.kind === 'strength' ? Dumbbell : w.kind === 'long' ? Mountain : w.kind === 'quality' ? Zap : w.kind === 'race' ? Flag : Footprints
+  const dim = rest || badge.kind === 'skipped' || badge.kind === 'rest'
+  const isToday = w.date === today
+  const tpl = w.strengthTemplateId ? templateById(w.strengthTemplateId) : undefined
+  const title = rest ? 'Istirahat' : w.kind === 'strength' ? `Strength: ${tpl?.name ?? 'latihan kekuatan'}` : `${w.title}${w.distanceKm !== null ? ` · ${km(w.distanceKm)}` : ''}`
+  const sub = match ? (match.by === 'activity' ? `Aktual ${match.km !== null ? km(match.km) : match.label}` : `Sesi: ${match.label}`) : w.paceSec ? formatPaceRange(w.paceSec) : w.effort
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left ${isToday ? 'border-volt/60' : 'border-line'} bg-surface-2 ${dim ? 'opacity-60' : ''}`}
+        data-compact-row={w.id}
+        data-badge={badge.kind}
+      >
+        <span className="w-9 shrink-0 text-center">
+          {showDate && (
+            <>
+              <span className={`block text-[10px] font-semibold tracking-wide ${isToday ? 'text-volt' : 'text-ink-3'}`}>{DOW3[dayOfWeek(w.date)]}</span>
+              <span className="font-display block text-2xl font-extrabold leading-none text-ink">{Number(w.date.slice(8))}</span>
+            </>
+          )}
+        </span>
+        <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${rest ? 'bg-surface' : 'bg-volt/10'}`}>
+          <Icon size={17} className={rest ? 'text-ink-3' : 'text-volt'} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-ink">{title}</span>
+          <span className="block truncate text-xs text-ink-2">{sub}</span>
+          {note && <span className="mt-0.5 block text-[11px] text-ink-3" data-compact-note>ⓘ {note}</span>}
+        </span>
+        {badge.label ? <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${BADGE_TONE[badge.kind]}`} data-compact-badge>{badge.label}</span> : <ChevronRight size={16} className="shrink-0 text-ink-3" aria-hidden />}
+      </button>
+    </li>
   )
 }

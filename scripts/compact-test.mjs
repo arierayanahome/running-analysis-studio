@@ -156,7 +156,9 @@ const weekTop = await page.evaluate(async () => {
 })
 // 10S: kartu Latihan hari ini kini selalu memakai format ringkas + bar (juga sebelum lari) sehingga lebih tinggi;
 // yang dijaga: setelah header mengecil kartu Latihan hari ini muat utuh (Volume lari menyusul di bawahnya).
-const todayBottom = await page.evaluate(() => document.querySelector('[data-today-card]')?.getBoundingClientRect().bottom)
+// 14A: switch Ringkas | Lengkap ditambahkan di atas Beranda — tingginya (+ jarak) dikurangkan, isi Lengkap sendiri tidak boleh bertambah
+const switchH = await page.evaluate(() => { const r = document.querySelector('[data-view-switch="Beranda"]')?.getBoundingClientRect(); return r ? r.height + 10 : 0 })
+const todayBottom = await page.evaluate(() => document.querySelector('[data-today-card]')?.getBoundingClientRect().bottom) - switchH
 check('setelah header mengecil: kartu Latihan hari ini muat utuh di atas navigasi', todayBottom < fit.nav && weekTop !== undefined, `today bottom ${Math.round(todayBottom)} / week top ${Math.round(weekTop)} / nav ${Math.round(fit.nav)}`)
 await page.evaluate(() => window.scrollTo(0, 0))
 await page.screenshot({ path: `${outDir}/beranda-9a.png` })

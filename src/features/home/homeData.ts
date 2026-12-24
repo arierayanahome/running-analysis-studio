@@ -15,6 +15,7 @@ import { getActivePlan, matchWorkouts, nextUp } from '../../modules/plan'
 import { getDb, getSetting } from '../../modules/storage'
 import { findRaceActivity, RACE_CALENDAR_KEY, RACE_PLANS_KEY, raceReview, recentRaces, validCalendar, validRacePlans, type RacePlans } from '../../modules/race'
 import { HOME_LAYOUT_KEY, normalizeLayout } from '../../modules/layout'
+import { HOME_VIEW_KEY, raceChips, ringkasWeek, validView, type ViewMode } from '../../modules/ringkas'
 import { currentRecovery, hardInWindow, postRaceDays, recoveryInsights, returnReadiness, showRecovery } from '../../modules/recovery'
 import { listStrength } from '../../modules/strength'
 import { monthlyVolume, summarizeFitness, weeklyVolume, yearlyVolume } from '../../modules/training'
@@ -29,7 +30,7 @@ export async function loadHome(today: string) {
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
   // saran pencegahan (v0.10.52) melihat pola nyeri 28 hari; bagian lain tetap 14 hari
   const since28 = new Date(Date.parse(`${today}T00:00:00Z`) - (PREVENT_WINDOW - 1) * 86_400_000).toISOString().slice(0, 10)
-  const [activities, streams, active, strength, checkins28, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries, layoutRaw, calendarRaw, racePlansRaw] = await Promise.all([
+  const [activities, streams, active, strength, checkins28, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries, layoutRaw, calendarRaw, racePlansRaw, homeViewRaw] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
@@ -49,6 +50,7 @@ export async function loadHome(today: string) {
     getSetting<unknown>(db, HOME_LAYOUT_KEY, null),
     getSetting<unknown>(db, RACE_CALENDAR_KEY, []),
     getSetting<unknown>(db, RACE_PLANS_KEY, {}),
+    getSetting<unknown>(db, HOME_VIEW_KEY, 'full'),
   ])
   const checkins = checkins28.filter((c) => c.date >= since)
   const raceCalendar = validCalendar(calendarRaw) ? calendarRaw : []
@@ -109,7 +111,13 @@ export async function loadHome(today: string) {
     if (!r) monthCache.set(ym, (r = buildMonthly({ activities: pastRuns, types: plainTypes, ym, today, workouts: active?.workouts ?? null })))
     return r
   }
-  return { greeting: greeting(profileName), initials: initialsOf(profileName), zoneStats: zoneStats(zctx, activities, today), runMonths, monthReport, totals: runTotals(activities.filter((a) => a.date <= today)), nextUp: active ? nextUp(active.workouts, matchWorkouts(active.workouts, activities, strength), today) : null, readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), weeks: weeklyVolume(activities, today), yearly: yearlyVolume(activities, today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery, layout: normalizeLayout(layoutRaw), activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
+  // Paket A: data tampilan Ringkas (dihitung dari data yang sama dengan Lengkap)
+  const ringkas = {
+    chips: raceChips(active?.plan.races ?? [], raceCalendar, today),
+    week: ringkasWeek({ today, activities: activities.filter((a) => a.date <= today), workouts: active?.workouts ?? null, matches: active ? matchWorkouts(active.workouts, activities, strength) : new Map(), planRaces: active?.plan.races ?? [] }),
+  }
+  const homeView: ViewMode = validView(homeViewRaw) ? homeViewRaw : 'full'
+  return { ringkas, homeView, greeting: greeting(profileName), initials: initialsOf(profileName), zoneStats: zoneStats(zctx, activities, today), runMonths, monthReport, totals: runTotals(activities.filter((a) => a.date <= today)), nextUp: active ? nextUp(active.workouts, matchWorkouts(active.workouts, activities, strength), today) : null, readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), weeks: weeklyVolume(activities, today), yearly: yearlyVolume(activities, today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, recovery, layout: normalizeLayout(layoutRaw), activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
 }
 
 export type HomeData = Awaited<ReturnType<typeof loadHome>>
