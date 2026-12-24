@@ -18,6 +18,7 @@ import { TodayCard } from '../features/plan/TodayCard'
 import { AiConsultTab } from '../features/coach/AiConsultTab'
 import { RecoveryCard } from '../features/recovery/RecoveryCard'
 import { WidgetNudge } from '../features/widget/WidgetNudge'
+import { RekapChip } from '../features/rekap/RekapChip'
 import { FullStatsLink, NoRaceHint, RaceChipsRow, ViewSwitch, WeekStripCard, WeekTiles } from '../features/home/RingkasView'
 import { HOME_VIEW_KEY, type ViewMode } from '../modules/ringkas'
 import { formatDate } from '../lib/format'
@@ -91,6 +92,7 @@ export default function DashboardPage() {
           {d.recovery && <RecoveryCard r={d.recovery.r} readiness={d.recovery.readiness} checkedInToday={!!d.checkinToday} onCheckin={checkin} />}
           {d.activeInjuries.length > 0 && <InjuryChip injuries={d.activeInjuries} />}
           {/* 10V: widget Android ketinggalan dari lari yang baru di-import */}
+          {d.rekapChip && <RekapChip year={d.rekapChip} />}
           {d.hasRuns && <WidgetNudge />}
           {/* Paket A: Ringkas | Lengkap — data & perhitungan sama, hanya tampilan */}
           <ViewSwitch value={d.homeView} onChange={setView} name="Beranda" />

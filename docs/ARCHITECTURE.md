@@ -1030,3 +1030,13 @@ Ringkas hanyalah **tampilan lain dari data yang sama** — tidak ada perhitungan
 - **Setting** `homeView` & `planView` (`'full' | 'compact'`, default `full`). Ikut backup JSON (`views`), dipulihkan hanya bila perangkat belum memilih.
 - **UI**: `features/home/RingkasView.tsx` (`ViewSwitch`, `RaceChipsRow`, `WeekStripCard`, `WeekTiles`). Beranda: alert (start, review lomba, pemulihan, cedera, widget) tetap di atas pada kedua tampilan. Tap hari → `DaySheet` yang sama. Jadwal: `CompactRow` di `PlanView.tsx`; tap → `DayCard` lengkap di tempat (semua tombol: Ubah, Selesai, Lewati, pindah).
 - **Font**: Barlow Condensed 700/800 subset latin dari `@fontsource/barlow-condensed` (OFL), dibundel & di-precache service worker — dipakai hanya lewat kelas `font-display` untuk angka besar/judul Ringkas.
+
+## Rekap tahunan & Story (Phase 14B / Paket B)
+
+- **Modul murni** `modules/rekap/rekap.ts` — `buildRekap({year, today, runs, segments, races, fitness, …})`. Hanya lari dengan jarak > 0 sampai `min(hari ini, 31 Des)`. Minggu = minggu Senin yang bersinggungan dengan tahun itu; beruntun minggu/hari = rangkaian terpanjang. Pembanding tahun lalu s.d. tanggal yang sama (`vsLast`, null bila tahun lalu kosong).
+- **Rekor** — segmen GPS tercepat (`analyzeStream().best`: 1 km, 5 km, 10 km, Half) dan hasil lomba (jarak 5/10 ±0,25 km, 21,1 ±0,5 km); yang tercepat menang dan sumbernya disimpan (`gps`/`race`).
+- **Lomba** — semua program (aktif & lama) + Jadwal lomba tanpa dobel; waktu dari `raceRun` (sama dengan rapor bulanan).
+- **Kebugaran** — VDOT & prediksi 5K per 31 Jan vs akhir periode, hanya bila keyakinannya bukan rendah.
+- **Loader** `features/rekap/load.ts` — GPS dianalisis sekali (tahun itu + 6 minggu sebelumnya untuk prediksi), hanya saat kartu dibuka. Data tahun lain tidak ditampilkan di bawah label tahun yang baru dipilih.
+- **Story** `modules/rekap/draw.ts` — `drawStory(ctx, rekap, 'dark'|'volt', fonts, {health})` 1080×1920. Sorotan hanya yang ada datanya (`storyHighlights`). Tanpa nama/rute/GPS/catatan; baris kesehatan hanya bila pengguna mencentang. Font Barlow Condensed ditunggu (`document.fonts.load`) sebelum menggambar.
+- **Chip Beranda** — `rekapChipYear(today, seen)`: 20 Des – 31 Jan (Januari → tahun lalu), hanya bila tahun itu ada lari; setting `rekapSeen` (daftar tahun) diisi saat kartu rekap dibuka.
