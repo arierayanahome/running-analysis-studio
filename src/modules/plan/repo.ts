@@ -1,6 +1,7 @@
 import type { StudioDB } from '../storage/db'
 import type { PlanWorkout, TrainingPlan, WorkoutSkip } from '../storage/types'
 import { generatePlan, type PlanInput } from './generate'
+import { planRemoveRace, stripAdded, type AddRacePlan } from './addRace'
 
 type Draft = ReturnType<typeof generatePlan>['workouts'][number]
 const withIds = (planId: string, ws: Draft[], newId: () => string): PlanWorkout[] => ws.map((w) => ({ ...w, id: newId(), planId, status: 'planned' }))
@@ -16,7 +17,7 @@ export async function createPlan(db: StudioDB, input: PlanInput, ids: { newId: (
     createdAt: ids.now,
     updatedAt: ids.now,
     startDate: input.today,
-    races: input.races,
+    races: stripAdded(input.races),
     settings: input.settings,
     start: input.start,
     evaluatedWeeks: [],
@@ -48,7 +49,7 @@ export async function rebuildPlan(db: StudioDB, plan: TrainingPlan, input: PlanI
     await db.planWorkouts.bulkAdd(withIds(plan.id, workouts, ids.newId))
     await db.trainingPlans.put({
       ...plan,
-      races: input.races,
+      races: stripAdded(input.races),
       settings: input.settings,
       start: input.start,
       ...(input.goal ? { goal: input.goal } : {}),
@@ -122,4 +123,21 @@ export async function setStrengthPlace(db: StudioDB, id: string, place: 'home' |
 /** 12A: simpan sesi yang diubah (satu atau beberapa sekaligus). */
 export async function saveWorkouts(db: StudioDB, ws: readonly PlanWorkout[]): Promise<void> {
   if (ws.length) await db.planWorkouts.bulkPut([...ws])
+}
+
+/** v0.10.56: simpan lomba tambahan — hanya minggu lomba yang berubah. */
+export async function addRaceToPlan(db: StudioDB, plan: TrainingPlan, r: Extract<AddRacePlan, { ok: true }>, ids: { newId: () => string; now: number }): Promise<void> {
+  await db.transaction('rw', [db.trainingPlans, db.planWorkouts], async () => {
+    await db.planWorkouts.bulkDelete(r.removed.map((w) => w.id))
+    await db.planWorkouts.add({ ...r.draft, id: ids.newId(), planId: plan.id, status: 'planned' })
+    await db.trainingPlans.put({ ...plan, races: [...plan.races, r.race], updatedAt: ids.now })
+  })
+}
+
+export async function removeRaceFromPlan(db: StudioDB, plan: TrainingPlan, r: Extract<ReturnType<typeof planRemoveRace>, { ok: true }>, now: number): Promise<void> {
+  await db.transaction('rw', [db.trainingPlans, db.planWorkouts], async () => {
+    await db.planWorkouts.bulkDelete(r.deleteIds)
+    await db.planWorkouts.bulkPut(r.restore)
+    await db.trainingPlans.put({ ...plan, races: r.races, updatedAt: now })
+  })
 }

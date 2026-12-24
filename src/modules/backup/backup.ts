@@ -267,7 +267,7 @@ export function validPlan(v: unknown): v is TrainingPlan {
     date(v.startDate) &&
     Array.isArray(v.races) &&
     v.races.length <= 20 &&
-    v.races.every((r) => isObj(r) && typeof r.id === 'string' && typeof r.name === 'string' && date(r.date) && typeof r.distanceKm === 'number' && r.distanceKm > 0 && numOrNull(r.targetSec) && (r.goal === undefined || r.goal === 'pb' || r.goal === 'fun')) &&
+    v.races.every((r) => isObj(r) && typeof r.id === 'string' && typeof r.name === 'string' && date(r.date) && typeof r.distanceKm === 'number' && r.distanceKm > 0 && numOrNull(r.targetSec) && (r.goal === undefined || r.goal === 'pb' || r.goal === 'fun') && (r.added === undefined || (isObj(r.added) && Array.isArray(r.added.removed) && r.added.removed.length <= 10))) &&
     isObj(st) &&
     days(st.runDays) &&
     Number.isInteger(st.longRunDay) &&

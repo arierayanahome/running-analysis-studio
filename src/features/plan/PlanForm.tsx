@@ -215,7 +215,9 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone, fac
     }
     // 40+: 2 naik 1 turun = minggu ringan tiap 3 minggu
     const eff: PlanSettings = goal.masters ? { ...settings, recoveryEvery: 3 } : settings
-    const input: PlanInput = { today, races: isRace ? sorted : [], settings: eff, start, goal: fullGoal }
+    // v0.10.56: tujuan non-lomba tetap membawa lomba santai tambahan
+    const keptFun = (initial?.races ?? []).filter((r) => r.goal === 'fun' && r.date >= today)
+    const input: PlanInput = { today, races: isRace ? sorted : keptFun, settings: eff, start, goal: fullGoal }
     return { errors: tagged.map((e) => e.msg), byStep: (n: Step) => tagged.filter((e) => e.step === n).map((e) => e.msg), input }
   }, [races, settings, weekly, longest, withRef, refKm, refTime, refDate, today, startInit, goal, gf, facts, initial])
 

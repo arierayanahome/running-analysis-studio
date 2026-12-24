@@ -33,11 +33,13 @@ const isAerobicGoal = (g: PlanGoal | null | undefined) => g?.kind === 'hr' || g?
 export function planRaces(input: Pick<PlanInput, 'races' | 'goal'>): PlanRace[] {
   const g = input.goal
   if (!g || g.kind === 'race' || !g.endDate) return input.races
+  // v0.10.56: lomba santai tambahan ikut (tidak membentuk siklus)
+  const extra = input.races.filter((r) => isFunRace(r) && r.id !== GOAL_TEST_ID && r.date < g.endDate!)
   if (g.kind === 'pace' || g.kind === 'vo2') {
     const km = g.kind === 'vo2' ? 5 : (g.distanceKm ?? 5)
-    return [{ id: GOAL_TEST_ID, name: `Uji ${km.toLocaleString('id-ID')} km`, date: g.endDate, distanceKm: km, targetSec: g.targetPaceSec ? Math.round(g.targetPaceSec * km) : null, goal: 'pb' }]
+    return [{ id: GOAL_TEST_ID, name: `Uji ${km.toLocaleString('id-ID')} km`, date: g.endDate, distanceKm: km, targetSec: g.targetPaceSec ? Math.round(g.targetPaceSec * km) : null, goal: 'pb' }, ...extra]
   }
-  return [{ id: GOAL_TEST_ID, name: 'Tes akhir', date: g.endDate, distanceKm: 5, targetSec: null, goal: 'fun' }]
+  return [...extra, { id: GOAL_TEST_ID, name: 'Tes akhir', date: g.endDate, distanceKm: 5, targetSec: null, goal: 'fun' }]
 }
 
 /** Tanggal uji akhir untuk program N minggu: hari long run di minggu terakhir. */
@@ -327,7 +329,7 @@ export function insertFunRaces(week: Draft[], fun: readonly PlanRace[], f: WeekF
   return out
 }
 
-function raceDraft(r: PlanRace, f: WeekFrame, input: PlanInput): Draft {
+export function raceDraft(r: PlanRace, f: Pick<WeekFrame, 'week' | 'phase'>, input: Pick<PlanInput, 'start'>): Draft {
   const rpx = racePace(r, input.start.ref)
   if (isFunRace(r))
     return {

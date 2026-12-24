@@ -53,7 +53,9 @@ function goalLine(goal: PlanGoal | undefined, plan: TrainingPlan, vdotNow: numbe
   const startVdot = plan.start.ref ? vdotOf(plan.start.ref.distanceKm * 1000, plan.start.ref.timeSec) : null
   const now = vdotNow !== null ? `sekarang ±${vdotNow.toFixed(1)}` : 'VDOT sekarang belum terbaca'
   if (!goal || goal.kind === 'race') {
-    const r = plan.races.filter((x) => x.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0]
+    const up = plan.races.filter((x) => x.date >= today).sort((a, b) => a.date.localeCompare(b.date))
+    // v0.10.56: lomba santai tambahan tidak menggeser lomba utama di ringkasan
+    const r = up.find((x) => x.goal !== 'fun') ?? up[0]
     return r ? `${r.name} · ${daysBetween(today, r.date)} hari lagi` : null
   }
   if (goal.kind === 'pace' && goal.targetPaceSec && goal.distanceKm) {

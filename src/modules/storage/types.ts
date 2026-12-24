@@ -284,6 +284,8 @@ export interface PlanRace {
   targetSec: number | null
   /** Tahap 8C: 'pb' (default bila kosong) = siklus latihan + taper; 'fun' = lomba santai, tanpa taper/pemulihan */
   goal?: RaceGoal
+  /** v0.10.56: ditambahkan lewat "Tambah lomba" (tanpa susun ulang). Sesi yang digantikan, untuk dikembalikan bila lomba dihapus. Dibuang saat program disusun ulang. */
+  added?: { at: number; removed: PlanWorkout[] }
 }
 export type RaceGoal = 'pb' | 'fun'
 
