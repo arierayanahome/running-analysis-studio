@@ -20,6 +20,7 @@ import { BODY_KEY, validBody, type BodyProfile } from '../profile/body'
 import { PHYSIO_KEY, validPhysio, type PhysioSettings } from '../physio/physio'
 import { HOME_LAYOUT_KEY, validHomeLayout, type HomeLayout } from '../layout/homeLayout'
 import { HOME_VIEW_KEY, PLAN_VIEW_KEY, validView, type ViewMode } from '../ringkas/ringkas'
+import { CHALLENGES_KEY, mergeStores, validStore, type ChallengeStore } from '../tantangan/tantangan'
 
 const validViews = (v: unknown): v is { home?: ViewMode; plan?: ViewMode } =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && Object.entries(v).every(([k, x]) => (k === 'home' || k === 'plan') && validView(x))
@@ -63,6 +64,7 @@ export interface BackupFile {
     homeLayout?: HomeLayout
     /** Paket A: pilihan tampilan Ringkas/Lengkap (Beranda & Jadwal) */
     views?: { home?: ViewMode; plan?: ViewMode }
+    challenges?: ChallengeStore
     /** Phase 9 tahap 8B: strategi pacing, checklist, lari hasil lomba per lomba */
     racePlans?: RacePlans
     /** Jadwal lomba (terpisah dari program) */
@@ -137,6 +139,8 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
     const physio = physioRow && validPhysio(physioRow.value) ? physioRow.value : undefined
     const homeLayout = layoutRow && validHomeLayout(layoutRow.value) ? layoutRow.value : undefined
     const views = { ...(homeViewRow && validView(homeViewRow.value) ? { home: homeViewRow.value } : {}), ...(planViewRow && validView(planViewRow.value) ? { plan: planViewRow.value } : {}) }
+    const chRow = await db.settings.get(CHALLENGES_KEY)
+    const challenges = chRow && validStore(chRow.value) && Object.keys(chRow.value).length ? chRow.value : undefined
     const landmarks = opts.landmarks
       ? (await db.landmarks.toArray()).map((l) => ({ ...l, landmarkData: Array.from(l.landmarkData, round) }))
       : undefined
@@ -147,7 +151,7 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
       counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, crossSessions: crossSessions.length, checkups: checkups.length, parq: parq.length, injuries: injuries.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(Object.keys(views).length ? { views } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(landmarks ? { landmarks } : {}) },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -426,6 +430,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       ...(validPhysio(d.physio) ? { physio: d.physio } : {}),
       ...(validHomeLayout(d.homeLayout) ? { homeLayout: d.homeLayout } : {}),
       ...(validViews(d.views) ? { views: d.views } : {}),
+      ...(validStore(d.challenges) ? { challenges: d.challenges } : {}),
       ...(validRacePlans(d.racePlans) ? { racePlans: d.racePlans } : {}),
       ...(validCalendar(d.raceCalendar) ? { raceCalendar: d.raceCalendar } : {}),
       landmarks: take('landmarks', d.landmarks, validLandmark),
@@ -620,6 +625,12 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
     // pilihan tampilan: hanya dipulihkan bila perangkat belum memilih
     for (const [k, v] of [[HOME_VIEW_KEY, file.data.views?.home], [PLAN_VIEW_KEY, file.data.views?.plan]] as const)
       if (v && !(await db.settings.get(k))) await db.settings.put({ id: k, key: k, value: v })
+
+    // tantangan bulanan: gabung per bulan, bulan yang sudah ada di perangkat tidak ditimpa
+    if (file.data.challenges) {
+      const cur = (await db.settings.get(CHALLENGES_KEY))?.value
+      await db.settings.put({ id: CHALLENGES_KEY, key: CHALLENGES_KEY, value: mergeStores(validStore(cur) ? cur : {}, file.data.challenges) })
+    }
 
     if (file.data.physio) {
       if (await db.settings.get(PHYSIO_KEY)) physio = 'kept'

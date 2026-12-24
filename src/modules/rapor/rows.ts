@@ -12,7 +12,7 @@ export interface RaporRow {
 }
 
 export interface RaporSection {
-  id: 'run' | 'consistency' | 'fitness' | 'races' | 'other' | 'shoes' | 'health'
+  id: 'run' | 'consistency' | 'challenges' | 'fitness' | 'races' | 'other' | 'shoes' | 'health'
   title: string
   rows: RaporRow[]
 }
@@ -70,6 +70,7 @@ export function raporSections(r: Rapor, o: { health: boolean; forImage?: boolean
     cons.push({ id: 'discipline', label: 'Skor disiplin rata-rata', value: r.program.discipline !== null ? `${r.program.discipline}/100` : DASH, note: 'Rata-rata minggu program di bulan ini' })
   }
   out.push({ id: 'consistency', title: 'Konsistensi', rows: cons })
+  if (r.challenges?.length) out.push({ id: 'challenges', title: 'Tantangan', rows: r.challenges.map((c, i) => ({ id: `ch-${i}`, label: c.title, value: c.status, note: img ? undefined : c.line })) })
 
   const fit: RaporRow[] = []
   const v = r.fitness.vdot

@@ -8,6 +8,7 @@ import { RACE_CALENDAR_KEY, validCalendar } from '../../modules/race'
 import { buildRapor, monthEnd, type Rapor, type RaporRaceIn } from '../../modules/rapor'
 import { listShoes, shoeFor } from '../../modules/shoes'
 import { getDb, getSetting } from '../../modules/storage'
+import { CHALLENGES_KEY, challengeProgress, challengeTitle, progressLine, validStore } from '../../modules/tantangan'
 import { buildMonthly, shiftMonth } from '../../modules/streams'
 import { listStrength } from '../../modules/strength'
 import { runTypes } from '../home/runTypes'
@@ -93,6 +94,15 @@ export async function loadRapor(ym: string, today: string): Promise<RaporData> {
       p5Confidence: pE.timeSec !== null ? pE.confidence : null,
     },
   })
+  const store = await getSetting<unknown>(db, CHALLENGES_KEY, {})
+  const chs = validStore(store) ? (store[ym] ?? []) : []
+  if (chs.length) {
+    const px = { ym, today, runs: runs.map((a) => ({ date: a.date, distanceKm: a.distanceKm })), strength: strength.map((s) => ({ date: s.date, finished: s.finishedAt !== null })) }
+    rapor.challenges = chs.map((c) => {
+      const p = challengeProgress(c, px)
+      return { title: challengeTitle(c), status: p.done ? 'Tercapai' : p.closed ? 'Belum' : 'Berjalan', line: progressLine(c, p) }
+    })
+  }
   const firstYm = runs.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)?.slice(0, 7) ?? null
   return { firstYm, rapor }
 }

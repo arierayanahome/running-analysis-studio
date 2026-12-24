@@ -19,6 +19,7 @@ import { AiConsultTab } from '../features/coach/AiConsultTab'
 import { RecoveryCard } from '../features/recovery/RecoveryCard'
 import { WidgetNudge } from '../features/widget/WidgetNudge'
 import { RekapChip } from '../features/rekap/RekapChip'
+import { ChallengeCard, ChallengeStrip } from '../features/tantangan/ChallengeHome'
 import { FullStatsLink, NoRaceHint, RaceChipsRow, ViewSwitch, WeekStripCard, WeekTiles } from '../features/home/RingkasView'
 import { HOME_VIEW_KEY, type ViewMode } from '../modules/ringkas'
 import { formatDate } from '../lib/format'
@@ -49,6 +50,7 @@ export default function DashboardPage() {
     tiles: d.hasRuns,
     calendar: true,
     today: d.hasPlan,
+    challenge: true,
     volume: d.hasRuns || d.hasPlan,
     zones: d.hasRuns,
     weekly: !!d.weekly,
@@ -63,6 +65,7 @@ export default function DashboardPage() {
     tiles: <RaceTilesCard tiles={d.home.tiles} />,
     calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
     today: <TodayCard zones={d.zoneStats?.zones ?? null} />,
+    challenge: <ChallengeCard items={d.challenges.items} rest={d.challenges.rest} />,
     volume: <VolumeCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} monthly={d.monthly} weeks={d.weeks} yearly={d.yearly} today={today} />,
     zones: <ZonesCard stats={d.zoneStats} />,
     weekly: d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />,
@@ -101,6 +104,7 @@ export default function DashboardPage() {
               {d.ringkas.chips.length ? <RaceChipsRow chips={d.ringkas.chips} /> : <NoRaceHint />}
               <WeekStripCard w={d.ringkas.week} onDay={setDay} />
               <WeekTiles w={d.ringkas.week} />
+              {d.challenges.items.length > 0 && <ChallengeStrip items={d.challenges.items} rest={d.challenges.rest} />}
               {d.hasPlan && <TodayCard zones={d.zoneStats?.zones ?? null} />}
               <FullStatsLink onClick={() => setView('full')} />
             </div>

@@ -1,0 +1,66 @@
+import { Target } from 'lucide-react'
+import { hrefFor } from '../../app/router'
+import { Card } from '../../components/ui/Card'
+import type { ChallengeItem } from './load'
+
+const href = hrefFor('runs', 'progress', 'tantangan')
+
+function Bar({ it }: { it: ChallengeItem }) {
+  const pct = Math.min(100, Math.round((it.p.value / it.p.target) * 100))
+  return (
+    <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+      <div className={`h-full rounded-full ${it.p.done ? 'bg-ok' : 'bg-volt'}`} style={{ width: `${pct}%` }} />
+    </div>
+  )
+}
+
+function Rows({ items, rest }: { items: ChallengeItem[]; rest: boolean }) {
+  return (
+    <div className="space-y-3">
+      {items.map((it) => (
+        <div key={it.c.id} className="space-y-1.5" data-home-challenge={it.c.kind} data-done={it.p.done ? '1' : '0'}>
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-sm font-medium text-ink">{it.title}</p>
+            {it.p.done && <span className="text-xs font-medium text-ok">Tercapai</span>}
+          </div>
+          <Bar it={it} />
+          <p className="text-xs text-ink-2" data-home-challenge-line>
+            {it.line}
+          </p>
+        </div>
+      ))}
+      {rest && (
+        <p className="text-xs text-ink-3" data-home-challenge-rest>
+          Sedang pemulihan — progres tetap dicatat, tidak perlu dikejar.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Paket C: kartu Beranda (Lengkap). Tanpa tantangan → satu baris ajakan. */
+export function ChallengeCard({ items, rest }: { items: ChallengeItem[]; rest: boolean }) {
+  return (
+    <Card title="Tantangan bulan ini" icon={<Target size={14} aria-hidden />} action={<a href={href} className="text-xs text-volt" data-home-challenge-manage>Atur</a>}>
+      {items.length ? (
+        <Rows items={items} rest={rest} />
+      ) : (
+        <a href={href} className="block text-sm text-ink-2" data-home-challenge-empty>
+          Pasang tantangan bulan ini <span className="text-volt">→</span>
+        </a>
+      )}
+    </Card>
+  )
+}
+
+/** Paket C: versi Ringkas — hanya bila ada tantangan aktif. */
+export function ChallengeStrip({ items, rest }: { items: ChallengeItem[]; rest: boolean }) {
+  return (
+    <a href={href} className="block rounded-2xl border border-line bg-surface p-3" data-home-challenges="compact">
+      <p className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3">
+        <Target size={13} aria-hidden /> Tantangan bulan ini
+      </p>
+      <Rows items={items} rest={rest} />
+    </a>
+  )
+}
