@@ -988,3 +988,13 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - `planRaces`: tujuan non-lomba kini membawa lomba santai tambahan (sebelum tanggal akhir), sehingga ikut saat disusun ulang; `PlanForm` meneruskannya untuk tujuan non-lomba.
 - Repo: `addRaceToPlan`, `removeRaceFromPlan` (transaksi, hanya minggu lomba). UI: `AddRaceSheet`, tombol di kartu Program `PlanView`; ringkasan progres memilih lomba PB terdekat.
 - Uji: `plan/addRace.test.ts`, `scripts/add-race-test.mjs`.
+
+## Widget Lomba Berikutnya dari aplikasi (Phase 13A)
+
+Widget Android tidak bisa membaca IndexedDB, jadi data lomba dikirim lewat menu Bagikan sebagai satu baris teks (≤ 500 karakter), seperti widget Progres (RAS1, Phase 10U).
+
+- `modules/widget/races.ts`: `widgetRaces(planRaces, calendar, today)` — lomba program aktif yang belum lewat (target dari program, kalau kosong dari jadwal; status daftar & jam start dari entri jadwal yang sama — tanggal sama, jarak ±0,5 km) + lomba jadwal yang tidak ada di program, urut tanggal. `encodeRaceWidget(races, today)` → `RAL1;t=<yyyy-mm-dd>;r=<nama>|<yyyy-mm-dd>|<km>|<target detik atau ->|<1/0/->|<HH:MM atau ->~…`. Maks. 6 lomba; lomba terjauh dibuang sampai ≤ 500 karakter. `cleanName` membuang `; | ~ =` dan baris baru, maks. 24 karakter.
+- Privasi: tidak ada lokasi, catatan, GPS, nama pelari, atau data kesehatan di baris itu.
+- UI: `features/widget/RaceWidgetCard.tsx` di `RaceCalendarView` (Jadwal › Jadwal lomba), memakai `shareText` (bagikan / salin bila tidak didukung).
+- Widget: `widget-lomba/` (kode widget Claude untuk Android, bukan bagian bundel aplikasi; diabaikan eslint). Tombol + atau Bagikan → aksi `add` mem-parse RAL1, menolak teks lain. Sampai data pertama dikirim, widget memakai jadwal lama yang bertanggal pasti. Hari tersisa dihitung dari tanggal di HP.
+- Uji: `modules/widget/races.test.ts`, `scripts/racewidget13a-test.mjs`.

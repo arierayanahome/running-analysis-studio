@@ -1,0 +1,8 @@
+# Hasil pengecekan widget (dibuat ulang tiap cek), bukan source
+*.svg
+index.html
+preview.json
+start.js
+kept/
+.new
+.rounds.json

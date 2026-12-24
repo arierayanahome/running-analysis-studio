@@ -23,6 +23,7 @@ import {
   type CalendarRace,
 } from '../../modules/race'
 import { getDb, getSetting, newId, setSetting, useLiveQuery } from '../../modules/storage'
+import { RaceWidgetCard } from '../widget/RaceWidgetCard'
 
 const PRESETS = [
   { v: '5', l: '5K' },
@@ -96,6 +97,7 @@ export function RaceCalendarView() {
           </button>
         )}
       </Card>
+      <RaceWidgetCard />
       {past.length > 0 && (
         <Card title={`Sudah lewat (${past.length})`} icon={<CalendarPlus size={14} aria-hidden />}>
           <ul className="space-y-2" data-race-past>
