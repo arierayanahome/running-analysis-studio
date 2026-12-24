@@ -13,6 +13,7 @@ export const HOME_CARDS = [
   { id: 'today', label: 'Latihan hari ini' },
   { id: 'dash', label: 'Progres lari' },
   { id: 'family', label: 'Keluarga' },
+  { id: 'challenge', label: 'Tantangan bulan ini' },
   { id: 'volume', label: 'Volume lari' },
   { id: 'zones', label: 'Zona HR' },
   { id: 'weekly', label: 'Minggu lalu' },

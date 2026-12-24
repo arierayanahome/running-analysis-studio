@@ -215,3 +215,24 @@ describe('rencana lomba (8B)', () => {
     }
   })
 })
+
+describe('tantangan bulanan (Paket C)', () => {
+  it('ikut export; import menggabungkan per bulan tanpa menimpa bulan yang sudah ada', async () => {
+    const ch = (id: string, target: number, createdAt: string) => ({ id, kind: 'km', target, createdAt })
+    await db.settings.put({ id: 'challenges', key: 'challenges', value: { '2026-11': [ch('a', 80, '2026-11-01')], '2026-12': [ch('b', 100, '2026-12-01')] } })
+    const text = JSON.stringify(await buildBackup(db, { landmarks: false }))
+    expect(JSON.parse(text).data.challenges['2026-12'][0].target).toBe(100)
+    const other = new StudioDB(`b-${newId()}`)
+    await other.open()
+    try {
+      await other.settings.put({ id: 'challenges', key: 'challenges', value: { '2026-12': [ch('c', 50, '2026-12-02')] } })
+      await importBackup(other, text)
+      const v = (await other.settings.get('challenges'))?.value as Record<string, { id: string }[]>
+      expect(Object.keys(v).sort()).toEqual(['2026-11', '2026-12'])
+      expect(v['2026-12']!.map((c) => c.id)).toEqual(['c'])
+    } finally {
+      other.close()
+      await other.delete()
+    }
+  })
+})

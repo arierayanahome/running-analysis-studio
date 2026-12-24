@@ -18,6 +18,7 @@ import { IntensityPanel, PhysioPanel } from '../physio/PhysioPanel'
 import { MonthlyCard } from './MonthlyCard'
 import { RaporCard } from '../rapor/RaporCard'
 import { RekapCard } from '../rekap/RekapCard'
+import { ChallengeManager } from '../tantangan/ChallengeManager'
 import { PredictionPanel } from './PredictionPanel'
 import { TargetTrendCard } from './TargetTrendCard'
 import { WeeklyChart } from './WeeklyChart'
@@ -34,7 +35,7 @@ const dur = (sec: number) => {
 }
 
 /** Bagian detail Progres (urutan tampil). id dipakai tautan #runs/progress/<id>. */
-export const PROGRESS_SECTIONS = ['rekap', 'rapor', 'monthly', 'load', 'physio', 'prediction', 'intensity', 'trend', 'target', 'best', 'volume', 'habit', 'weekly', 'widget'] as const
+export const PROGRESS_SECTIONS = ['rekap', 'tantangan', 'rapor', 'monthly', 'load', 'physio', 'prediction', 'intensity', 'trend', 'target', 'best', 'volume', 'habit', 'weekly', 'widget'] as const
 export type ProgressSection = (typeof PROGRESS_SECTIONS)[number]
 const OPEN_KEY = 'rt40-progress-open'
 
@@ -72,6 +73,7 @@ export function ProgressView({ summary, hasStreams, section }: { summary: Fitnes
 
   const items: { id: ProgressSection; label: string; hint: string; body: ReactNode; show?: boolean }[] = [
     { id: 'rekap', label: 'Rekap tahunan', hint: 'Satu tahun lari, bisa dibagikan sebagai Story', body: <RekapCard /> },
+    { id: 'tantangan', label: 'Tantangan bulanan', hint: 'Target pribadi bulan ini, progres otomatis', body: <ChallengeManager /> },
     { id: 'rapor', label: 'Rapor bulanan', hint: 'Satu bulan dalam satu halaman, bisa dibagikan', body: <RaporCard /> },
     { id: 'monthly', label: 'Laporan bulanan', hint: 'Km, HR, & catatan per bulan', body: <MonthlyCard /> },
     { id: 'load', label: 'Beban latihan', hint: 'Akut vs kronis, lonjakan volume', body: <LoadPanel /> },

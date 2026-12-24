@@ -97,6 +97,8 @@ export interface Rapor {
   other: { strength: number; cross: number; crossMin: number | null }
   shoes: { name: string; km: number }[]
   health: { days: number; sleepHours: number | null; rhr: number | null; hrv: number | null }
+  /** Paket C: tantangan bulan ini (diisi loader; kosong = bagian tidak tampil) */
+  challenges?: { title: string; status: string; line: string }[]
 }
 
 const DAY = 86_400_000

@@ -1040,3 +1040,12 @@ Ringkas hanyalah **tampilan lain dari data yang sama** — tidak ada perhitungan
 - **Loader** `features/rekap/load.ts` — GPS dianalisis sekali (tahun itu + 6 minggu sebelumnya untuk prediksi), hanya saat kartu dibuka. Data tahun lain tidak ditampilkan di bawah label tahun yang baru dipilih.
 - **Story** `modules/rekap/draw.ts` — `drawStory(ctx, rekap, 'dark'|'volt', fonts, {health})` 1080×1920. Sorotan hanya yang ada datanya (`storyHighlights`). Tanpa nama/rute/GPS/catatan; baris kesehatan hanya bila pengguna mencentang. Font Barlow Condensed ditunggu (`document.fonts.load`) sebelum menggambar.
 - **Chip Beranda** — `rekapChipYear(today, seen)`: 20 Des – 31 Jan (Januari → tahun lalu), hanya bila tahun itu ada lari; setting `rekapSeen` (daftar tahun) diisi saat kartu rekap dibuka.
+
+## Tantangan bulanan (Phase 14C / Paket C)
+
+- **Modul murni** `modules/tantangan/tantangan.ts` — tujuh jenis (`km`, `runs`, `days`, `long` + `minKm`, `weeks` + `perWeek`, `strength`, `streak`), maks. 3 per bulan, disimpan di setting `challenges` sebagai `{ 'YYYY-MM': Challenge[] }`. `challengeProgress` menghitung ulang dari lari (jarak > 0) & sesi strength selesai s.d. `min(hari ini, akhir bulan)`; `doneOn` = hari pertama target tercapai. Minggu milik bulan = minggu yang Seninnya jatuh di bulan itu (lari minggu terakhir boleh lewat akhir bulan).
+- **Usulan** `suggest` — hanya dari data sendiri: rata-rata 3 bulan penuh terakhir (km ×1,05 dibulatkan 5; jumlah lari/hari +1; dst.). Tanpa usulan bila lari pertama < 28 hari lalu.
+- **Peringatan** `rampWarning` — target km per minggu vs rata-rata 4 minggu penuh terakhir; tampil bila naik > 10%. Info, bukan larangan.
+- **Pemulihan** — masa pemulihan setelah lomba program (`currentRecovery`) atau cedera aktif → baris "tidak perlu dikejar"; progres tetap dicatat.
+- **UI** — `features/tantangan/ChallengeManager.tsx` (Progres › Tantangan bulanan), `ChallengeHome.tsx` (kartu Beranda `challenge` + strip Ringkas). Rapor bulanan mendapat bagian `challenges` (diisi loader rapor).
+- **Backup** — `data.challenges`; import menggabungkan per bulan, bulan yang sudah ada di perangkat tidak ditimpa. Id unik walau dua tantangan dibuat pada milidetik yang sama.
