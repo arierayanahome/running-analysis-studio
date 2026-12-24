@@ -5,6 +5,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/ringkas14a-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -77,7 +78,7 @@ await a.locator('[data-home-readiness]').waitFor()
 check('default: Lengkap', (await a.locator('[data-home-view="full"]').count()) === 1 && (await a.locator('[data-view-switch="Beranda"] [data-view="full"]').getAttribute('aria-selected')) === 'true')
 const fullCards = await a.locator('[data-home-view="full"] > *').count()
 check('Lengkap tetap berisi kartu tata letak', fullCards >= 5, `${fullCards} anak`)
-await a.locator('[data-view-switch="Beranda"] [data-view="compact"]').click()
+await tapMenu(a, '[data-view-switch="Beranda"] [data-view="compact"]')
 await a.locator('[data-home-view="compact"]').waitFor()
 check('switch → Ringkas', (await a.locator('[data-home-view="full"]').count()) === 0)
 const chips = await a.locator('[data-ringkas-chip]').evaluateAll((els) => els.map((e) => e.getAttribute('data-ringkas-chip') + '|' + e.textContent))
@@ -135,10 +136,10 @@ check('pilihan Jadwal tetap setelah reload', true)
 const vol = await a.locator('[data-week-volume]').first().textContent()
 const planKm = vol.match(/Rencana ([\d,]+) km/)?.[1]
 await a.goto(`${BASE}/`)
-await a.locator('[data-view-switch="Beranda"] [data-view="compact"]').click()
+await tapMenu(a, '[data-view-switch="Beranda"] [data-view="compact"]')
 const km2 = (await a.locator('[data-ringkas-tile="km"] [data-ringkas-value]').textContent()).replace(/\s+/g, ' ')
 check('kotak km Ringkas = "Rencana" Jadwal', km2 === `5,2 / ${planKm} km`, `${km2} vs ${vol}`)
-await a.locator('[data-view-switch="Beranda"] [data-view="full"]').click()
+await tapMenu(a, '[data-view-switch="Beranda"] [data-view="full"]')
 await a.locator('[data-home-view="full"]').waitFor()
 
 // ---- backup memuat pilihan tampilan

@@ -1,12 +1,11 @@
 import { appTime } from '../../lib/tz'
-import { ChevronLeft, ChevronRight, CircleCheck, RefreshCw, Footprints, HeartPulse, TriangleAlert, Lightbulb, Lock, Settings, Shuttlecock, Timer, WifiOff } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Footprints, Lock, Shuttlecock, Timer, WifiOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
-import { refreshAll, useRefreshedAt } from '../../lib/today'
 import { monthCalendar, shiftMonth, type CalendarInput, type DayMark, type DotKind } from '../../modules/calendar'
 import { formatSleep } from '../../modules/checkin'
 import { formatRaceTime, type Insight, type RaceTile } from '../../modules/insights'
@@ -14,66 +13,19 @@ import type { NextUp } from '../../modules/plan'
 import type { ReadinessMetric, ReadinessSummary } from '../../modules/readiness'
 import { CONFIDENCE_LABEL, type Confidence } from '../../modules/streams'
 import { InsightList } from './HomeCards'
+import { HeaderMenu } from './HeaderMenu'
 
 const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 const MONTH = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 
-function IconBtn({ label, onClick, href, badge, children, data, className }: { label: string; onClick?: () => void; href?: string; badge?: ReactNode; children: ReactNode; data?: Record<string, string>; className?: string }) {
-  const cls = cn('relative grid size-11 shrink-0 place-items-center rounded-xl border border-line text-ink-2', className)
-  const inner = (
-    <>
-      {children}
-      {badge}
-    </>
-  )
-  return href ? (
-    <a href={href} aria-label={label} className={cls} {...data}>
-      {inner}
-    </a>
-  ) : (
-    <button type="button" aria-label={label} onClick={onClick} className={cls} {...data}>
-      {inner}
-    </button>
-  )
-}
-
-const badgeCls = 'absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-bg px-1 text-[10px] font-bold leading-none'
-
-/** Lebar 3 ikon header (3 × 44 px + 2 × 8 px jarak) — ruang kosong di kanan baris yang berbagi tempat dengan ikon. */
-const ICONS_W = 'pr-[148px]'
+/** Paket E: ruang kosong di kanan baris yang berbagi tempat dengan tombol menu (44 px + jarak). */
+const ICONS_W = 'pr-14'
 
 /**
- * Isi header global. 10J (model A): besar di posisi paling atas — tanggal, lingkaran inisial, sapaan besar, total lari
- * (10K: tanpa chip lomba — sudah ada di kartu Lomba berikutnya) — lalu mengecil jadi satu baris saat discroll (ikon bergeser ke baris ringkas, lihat AppHeader).
+ * Isi header global. 10J (model A): besar di posisi paling atas, lalu mengecil jadi satu baris saat discroll (tombol menu
+ * bergeser ke baris ringkas, lihat AppHeader). Paket E: avatar + sapaan + tanggal kecil, angka total di bawahnya, dan
+ * satu tombol menu (kesiapan, insight, tampilan, muat ulang, setelan) — lihat HeaderMenu.
  */
-/** 10P: muat ulang manual — cek ulang tanggal hari ini + jalankan ulang semua query. */
-function RefreshButton() {
-  const at = useRefreshedAt()
-  const [spin, setSpin] = useState(false)
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          refreshAll()
-          setSpin(true)
-          setTimeout(() => setSpin(false), 700)
-        }}
-        className="-my-2 grid size-9 shrink-0 place-items-center rounded-full text-ink-3 active:bg-surface-2"
-        aria-label="Muat ulang data"
-        data-refresh
-      >
-        <RefreshCw size={14} className={spin ? 'animate-spin' : ''} aria-hidden />
-      </button>
-      {at !== null && (
-        <span className="shrink-0 whitespace-nowrap text-[11px] text-ink-3" title="Terakhir dimuat ulang" data-refreshed-at>
-          {appTime(at)}
-        </span>
-      )}
-    </>
-  )
-}
-
 export function HomeHeader({
   greeting,
   initials,
@@ -106,32 +58,27 @@ export function HomeHeader({
   h1?: boolean
   /** 11A: di luar Beranda header cukup satu baris tipis (avatar + sapaan + ikon) — halaman punya judul sendiri. */
   compact?: boolean
-  /** Paket D: pill Ringkas | Lengkap di baris tanggal (hanya Beranda) */
+  /** Paket D/E: pill Ringkas | Lengkap — di menu header (hanya Beranda utama) */
   viewSwitch?: ReactNode
 }) {
   const Greet = h1 ? 'h1' : 'p'
   const [open, setOpen] = useState(false)
   const [ready, setReady] = useState(false)
-  const warn = insights.some((i) => i.tone === 'warn')
   const avatar = (size: string) => (
     <span className={cn('grid shrink-0 place-items-center rounded-full bg-volt/10 font-bold text-volt ring-2 ring-volt', size)} aria-hidden>
       {initials ?? <Footprints size={18} />}
     </span>
   )
   const icons = (
-    <div className={cn('absolute right-0 flex gap-2 will-change-transform', compact ? 'top-2' : 'top-3')} data-header-icons>
-      <ReadinessIcon r={readiness} checkedIn={checkedIn} onOpen={() => (checkedIn ? setReady(true) : onCheckin())} />
-      <IconBtn
-        label={`Insight (${insights.length})`}
-        onClick={() => setOpen(true)}
-        data={{ 'data-insight-icon': String(insights.length) }}
-        badge={insights.length > 0 && <span className={cn(badgeCls, warn ? 'bg-warn text-bg' : 'bg-line-strong text-ink')} data-insight-count>{insights.length}</span>}
-      >
-        <Lightbulb size={20} aria-hidden />
-      </IconBtn>
-      <IconBtn label="Setelan" href={hrefFor('settings')} data={{ 'data-settings-link': '' }}>
-        <Settings size={20} aria-hidden />
-      </IconBtn>
+    <div className={cn('absolute right-0 will-change-transform', compact ? 'top-2' : 'top-3')} data-header-icons>
+      <HeaderMenu
+        readiness={readiness}
+        checkedIn={checkedIn}
+        insights={insights}
+        viewSwitch={viewSwitch}
+        onReadiness={() => (checkedIn ? setReady(true) : onCheckin())}
+        onInsights={() => setOpen(true)}
+      />
     </div>
   )
   const sheets = (
@@ -174,20 +121,20 @@ export function HomeHeader({
     <div className="relative" data-header-body>
       {/* Bentuk besar: tingginya tetap; saat discroll sebagian besar ikut bergulir ke atas & memudar */}
       <div className="pb-3 pt-3" data-header-expanded>
-        <div className={cn('flex h-11 items-center gap-1 text-xs tracking-wide text-ink-3', ICONS_W)}>
-          <p className="min-w-0 truncate whitespace-nowrap" data-header-date>
-            {dateLabel}
-          </p>
-          <RefreshButton />
-          {viewSwitch && <div className="ml-auto pl-1">{viewSwitch}</div>}
-        </div>
-        <div className="mt-2 flex items-center gap-3">
-          {avatar('size-14 text-lg')}
+        <div className={cn('flex min-h-11 items-center gap-3', ICONS_W)}>
+          {avatar('size-[46px] text-base')}
           <div className="min-w-0 flex-1">
-            <Greet className="truncate text-[23px] font-bold leading-tight tracking-tight text-ink" data-home-greeting>
+            <Greet className="truncate text-[21px] font-bold leading-tight tracking-tight text-ink" data-home-greeting>
               {greeting} 👋
             </Greet>
-            <p className="mt-0.5 text-[13px] leading-snug text-ink-2" data-home-totals>
+            <p className="truncate whitespace-nowrap text-xs text-ink-3" data-header-date>
+              {dateLabel}
+            </p>
+          </div>
+        </div>
+        <div className="mt-2.5">
+          <div>
+            <p className="text-[13px] leading-snug text-ink-2" data-home-totals>
               {nextUp ? (
                 <a href={hrefFor('training', 'plan')} data-home-next={nextUp.today}>
                   {nextUp.today === 'done' && <>Hari ini selesai ✓{nextUp.day ? ' · ' : ''}</>}
@@ -265,43 +212,6 @@ export function readinessState(r: ReadinessSummary): ReadinessState {
   if (!r.hasMorning) return 'todo'
   if (!r.status || r.status.tone === 'info') return 'baseline'
   return r.status.tone
-}
-
-const STATE_LABEL: Record<ReadinessState, string> = {
-  todo: 'belum diisi',
-  baseline: 'baseline belum cukup',
-  ok: 'dalam kisaran biasanya',
-  warn: 'ada angka beda dari biasanya',
-}
-
-/** Ikon kesiapan pagi di header — bentuk & warna beda per status (tidak bergantung warna saja). Tanpa skor gabungan. */
-function ReadinessIcon({ r, checkedIn, onOpen }: { r: ReadinessSummary; checkedIn: boolean; onOpen: () => void }) {
-  const st = readinessState(r)
-  const data = { 'data-readiness-icon': st, 'data-home-readiness': r.hasMorning ? 'done' : 'todo', 'data-checkin-icon': checkedIn ? 'done' : 'todo' }
-  const label = `Kesiapan pagi: ${STATE_LABEL[st]}${checkedIn ? '' : ' — isi check-in'}`
-  if (st === 'ok')
-    return (
-      <IconBtn label={label} onClick={onOpen} data={data} className="border-ok/50 bg-ok/10 text-ok">
-        <CircleCheck size={21} aria-hidden />
-      </IconBtn>
-    )
-  if (st === 'warn')
-    return (
-      <IconBtn label={label} onClick={onOpen} data={data} className="border-warn/60 bg-warn/10 text-warn">
-        <TriangleAlert size={21} aria-hidden />
-      </IconBtn>
-    )
-  if (st === 'baseline')
-    return (
-      <IconBtn label={label} onClick={onOpen} data={data} className="border-dashed border-line-strong">
-        <HeartPulse size={20} aria-hidden />
-      </IconBtn>
-    )
-  return (
-    <IconBtn label={label} onClick={onOpen} data={data} badge={<span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-bg bg-warn" />}>
-      <HeartPulse size={20} aria-hidden />
-    </IconBtn>
-  )
 }
 
 /** Detail kesiapan pagi (popup): angka apa adanya + arah vs rata-rata 7 hari + status aturan terbuka. Tanpa skor gabungan. */

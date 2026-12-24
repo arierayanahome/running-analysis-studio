@@ -7,6 +7,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/load-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -83,7 +84,7 @@ check('detail lari: beban 200 (40 mnt × Z5)', (await page.locator('[data-run-lo
 
 await page.goto(`${BASE}/`)
 await page.locator('[data-home-weekly]').waitFor()
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 const ins = page.locator('[data-insight="load-spike"]')
 check('Beranda: insight lonjakan beban (warn, sedang, ada saran)', (await ins.count()) === 1 && (await ins.getAttribute('data-tone')) === 'warn' && (await ins.getAttribute('data-confidence')) === 'medium' && (await ins.locator('[data-advice]').count()) === 1)

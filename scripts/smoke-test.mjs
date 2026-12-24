@@ -7,6 +7,7 @@
  * service worker aktif, dan aplikasi dapat dibuka ulang dalam mode OFFLINE.
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -68,7 +69,7 @@ await page.locator('[data-quick-action="Catat strength"]').click()
 await page.getByRole('tab', { name: 'Strength' }).waitFor()
 check('aksi cepat → Catat strength', page.url().endsWith('#training/strength') && (await page.getByRole('tab', { name: 'Strength' }).getAttribute('aria-selected')) === 'true')
 await page.goto(`${BASE}/#/`)
-await page.locator('[data-settings-link]').click()
+await tapMenu(page, '[data-settings-link]')
 await page.getByRole('heading', { level: 1, name: 'Setelan' }).waitFor()
 check('Setelan dari ikon di Beranda', page.url().endsWith('#settings'))
 

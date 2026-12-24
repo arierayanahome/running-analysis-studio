@@ -4,6 +4,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/home-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -41,7 +42,7 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 await page.goto(`${BASE}/`)
 await page.locator('[data-home-start]').waitFor()
 check('data kosong: kartu "Mulai di sini" 2 langkah (tanpa video)', (await page.locator('[data-home-start] li').count()) === 2)
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 check('data kosong: tanpa insight karangan', (await page.locator('[data-home-insights-empty]').count()) === 1 && (await page.locator('[data-home-week]').count()) === 0)
 await page.keyboard.press('Escape')
@@ -58,7 +59,7 @@ await showAllCards(page)
 await page.goto(`${BASE}/#dashboard`)
 await page.reload()
 await page.locator('[data-home-week]').waitFor()
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 const ids = await page.locator('[data-insight]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-insight')}:${e.getAttribute('data-tone')}`))
 check('insight: volume November naik tajam (peringatan) paling atas', ids[0] === 'month-load:warn', ids.join(', '))
@@ -97,7 +98,7 @@ await page.reload()
 await page.locator('[data-home-race]').waitFor()
 check('hitung mundur lomba: 10K April 109 hari lagi', /10K April/.test(await page.locator('[data-home-race]').innerText()) && /109 hari lagi/.test(await page.locator('[data-home-race]').innerText()))
 check('minggu ini: 0 km · 0% dari 24 km rencana', /0% dari 24 km rencana program/.test(await page.locator('[data-home-week]').innerText()))
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 check('insight: 1 sesi terlewat', /1 sesi terlewat/.test(await page.locator('[data-insight="plan-missed"]').innerText()))
 await page.keyboard.press('Escape')
@@ -106,7 +107,7 @@ check('kartu strength tidak ada di Beranda', (await page.locator('[data-home-str
 await page.screenshot({ path: `${outDir}/beranda-program.png`, fullPage: true })
 
 // 4) Insight dapat diketuk → halaman detail
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 await page.locator('[data-insight="month-load"] a').click()
 await page.locator('[data-monthly]').waitFor()

@@ -4,6 +4,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/checkin-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -26,7 +27,7 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
 // insight ada di popup 💡 (9A): buka dulu, baca, biarkan terbuka sampai closeIns()
 const openIns = async () => {
-  if (!(await page.locator('[data-insight-sheet]').count())) await page.locator('[data-insight-icon]').click()
+  if (!(await page.locator('[data-insight-sheet]').count())) await tapMenu(page, '[data-insight-icon]')
   await page.locator('[data-insight-sheet]').waitFor()
 }
 const closeIns = async () => {
@@ -46,7 +47,7 @@ await closeIns()
 
 // 2) Isi check-in: tidur 5 j, lelah 4, pegal 4, nyeri lutut kiri 6/10
 // belum check-in: ikon langsung membuka form
-await page.locator('[data-checkin-icon]').click()
+await tapMenu(page, '[data-checkin-icon]')
 await page.locator('[data-checkin-form]').waitFor()
 await page.getByRole('button', { name: 'Simpan check-in' }).click()
 check('form kosong ditolak', /Isi minimal satu bagian/.test(await page.locator('[data-checkin-form]').innerText()))
@@ -60,7 +61,7 @@ await page.locator('[data-pain-entry="knee:L"] [data-pain-score]').fill('6')
 await page.screenshot({ path: `${outDir}/checkin-form.png` })
 await page.getByRole('button', { name: 'Simpan check-in' }).click()
 await page.locator('[data-home-readiness="done"]').waitFor()
-await page.locator('[data-readiness-icon]').click()
+await tapMenu(page, '[data-readiness-icon]')
 await page.locator('[data-readiness-sheet]').waitFor()
 const card = await page.locator('[data-readiness-sheet]').innerText()
 check('kesiapan hari ini: tidur 5:30; ikon check-in ✓', /5:30/.test(await page.locator('[data-readiness="sleep"]').innerText()) && (await page.locator('[data-checkin-icon="done"]').count()) === 1, card.replace(/\n/g, ' '))
@@ -136,7 +137,7 @@ await page.setViewportSize({ width: 360, height: 780 })
 await page.reload()
 await page.locator('[data-home-readiness]').waitFor()
 check('360px Beranda: tanpa overflow horizontal', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 360)
-await page.locator('[data-checkin-icon]').click()
+await tapMenu(page, '[data-checkin-icon]')
 await page.locator('[data-checkin-open]').click()
 await page.locator('[data-checkin-form]').waitFor()
 check('360px form: tanpa overflow horizontal', (await page.evaluate(() => document.querySelector('[role=dialog]').scrollWidth <= document.querySelector('[role=dialog]').clientWidth)))

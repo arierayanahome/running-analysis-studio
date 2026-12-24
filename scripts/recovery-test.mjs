@@ -6,6 +6,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/recovery-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -66,7 +67,7 @@ const card = a.locator('[data-home-recovery]')
 check('Beranda H+1: review lomba (13C: 29:50 · −0:10) di atas kartu pemulihan', (await card.getAttribute('data-day')) === '1' && /29:50 · −0:10 dari target/.test(await a.locator('[data-home-race-review]').innerText()) && /Pemulihan BTN Run/.test(await card.innerText()) && /H\+1 dari ±4 hari/.test(await card.innerText()))
 check('H+1: tahap istirahat / jalan kaki', (await card.getAttribute('data-home-recovery')) === 'rest' && /Istirahat/.test(await card.locator('[data-recovery-stage]').innerText()))
 check('urutan: review lomba lalu kartu pemulihan, di atas kalender', await a.evaluate(() => { const r = document.querySelector('[data-home-recovery]').getBoundingClientRect().top; if (document.querySelector('[data-home-race-done]').getBoundingClientRect().top > r) return false; const c = document.querySelector('[data-calendar]').getBoundingClientRect().top; return r < c }))
-await a.locator('[data-insight-icon]').click()
+await tapMenu(a, '[data-insight-icon]')
 await a.locator('[data-insight-sheet]').waitFor()
 const ins = await a.locator('[data-insight]').evaluateAll((els) => els.map((e) => e.getAttribute('data-insight')))
 check('insight: sesi berat di masa pemulihan (tempo 20 Jan), long run 23 Jan tidak', ins.includes('recovery-hard') && /Tempo 3×1 km \(20 Jan\)/.test(await a.locator('[data-insight="recovery-hard"]').innerText()) && !/Long run/.test(await a.locator('[data-insight="recovery-hard"]').innerText()), ins.join(','))
@@ -87,7 +88,7 @@ await put(b, { checkins: [ci('2027-01-18', { fatigue: 4, soreness: 4 }), ci('202
 await b.reload()
 await b.locator('[data-home-recovery]').waitFor()
 check('H+3: tahap easy pendek', (await b.locator('[data-home-recovery]').getAttribute('data-home-recovery')) === 'easy-short' && (await b.locator('[data-recovery-checkin]').count()) === 0)
-await b.locator('[data-insight-icon]').click()
+await tapMenu(b, '[data-insight-icon]')
 await b.locator('[data-insight-sheet]').waitFor()
 const insB = await b.locator('[data-insight]').evaluateAll((els) => els.map((e) => e.getAttribute('data-insight')))
 check('insight nyeri setelah lomba (tanpa diagnosis)', insB.includes('recovery-pain') && /Betis kanan 3\/10/i.test(await b.locator('[data-insight="recovery-pain"]').innerText()) && /tidak mendiagnosis/.test(await b.locator('[data-insight="recovery-pain"]').innerText()), insB.join(','))
@@ -98,7 +99,7 @@ await b.locator('[data-adjust-apply]').click()
 await b.locator('[data-adjust-decision="applied"]').waitFor()
 const wq = (await getAll(b, 'planWorkouts')).find((w) => w.id === 'rv-2027-01-20-quality')
 check('"Pakai saran" tersimpan, rencana awal tidak ditimpa', wq.adjustment?.decision === 'applied' && wq.adjustment.to === 'easy' && wq.kind === 'quality')
-await b.locator('[data-insight-icon]').click()
+await tapMenu(b, '[data-insight-icon]')
 await b.locator('[data-insight-sheet]').waitFor()
 check('insight sesi berat hilang setelah diputuskan', (await b.locator('[data-insight="recovery-hard"]').count()) === 0)
 await b.keyboard.press('Escape')
@@ -136,7 +137,7 @@ await put(d, { activities: [act('depok-race', '2027-01-31', 5, 2650)] })
 await d.reload()
 await d.locator('[data-home-recovery]').waitFor()
 check('lomba santai: pemulihan pendek (±1 hari), tahap santai', /Pemulihan Depok Running Festival/.test(await d.locator('[data-home-recovery]').innerText()) && /H\+1 dari ±1 hari · lomba santai/.test(await d.locator('[data-home-recovery]').innerText()) && (await d.locator('[data-home-recovery]').getAttribute('data-home-recovery')) === 'easy-short')
-await d.locator('[data-insight-icon]').click()
+await tapMenu(d, '[data-insight-icon]')
 await d.locator('[data-insight-sheet]').waitFor()
 check('lomba santai: tanpa peringatan sesi berat', (await d.locator('[data-insight="recovery-hard"]').count()) === 0)
 await d.close()

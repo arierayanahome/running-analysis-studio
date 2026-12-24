@@ -5,6 +5,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/rekap14b-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -81,7 +82,7 @@ await put(a, {
 await a.reload()
 await a.locator('[data-home-readiness]').waitFor()
 check('chip Beranda "Rekap 2026 siap" (Lengkap)', (await a.locator('[data-home-rekap="2026"]').count()) === 1)
-await a.locator('[data-view-switch="Beranda"] [data-view="compact"]').click()
+await tapMenu(a, '[data-view-switch="Beranda"] [data-view="compact"]')
 check('chip juga di Ringkas', (await a.locator('[data-home-rekap="2026"]').count()) === 1)
 await a.locator('[data-home-rekap]').click()
 await a.locator('[data-rekap="2026"] [data-rekap-km]').waitFor({ timeout: 20000 })

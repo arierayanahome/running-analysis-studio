@@ -5,6 +5,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/compact-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -54,7 +55,7 @@ check('kosong: ikon insight tanpa angka', (await page.locator('[data-insight-cou
 check('kosong: ikon kesiapan "belum diisi" (hati + titik)', (await page.locator('[data-readiness-icon="todo"]').count()) === 1)
 
 // 2) Nama di Setelan
-await page.locator('[data-settings-link]').click()
+await tapMenu(page, '[data-settings-link]')
 await page.locator('[data-profile-name]').fill('  Budi   Santoso ')
 await page.locator('[data-profile-save]').click()
 await page.locator('[data-profile-saved]').waitFor()
@@ -99,7 +100,7 @@ check('header: ikon check-in ✓ (sudah diisi)', (await page.locator('[data-chec
 const nIns = await page.locator('[data-insight-icon]').getAttribute('data-insight-icon')
 check('header: angka insight = jumlah di popup', Number(nIns) > 0 && (await page.locator('[data-insight-count]').innerText()) === nIns)
 check('Beranda: daftar insight tidak lagi di halaman', (await page.locator('[data-home-insights]').count()) === 0)
-await page.locator('[data-insight-icon]').click()
+await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
 check('popup insight: isi = angka badge', String(await page.locator('[data-insight-sheet] [data-insight]').count()) === nIns)
 await page.screenshot({ path: `${outDir}/popup-insight.png` })
@@ -108,7 +109,7 @@ await page.keyboard.press('Escape')
 // 6) Kesiapan pagi: ikon status di header → popup detail
 check('ikon kesiapan: segitiga "ada yang beda" (warn)', (await page.locator('[data-readiness-icon="warn"]').count()) === 1 && /beda dari biasanya/.test(await page.locator('[data-readiness-icon]').getAttribute('aria-label')))
 check('Beranda: kartu kesiapan tidak lagi di halaman', (await page.locator('section[data-home-readiness]').count()) === 0)
-await page.locator('[data-readiness-icon]').click()
+await tapMenu(page, '[data-readiness-icon]')
 const rd = page.locator('[data-readiness-sheet]')
 await rd.waitFor()
 const val = async (k) => (await rd.locator(`[data-readiness="${k}"]`).innerText()).replace(/\n/g, ' ')
@@ -198,7 +199,7 @@ check('aksi cepat ＋ → sheet catat badminton, tanggal hari ini', (await page.
 await page.keyboard.press('Escape')
 
 // 12) Ikon kesiapan → Ubah check-in → form Zepp terisi, urutan Core metrics
-await page.locator('[data-checkin-icon]').click()
+await tapMenu(page, '[data-checkin-icon]')
 await page.locator('[data-checkin-open]').click()
 await page.locator('[data-checkin-zepp]').waitFor()
 const fields = await page.locator('[data-checkin-field]').evaluateAll((e) => e.map((x) => `${x.getAttribute('data-checkin-field')}=${x.value}`).join(','))
@@ -209,7 +210,7 @@ check('form check-in: RHR di luar batas ditolak', /Resting heart rate: Isi 25–
 await page.locator('[data-checkin-field="rhr"]').fill('55')
 await page.locator('[data-checkin-form] button[type=submit]').click()
 await page.locator('[data-checkin-form]').waitFor({ state: 'detached' })
-await page.locator('[data-readiness-icon]').click()
+await tapMenu(page, '[data-readiness-icon]')
 await rd.waitFor()
 check('simpan → status kesiapan diperbarui (RHR tidak lagi tidak biasa)', (await rd.locator('[data-readiness="rhr"]').getAttribute('data-unusual')) === '0' && /HRV turun/.test(await st.innerText()))
 await page.locator('[data-checkin-open]').click()
@@ -218,7 +219,7 @@ await page.screenshot({ path: `${outDir}/form-checkin.png` })
 await page.locator('[data-checkin-field="hrv"]').fill('54')
 await page.locator('[data-checkin-form] button[type=submit]').click()
 await page.locator('[data-checkin-form]').waitFor({ state: 'detached' })
-await page.locator('[data-readiness-icon="ok"]').waitFor({ timeout: 5000 }).catch(() => {})
+await page.locator('[data-readiness-icon="ok"]').waitFor({ state: 'attached', timeout: 5000 }).catch(() => {})
 check('semua dalam kisaran biasanya → ikon lingkaran centang hijau', (await page.locator('[data-readiness-icon="ok"]').count()) === 1 && /kisaran biasanya/.test(await page.locator('[data-readiness-icon]').getAttribute('aria-label')), await page.locator('[data-readiness-icon]').getAttribute('data-readiness-icon'))
 await page.screenshot({ path: `${outDir}/header-ok.png`, clip: { x: 0, y: 0, width: 412, height: 80 } })
 
