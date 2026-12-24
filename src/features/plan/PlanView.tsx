@@ -35,10 +35,14 @@ import {
   weekSummaries,
   type EffectiveStatus,
   type WorkoutMatch,
+  addRaceWindow,
+  planRemoveRace,
+  removeRaceFromPlan,
 } from '../../modules/plan'
+import { AddRaceSheet } from './AddRaceSheet'
 import { getDb } from '../../modules/storage'
 import { SkipSheet } from './SkipSheet'
-import type { Activity, PlanGoal, PlanWorkout, StrengthSession, TrainingPlan } from '../../modules/storage/types'
+import type { Activity, PlanGoal, PlanRace, PlanWorkout, StrengthSession, TrainingPlan } from '../../modules/storage/types'
 import { summaryLine, templateById, templateForPlace, templateSummary, withPlanSets } from '../../modules/strength'
 import { StrengthSessionSheet } from '../strength/StrengthSessionSheet'
 import { ProgramProgress } from './ProgramProgress'
@@ -75,6 +79,10 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   const initialIdx = Math.max(0, weeks.indexOf(curWeek) >= 0 ? weeks.indexOf(curWeek) : weeks.findIndex((w) => w > curWeek))
   const [idx, setIdx] = useState(initialIdx)
   const [deleting, setDeleting] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState<string | null>(null)
+  const closeAdd = useCallback(() => setAdding(false), [])
+  const canAdd = useMemo(() => addRaceWindow(plan, workouts, today) !== null, [plan, workouts, today])
   const closeDelete = useCallback(() => setDeleting(false), [])
   const i = Math.min(idx, Math.max(0, weeks.length - 1))
   const sum = summaries[i]
@@ -94,6 +102,57 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   const goal = plan.goal && plan.goal.kind !== 'race' ? plan.goal : null
   const finished = goal ? !goal.endDate || goal.endDate < today : !upcoming.length
 
+  const raceItem = (r: PlanRace) => {
+    const d = daysBetween(today, r.date)
+    const rp = racePace(r, plan.start.ref)
+    return (
+      <li key={r.id}>
+        <a href={hrefFor('training', 'plan', 'race', r.id)} className="flex items-center gap-3 rounded-xl bg-surface-2 p-3" data-race-link={r.id}>
+        <div className="grid w-14 shrink-0 place-items-center">
+          <span className="text-xl font-semibold tabular-nums text-ink">{d === 0 ? 'Hari ini' : d}</span>
+          {d > 0 && <span className="text-[10px] uppercase tracking-wide text-ink-3">hari lagi</span>}
+        </div>
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 font-medium text-ink">
+            <span className="truncate">{r.name}</span>
+            <GoalBadge fun={r.goal === 'fun'} />
+          </p>
+          <p className="text-xs text-ink-2">
+            {formatDate(r.date)} · {r.distanceKm.toLocaleString('id-ID')} km
+            {r.targetSec ? ` · target ${formatDuration(r.targetSec)}` : ''}
+            {rp ? ` · ${r.targetSec ? '' : 'perkiraan '}${formatPaceRange([rp, rp])}` : ''}
+          </p>
+          <p className="text-xs font-medium text-volt">Rencana hari lomba →</p>
+        </div>
+        </a>
+        {r.added && (
+          <div className="mt-1 flex justify-end gap-3 text-xs" data-race-added={r.id}>
+            {removing === r.id ? (
+              <>
+                <span className="text-ink-2">Hapus lomba ini? Sesi yang diganti kembali.</span>
+                <button type="button" onClick={() => void removeRace(r.id)} className="font-medium text-bad" data-race-remove-confirm>
+                  Hapus
+                </button>
+                <button type="button" onClick={() => setRemoving(null)} className="text-ink-3">
+                  Batal
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setRemoving(r.id)} className="inline-flex items-center gap-1 text-ink-3" data-race-remove>
+                <Trash2 size={12} aria-hidden /> Hapus lomba tambahan
+              </button>
+            )}
+          </div>
+        )}
+      </li>
+    )
+  }
+  const removeRace = async (id: string) => {
+    const r = planRemoveRace(plan, workouts, id, today)
+    setRemoving(null)
+    if (r.ok) await removeRaceFromPlan(getDb(), plan, r, Date.now())
+  }
+
   return (
     <div className="space-y-3" data-plan-view>
       <ProgramProgress plan={plan} today={today} />
@@ -111,37 +170,19 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
           <span aria-hidden>→</span>
         </a>
         {goal ? (
-          <GoalSummary goal={goal} today={today} />
+          <>
+            <GoalSummary goal={goal} today={today} />
+            {upcoming.length > 0 && (
+              <ul className="mt-2 space-y-2" data-races>
+                {upcoming.map(raceItem)}
+              </ul>
+            )}
+          </>
         ) : finished ? (
           <p className="text-sm text-ink-2">Semua lomba di program ini sudah lewat. Susun ulang dengan lomba baru, atau hapus program.</p>
         ) : (
           <ul className="space-y-2" data-races>
-            {upcoming.map((r) => {
-              const d = daysBetween(today, r.date)
-              const rp = racePace(r, plan.start.ref)
-              return (
-                <li key={r.id}>
-                  <a href={hrefFor('training', 'plan', 'race', r.id)} className="flex items-center gap-3 rounded-xl bg-surface-2 p-3" data-race-link={r.id}>
-                  <div className="grid w-14 shrink-0 place-items-center">
-                    <span className="text-xl font-semibold tabular-nums text-ink">{d === 0 ? 'Hari ini' : d}</span>
-                    {d > 0 && <span className="text-[10px] uppercase tracking-wide text-ink-3">hari lagi</span>}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 font-medium text-ink">
-                      <span className="truncate">{r.name}</span>
-                      <GoalBadge fun={r.goal === 'fun'} />
-                    </p>
-                    <p className="text-xs text-ink-2">
-                      {formatDate(r.date)} · {r.distanceKm.toLocaleString('id-ID')} km
-                      {r.targetSec ? ` · target ${formatDuration(r.targetSec)}` : ''}
-                      {rp ? ` · ${r.targetSec ? '' : 'perkiraan '}${formatPaceRange([rp, rp])}` : ''}
-                    </p>
-                    <p className="text-xs font-medium text-volt">Rencana hari lomba →</p>
-                  </div>
-                  </a>
-                </li>
-              )
-            })}
+            {upcoming.map(raceItem)}
           </ul>
         )}
         {recentDone.length > 0 && (
@@ -158,6 +199,12 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
             ))}
           </ul>
         )}
+        {canAdd && (
+          <button type="button" onClick={() => setAdding(true)} className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-line text-xs font-medium text-ink" data-add-race-open>
+            <Plus size={13} aria-hidden /> Tambah lomba (tanpa ganti target)
+          </button>
+        )}
+        {adding && <AddRaceSheet plan={plan} workouts={workouts} today={today} onClose={closeAdd} />}
         <p className="mt-2 text-xs text-ink-3">
           Titik awal: {km(plan.start.weeklyKm)}/minggu, terpanjang {km(plan.start.longestKm)} ({plan.start.source === 'strava' ? 'dari Strava' : 'diisi manual'}).
           {plan.start.ref ? ` Acuan pace: ${km(plan.start.ref.distanceKm)} ${formatDuration(plan.start.ref.timeSec)} (${formatDate(plan.start.ref.date)}).` : ' Tanpa acuan pace — pakai panduan effort.'}

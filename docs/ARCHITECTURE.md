@@ -980,3 +980,11 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - `CheckinSheet`: state `picked` (tanggal terpilih, reset saat ditutup); daftar `CHECKIN_DAYS_BACK` (6) hari + tanggal yang dibuka dari riwayat; isian per tanggal dari `listCheckins` (live) sehingga tanggal terisi membuka form ubah. `saveCheckin(date)` tidak berubah.
 - `modules/coach/physio.ts`: `physioOut(PhysioFacts)` → `fisiologi` (VDOT + `VDOT_PACE_FRACS`, VO2max HR/Zepp, HR maks/istirahat/cadangan + sumber, LTHR, ambang Zepp, zona HR). `loadContext` menghitung dengan fungsi yang sama dengan kartu Profil fisiologis (`estimateVdot`, `estimateHrVo2`, `zoneContext`); profil tubuh tetap tidak dibaca (uji 10U), jadi tanpa kategori VO2max. System prompt & daftar "Dikirim" diperbarui.
 - Uji: `coach/physio.test.ts`, `scripts/checkin-past-test.mjs`.
+
+### Tambah lomba tanpa ganti target (12C+, v0.10.56)
+
+- `modules/plan/addRace.ts`: `addRaceWindow` (hari ini s.d. akhir program; sebelum tes akhir/acuan siklus bila tanpa lomba PB), `planAddRace` (validasi, sesi yang diganti dengan aturan `insertFunRaces` — easy terdekat bukan sehari sebelum, long run untuk ≥ 8 km — `raceDraft` santai, peringatan), `planRemoveRace` (hapus sesi lomba, kembalikan `race.added.removed` yang belum lewat), `stripAdded`.
+- `PlanRace.added?: { at, removed: PlanWorkout[] }` — dibuang di `createPlan`/`rebuildPlan`. Validasi cadangan menerima kolom ini.
+- `planRaces`: tujuan non-lomba kini membawa lomba santai tambahan (sebelum tanggal akhir), sehingga ikut saat disusun ulang; `PlanForm` meneruskannya untuk tujuan non-lomba.
+- Repo: `addRaceToPlan`, `removeRaceFromPlan` (transaksi, hanya minggu lomba). UI: `AddRaceSheet`, tombol di kartu Program `PlanView`; ringkasan progres memilih lomba PB terdekat.
+- Uji: `plan/addRace.test.ts`, `scripts/add-race-test.mjs`.
