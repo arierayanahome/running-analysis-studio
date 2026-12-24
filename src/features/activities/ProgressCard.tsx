@@ -106,7 +106,7 @@ export default function ProgressCard() {
   return (
     <Card title="Tren progres" icon={<LineIcon size={14} aria-hidden />}>
       <div data-progress data-progress-tab={tab}>
-        <div role="tablist" aria-label="Jenis tren" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
+        <div role="tablist" aria-label="Jenis tren" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto pb-1">
           {TABS.map((t) => (
             <button key={t.id} role="tab" type="button" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs ${tab === t.id ? 'bg-volt text-volt-ink' : 'bg-surface-2 text-ink-2'}`}>
               {t.label}

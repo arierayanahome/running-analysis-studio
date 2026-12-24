@@ -86,7 +86,7 @@ check('kirim dari pengingat → menu Bagikan', (await page.evaluate(() => window
 check('pengingat hilang setelah terkirim', (await page.locator('[data-widget-nudge]').count()) === 0)
 
 // 3) Kartu Widget Android di Lari › Progres tetap jalan
-await page.goto(`${BASE}/#runs/progress`)
+await page.goto(`${BASE}/#runs/progress/widget`)
 const card = page.locator('[data-widget-card]')
 await card.locator('[data-widget-preview]').waitFor()
 check('kartu Widget Android menyebut "Progres Lari"', /Progres Lari/.test(await card.innerText()))

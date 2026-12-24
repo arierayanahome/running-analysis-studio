@@ -1,4 +1,4 @@
-import { ArrowRight, Flag } from 'lucide-react'
+import { ArrowRight, Flag, LayoutGrid, Rows3 } from 'lucide-react'
 import { hrefFor } from '../../app/router'
 import { formatRaceTime } from '../../modules/insights'
 import type { DayStatus, RaceChipItem, RingkasWeek, ViewMode } from '../../modules/ringkas'
@@ -8,23 +8,29 @@ const DOW = ['SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB', 'MIN']
 const shortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTH[Number(iso.slice(5, 7)) - 1]}`
 const km = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 
-/** Switch Ringkas | Lengkap (Beranda & Jadwal). */
+/** Switch Ringkas | Lengkap (Beranda & Jadwal). Paket D: pill kecil dua ikon (☰ ringkas, ▦ lengkap), bukan bar selebar layar. */
 export function ViewSwitch({ value, onChange, name }: { value: ViewMode; onChange: (v: ViewMode) => void; name: string }) {
   return (
-    <div role="tablist" aria-label={`Tampilan ${name}`} className="flex rounded-xl border border-line bg-surface p-0.5" data-view-switch={name}>
-      {(['compact', 'full'] as const).map((v) => (
-        <button
-          key={v}
-          type="button"
-          role="tab"
-          aria-selected={value === v}
-          onClick={() => onChange(v)}
-          className={`h-8 flex-1 rounded-[10px] text-xs font-medium ${value === v ? 'bg-volt text-volt-ink' : 'text-ink-2'}`}
-          data-view={v}
-        >
-          {v === 'compact' ? 'Ringkas' : 'Lengkap'}
-        </button>
-      ))}
+    <div role="tablist" aria-label={`Tampilan ${name}`} className="inline-flex shrink-0 rounded-full border border-line-strong bg-surface p-0.5" data-view-switch={name}>
+      {(['compact', 'full'] as const).map((v) => {
+        const label = v === 'compact' ? 'Ringkas' : 'Lengkap'
+        const Icon = v === 'compact' ? Rows3 : LayoutGrid
+        return (
+          <button
+            key={v}
+            type="button"
+            role="tab"
+            aria-selected={value === v}
+            aria-label={label}
+            title={label}
+            onClick={() => onChange(v)}
+            className={`grid h-7 w-[34px] place-items-center rounded-full ${value === v ? 'bg-volt text-volt-ink' : 'text-ink-3'}`}
+            data-view={v}
+          >
+            <Icon size={15} aria-hidden />
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -33,7 +39,7 @@ export function ViewSwitch({ value, onChange, name }: { value: ViewMode; onChang
 export function RaceChipsRow({ chips }: { chips: RaceChipItem[] }) {
   if (!chips.length) return null
   return (
-    <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" data-ringkas-chips>
+    <div className="-mx-4 flex snap-x gap-2 no-scrollbar overflow-x-auto px-4 pb-1" data-ringkas-chips>
       {chips.map((c, i) => {
         const sub = [shortDate(c.date), c.registered === false ? 'belum daftar' : c.fun ? 'santai' : c.targetSec ? `target ${formatRaceTime(c.targetSec)}` : null].filter(Boolean).join(' · ')
         return (

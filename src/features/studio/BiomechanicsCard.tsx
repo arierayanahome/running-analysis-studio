@@ -59,7 +59,7 @@ export function BiomechanicsCard({ s }: { s: StudioState }) {
             ))}
           </div>
 
-          <div data-no-swipe role="tablist" aria-label="Kategori metrik" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <div data-no-swipe role="tablist" aria-label="Kategori metrik" className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
             {groups.map((g) => (
               <button
                 key={g.category}

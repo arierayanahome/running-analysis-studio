@@ -76,7 +76,7 @@ export function CheckinSheet({ open, date, existing, onClose }: { open: boolean;
     <BottomSheet open={open} title={title} onClose={close}>
       {open && (
         <>
-          <div role="radiogroup" aria-label="Tanggal check-in" className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1" data-checkin-days>
+          <div role="radiogroup" aria-label="Tanggal check-in" className="no-scrollbar -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1" data-checkin-days>
             {days.map((d) => (
               <button
                 key={d}

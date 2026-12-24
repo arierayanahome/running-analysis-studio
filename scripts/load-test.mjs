@@ -61,7 +61,7 @@ await page.evaluate(() => new Promise((res) => {
   }
 }))
 
-await page.goto(`${BASE}/#runs/progress`)
+await page.goto(`${BASE}/#runs/progress/load`)
 await page.reload()
 const p = page.locator('[data-load-panel]')
 await p.waitFor()
@@ -97,7 +97,7 @@ await wl.waitFor()
 check('ringkasan mingguan (detail): beban 600 vs rata-rata 240', (await wl.getAttribute('data-weekly-load')) === '600' && /rata-rata 4 minggu sebelumnya 240/.test(await wl.innerText()))
 
 await page.setViewportSize({ width: 360, height: 780 })
-await page.goto(`${BASE}/#runs/progress`)
+await page.goto(`${BASE}/#runs/progress/load`)
 await page.locator('[data-load-panel]').waitFor()
 const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 check('360 px: tanpa scroll horizontal', over <= 0, `${over}px`)

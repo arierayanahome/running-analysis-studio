@@ -64,7 +64,7 @@ await page.evaluate(() => new Promise((res) => {
 }))
 
 // ---- Progres: sebelum isian Zepp
-await page.goto(`${BASE}/#runs/progress`)
+await page.goto(`${BASE}/#runs/progress/physio`)
 await page.reload()
 const panel = page.locator('[data-physio-panel]')
 await panel.waitFor()

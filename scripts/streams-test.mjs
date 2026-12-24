@@ -123,7 +123,7 @@ await page.locator('[data-recap-label]').filter({ hasText: 'Desember 2026' }).wa
 check('rekap bulanan Desember', /\d+ lari/.test(await page.locator('[data-recap-headline]').innerText()))
 
 // 3d) Tren progres (tab Progres, kartu dimuat terpisah)
-await page.goto(`${BASE}/#runs/progress`)
+await page.goto(`${BASE}/#runs/progress/trend`)
 await page.locator('[data-progress]').waitFor()
 check('tren progres: pace @ HR punya titik & rentang HR', (await page.locator('[data-progress-points] li').count()) >= 1 && /HR \d+–\d+/.test(await page.locator('[data-progress-bands]').innerText()))
 check('tren progres: < 6 lari → tanpa arah', (await page.locator('[data-progress-trend]').getAttribute('data-progress-trend')) === 'none' && /Butuh ≥ 6 lari/.test(await page.locator('[data-progress-trend]').innerText()))

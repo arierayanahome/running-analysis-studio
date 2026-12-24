@@ -33,18 +33,18 @@ await page.goto(`${BASE}/`)
 await page.locator('[data-home-readiness]').waitFor()
 const date = () => page.locator('[data-header-date]').first().innerText()
 const header = async () => (await page.locator('[data-app-header]').innerText()).replace(/\s+/g, ' ')
-check('awal: header Kamis, 10 Des', /Kamis, 10 Des 2026/.test(await date()))
+check('awal: header Kamis, 10 Des', /Kam, 10 Des 2026/.test(await date()))
 
 // 1. Lewat tengah malam saat app terbuka → timer tengah malam
 await page.clock.runFor(3 * 3600 * 1000 + 5000)
 await page.waitForFunction(() => /11 Des/.test(document.querySelector('[data-header-date]')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {})
-check('app terbuka melewati tengah malam → header ganti ke Jumat, 11 Des', /Jumat, 11 Des 2026/.test(await date()), await date())
+check('app terbuka melewati tengah malam → header ganti ke Jumat, 11 Des', /Jum, 11 Des 2026/.test(await date()), await date())
 
 // 2. App "tidur" lalu dibuka lagi besok paginya → visibilitychange
 await page.clock.setSystemTime(new Date('2026-12-12T06:30:00+07:00'))
 await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
 await page.waitForFunction(() => /12 Des/.test(document.querySelector('[data-header-date]')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {})
-check('app kembali dari background di hari berikutnya → header Sabtu, 12 Des', /Sabtu, 12 Des 2026/.test(await date()), await date())
+check('app kembali dari background di hari berikutnya → header Sabtu, 12 Des', /Sab, 12 Des 2026/.test(await date()), await date())
 
 // Lari Sabtu pagi diimpor tanpa menutup app → langsung terhitung
 const gpx = (await import('node:fs')).readFileSync(fx('zepp-easy-run.gpx'), 'utf8').replaceAll('2026-12-10T', '2026-12-11T') // 11 Des 22:00Z = 12 Des 05:00 WIB
@@ -64,7 +64,7 @@ await page.clock.setSystemTime(new Date('2026-12-13T07:15:00+07:00'))
 check('tanpa event, header belum berganti (pembanding)', /12 Des/.test(await date()))
 await page.locator('[data-refresh]').click()
 await page.waitForFunction(() => /13 Des/.test(document.querySelector('[data-header-date]')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {})
-check('tombol ↻ → header Minggu, 13 Des + jam muat ulang 07.15', /Minggu, 13 Des 2026/.test(await date()) && /^07[.:]15$/.test(await page.locator('[data-refreshed-at]').innerText()), await date())
+check('tombol ↻ → header Minggu, 13 Des + jam muat ulang 07.15', /Min, 13 Des 2026/.test(await date()) && /^07[.:]15$/.test(await page.locator('[data-refreshed-at]').innerText()), await date())
 check('tombol ↻ punya label aksesibel', (await page.locator('[data-refresh]').getAttribute('aria-label')) === 'Muat ulang data')
 await page.locator('[data-app-header]').screenshot({ path: `${outDir}/today-header.png` })
 

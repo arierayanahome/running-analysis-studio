@@ -33,7 +33,7 @@ await page.getByTestId('activity-input').setInputFiles([resolve('tests/fixtures/
 await page.locator('[data-import-report]').waitFor()
 check('import 79 lari sintetis 6 bulan', /79 lari baru/.test(await page.locator('[data-import-report]').innerText()))
 
-await page.goto(`${BASE}/#runs/progress`)
+await page.goto(`${BASE}/#runs/progress/monthly`)
 const card = page.locator('[data-monthly]')
 await card.locator('[data-monthly-findings]').waitFor()
 check('bulan awal = bulan lalu yang lengkap (November 2026)', (await card.getAttribute('data-monthly')) === '2026-11' && /November 2026/.test(await page.locator('[data-monthly-label]').innerText()))

@@ -45,7 +45,7 @@ await page.evaluate(() => new Promise((res) => {
     tx.oncomplete = () => { db.close(); res() }
   }
 }))
-await page.goto(`${BASE}/#runs/progress`)
+await page.goto(`${BASE}/#runs/progress/physio`)
 await page.reload()
 const base = page.locator('[data-physio-base]')
 await base.waitFor()

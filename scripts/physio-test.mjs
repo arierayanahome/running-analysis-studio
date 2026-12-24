@@ -64,7 +64,7 @@ await page.evaluate(() => new Promise((res) => {
 }))
 
 // ---- Progres: sebelum isian (HR maks dari tertinggi tercatat, tanpa HR istirahat)
-await page.goto(`${BASE}/#runs/progress`)
+await page.goto(`${BASE}/#runs/progress/physio`)
 await page.reload()
 const panel = page.locator('[data-physio-panel]')
 await panel.waitFor()
@@ -110,7 +110,8 @@ check('arah VDOT 6 bulan: bulan tanpa data "—"', (await page.locator('[data-vd
 await panel.scrollIntoViewIfNeeded()
 await page.screenshot({ path: `${outDir}/progres-profil.png`, fullPage: true })
 
-// ---- distribusi intensitas
+// ---- distribusi intensitas (Paket D: halaman sendiri)
+await page.goto(`${BASE}/#runs/progress/intensity`)
 const ip = page.locator('[data-intensity-panel]')
 const sum = ip.locator('[data-intensity-summary]')
 const low = Number(await sum.getAttribute('data-low-pct'))
@@ -150,7 +151,7 @@ await page.screenshot({ path: `${outDir}/beranda.png`, fullPage: true })
 
 // ---- 360 px
 await page.setViewportSize({ width: 360, height: 780 })
-await page.goto(`${BASE}/#runs/progress`)
+await page.goto(`${BASE}/#runs/progress/physio`)
 await page.locator('[data-physio-panel]').waitFor()
 const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 check('360 px: tanpa scroll horizontal', over <= 0, `${over}px`)
