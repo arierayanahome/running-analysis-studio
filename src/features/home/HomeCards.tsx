@@ -20,13 +20,39 @@ const more = (to: string[], label = 'Detail') => (
 )
 
 /** Lomba yang baru selesai (≤ 7 hari): ajakan melihat hasil. */
-export function RaceDoneChip({ race }: { race: { id: string; name: string; date: string } }) {
+export interface RaceDone {
+  id: string
+  name: string
+  date: string
+  source?: 'plan' | 'calendar'
+  fun?: boolean
+  timeSec?: number | null
+  vsTargetSec?: number | null
+  found?: boolean
+}
+
+/** 13C: "−4:00 dari target" / "+1:30 dari target" / "tepat target". */
+export function vsTargetText(sec: number): string {
+  if (Math.abs(sec) < 1) return 'tepat target'
+  return `${sec < 0 ? '−' : '+'}${formatRaceTime(Math.abs(sec))} dari target`
+}
+
+export function RaceDoneChip({ race }: { race: RaceDone }) {
+  // 13C: review otomatis — waktu & selisih target bila lari lomba ketemu
+  const line = !race.found
+    ? 'Belum ada lari yang cocok — import untuk melihat hasil'
+    : race.timeSec
+      ? `${formatRaceTime(race.timeSec)}${race.vsTargetSec != null && !race.fun ? ` · ${vsTargetText(race.vsTargetSec)}` : ''}`
+      : 'Lihat hasil & rencana vs aktual per km'
+  const tone = race.found && race.vsTargetSec != null && !race.fun ? (race.vsTargetSec <= 0 ? 'text-ok' : 'text-ink-2') : 'text-ink-2'
   return (
-    <a href={hrefFor('training', 'plan', 'race', race.id)} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2" data-home-race-done>
+    <a href={hrefFor('training', 'plan', 'race', race.id)} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2" data-home-race-done={race.source ?? 'plan'} data-race-found={race.found ? '1' : '0'}>
       <Flag size={18} className="shrink-0 text-ok" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">{race.name} selesai</p>
-        <p className="text-xs text-ink-2">Lihat hasil & rencana vs aktual per km</p>
+        <p className={`truncate text-xs tabular-nums ${tone}`} data-home-race-review>
+          {line}
+        </p>
       </div>
       <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
     </a>
@@ -39,7 +65,7 @@ export function RaceChip({ race }: { race: HomeRace }) {
   const fun = race.goal === 'fun'
   return (
     <a
-      href={race.source === 'calendar' ? hrefFor('training', 'plan', 'races') : race.daysLeft <= 14 ? hrefFor('training', 'plan', 'race', race.id) : hrefFor('training', 'plan')}
+      href={race.daysLeft <= 14 ? hrefFor('training', 'plan', 'race', race.id) : race.source === 'calendar' ? hrefFor('training', 'plan', 'races') : hrefFor('training', 'plan')}
       className="flex items-center gap-3 rounded-2xl border border-volt/30 bg-volt/10 py-2 pl-3 pr-2"
       data-home-race
       data-race-source={race.source}
@@ -58,7 +84,7 @@ export function RaceChip({ race }: { race: HomeRace }) {
             {race.reminder}
           </p>
         )}
-        {race.source === 'plan' && race.daysLeft <= 14 && (
+        {race.daysLeft <= 14 && (
           <p className="text-xs font-medium text-volt" data-home-race-plan>
             Rencana pacing & checklist race week →
           </p>

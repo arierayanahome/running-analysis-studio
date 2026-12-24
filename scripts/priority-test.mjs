@@ -145,7 +145,7 @@ check('pacing rata tanpa pilihan strategi & tanpa kolom HR', (await b.locator('[
 const paces = await b.locator('[data-pace-row] td:nth-child(2)').allInnerTexts()
 check('pace rata 9:00/km', paces.length === 5 && paces.every((p) => p === '9:00'), paces.join(' '))
 const checks = await b.locator('[data-check]').evaluateAll((els) => els.map((e) => e.getAttribute('data-check')))
-check('checklist lari santai (keluarga), tanpa taper', checks.join(',') === 'family,gear,fuel,warmup' && /Checklist lari santai/i.test(await b.locator('main').innerText()), checks.join(','))
+check('checklist lari santai (keluarga), tanpa taper (13C: + Hari H)', checks.join(',') === 'family,hday,gear,fuel,warmup' && /Checklist lari santai/i.test(await b.locator('main').innerText()), checks.join(','))
 await shot(b, '03-lomba-santai')
 await b.close()
 

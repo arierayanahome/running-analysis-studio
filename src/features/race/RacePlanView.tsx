@@ -24,7 +24,10 @@ import {
   HEAT_LABEL,
   HEAT_PCT,
   type HeatLevel,
+  RACE_CALENDAR_KEY,
   RACE_PLANS_KEY,
+  findRaceById,
+  validCalendar,
   raceChecklist,
   raceResult,
   recentPain,
@@ -34,7 +37,7 @@ import {
   type RacePlanState,
   type RaceStrategy,
 } from '../../modules/race'
-import { listShoes, shoeTotals } from '../../modules/shoes'
+import { listShoes, raceShoe, shoeTotals, shoeUsage } from '../../modules/shoes'
 import { getDb, getSetting, setSetting, useLiveQuery } from '../../modules/storage'
 import { analyzeStream, CONFIDENCE_LABEL } from '../../modules/streams'
 import { CONF_TONE } from '../home/PredictionCard'
@@ -50,21 +53,25 @@ const signed = (s: number) => `${s > 0 ? '+' : s < 0 ? '−' : '±'}${formatRace
 
 async function load(raceId: string, today: string) {
   const db = getDb()
-  const [base, active, checkins, shoes, plans] = await Promise.all([loadPhysioBase(today), getActivePlan(db), listCheckins(db, shiftDay(today, -13)), listShoes(db), getSetting<RacePlans>(db, RACE_PLANS_KEY, {})])
-  const race = active?.plan.races.find((r) => r.id === raceId) ?? null
-  if (!race) return null
+  const [base, active, checkins, shoes, plans, calRaw] = await Promise.all([loadPhysioBase(today), getActivePlan(db), listCheckins(db, shiftDay(today, -13)), listShoes(db), getSetting<RacePlans>(db, RACE_PLANS_KEY, {}), getSetting<unknown>(db, RACE_CALENDAR_KEY, [])])
+  const calendar = validCalendar(calRaw) ? calRaw : []
+  const found = findRaceById(active?.plan.races ?? [], calendar, raceId)
+  if (!found) return null
+  const { race } = found
   const asOf = race.date <= today ? shiftDay(race.date, -1) : today
   const segments = bestSegments(base.streams, Date.parse(`${asOf}T00:00:00Z`) - 42 * DAY)
   const prediction = predict({ activities: base.activities.filter((a) => a.date <= asOf), types: base.types, segments, asOf, distanceKm: race.distanceKm })
+  // 13C: prediksi sekarang (setelah lomba), termasuk lomba itu sendiri
+  const after = race.date < today ? predict({ activities: base.activities.filter((a) => a.date <= today), types: base.types, segments: bestSegments(base.streams, Date.parse(`${today}T00:00:00Z`) - 42 * DAY), asOf: today, distanceKm: race.distanceKm }) : null
   const totals = shoeTotals(shoes, base.activities)
-  const shoe = totals.find((t) => t.shoe.isDefault && !t.shoe.retired) ?? null
+  const picked = raceShoe(totals, shoeUsage(shoes, base.activities, base.types, today))
   const state: RacePlanState = { ...DEFAULT_RACE_PLAN, ...plans[race.id] }
   const candidates = base.activities.filter((a) => a.date >= shiftDay(race.date, -1) && a.date <= shiftDay(race.date, 1)).sort((a, b) => a.date.localeCompare(b.date))
   const auto = findRaceActivity(race, base.activities)
   const chosen = state.activityId ? (base.activities.find((a) => a.id === state.activityId) ?? null) : auto
   const stream = chosen ? (base.streamById.get(chosen.id) ?? null) : null
   const recChecks = race.date < today ? await listCheckins(db, race.date) : []
-  return { race, active, prediction, state, plans, checkins, recChecks, activities: base.activities, shoe, lthr: base.zones?.method === 'lthr' ? (base.lthr?.value ?? null) : null, candidates, chosen, stream }
+  return { race, source: found.source, startTime: found.startTime, active, prediction, after, state, plans, checkins, recChecks, activities: base.activities, shoe: picked?.total ?? null, shoeReason: picked?.reason, lthr: base.zones?.method === 'lthr' ? (base.lthr?.value ?? null) : null, candidates, chosen, stream }
 }
 
 const HEAT_LEVELS: HeatLevel[] = [0, 1, 2, 3]
@@ -73,12 +80,12 @@ const HEAT_LEVELS: HeatLevel[] = [0, 1, 2, 3]
 export function RacePlanView({ raceId }: { raceId: string }) {
   const today = useToday()
   const q = useLiveQuery(() => load(raceId, today), [raceId, today])
+  const d = q.status === 'ready' ? q.data : null
   const back = (
-    <a href={hrefFor('training', 'plan')} className="inline-flex items-center gap-1 text-sm text-ink-2">
-      <ArrowLeft size={15} aria-hidden /> Jadwal
+    <a href={d?.source === 'calendar' ? hrefFor('training', 'plan', 'races') : hrefFor('training', 'plan')} className="inline-flex items-center gap-1 text-sm text-ink-2" data-race-back>
+      <ArrowLeft size={15} aria-hidden /> {d?.source === 'calendar' ? 'Jadwal lomba' : 'Jadwal'}
     </a>
   )
-  const d = q.status === 'ready' ? q.data : null
   const view = useMemo(() => {
     if (!d) return null
     const fun = d.race.goal === 'fun'
@@ -86,7 +93,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
     const rows = goal.sec ? pacePlan(d.race.distanceKm, heatAdjusted(goal.sec, d.state.heat ?? 0), fun ? 'even' : d.state.strategy) : []
     const days = daysTo(today, d.race.date)
     const pain = recentPain(d.checkins, today)
-    const checklist = raceChecklist({ race: d.race, today, workouts: d.active?.workouts ?? null, checkins: d.checkins, pain, shoe: d.shoe })
+    const checklist = raceChecklist({ race: d.race, today, workouts: d.source === 'plan' ? (d.active?.workouts ?? null) : null, checkins: d.checkins, pain, shoe: d.shoe, shoeReason: d.shoeReason, startTime: d.startTime })
     const an = d.stream ? analyzeStream(d.stream) : null
     const result = d.chosen ? raceResult(d.chosen, goal.sec, fun ? null : d.prediction, an?.splits ?? null) : null
     const compare = an && rows.length ? compareSplits(rows, an.splits) : null
@@ -109,7 +116,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
       <div className="space-y-3">
         {back}
         <Card>
-          <EmptyState icon={<Flag size={22} />} title="Lomba tidak ditemukan" description="Lomba ini tidak ada di program aktif." />
+          <EmptyState icon={<Flag size={22} />} title="Lomba tidak ditemukan" description="Lomba ini tidak ada di program aktif maupun Jadwal lomba." />
         </Card>
       </div>
     )
@@ -122,11 +129,11 @@ export function RacePlanView({ raceId }: { raceId: string }) {
   const hrFrom = Math.ceil(race.distanceKm * 0.85)
 
   return (
-    <div className="space-y-3" data-race-plan={race.id}>
+    <div className="space-y-3" data-race-plan={race.id} data-race-source={d.source}>
       {back}
       <div>
         <p className="text-xs text-ink-3">
-          {formatDate(race.date)} · {race.distanceKm.toLocaleString('id-ID')} km
+          {formatDate(race.date)} · {race.distanceKm.toLocaleString('id-ID')} km{d.startTime ? ` · start ${d.startTime}` : ''}
         </p>
         <h2 className="flex items-center gap-2 text-lg font-semibold text-ink">
           <span>{race.name}</span>
@@ -154,6 +161,12 @@ export function RacePlanView({ raceId }: { raceId: string }) {
             <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink-2" data-race-prediction>
               Prediksi {done ? 'sebelum lomba' : 'saat ini'}: {formatRaceTime(prediction.range[0])}–{formatRaceTime(prediction.range[1])}
               <span className={`rounded-full border px-1.5 text-[10px] ${CONF_TONE[prediction.confidence]}`}>{CONFIDENCE_LABEL[prediction.confidence]}</span>
+            </p>
+          )}
+          {!fun && done && d.after?.range && (
+            <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink-2" data-race-prediction-after>
+              Prediksi sekarang (setelah lomba): {formatRaceTime(d.after.range[0])}–{formatRaceTime(d.after.range[1])}
+              <span className={`rounded-full border px-1.5 text-[10px] ${CONF_TONE[d.after.confidence]}`}>{CONFIDENCE_LABEL[d.after.confidence]}</span>
             </p>
           )}
           {goal.note && <p className={cn('text-xs', goal.warn ? 'text-warn' : 'text-ink-3')} data-goal-note={goal.warn ? 'warn' : 'info'}>{goal.note}</p>}

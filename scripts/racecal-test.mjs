@@ -102,7 +102,7 @@ await chip.waitFor()
 const ct = await chip.innerText()
 check('Beranda: lomba berikutnya dari jadwal lomba (5 hari lagi · start 05:30)', (await chip.getAttribute('data-race-source')) === 'calendar' && /Lari Pagi 10K · 10 km/.test(ct) && /5 hari lagi/.test(ct) && /start 05:30/.test(ct), ct.replace(/\n/g, ' | '))
 check('Beranda: pengingat minggu lomba', /Minggu lomba/.test(await chip.locator('[data-home-race-reminder]').innerText()))
-check('Beranda: tanpa tautan pacing program (bukan lomba program)', (await chip.locator('[data-home-race-plan]').count()) === 0)
+check('Beranda (13C): lomba Jadwal lomba ≤ 14 hari → tautan ke halaman lomba', (await chip.locator('[data-home-race-plan]').count()) === 1 && /^#training\/plan\/race\//.test(await chip.getAttribute('href')), await chip.getAttribute('href'))
 await chip.locator('xpath=ancestor-or-self::*[1]').screenshot({ path: `${outDir}/03-beranda.png` })
 
 // H-1
@@ -111,10 +111,10 @@ await page.reload()
 await chip.waitFor()
 check('H-1: "Besok — siapkan perlengkapan"', /1 hari lagi/.test(await chip.innerText()) && /Besok/.test(await chip.innerText()))
 
-// tap → Jadwal lomba; pintasan di tab Jadwal
+// tap → halaman lomba (13C: lomba Jadwal lomba ≤ 14 hari); kembali → Jadwal lomba; pintasan di tab Jadwal
 await chip.click()
-await page.locator('[data-race-calendar]').waitFor()
-check('tap kartu → Jadwal lomba', page.url().endsWith('#training/plan/races'))
+await page.locator('[data-race-plan][data-race-source="calendar"]').waitFor()
+check('tap kartu → halaman lomba (13C), tombol kembali ke Jadwal lomba', /#training\/plan\/race\//.test(page.url()) && (await page.locator('[data-race-back]').getAttribute('href')) === '#training/plan/races', page.url())
 await page.goto(`${BASE}/#training/plan`)
 const sc = page.locator('[data-race-calendar-shortcut]')
 await sc.waitFor()

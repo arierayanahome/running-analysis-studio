@@ -13,7 +13,7 @@ import { acwr, computeLoads, loadInsight, rpeByDate, weekLoad } from '../../modu
 import { bestSegments, buildHome, buildWeekly, lastWeekOf, showWeeklyOnHome } from '../../modules/insights'
 import { getActivePlan, matchWorkouts, nextUp } from '../../modules/plan'
 import { getDb, getSetting } from '../../modules/storage'
-import { RACE_CALENDAR_KEY, validCalendar } from '../../modules/race'
+import { findRaceActivity, RACE_CALENDAR_KEY, RACE_PLANS_KEY, raceReview, recentRaces, validCalendar, validRacePlans, type RacePlans } from '../../modules/race'
 import { HOME_LAYOUT_KEY, normalizeLayout } from '../../modules/layout'
 import { currentRecovery, hardInWindow, postRaceDays, recoveryInsights, returnReadiness, showRecovery } from '../../modules/recovery'
 import { listStrength } from '../../modules/strength'
@@ -29,7 +29,7 @@ export async function loadHome(today: string) {
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10)
   // saran pencegahan (v0.10.52) melihat pola nyeri 28 hari; bagian lain tetap 14 hari
   const since28 = new Date(Date.parse(`${today}T00:00:00Z`) - (PREVENT_WINDOW - 1) * 86_400_000).toISOString().slice(0, 10)
-  const [activities, streams, active, strength, checkins28, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries, layoutRaw, calendarRaw] = await Promise.all([
+  const [activities, streams, active, strength, checkins28, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries, layoutRaw, calendarRaw, racePlansRaw] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
@@ -48,9 +48,11 @@ export async function loadHome(today: string) {
     listInjuries(db),
     getSetting<unknown>(db, HOME_LAYOUT_KEY, null),
     getSetting<unknown>(db, RACE_CALENDAR_KEY, []),
+    getSetting<unknown>(db, RACE_PLANS_KEY, {}),
   ])
   const checkins = checkins28.filter((c) => c.date >= since)
   const raceCalendar = validCalendar(calendarRaw) ? calendarRaw : []
+  const racePlans: RacePlans = validRacePlans(racePlansRaw) ? racePlansRaw : {}
   const { types, pending, suggestions: typeHints } = runTypes(activities, streams, active, Date.now())
   const plan = active ? { races: active.plan.races, settings: active.plan.settings, workouts: active.workouts } : null
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
@@ -79,7 +81,15 @@ export async function loadHome(today: string) {
       : null
   const weeklyMix = weekly ? weekMix(zctx, activities, lastWeek) : null
   const weeklyLoad = weekly ? weekLoad(loads, lastWeek, firstRun) : null
-  const raceDone = active?.plan.races.filter((r) => r.date < today && r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
+  // 13C: lomba program + Jadwal lomba yang selesai ≤ 7 hari, dengan ringkasan hasil
+  const done0 = recentRaces(active?.plan.races ?? [], raceCalendar, today)[0] ?? null
+  const raceDone = done0
+    ? (() => {
+        const pick = racePlans[done0.race.id]?.activityId
+        const chosen = pick ? (activities.find((a) => a.id === pick) ?? null) : findRaceActivity(done0.race, activities)
+        return { id: done0.race.id, name: done0.race.name, date: done0.race.date, source: done0.source, fun: done0.race.goal === 'fun', ...raceReview(done0.race, chosen) }
+      })()
+    : null
   const intensity = dayIntensities({ activities, types, zones: zctx.zones, maxHr: zctx.maxHr.value, reliable: zctx.reliable, streams: zctx.streamMap, loads, today })
   // 10L: catatan HR untuk lari yang dikonfirmasi ringan + sumber rekaman per lari (popup hari)
   const hrNotes = new Map<string, IntensityReason>()

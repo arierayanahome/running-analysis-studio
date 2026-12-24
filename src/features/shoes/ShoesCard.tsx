@@ -4,25 +4,32 @@ import { useCallback, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
-import { deleteShoe, emptyShoe, listShoes, saveShoe, setRetired, shoeTotals, toShoeForm, validateShoe, WARN_RATIO, type ShoeForm, type ShoeTotal } from '../../modules/shoes'
+import { deleteShoe, emptyShoe, listShoes, rotationLine, saveShoe, setRetired, SHOE_BUCKET_LABEL, SHOE_BUCKETS, shoeTotals, shoeUsage, toShoeForm, USAGE_DAYS, validateShoe, WARN_RATIO, type ShoeBucket, type ShoeForm, type ShoeTotal, type ShoeUsage } from '../../modules/shoes'
+import { loadPhysioBase } from '../physio/load'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Shoe } from '../../modules/storage/types'
 
 const km = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 0 })
 
-async function load() {
+async function load(today: string) {
   const db = getDb()
-  const [shoes, activities] = await Promise.all([listShoes(db), db.activities.toArray()])
-  return shoeTotals(shoes, activities)
+  const [shoes, base] = await Promise.all([listShoes(db), loadPhysioBase(today)])
+  const usage = shoeUsage(shoes, base.activities, base.types, today)
+  return { totals: shoeTotals(shoes, base.activities), usage, rotation: rotationLine(usage, shoes) }
 }
+
+// warna netral (bukan baik/buruk) — beda dari bar batas km
+const BUCKET_TONE: Record<ShoeBucket, string> = { easy: 'bg-volt/30', moderate: 'bg-volt/55', hard: 'bg-volt/80', race: 'bg-volt', unknown: 'bg-line-strong' }
 
 /** Kartu sepatu (Lari › Ringkasan): km per sepatu dan batasnya. */
 export function ShoesCard() {
-  const q = useLiveQuery(load, [])
+  const today = useToday()
+  const q = useLiveQuery(() => load(today), [today])
   const [edit, setEdit] = useState<{ shoe: Shoe | null } | null>(null)
   const close = useCallback(() => setEdit(null), [])
   if (q.status !== 'ready') return null
-  const totals = q.data
+  const { totals, usage, rotation } = q.data
+  const usageOf = (id: string) => usage.find((u) => u.shoeId === id) ?? null
   const active = totals.filter((t) => !t.shoe.retired)
   const retired = totals.filter((t) => t.shoe.retired)
   return (
@@ -41,9 +48,14 @@ export function ShoesCard() {
         ) : (
           <ul className="space-y-3">
             {active.map((t) => (
-              <ShoeRow key={t.shoe.id} t={t} onOpen={() => setEdit({ shoe: t.shoe })} />
+              <ShoeRow key={t.shoe.id} t={t} u={usageOf(t.shoe.id)} onOpen={() => setEdit({ shoe: t.shoe })} />
             ))}
           </ul>
+        )}
+        {rotation && (
+          <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-xs text-ink-2" data-shoe-rotation>
+            Rotasi {USAGE_DAYS} hari: {rotation}
+          </p>
         )}
         {retired.length > 0 && (
           <details className="mt-3">
@@ -63,7 +75,7 @@ export function ShoesCard() {
   )
 }
 
-function ShoeRow({ t, onOpen }: { t: ShoeTotal; onOpen: () => void }) {
+function ShoeRow({ t, u, onOpen }: { t: ShoeTotal; u?: ShoeUsage | null; onOpen: () => void }) {
   const pct = Math.min(1, t.ratio)
   const tone = t.shoe.retired ? 'bg-line-strong' : t.ratio >= 1 ? 'bg-bad' : t.ratio >= WARN_RATIO ? 'bg-warn' : 'bg-ok'
   return (
@@ -85,6 +97,18 @@ function ShoeRow({ t, onOpen }: { t: ShoeTotal; onOpen: () => void }) {
           {t.runs} lari tercatat{t.shoe.startKm > 0 ? ` + ${km(t.shoe.startKm)} km awal` : ''} · sejak {formatDate(t.shoe.startDate)}
           {t.lastRun ? ` · terakhir ${formatDate(t.lastRun)}` : ''}
         </p>
+        {u && u.totalKm > 0 && (
+          <div className="mt-1.5" data-shoe-usage={t.shoe.name}>
+            <div className="flex h-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+              {SHOE_BUCKETS.filter((b) => u.km[b] > 0).map((b) => (
+                <div key={b} className={BUCKET_TONE[b]} style={{ width: `${(u.km[b] / u.totalKm) * 100}%` }} />
+              ))}
+            </div>
+            <p className="mt-0.5 text-[11px] text-ink-3">
+              {USAGE_DAYS} hari: {SHOE_BUCKETS.filter((b) => u.km[b] > 0).map((b) => `${km(u.km[b])} km ${SHOE_BUCKET_LABEL[b]}`).join(' · ')}
+            </p>
+          </div>
+        )}
       </button>
     </li>
   )

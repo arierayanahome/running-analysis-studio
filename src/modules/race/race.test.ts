@@ -32,7 +32,7 @@ describe('lomba santai', () => {
   })
   it('checklist keluarga, tanpa taper/target', () => {
     const base = { race: race({ goal: 'fun' }), today: '2027-03-30', workouts: null, checkins: [], pain: [], shoe: null }
-    expect(raceChecklist(base).map((i) => i.id)).toEqual(['family', 'gear', 'fuel', 'warmup'])
+    expect(raceChecklist(base).map((i) => i.id)).toEqual(['family', 'hday', 'gear', 'fuel', 'warmup'])
     const pain = [{ part: 'knee', label: 'Lutut', max3: 3, days: 1 }] as never
     expect(raceChecklist({ ...base, pain }).map((i) => i.id)).toContain('pain')
   })
@@ -69,7 +69,7 @@ describe('checklist', () => {
   const base = { race: race(), today: '2027-03-30', workouts: null, checkins: [], pain: [], shoe: null }
   it('item dasar + asupan sesuai jarak', () => {
     const ids = raceChecklist(base).map((i) => i.id)
-    expect(ids).toEqual(['taper', 'sleep', 'shoe', 'h1', 'gear', 'warmup', 'fuel'])
+    expect(ids).toEqual(['taper', 'sleep', 'shoe', 'h1', 'hday', 'gear', 'warmup', 'fuel'])
     expect(raceChecklist(base).find((i) => i.id === 'fuel')!.detail).toMatch(/tidak diperlukan/)
     expect(raceChecklist({ ...base, race: race({ distanceKm: 21.1 }) }).find((i) => i.id === 'fuel')!.detail).toMatch(/Gel/)
   })
