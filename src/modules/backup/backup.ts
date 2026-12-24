@@ -275,6 +275,7 @@ export function validPlan(v: unknown): v is TrainingPlan {
     [3, 4].includes(st.recoveryEvery as number) &&
     Array.isArray(st.strengthTemplates) &&
     st.strengthTemplates.every((t) => typeof t === 'string') &&
+    (st.preventTemplate === undefined || st.preventTemplate === null || typeof st.preventTemplate === 'string') &&
     isObj(sp) &&
     ['weeklyKm', 'longestKm', 'runsPerWeek'].every((k) => typeof sp[k] === 'number') &&
     (sp.ref === null || (isObj(sp.ref) && typeof sp.ref.distanceKm === 'number' && typeof sp.ref.timeSec === 'number' && date(sp.ref.date))) &&

@@ -961,3 +961,10 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - `modules/health/prevention.ts`: `preventionHint({checkins, injuries, suggestions, strength, today})` — per area (sisi digabung; sisi ditulis bila selalu sama) hitung hari check-in dengan nyeri > 0 dalam `PREVENT_WINDOW` = 28 hari. Lolos bila ≥ `PREVENT_MIN_DAYS` = 4 dan: area tidak di `painFlags` (akut), tidak ada cedera aktif, tidak ada ajakan catat cedera, ada program `preventionFor(area)` yang belum diselesaikan dalam 14 hari. Ambil yang paling sering. `preventionInsight` → insight `prevent-<area>` (info, keyakinan sedang) ke `#training/strength/prevent/<id>`.
 - `homeData`: check-in dimuat 28 hari untuk aturan ini; bagian lain tetap memakai 14 hari (difilter).
 - Uji: `prevention.test.ts`, `scripts/prevent-hint-test.mjs`.
+
+### Program pencegahan di jadwal (12C+, v0.10.53)
+
+- `PlanSettings.preventTemplate?: string | null` (opsional; program lama tanpa kolom = tidak ada). Validasi cadangan menerima undefined/null/string.
+- `generate.ts`: `blockedDays(f, runs, allowBeforeQuality)` dipisah dari `strengthDays` (aturan sama). `preventionDay(f, runs, strengthDays)` → 1 hari per minggu non-taper/lomba: hari libur atau easy/strides yang tidak terlarang & bukan hari strength, utamakan jarak ≥ 2 hari dari strength, hari libur dulu; tahap kedua mengizinkan sehari sebelum interval/tempo. Workout `kind: 'strength'`, `title: 'Pencegahan'`, `strengthTemplateId` = program. Ditambahkan setelah strength biasa sehingga jadwal lain identik.
+- UI: pilihan di `PlanForm` (kartu Strength, `[data-plan-prevent]`).
+- Uji: `plan/prevent.test.ts`, `scripts/prevent-plan-test.mjs`.
