@@ -3,7 +3,7 @@
  * Km = km awal + jarak lari yang terhubung. Lari tanpa pilihan manual → sepatu default bila tanggalnya ≥ mulai dipakai.
  */
 import { newId, type StudioDB } from '../storage/db'
-import type { Activity, Shoe } from '../storage/types'
+import type { Activity, RunType, Shoe } from '../storage/types'
 
 export const DEFAULT_LIMIT_KM = 700
 /** Batas tampil pengingat (85% dari batas). */
@@ -143,4 +143,89 @@ export async function setActivityShoe(db: StudioDB, activityId: string, shoeId: 
       if (shoeId === undefined) delete a.shoeId
       else a.shoeId = shoeId
     })
+}
+
+// ---------- 13C: km per jenis sesi & rotasi ----------
+
+export type ShoeBucket = 'easy' | 'moderate' | 'hard' | 'race' | 'unknown'
+export const SHOE_BUCKETS: ShoeBucket[] = ['easy', 'moderate', 'hard', 'race', 'unknown']
+export const SHOE_BUCKET_LABEL: Record<ShoeBucket, string> = { easy: 'santai', moderate: 'sedang', hard: 'keras', race: 'lomba', unknown: 'belum diketahui' }
+/** Jendela rincian (hari). */
+export const USAGE_DAYS = 90
+
+/** Jenis lari → kelompok sepatu. Tanpa jenis → 'unknown' (tidak ditebak). */
+export function shoeBucket(t: RunType | null | undefined): ShoeBucket {
+  if (!t || t === 'other') return 'unknown'
+  if (t === 'easy' || t === 'long' || t === 'recovery' || t === 'run-walk') return 'easy'
+  if (t === 'moderate' || t === 'progression') return 'moderate'
+  if (t === 'race') return 'race'
+  return 'hard' // tempo, interval, fartlek
+}
+
+export interface ShoeUsage {
+  shoeId: string
+  name: string
+  km: Record<ShoeBucket, number>
+  totalKm: number
+  runs: number
+  races: number
+}
+
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+
+/** Km per kelompok sesi per sepatu dalam `days` hari terakhir (s.d. today). Hanya sepatu yang dipakai. */
+export function shoeUsage(shoes: readonly Shoe[], activities: readonly Activity[], types: ReadonlyMap<string, RunType>, today: string, days = USAGE_DAYS): ShoeUsage[] {
+  const from = addDays(today, -(days - 1))
+  const acc = new Map<string, ShoeUsage>()
+  for (const a of activities) {
+    if (a.date < from || a.date > today || !a.distanceKm) continue
+    const s = shoeFor(a, shoes)
+    if (!s) continue
+    const u = acc.get(s.id) ?? { shoeId: s.id, name: s.name, km: { easy: 0, moderate: 0, hard: 0, race: 0, unknown: 0 }, totalKm: 0, runs: 0, races: 0 }
+    const b = shoeBucket(types.get(a.id) ?? a.runType?.type)
+    u.km[b] += a.distanceKm
+    u.totalKm += a.distanceKm
+    u.runs++
+    if (b === 'race') u.races++
+    acc.set(s.id, u)
+  }
+  return [...acc.values()]
+    .map((u) => ({ ...u, totalKm: r1(u.totalKm), km: Object.fromEntries(SHOE_BUCKETS.map((b) => [b, r1(u.km[b])])) as Record<ShoeBucket, number> }))
+    .sort((a, b) => b.totalKm - a.totalKm)
+}
+
+/** Kelompok terbesar sebuah sepatu: "80% santai". Null bila sebagian besar belum diketahui. */
+export function shoeMainUse(u: ShoeUsage): { bucket: ShoeBucket; pct: number } | null {
+  if (u.totalKm <= 0) return null
+  const known = SHOE_BUCKETS.filter((b) => b !== 'unknown')
+  const best = known.reduce((x, b) => (u.km[b] > u.km[x] ? b : x), known[0]!)
+  if (u.km[best] <= 0 || u.km.unknown > u.km[best]) return null
+  return { bucket: best, pct: Math.round((u.km[best] / u.totalKm) * 100) }
+}
+
+/** Satu baris fakta rotasi bila ≥ 2 sepatu aktif dipakai. Tanpa saran. */
+export function rotationLine(usage: readonly ShoeUsage[], shoes: readonly Shoe[]): string | null {
+  const active = usage.filter((u) => shoes.some((s) => s.id === u.shoeId && !s.retired))
+  if (active.length < 2) return null
+  const parts = active.slice(0, 3).map((u) => {
+    if (u.races > 0) return `${u.name}: dipakai di ${u.races} lomba`
+    const m = shoeMainUse(u)
+    return m ? `${u.name}: ${m.pct}% ${SHOE_BUCKET_LABEL[m.bucket]}` : `${u.name}: ${Math.round(u.totalKm)} km`
+  })
+  return parts.join(' · ')
+}
+
+/** Sepatu untuk checklist lomba: paling banyak km keras+lomba (aktif) dalam 90 hari, else default aktif. */
+export function raceShoe(totals: readonly ShoeTotal[], usage: readonly ShoeUsage[]): { total: ShoeTotal; reason: 'hard' | 'default' } | null {
+  const active = totals.filter((t) => !t.shoe.retired)
+  let best: { total: ShoeTotal; km: number } | null = null
+  for (const u of usage) {
+    const km = u.km.hard + u.km.race
+    const t = active.find((x) => x.shoe.id === u.shoeId)
+    if (t && km > 0 && (!best || km > best.km)) best = { total: t, km }
+  }
+  const def = active.find((t) => t.shoe.isDefault) ?? null
+  if (best && best.total.shoe.id !== def?.shoe.id) return { total: best.total, reason: 'hard' }
+  if (def) return { total: def, reason: best ? 'hard' : 'default' }
+  return best ? { total: best.total, reason: 'hard' } : null
 }

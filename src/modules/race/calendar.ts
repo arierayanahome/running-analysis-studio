@@ -156,3 +156,32 @@ export function parseCalendarForm(
 /** Simpan/ubah satu lomba (id sama diganti). */
 export const upsertRace = (list: readonly CalendarRace[], r: CalendarRace) => sortRaces([...list.filter((x) => x.id !== r.id), r]).slice(0, CALENDAR_MAX)
 export const removeRace = (list: readonly CalendarRace[], id: string) => list.filter((x) => x.id !== id)
+
+/** 13C: lomba Jadwal lomba sebagai PlanRace untuk halaman lomba. Tanpa target → lomba santai. */
+export function calendarAsPlanRace(c: CalendarRace): PlanRace {
+  return { id: c.id, name: c.name, date: c.date, distanceKm: c.distanceKm, targetSec: c.targetSec ?? null, goal: c.targetSec ? 'pb' : 'fun' }
+}
+
+export type FoundRace = { source: 'plan' | 'calendar'; race: PlanRace; startTime: string | null; location: string | null }
+
+/** 13C: cari lomba untuk halaman lomba — program dulu, lalu Jadwal lomba. Jam start diambil dari Jadwal lomba bila ada yang sama. */
+export function findRaceById(planRaces: readonly PlanRace[], calendar: readonly CalendarRace[], id: string): FoundRace | null {
+  const p = planRaces.find((r) => r.id === id)
+  if (p) {
+    const c = calendar.find((r) => same(p, r))
+    return { source: 'plan', race: p, startTime: c?.startTime ?? null, location: c?.location ?? null }
+  }
+  const c = calendar.find((r) => r.id === id)
+  return c ? { source: 'calendar', race: calendarAsPlanRace(c), startTime: c.startTime ?? null, location: c.location ?? null } : null
+}
+
+/** 13C: lomba yang selesai ≤ `days` hari lalu (program + Jadwal lomba, tanpa dobel), terbaru dulu. */
+export function recentRaces(planRaces: readonly PlanRace[], calendar: readonly CalendarRace[], today: string, days = 7): { source: 'plan' | 'calendar'; race: PlanRace }[] {
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - days * DAY).toISOString().slice(0, 10)
+  const inWin = (d: string) => d < today && d >= from
+  const out = [
+    ...planRaces.filter((r) => inWin(r.date)).map((race) => ({ source: 'plan' as const, race })),
+    ...calendar.filter((c) => inWin(c.date) && !planRaces.some((p) => same(p, c))).map((c) => ({ source: 'calendar' as const, race: calendarAsPlanRace(c) })),
+  ]
+  return out.sort((a, b) => b.race.date.localeCompare(a.race.date))
+}

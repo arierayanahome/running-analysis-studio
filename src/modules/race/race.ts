@@ -153,6 +153,32 @@ export interface ChecklistInput {
   pain: readonly PainFlag[]
   /** sepatu default/aktif + totalnya */
   shoe: ShoeTotal | null
+  /** 13C: 'hard' = sepatu ini paling sering dipakai di sesi keras/lomba (bukan sekadar default) */
+  shoeReason?: 'hard' | 'default'
+  /** 13C: jam start "HH:MM" dari Jadwal lomba (bila diisi) */
+  startTime?: string | null
+}
+
+/** "HH:MM" dikurangi sejumlah menit (melewati tengah malam ikut berputar). */
+export function clockMinus(hhmm: string, min: number): string {
+  const [h, m] = hhmm.split(':').map(Number) as [number, number]
+  const t = (((h * 60 + m - min) % 1440) + 1440) % 1440
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+}
+
+/** 13C: item Hari H — jam sarapan & tiba dihitung dari jam start bila ada. */
+export function hDayItem(startTime: string | null | undefined, fun: boolean): CheckItem {
+  const st = startTime && /^\d{2}:\d{2}$/.test(startTime) ? startTime : null
+  const why = fun ? 'untuk parkir, toilet, dan kumpul bersama' : 'untuk parkir, toilet, dan pemanasan'
+  return {
+    id: 'hday',
+    title: st ? `Hari H: sarapan ${clockMinus(st, 150)}, tiba ${clockMinus(st, 45)}` : 'Hari H: sarapan & tiba di lokasi',
+    detail: st
+      ? `Start ${st}. Sarapan ringan ±2½ jam sebelum start, tiba di lokasi ±45 menit sebelum start ${why}.`
+      : `Sarapan ringan ±2½ jam sebelum start, tiba di lokasi ±45 menit sebelum start ${why}. Isi jam start di Jadwal lomba supaya jamnya dihitung.`,
+    status: null,
+    fromDay: 1,
+  }
 }
 
 export function raceChecklist(x: ChecklistInput): CheckItem[] {
@@ -183,11 +209,13 @@ export function raceChecklist(x: ChecklistInput): CheckItem[] {
   } else out.push({ id: 'sleep', title: 'Tidur', detail: 'Check-in tidur belum cukup (< 3 hari). Usahakan ±7–8 jam di minggu lomba.', status: 'info', fromDay: 7 })
   if (x.shoe) {
     const km = Math.round(x.shoe.totalKm)
-    const warn = km < 30 || x.shoe.ratio >= 0.85
+    // 13C: sepatu yang sudah dipakai di sesi keras/lomba tidak lagi dianggap "baru" walau km < 30
+    const fresh = km < 30 && x.shoeReason !== 'hard'
+    const warn = fresh || x.shoe.ratio >= 0.85
     out.push({
       id: 'shoe',
       title: `Sepatu: ${x.shoe.shoe.name} (${km} km)`,
-      detail: km < 30 ? 'Masih baru — coba dulu di 1–2 lari termasuk sedikit di pace lomba sebelum dipakai lomba.' : x.shoe.ratio >= 0.85 ? 'Mendekati batas km. Pakai bila masih nyaman; jangan ganti ke sepatu yang belum pernah dipakai.' : 'Sudah teruji. Jangan ganti sepatu di hari lomba.',
+      detail: `${x.shoeReason === 'hard' ? 'Paling sering dipakai di sesi keras/lomba 90 hari terakhir. ' : ''}${fresh ? 'Masih baru — coba dulu di 1–2 lari termasuk sedikit di pace lomba sebelum dipakai lomba.' : x.shoe.ratio >= 0.85 ? 'Mendekati batas km. Pakai bila masih nyaman; jangan ganti ke sepatu yang belum pernah dipakai.' : 'Sudah teruji. Jangan ganti sepatu di hari lomba.'}`,
       status: warn ? 'warn' : 'ok',
       fromDay: 14,
     })
@@ -202,6 +230,7 @@ export function raceChecklist(x: ChecklistInput): CheckItem[] {
       fromDay: 14,
     })
   out.push({ id: 'h1', title: 'H-1: jogging 15–20 menit + 3–4 akselerasi, atau istirahat', detail: 'Makan malam yang biasa (tidak mencoba makanan baru). Siapkan semua perlengkapan malam sebelumnya.', status: null, fromDay: 3 })
+  out.push(hDayItem(x.startTime, false))
   out.push({ id: 'gear', title: 'Perlengkapan', detail: 'Nomor dada + peniti/chip, jam terisi penuh (tali HR dikencangkan), baju & kaus kaki yang sudah pernah dipakai, sepatu.', status: null, fromDay: 3 })
   out.push({ id: 'warmup', title: 'Pemanasan', detail: '10 menit jogging santai, drill ringan (A-skip, high knee), 3–4 akselerasi 15–20 detik. Selesai ±10 menit sebelum start.', status: null, fromDay: 3 })
   if (race.distanceKm >= 15)
@@ -223,6 +252,7 @@ export function funChecklist(x: ChecklistInput): CheckItem[] {
       status: 'warn',
       fromDay: 14,
     })
+  out.push(hDayItem(x.startTime, true))
   out.push({ id: 'gear', title: 'Perlengkapan', detail: 'Nomor dada semua anggota keluarga, sepatu yang sudah nyaman, jam terisi, HP untuk foto.', status: null, fromDay: 3 })
   out.push({ id: 'fuel', title: 'Sarapan & minum', detail: 'Sarapan ringan 2–3 jam sebelum start; minum secukupnya di pos air.', status: null, fromDay: 3 })
   out.push({ id: 'warmup', title: 'Pemanasan ringan', detail: '5–10 menit jalan cepat/jogging pelan bersama, gerakan sendi ringan.', status: null, fromDay: 3 })
@@ -307,4 +337,17 @@ export function raceResult(a: Activity, goalSec: number | null, before: Predicti
     vsPrediction: r ? (timeSec < r[0] ? 'faster' : timeSec > r[1] ? 'slower' : 'within') : null,
     halfDiff,
   }
+}
+
+/** 13C: ringkasan hasil untuk Beranda — waktu & selisih dari target (detik; negatif = lebih cepat). */
+export interface RaceReview {
+  timeSec: number | null
+  vsTargetSec: number | null
+  found: boolean
+}
+
+export function raceReview(race: PlanRace, chosen: Activity | null): RaceReview {
+  if (!chosen) return { timeSec: null, vsTargetSec: null, found: false }
+  const t = chosen.elapsedSec ?? chosen.movingSec ?? null
+  return { timeSec: t, vsTargetSec: t !== null && race.targetSec ? t - race.targetSec : null, found: true }
 }

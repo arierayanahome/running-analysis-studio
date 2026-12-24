@@ -80,7 +80,9 @@ export default function DashboardPage() {
         <>
           {/* Layar pertama: lomba → prediksi 4 jarak → kalender → latihan hari ini → minggu ini */}
           {!d.hasRuns && !d.hasPlan && <StartCard />}
-          {d.recovery ? <RecoveryCard r={d.recovery.r} readiness={d.recovery.readiness} checkedInToday={!!d.checkinToday} onCheckin={checkin} /> : d.raceDone && <RaceDoneChip race={d.raceDone} />}
+          {/* 13C: review hasil lomba tetap tampil di atas kartu pemulihan */}
+          {d.raceDone && <RaceDoneChip race={d.raceDone} />}
+          {d.recovery && <RecoveryCard r={d.recovery.r} readiness={d.recovery.readiness} checkedInToday={!!d.checkinToday} onCheckin={checkin} />}
           {d.activeInjuries.length > 0 && <InjuryChip injuries={d.activeInjuries} />}
           {/* 10V: widget Android ketinggalan dari lari yang baru di-import */}
           {d.hasRuns && <WidgetNudge />}
