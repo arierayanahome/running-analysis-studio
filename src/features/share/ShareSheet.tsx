@@ -98,7 +98,7 @@ function ShareBody({ stats }: { stats: StickerStats }) {
         <canvas ref={canvas} className="mx-auto block max-h-[42vh] w-auto max-w-full" data-share-canvas={template} aria-label="Pratinjau stiker" />
       </div>
 
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Template">
+      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Template">
         {templates.map((t) => (
           <button
             key={t.id}

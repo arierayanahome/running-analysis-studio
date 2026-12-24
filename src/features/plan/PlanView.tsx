@@ -288,7 +288,8 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
             </ul>
           )}
           {/* Paket A: Ringkas | Lengkap untuk daftar hari — Lengkap = kartu yang sudah ada */}
-          <div className="mt-3">
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <p className="text-xs text-ink-3">Hari minggu ini · {planView === 'compact' ? 'ringkas' : 'lengkap'}</p>
             <ViewSwitch value={planView} onChange={(v) => void setSetting(getDb(), PLAN_VIEW_KEY, v)} name="Jadwal" />
           </div>
           {planView === 'compact' ? (

@@ -88,6 +88,7 @@ export function HomeHeader({
   onCheckin,
   h1 = true,
   compact = false,
+  viewSwitch = null,
 }: {
   greeting: string
   initials: string | null
@@ -105,6 +106,8 @@ export function HomeHeader({
   h1?: boolean
   /** 11A: di luar Beranda header cukup satu baris tipis (avatar + sapaan + ikon) — halaman punya judul sendiri. */
   compact?: boolean
+  /** Paket D: pill Ringkas | Lengkap di baris tanggal (hanya Beranda) */
+  viewSwitch?: ReactNode
 }) {
   const Greet = h1 ? 'h1' : 'p'
   const [open, setOpen] = useState(false)
@@ -176,6 +179,7 @@ export function HomeHeader({
             {dateLabel}
           </p>
           <RefreshButton />
+          {viewSwitch && <div className="ml-auto pl-1">{viewSwitch}</div>}
         </div>
         <div className="mt-2 flex items-center gap-3">
           {avatar('size-14 text-lg')}

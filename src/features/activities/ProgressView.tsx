@@ -1,5 +1,6 @@
-import { ChevronDown, Gauge, ListOrdered, TriangleAlert } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { ArrowLeft, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, ChevronLeft, ChevronRight, Crosshair, FileText, Gauge, HeartPulse, ListOrdered, Repeat, Scale, Smartphone, Target, Timer, TrendingUp, TriangleAlert, Trophy } from 'lucide-react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
@@ -34,56 +35,53 @@ const dur = (sec: number) => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`
 }
 
-/** Bagian detail Progres (urutan tampil). id dipakai tautan #runs/progress/<id>. */
-export const PROGRESS_SECTIONS = ['rekap', 'tantangan', 'rapor', 'monthly', 'load', 'physio', 'prediction', 'intensity', 'trend', 'target', 'best', 'volume', 'habit', 'weekly', 'widget'] as const
+/** Bagian detail Progres (urutan tampil = urutan menu). id dipakai tautan #runs/progress/<id>. */
+export const PROGRESS_SECTIONS = ['rekap', 'tantangan', 'rapor', 'widget', 'volume', 'habit', 'weekly', 'monthly', 'load', 'physio', 'intensity', 'target', 'prediction', 'trend', 'best'] as const
 export type ProgressSection = (typeof PROGRESS_SECTIONS)[number]
-const OPEN_KEY = 'rt40-progress-open'
 
-function readOpen(): ProgressSection[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(OPEN_KEY) ?? '[]') as unknown
-    return Array.isArray(v) ? v.filter((x): x is ProgressSection => (PROGRESS_SECTIONS as readonly string[]).includes(x)) : []
-  } catch {
-    return []
-  }
+/** Paket D: 4 kelompok menu Progres */
+const GROUPS: { title: string; ids: ProgressSection[] }[] = [
+  { title: 'Bagikan & target', ids: ['rekap', 'tantangan', 'rapor', 'widget'] },
+  { title: 'Volume & kebiasaan', ids: ['volume', 'habit', 'weekly', 'monthly'] },
+  { title: 'Fisiologi & beban', ids: ['load', 'physio', 'intensity', 'target'] },
+  { title: 'Performa', ids: ['prediction', 'trend', 'best'] },
+]
+
+interface SectionItem {
+  id: ProgressSection
+  label: string
+  /** keterangan singkat di ubin menu */
+  short: string
+  icon: ReactNode
+  body: ReactNode
+  show?: boolean
 }
 
 /**
- * Lari › Progres (11B): 4 angka utama di atas, kartu detail terlipat di bawahnya.
- * Kartu yang dibuka diingat (localStorage). #runs/progress/<bagian> membuka bagian itu & menggulir ke sana.
+ * Lari › Progres. Paket D: 4 angka utama + menu ubin per kelompok (#runs/progress);
+ * tiap bagian punya halaman sendiri (#runs/progress/<bagian>) dengan "← Progres" dan ‹ › ke bagian sebelum/berikutnya.
  */
 export function ProgressView({ summary, hasStreams, section }: { summary: FitnessSummary; hasStreams: boolean; section?: string }) {
-  const [open, setOpen] = useState<ProgressSection[]>(() => {
-    const o = readOpen()
-    return section && (PROGRESS_SECTIONS as readonly string[]).includes(section) && !o.includes(section as ProgressSection) ? [...o, section as ProgressSection] : o
-  })
-  useEffect(() => {
-    try {
-      localStorage.setItem(OPEN_KEY, JSON.stringify(open))
-    } catch {
-      /* penyimpanan penuh/diblokir: tidak apa, hanya tidak diingat */
-    }
-  }, [open])
-  useEffect(() => {
-    if (!section) return
-    const t = setTimeout(() => document.querySelector(`[data-fold="${section}"]`)?.scrollIntoView({ block: 'start' }), 150)
-    return () => clearTimeout(t)
-  }, [section])
-  const toggle = (id: ProgressSection) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))
-
-  const items: { id: ProgressSection; label: string; hint: string; body: ReactNode; show?: boolean }[] = [
-    { id: 'rekap', label: 'Rekap tahunan', hint: 'Satu tahun lari, bisa dibagikan sebagai Story', body: <RekapCard /> },
-    { id: 'tantangan', label: 'Tantangan bulanan', hint: 'Target pribadi bulan ini, progres otomatis', body: <ChallengeManager /> },
-    { id: 'rapor', label: 'Rapor bulanan', hint: 'Satu bulan dalam satu halaman, bisa dibagikan', body: <RaporCard /> },
-    { id: 'monthly', label: 'Laporan bulanan', hint: 'Km, HR, & catatan per bulan', body: <MonthlyCard /> },
-    { id: 'load', label: 'Beban latihan', hint: 'Akut vs kronis, lonjakan volume', body: <LoadPanel /> },
-    { id: 'physio', label: 'Profil fisiologis', hint: 'VO2max, ambang laktat, zona HR', body: <PhysioPanel /> },
-    { id: 'prediction', label: 'Prediksi waktu lomba', hint: 'Lomba berikutnya + 5K/10K/21K', body: <PredictionPanel /> },
-    { id: 'intensity', label: 'Distribusi intensitas', hint: 'Porsi waktu per zona HR', body: <IntensityPanel /> },
+  const ic = (I: typeof Gauge) => <I size={16} aria-hidden />
+  const items: SectionItem[] = [
+    { id: 'rekap', label: 'Rekap tahunan', short: 'Story tahunan', icon: ic(CalendarRange), body: <RekapCard /> },
+    { id: 'tantangan', label: 'Tantangan bulanan', short: 'Target pribadi', icon: ic(Target), body: <ChallengeManager /> },
+    { id: 'rapor', label: 'Rapor bulanan', short: 'Satu bulan, bisa dibagikan', icon: ic(FileText), body: <RaporCard /> },
+    { id: 'widget', label: 'Widget Android', short: 'Kirim ke layar utama', icon: ic(Smartphone), body: <WidgetCard /> },
+    { id: 'volume', label: 'Volume mingguan', short: 'Km per minggu', icon: ic(ChartColumn), body: <VolumeCard s={summary} /> },
+    { id: 'habit', label: 'Kebiasaan lari', short: 'Lari/minggu, pace tipikal', icon: ic(Repeat), body: <FitnessCard s={summary} /> },
+    { id: 'weekly', label: 'Ringkasan per minggu', short: 'Minggu yang lewat', icon: ic(CalendarDays), body: <WeeklyPanel /> },
+    { id: 'monthly', label: 'Laporan bulanan', short: 'Km, HR, catatan', icon: ic(ChartLine), body: <MonthlyCard /> },
+    { id: 'load', label: 'Beban latihan', short: 'Akut vs kronis', icon: ic(Scale), body: <LoadPanel /> },
+    { id: 'physio', label: 'Profil fisiologis', short: 'VO2max, ambang, zona', icon: ic(HeartPulse), body: <PhysioPanel /> },
+    { id: 'intensity', label: 'Distribusi intensitas', short: 'Porsi per zona HR', icon: ic(ChartPie), body: <IntensityPanel /> },
+    { id: 'target', label: 'Target vs real', short: 'HR & pace vs jadwal', icon: ic(Crosshair), body: <TargetTrendCard /> },
+    { id: 'prediction', label: 'Prediksi waktu lomba', short: '5K/10K/21K', icon: ic(Timer), body: <PredictionPanel /> },
     {
       id: 'trend',
       label: 'Tren efisiensi',
-      hint: 'Pace di HR sama, decoupling, cadence',
+      short: 'Pace di HR sama',
+      icon: ic(TrendingUp),
       body: hasStreams ? (
         <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
           <ProgressCard />
@@ -94,41 +92,87 @@ export function ProgressView({ summary, hasStreams, section }: { summary: Fitnes
         </Card>
       ),
     },
-    { id: 'target', label: 'Target vs real', hint: 'HR & pace easy/long per minggu vs target jadwal', body: <TargetTrendCard /> },
-    { id: 'best', label: 'Lari tercepat per jarak', hint: '12 minggu terakhir', body: <BestCard s={summary} />, show: summary.best.length > 0 },
-    { id: 'volume', label: 'Volume mingguan', hint: 'Grafik km per minggu', body: <VolumeCard s={summary} /> },
-    { id: 'habit', label: 'Kebiasaan lari', hint: 'Lari per minggu, terpanjang, pace tipikal', body: <FitnessCard s={summary} /> },
-    { id: 'weekly', label: 'Ringkasan per minggu', hint: 'Tinjau minggu-minggu yang sudah lewat', body: <WeeklyPanel /> },
-    { id: 'widget', label: 'Widget Android', hint: 'Kirim ringkasan ke layar utama', body: <WidgetCard /> },
+    { id: 'best', label: 'Lari tercepat per jarak', short: '12 minggu terakhir', icon: ic(Trophy), body: <BestCard s={summary} />, show: summary.best.length > 0 },
   ]
+  const shown = items.filter((i) => i.show !== false)
+  const cur = shown.find((i) => i.id === section) ?? null
+  useEffect(() => {
+    if (cur) window.scrollTo({ top: 0 })
+  }, [cur])
+
+  if (cur) {
+    const g = GROUPS.find((x) => x.ids.includes(cur.id))!
+    const gi = g.ids.filter((id) => shown.some((i) => i.id === id))
+    const idx = shown.indexOf(cur)
+    const prev = shown[idx - 1] ?? null
+    const next = shown[idx + 1] ?? null
+    const nav = 'grid size-9 place-items-center rounded-xl border border-line text-ink-2'
+    return (
+      <div className="space-y-3" data-progress-detail={cur.id}>
+        <div className="flex items-center justify-between">
+          <a href={hrefFor('runs', 'progress')} className="inline-flex items-center gap-1 text-sm font-medium text-volt" data-progress-back>
+            <ArrowLeft size={15} aria-hidden /> Progres
+          </a>
+          <div className="flex gap-1.5">
+            {prev ? (
+              <a href={hrefFor('runs', 'progress', prev.id)} aria-label={`Sebelumnya: ${prev.label}`} className={nav} data-progress-prev={prev.id}>
+                <ChevronLeft size={16} aria-hidden />
+              </a>
+            ) : (
+              <span className={cn(nav, 'opacity-30')} aria-hidden>
+                <ChevronLeft size={16} />
+              </span>
+            )}
+            {next ? (
+              <a href={hrefFor('runs', 'progress', next.id)} aria-label={`Berikutnya: ${next.label}`} className={nav} data-progress-next={next.id}>
+                <ChevronRight size={16} aria-hidden />
+              </a>
+            ) : (
+              <span className={cn(nav, 'opacity-30')} aria-hidden>
+                <ChevronRight size={16} />
+              </span>
+            )}
+          </div>
+        </div>
+        <div>
+          <h2 className="text-xl font-bold text-ink" data-progress-title>
+            {cur.label}
+          </h2>
+          <p className="text-xs text-ink-3">
+            {g.title} · {gi.indexOf(cur.id) + 1} dari {gi.length}
+          </p>
+        </div>
+        {/* data-fold/data-open dipertahankan: tautan & tes lama yang mencari bagian yang terbuka tetap berlaku */}
+        <div data-fold={cur.id} data-open="true">
+          {cur.body}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
       <KeyNumbers summary={summary} />
-      <div className="space-y-2" data-progress-folds>
-        {items
-          .filter((i) => i.show !== false)
-          .map((i) => {
-            const isOpen = open.includes(i.id)
-            return (
-              <div key={i.id} data-fold={i.id} data-open={isOpen ? 'true' : 'false'} className="scroll-mt-20">
-                <button
-                  type="button"
-                  onClick={() => toggle(i.id)}
-                  aria-expanded={isOpen}
-                  className={cn('flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left', isOpen ? 'border-line-strong bg-surface-2' : 'border-line bg-surface')}
-                  data-fold-toggle={i.id}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-ink">{i.label}</span>
-                    <span className="block truncate text-xs text-ink-3">{i.hint}</span>
-                  </span>
-                  <ChevronDown size={16} className={cn('shrink-0 text-ink-3 transition-transform', isOpen && 'rotate-180')} aria-hidden />
-                </button>
-                {isOpen && <div className="mt-2">{i.body}</div>}
+      <div className="space-y-3" data-progress-menu>
+        {GROUPS.map((g) => {
+          const its = g.ids.map((id) => shown.find((i) => i.id === id)).filter((i): i is SectionItem => !!i)
+          return (
+            <section key={g.title} aria-label={g.title} data-progress-group={g.title}>
+              <h2 className="mb-2 px-0.5 text-[11px] font-medium uppercase tracking-wider text-ink-3">{g.title}</h2>
+              <div className="grid grid-cols-2 gap-2">
+                {its.map((i) => (
+                  <a key={i.id} href={hrefFor('runs', 'progress', i.id)} className="flex min-h-[58px] items-center gap-2.5 rounded-2xl border border-line bg-surface px-2.5 py-2 active:bg-surface-2" data-progress-tile={i.id}>
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-volt/10 text-volt">{i.icon}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 block text-[13px] font-medium leading-tight text-ink">{i.label}</span>
+                      <span className="mt-0.5 block truncate text-[11px] text-ink-3">{i.short}</span>
+                    </span>
+                  </a>
+                ))}
               </div>
-            )
-          })}
+            </section>
+          )
+        })}
       </div>
     </>
   )
@@ -188,7 +232,7 @@ function KeyNumbers({ summary }: { summary: FitnessSummary }) {
           good={null}
         />
       </div>
-      <p className="mt-2 text-[11px] text-ink-3">Estimasi dari data lari di HP ini — bukan hasil tes lab. Buka bagian di bawah untuk detail & tingkat keyakinan.</p>
+      <p className="mt-2 text-[11px] text-ink-3">Estimasi dari data lari di HP ini — bukan hasil tes lab. Ketuk menu di bawah untuk detail & tingkat keyakinan.</p>
     </Card>
   )
 }

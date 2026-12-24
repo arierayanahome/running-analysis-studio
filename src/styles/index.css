@@ -212,3 +212,15 @@ html[data-theme='light'] {
 @media (prefers-reduced-motion: reduce) {
   .lock-in, .lock-out { animation-duration: 1ms; }
 }
+
+/* Paket D: baris chip yang bisa digeser — tanpa garis scrollbar (Chrome Android menampilkannya sebagai garis tipis) */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* tepi kanan memudar hanya bila masih ada isi di kanan (diatur useScrollFade) */
+[data-fade-end='true'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}

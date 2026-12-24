@@ -1,3 +1,4 @@
+import { useScrollFade } from '../../lib/useScrollFade'
 import { ImportWidgetSend } from '../widget/SendToWidget'
 import { ImportFamilySend } from '../family/FamilyShare'
 import { ChevronRight, FileUp, Plus, X } from 'lucide-react'
@@ -21,7 +22,7 @@ const BattlePanel = lazy(() => import('../battle/BattlePanel'))
 
 export type RunsView = 'summary' | 'history' | 'progress' | 'battle'
 const VIEWS: { id: RunsView; label: string; param: string | null }[] = [
-  { id: 'summary', label: 'Ringkasan', param: null },
+  { id: 'summary', label: 'Ringkas', param: null },
   { id: 'history', label: 'Riwayat', param: 'history' },
   { id: 'progress', label: 'Progres', param: 'progress' },
   { id: 'battle', label: 'Battle', param: 'battle' },
@@ -69,7 +70,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
         <div className="flex items-center gap-2">
           <nav aria-label="Bagian lari" className="flex flex-1 rounded-full border border-line p-0.5 text-sm">
             {VIEWS.map((v) => (
-              <a key={v.id} href={viewHref(v.id)} aria-current={view === v.id ? 'page' : undefined} className={`flex-1 rounded-full py-1.5 text-center ${view === v.id ? 'bg-surface-2 font-medium text-ink' : 'text-ink-3'}`}>
+              <a key={v.id} href={viewHref(v.id)} aria-current={view === v.id ? 'page' : undefined} className={`min-w-0 flex-1 truncate rounded-full px-1 py-1.5 text-center ${view === v.id ? 'bg-surface-2 font-medium text-ink' : 'text-ink-3'}`}>
                 {v.label}
               </a>
             ))}
@@ -293,6 +294,7 @@ function History({ list, streams, filter }: { list: Activity[]; streams: Set<str
     for (const a of shown) m.set(a.date.slice(0, 7), [...(m.get(a.date.slice(0, 7)) ?? []), a])
     return [...m.entries()]
   }, [shown])
+  const fade = useScrollFade<HTMLDivElement>()
   const chip = (id: string, label: string) => (
     <a key={id} href={id === 'all' ? viewHref('history') : viewHref('history', id)} aria-current={filter === id ? 'true' : undefined} className={`shrink-0 rounded-full border px-3 py-1 text-xs ${filter === id ? 'border-volt text-ink' : 'border-line text-ink-3'}`}>
       {label}
@@ -301,7 +303,7 @@ function History({ list, streams, filter }: { list: Activity[]; streams: Set<str
 
   return (
     <>
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" data-history-filters>
+      <div ref={fade} className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1" data-history-filters>
         {chip('all', `Semua ${list.length}`)}
         {pending.length > 0 && chip('pending', `Perlu konfirmasi ${pending.length}`)}
         {typesPresent.map((t) => chip(t, RUN_TYPE_LABEL[t]))}

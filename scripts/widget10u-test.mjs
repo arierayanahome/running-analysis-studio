@@ -109,7 +109,7 @@ check('pesan privasi: tidak dikirim ke Tanya AI / widget', /Tanya AI/.test(await
 await page.locator('[data-profile-form]').screenshot({ path: `${outDir}/setelan-profil.png` })
 
 // 2) Lari › Progres: kartu Widget Android
-await page.goto(`${BASE}/#runs/progress`)
+await page.goto(`${BASE}/#runs/progress/widget`)
 const card = page.locator('[data-widget-card]')
 await card.locator('[data-widget-preview]').waitFor()
 const prev = await card.locator('[data-widget-preview]').innerText()
@@ -144,7 +144,7 @@ await page.goto(`${BASE}/#settings`)
 await page.locator('[data-body-clear]').click()
 await page.locator('[data-profile-save]').click()
 check('Kosongkan + Simpan → data dihapus', /dihapus/.test(await page.locator('[data-profile-msg]').innerText()))
-await page.goto(`${BASE}/#runs/progress`)
+await page.goto(`${BASE}/#runs/progress/widget`)
 await card.locator('[data-widget-hint]').waitFor()
 check('tanpa tgl lahir: petunjuk ke Setelan tampil', (await card.locator('[data-widget-hint] a').getAttribute('href')).endsWith('#settings'))
 const line2 = await card.locator('[data-widget-line]').textContent()

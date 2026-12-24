@@ -20,7 +20,7 @@ import { RecoveryCard } from '../features/recovery/RecoveryCard'
 import { WidgetNudge } from '../features/widget/WidgetNudge'
 import { RekapChip } from '../features/rekap/RekapChip'
 import { ChallengeCard, ChallengeStrip } from '../features/tantangan/ChallengeHome'
-import { FullStatsLink, NoRaceHint, RaceChipsRow, ViewSwitch, WeekStripCard, WeekTiles } from '../features/home/RingkasView'
+import { FullStatsLink, NoRaceHint, RaceChipsRow, WeekStripCard, WeekTiles } from '../features/home/RingkasView'
 import { HOME_VIEW_KEY, type ViewMode } from '../modules/ringkas'
 import { formatDate } from '../lib/format'
 import { getDb, setSetting } from '../modules/storage'
@@ -98,7 +98,6 @@ export default function DashboardPage() {
           {d.rekapChip && <RekapChip year={d.rekapChip} />}
           {d.hasRuns && <WidgetNudge />}
           {/* Paket A: Ringkas | Lengkap — data & perhitungan sama, hanya tampilan */}
-          <ViewSwitch value={d.homeView} onChange={setView} name="Beranda" />
           {d.homeView === 'compact' ? (
             <div className="space-y-2.5" data-home-view="compact">
               {d.ringkas.chips.length ? <RaceChipsRow chips={d.ringkas.chips} /> : <NoRaceHint />}
