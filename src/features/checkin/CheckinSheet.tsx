@@ -1,9 +1,11 @@
-import { Plus, X } from 'lucide-react'
+import { Check, Plus, X } from 'lucide-react'
 import { useState } from 'react'
+import { formatDate } from '../../lib/format'
+import { useToday } from '../../lib/today'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { cn } from '../../lib/cn'
-import { CENTER_AREAS, emptyCheckin, PAIN_AREAS, PAIN_LABEL, painKey, SIDE_LABEL, saveCheckin, toCheckinForm, validateCheckin, type CheckinForm } from '../../modules/checkin'
-import { getDb } from '../../modules/storage'
+import { CENTER_AREAS, emptyCheckin, listCheckins, PAIN_AREAS, PAIN_LABEL, painKey, SIDE_LABEL, saveCheckin, toCheckinForm, validateCheckin, type CheckinForm } from '../../modules/checkin'
+import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Checkin, PainArea, Side } from '../../modules/storage/types'
 
 const SCALES = {
@@ -49,11 +51,58 @@ const ZEPP_ROWS: { k: 'sleepHours' | 'hrv' | 'rhr' | 'zeppFatigue' | 'zeppFitnes
 ]
 
 /** Form check-in pagi (satu per hari): angka Zepp + rasa badan + nyeri. */
+/** v0.10.55: check-in boleh untuk hari ini s.d. 6 hari lalu (lupa isi). */
+export const CHECKIN_DAYS_BACK = 6
+const DAY = 86_400_000
+const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
+const WD = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
+const dayLabel = (d: string, today: string) => (d === today ? 'Hari ini' : d === shift(today, -1) ? 'Kemarin' : `${WD[new Date(`${d}T00:00:00Z`).getUTCDay()]} ${Number(d.slice(8))}`)
+
 export function CheckinSheet({ open, date, existing, onClose }: { open: boolean; date: string; existing: Checkin | null; onClose: () => void }) {
+  const today = useToday()
+  const [picked, setPicked] = useState<string | null>(null)
+  const day = picked ?? date
+  const from = [shift(today, -CHECKIN_DAYS_BACK), date].sort()[0]!
+  const q = useLiveQuery(() => listCheckins(getDb(), from), [from])
+  const byDate = new Map((q.status === 'ready' ? q.data : []).map((c) => [c.date, c]))
+  const ex = q.status === 'ready' ? (byDate.get(day) ?? null) : day === date ? existing : undefined
+  const days = [...new Set([...Array.from({ length: CHECKIN_DAYS_BACK + 1 }, (_, i) => shift(today, -i)), date])].filter((d) => d <= today).sort().reverse()
+  const close = () => {
+    setPicked(null)
+    onClose()
+  }
+  const title = day === today ? (ex ? 'Ubah check-in hari ini' : 'Check-in pagi') : `${ex ? 'Ubah check-in' : 'Check-in'} ${formatDate(day)}`
   return (
-    <BottomSheet open={open} title={existing ? 'Ubah check-in hari ini' : 'Check-in pagi'} onClose={onClose}>
-      {/* key: form diisi ulang setiap kali dibuka */}
-      {open && <CheckinFormView key={existing?.updatedAt ?? 'new'} date={date} existing={existing} onDone={onClose} />}
+    <BottomSheet open={open} title={title} onClose={close}>
+      {open && (
+        <>
+          <div role="radiogroup" aria-label="Tanggal check-in" className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1" data-checkin-days>
+            {days.map((d) => (
+              <button
+                key={d}
+                type="button"
+                role="radio"
+                aria-checked={d === day}
+                aria-label={`${dayLabel(d, today)}${byDate.has(d) ? ', sudah diisi' : ''}`}
+                onClick={() => setPicked(d)}
+                className={cn('flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-medium', d === day ? 'border-volt bg-volt/15 text-ink' : 'border-line text-ink-2')}
+                data-checkin-day={d}
+                data-filled={byDate.has(d) ? '' : undefined}
+              >
+                {dayLabel(d, today)}
+                {byDate.has(d) && <Check size={12} className="text-ok" aria-hidden />}
+              </button>
+            ))}
+          </div>
+          {day !== today && (
+            <p className="mb-3 rounded-lg bg-surface-2 px-2.5 py-2 text-[11px] text-ink-2" data-checkin-past>
+              Mengisi untuk {formatDate(day)}. Angka Zepp ambil dari hari itu (geser tanggal di Zepp), rasa badan sesuai pagi itu.
+            </p>
+          )}
+          {/* key: form diisi ulang setiap ganti tanggal / dibuka */}
+          {ex !== undefined && <CheckinFormView key={`${day}:${ex?.updatedAt ?? 'new'}`} date={day} existing={ex} onDone={close} />}
+        </>
+      )}
     </BottomSheet>
   )
 }
