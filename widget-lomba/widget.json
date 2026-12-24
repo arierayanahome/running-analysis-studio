@@ -1,0 +1,18 @@
+{"harness": "2.0", "platform": "android",
+  "name": "Lomba Berikutnya",
+  "prompt": "Widget layar utama Android dengan informasi sederhana tapi bermanfaat: hitung mundur lomba lari berikutnya (BTN 5K 17 Jan 2027 target 30:00, Depok 5K 31 Jan 2027 target 45:00, Tring 10K 4 Apr 2027 target 1:20:00, JIM 10K 12 Jun 2027 target 1:00:00, JRF 10K Okt 2027 target 50:00, Jekate 10K Des 2027 target 1:10:00). Change: daftar lomba tidak lagi ditulis di kode, tapi dikirim dari aplikasi lari lewat menu Bagikan dalam satu baris RAL1 (nama, tanggal, jarak, target, status daftar, jam start).",
+  "look": {
+    "level": 3,
+    "style": "Lane to start",
+    "move": "lane",
+    "idea": "Berapa hari lagi lomba berikutnya dan targetnya",
+    "hero": "Hari tersisa ke lomba berikutnya, 34 bold, di atas nama lomba, target waktu dan pace",
+    "archetype": "number",
+    "palette": "black and orange: dark ground, peach accent on the lane",
+    "type": "default, hero 34 bold, label 15, rows 15 semibold over 15 soft"
+  },
+  "hosts": [],
+  "connector": null,
+  "input": {"action": "add", "hint": "Tempel data lomba dari aplikasi", "sample": "RAL1;t=2026-12-24;r=Lomba Kota 5K|2027-01-17|5|1800|1|05:30~Lomba Pantai 5K|2027-01-31|5|2700|0|-~Lomba Taman 10K|2027-04-04|10|-|-|-~Lomba Bukit 10K|2027-06-12|10|3600|1|06:00", "share": true},
+  "updates": [{"kind": "clock", "origin": "inferred", "every": 1440}]
+}
