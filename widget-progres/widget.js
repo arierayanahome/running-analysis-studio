@@ -65,8 +65,9 @@ const stats = d => {
       chip: d.vo[2] && d.vo[0] != null ? [VO2[d.vo[2]], VO2[d.vo[2]], null, "#4ADE80"] : null, dl: delta(d.vo[0], d.vo[1], 1, 1, v => dec(v)) },
     { id: "vd", name: "VDOT", short: "VDOT", value: d.vd[0] == null ? null : dec(d.vd[0]), sv: d.vd[0] == null ? null : dec(d.vd[0]),
       chip: d.vd[2] && d.vd[0] != null ? [AG[d.vd[2]] + (d.vd[3] != null ? " · " + d.vd[3] + "%" : ""), AG[d.vd[2]], null, "#B4BEFE"] : null, dl: delta(d.vd[0], d.vd[1], 1, 1, v => dec(v)) },
-    { id: "lt", name: "Lactate threshold", short: "LT", value: lt0 == null ? null : "pace " + mmss(lt0) + "/km" + (lth ? " · HR " + lth + " bpm" : ""), sv: lt0 == null ? null : mmss(lt0) + "/km",
+    { id: "lt", name: "LT pace", short: "LT pace", value: lt0 == null ? null : mmss(lt0) + "/km", sv: lt0 == null ? null : mmss(lt0),
       dl: delta(lt0, lt1, -1, 0, v => v + " dtk", v => v + "s") },
+    { id: "lh", name: "LT HR", short: "LT HR", value: lth == null ? null : lth + " bpm", sv: lth == null ? null : String(lth), dl: null },
     { id: "hr", name: "HR rata-rata per sesi", short: "HR/sesi", value: hr0 == null ? null : hr0 + " bpm", sv: hr0 == null ? null : String(hr0),
       chip: zone && hr0 != null ? [zone[0], zone[0].slice(0, 2), null, zone[1]] : null, dl: delta(hr0, hr1, -1, 0, v => v + " bpm", String) },
     { id: "cd", name: "Cadence rata-rata", short: "Cadence", value: cd0 == null ? null : cd0 + " spm", sv: cd0 == null ? null : String(cd0), dl: delta(cd0, cd1, 1, 0, v => v + " spm", String) },
@@ -131,7 +132,40 @@ widget = {
     const streakBadge = Row(M.background(K.fire, CircleShape).padding({ horizontal: 10, vertical: 2 }), { verticalAlignment: middle, horizontalArrangement: gap(4) },
       Canvas(M.size(14), { viewport: [20, 20] }, c => c.drawPath({ path: Path(FLAME), color: K.onAccent })), say("Streak " + d.st + " minggu", 13, SemiBold, K.onAccent));
     const bars = (vals, lit, dim, m2, axis) => Chart(m2, { type: "bar", data: vals.map((v, i) => ({ x: BULAN[(m + 7 + i) % 12], y: v ?? 0, color: i === 5 ? lit : dim })), yAxis: false, xAxis: axis, barRadius: 4, barWidth: 0.7 });
+    // km per month as bars: month number under each bar (12 = Desember), the km written up along the bar
+    const kmBars = (vals, m2, h) => {
+      const max = Math.max(1, ...vals.map(v => v ?? 0)), lab = 15, room = h - lab - 2;
+      return Row(m2.height(h), { horizontalArrangement: gap(4) }, vals.map((v, i) => {
+        const now = i === 5, mo = (m + 7 + i) % 12 + 1, bh = Math.max(3, Math.round(room * (v ?? 0) / max)), t = v ? kmText(v) : "", tw = Math.ceil(wid(t, 11)) + 6;
+        const up = c => Box(M.requiredSize(tw, 14).rotate(-90), { contentAlignment: Alignment.Center }, say(t, 11, SemiBold, c));
+        const inside = t && tw <= bh, above = t && !inside && tw <= room - bh;
+        return Column(M.weight(1).fillMaxHeight().semantics({ contentDescription: BULAN[mo - 1] + ", " + (v ? dec(v) + " km" : "tanpa lari") }), { horizontalAlignment: center },
+          Column(M.fillMaxWidth().weight(1), { verticalArrangement: Arrangement.Bottom, horizontalAlignment: center },
+            above ? Box(M.width(14).height(tw), { contentAlignment: Alignment.Center }, up(K.soft)) : null,
+            Box(M.fillMaxWidth().height(bh).background(now ? K.accent : K.track, RoundedCornerShape(4)), { contentAlignment: Alignment.Center }, inside ? up(now ? K.onAccent : K.ink) : null)),
+          Box(M.height(lab).padding({ top: 2 }), { contentAlignment: Alignment.BottomCenter }, say(mo, 11, now ? SemiBold : Normal, now ? K.ink : K.soft)));
+      }));
+    };
     const chip = (c, long) => say(long ? c[0] : c[1], 13, SemiBold, c[3]);   // class or zone: its own color, on the dark ground
+    // all 7 metrics at once, no scrolling: a grid of keys whose columns and lines follow the room (Paket G+)
+    const fs = Math.min(ctx.fontScale, 1.2), all = stats(d);
+    const shape = (cols, two) => { const rows = Math.ceil(all.length / cols); return { cols, two, rows, h: rows * (two ? 31 : 17) * fs + (rows - 1) * (two ? 6 : 5) }; };
+    const pick = (room, B, opts = [[2, true], [3, true], [2, false], [3, false], [1, true], [1, false]]) => {
+      for (const [c, two] of opts) { const cw = (room - (c - 1) * 12) / c; if (cw >= (two ? 100 : 120) && shape(c, two).h <= B) return shape(c, two); }
+      return null;
+    };
+    const cell = (s, two, cw) => {
+      const meta = s.value == null ? "–" : two && wid(s.value, 13) <= cw * 0.92 ? s.value : s.sv, chipOk = two && s.chip && s.value != null && wid(meta, 13) + 8 + wid(s.chip[0], 13) <= cw * 0.92;
+      const dl = s.dl ? say(s.dl.short, 13, SemiBold, s.dl.tone) : null;
+      return two ? Column(M.weight(1), { verticalArrangement: gap(2) },
+          Row(M.fillMaxWidth(), { verticalAlignment: middle, horizontalArrangement: gap(6) }, say(s.short, 13, SemiBold, K.ink, M.weight(1)), dl),
+          Row({ verticalAlignment: middle, horizontalArrangement: gap(6) }, say(meta, 13, Normal, K.soft), chipOk ? chip(s.chip, true) : null))
+        : Row(M.weight(1), { verticalAlignment: middle, horizontalArrangement: gap(6) }, say(s.short, 13, Normal, K.soft), say(meta, 13, SemiBold, K.ink, M.weight(1)), dl);
+    };
+    const grid = (g, room) => { const cw = (room - (g.cols - 1) * 12) / g.cols;
+      return Column(M.fillMaxWidth(), { verticalArrangement: gap(g.two ? 6 : 5) }, Array.from({ length: g.rows }, (_, r) => Row(M.fillMaxWidth(), { horizontalArrangement: gap(12), verticalAlignment: Alignment.Top },
+        Array.from({ length: g.cols }, (_, c) => all[r * g.cols + c] ? cell(all[r * g.cols + c], g.two, cw) : Spacer(M.weight(1)))))); };
+
     const statRow = (s, long, room, m2) => {
       const meta = s.value == null ? (long && s.none ? s.none : "Data kurang") : long ? s.value : s.sv, showChip = s.chip && s.value != null && wid(meta, 13) + 8 + wid(long ? s.chip[0] : s.chip[1], 13) <= room * 0.9;
       return long ? Row(m2, { verticalAlignment: middle, horizontalArrangement: gap(8) },
@@ -142,6 +176,8 @@ widget = {
           Row({ verticalAlignment: middle, horizontalArrangement: gap(8) }, say(meta, 13, Normal, K.soft), showChip ? chip(s.chip, false) : null));
     };
     const list = (k, long, room) => LazyColumn(M.weight(1).fillMaxWidth(), items(stats(d), { key: s => s.id }, s => statRow(s, long, room, M.fillMaxWidth().fillParentMaxHeight(1 / k))));
+    // tiny cells: the rows scroll as before
+    const listOr = (g, room, H2, long = false) => g ? grid(g, room) : list(fits(H2, long ? 52 : 50, ctx), long, room);
 
     if (f === "small") {
       const vo = d.vo[0], cls = vo != null && d.vo[2] ? VO2[d.vo[2]] : null;
@@ -154,29 +190,35 @@ widget = {
       Column(M.weight(1), { verticalArrangement: gap(2) }, label(K, "Mileage " + mNow), hero(K, kmHero, inner / 2, M, 28), kmDl),
       bars(d.km, HEX.accent, HEX.track, M.width(Math.min(120, W / 4)).height(40), false), send(40)));
     if (f === "wide") {
-      const L = Math.min(170, Math.floor(inner * 0.4)), k = fits(H - 12 - 40 - 20, 44, ctx);
+      const B = H - 12 - 40 - 20, L0 = Math.min(170, Math.floor(inner * 0.4));
+      const L = L0, g = pick(inner - L - 16, B);
       return root(top("Mileage " + mNow), Row(M.weight(1).padding({ start: E, end: 16, bottom: 16, top: 4 }), { horizontalArrangement: gap(16) },
-        Column(M.width(L).fillMaxHeight(), { verticalArrangement: gap(4) }, hero(K, kmHero, L), kmDl, H >= 190 ? bars(d.km, HEX.accent, HEX.track, M.fillMaxWidth().weight(1).padding({ top: 4 }), false) : null),
-        list(k, false, inner - L - 16)));
+        Column(M.width(L).fillMaxHeight(), { verticalArrangement: gap(4) }, hero(K, kmHero, L), kmDl, H >= 190 && L < 110 ? bars(d.km, HEX.accent, HEX.track, M.fillMaxWidth().weight(1).padding({ top: 4 }), false) : H >= 190 ? Box(M.fillMaxWidth().weight(1), { contentAlignment: Alignment.BottomCenter }, kmBars(d.km, M.fillMaxWidth(), Math.max(40, Math.floor(H - 12 - 40 - 20 - 8 - heroSize(kmHero, L) * 1.2 - 22 - 8)))) : null),
+        g ? Column(M.weight(1).fillMaxHeight(), { verticalArrangement: Arrangement.Center }, grid(g, inner - L - 16)) : list(fits(B, 44, ctx), false, inner - L - 16)));
     }
-    const long = W >= 340, week = H >= 330;
+    const long = W >= 340;
     if (f === "tall") {
-      const chart = H >= 400, k = fits(H - 12 - 40 - 4 - 62 - (chart ? 60 : 0) - 46 - 28, 50, ctx);
+      const base = H - 12 - 40 - 4 - 16 - 8 * 2 - 40 - (old ? 19 : 0), wk = 44 * fs + 8, dlH = 20, opt = [[1, true], [1, false]];
+      let chart = false, wkOn = true, dlOn = true, g = null;
+      if ((g = pick(inner, base - 18 - wk - 60 - 8, opt))) chart = true;
+      else g = pick(inner, base - dlH - wk, opt);
       return root(top(mNow + " vs " + mPrev, "Km " + mNow), Column(M.weight(1).padding({ start: E, end: E, bottom: 16, top: 4 }), { verticalArrangement: gap(8) },
-        Column({ verticalArrangement: gap(4) }, hero(K, kmHero, inner), kmDl ?? say("Belum ada pembanding", 13, Normal, K.soft), old ? say(old, 13, Normal, K.soft) : null),
-        chart ? bars(d.km, HEX.accent, HEX.track, M.fillMaxWidth().height(52), true) : null,
-        list(k, false, inner),
-        Column({ verticalArrangement: gap(6) }, Row(M.fillMaxWidth(), { verticalAlignment: middle }, say(weekName, 15, SemiBold, K.ink, M.weight(1), { maxLines: 2 }), hit ? Canvas(M.size(16), { viewport: [20, 20] }, c => c.drawPath({ path: Path(FLAME), color: K.fire })) : null), segs(M.fillMaxWidth()))));
+        Column({ verticalArrangement: gap(4) }, hero(K, kmHero, inner), dlOn ? (kmDl ?? say("Belum ada pembanding", 13, Normal, K.soft)) : null, old ? say(old, 13, Normal, K.soft) : null),
+        chart ? kmBars(d.km, M.fillMaxWidth(), 56) : null,
+        g ? grid(g, inner) : list(fits(H - 12 - 40 - 4 - 62 - (old ? 19 : 0) - 46 - 28, 50, ctx), false, inner), g ? Spacer(M.weight(1)) : null,
+        wkOn ? Column({ verticalArrangement: gap(6) }, Row(M.fillMaxWidth(), { verticalAlignment: middle }, say(weekName, 15, SemiBold, K.ink, M.weight(1), { maxLines: 2 }), hit ? Canvas(M.size(16), { viewport: [20, 20] }, c => c.drawPath({ path: Path(FLAME), color: K.fire })) : null), segs(M.fillMaxWidth())) : null));
     }
     // large
-    const charts = H >= 480, k = fits(H - 12 - 40 - 4 - 66 - (old && inner < 300 ? 19 : 0) - (charts ? 104 : 0) - (week ? 72 + dotSize : 0) - 24, 52, ctx);
-    const chartCol = (title, vals, lit, dim) => Column(M.weight(1), { verticalArrangement: gap(4) }, say(title, 13, Normal, K.soft), bars(vals, lit, dim, M.fillMaxWidth().height(76), true));
+    const B0 = H - 12 - 40 - 4 - 66 - (old && inner < 300 ? 19 : 0) - 16 - 12, wkH = 72 + dotSize, chH = 104 + 12;
+    let charts = H >= 480 && !!pick(inner, B0 - wkH - 12 - chH, [[2, true]]), week = H >= 330, g = pick(inner, B0 - (charts ? chH : 0) - (week ? wkH + 12 : 0));
+    const k = fits(B0 + 4 - (week ? wkH + 12 : 0), 52, ctx);
+    const chartCol = (title, vals, lit, dim) => Column(M.weight(1), { verticalArrangement: gap(4) }, say(title, 13, Normal, K.soft), vals === d.km ? kmBars(vals, M.fillMaxWidth(), 76) : bars(vals, lit, dim, M.fillMaxWidth().height(76), true));
     return root(top((long ? "Progres " : "") + mNow + " vs " + mPrev), Column(M.weight(1).padding({ start: E, end: E, bottom: 16, top: 4 }), { verticalArrangement: gap(12) },
       Row(M.fillMaxWidth(), { verticalAlignment: Alignment.Bottom, horizontalArrangement: gap(16) },
         Column(M.weight(1), { verticalArrangement: gap(4) }, hero(K, kmHero, inner / 2), inner >= 300 ? Row({ horizontalArrangement: gap(8), verticalAlignment: middle }, kmDl, old ? say(old, 13, Normal, K.soft) : null) : kmDl, inner < 300 && old ? say(old, 13, Normal, K.soft) : null),
-        charts ? null : bars(d.km, HEX.accent, HEX.track, M.weight(1).height(56), false)),
+        charts ? null : kmBars(d.km, M.weight(1), 62)),
       charts ? Row(M.fillMaxWidth(), { horizontalArrangement: gap(16) }, chartCol("Km per bulan", d.km, HEX.accent, HEX.track), chartCol("HR per bulan", d.hr, HEX.goldNow, HEX.gold)) : null,
-      list(k, long, inner),
+      g ? grid(g, inner) : list(k, long, inner), g ? Spacer(M.weight(1)) : null,
       week ? Column({ verticalArrangement: gap(8) },
         Row(M.fillMaxWidth(), { verticalAlignment: middle, horizontalArrangement: gap(8) }, say(weekName + (long ? " lari" : ""), 15, SemiBold, K.ink), segs(),
           hit ? (long ? streakBadge : say("Tembus", 13, SemiBold, K.up)) : say((d.tg - runs) + " lagi", 13, SemiBold, K.accent)),
