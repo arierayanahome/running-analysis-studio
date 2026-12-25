@@ -241,6 +241,7 @@ export function validActivity(v: unknown): v is Activity {
     ['distanceKm', 'movingSec', 'elapsedSec', 'elevationGainM', 'avgHr', 'maxHr'].every((k) => numOrNull(v[k])) &&
     typeof v.importedAt === 'number' &&
     (v.shoeId === undefined || v.shoeId === null || id(v.shoeId)) &&
+    (v.checkedAt === undefined || typeof v.checkedAt === 'number') &&
     (v.runType === undefined || (isObj(v.runType) && oneOf(v.runType.type, RUN_TYPES) && typeof v.runType.confirmedAt === 'number')) &&
     (v.merged === undefined || validMerge(v.merged, v.id))
   )

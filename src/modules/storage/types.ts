@@ -196,6 +196,8 @@ export interface Activity {
   runType?: { type: RunType; confirmedAt: number }
   /** Sepatu (tahap 7C): id = dipilih manual, null = tanpa sepatu tercatat, tidak ada = otomatis (sepatu default). */
   shoeId?: string | null
+  /** "Cek lari baru": waktu dijawab atau dilewati. Tidak ada = belum ditanyakan. */
+  checkedAt?: number
   /** Lari gabungan (v0.10.48): beberapa lari di hari yang sama digabung manual jadi satu sesi. Lari asli tersimpan di sini untuk "Pisahkan lagi". */
   merged?: ActivityMerge
 }

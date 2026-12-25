@@ -1162,3 +1162,14 @@ Tidak ada kartu/menu baru yang menumpuk: Rekor pribadi menggantikan ubin "Lari t
 - **Setelan `strengthLibrary`** `{favorites: string[] (≤ 30), equip}` — ikut backup (`data.strengthLibrary`); import menggabungkan favorit, filter alat di perangkat dipertahankan. Filter level & kata kunci tidak disimpan.
 - **UI — `features/strength/Library.tsx`**: tampilan `home` (Favorit + 6 kotak kategori), `category` (kartu 2 kolom satu kategori, tombol "‹ Kategori"), `results` (ada filter/cari tanpa kategori: kartu dikelompokkan per kategori). Kartu = tombol detail + tombol ⭐ terpisah (tidak bertumpuk). `PoseFigure` (di `ExercisePose.tsx`) memakai figur SVG yang sama dengan detail latihan; `useInView` (IntersectionObserver) menyalakan animasi hanya untuk kartu di layar, dan `prefers-reduced-motion` mematikannya.
 - **Tes** — unit `library.test.ts` + backup; e2e `scripts/rapi14m-test.mjs` (20 cek); `strength-test`/`prevent-test` mengikuti tampilan baru.
+
+## Cek lari baru (Phase 14N)
+
+File GPX/CSV tidak membawa RPE maupun sepatu, jadi aplikasi menanyakannya sesudah import — data GPX tetap disimpan lebih dulu.
+
+- **Modul** `src/modules/runcheck`: `pendingRunChecks(activities, {journalIds, raceIds, now, today})` memilih lari `source: 'gpx'` yang belum punya `checkedAt`, diimpor ≤ `RUN_CHECK_DAYS` (3) hari lalu, bertanggal dalam 3 hari terakhir, belum punya catatan Jurnal, dan bukan lari lomba yang ditangani popup evaluasi (Paket L). Urutan terlama dulu. Riwayat Strava (CSV) tidak pernah ditanyakan.
+- `saveRunCheck` (satu transaksi): `checkedAt` + `runType` (konfirmasi) + `shoeId` (undefined = otomatis/default, null = tanpa sepatu) ke aktivitas; RPE, kondisi (`conditionText`: "Segar", "Ada nyeri: Betis, Lutut") & catatan di-upsert ke Jurnal per `activityId`. Jawaban kosong tidak membuat catatan Jurnal kosong. `skipRunCheck` hanya mengisi `checkedAt`.
+- **UI**: `RunCheckPrompt` global di App (setelah `RaceReviewPrompt`) menampilkan `RunCheckSheet` satu per lari, "Lari i dari N"; tebakan jenis lari dari `classifyRun`. "×" menunda sampai aplikasi dibuka lagi, "Lewati" menandai sudah dicek. Jika popup lomba sedang menunggu, Cek lari baru menunggu sampai popup lomba ditunda (`raceLater.ts`, store bersama via `useSyncExternalStore`).
+- Detail lari: `RunFeelCard` kini membuka `RunCheckSheet` (tanpa nomor urut & tanpa "Lewati"): "Belum diisi — Isi sekarang" atau "Ubah" dengan jawaban lama terisi (`parseCondition`).
+- Evaluasi lomba (`RaceReviewSheet`) mendapat `ShoeChoice` (daftar sepatu bersama) dan menandai lari `checkedAt` saat disimpan; "Ini latihan biasa" membiarkannya sehingga Cek lari baru tetap bertanya.
+- `Activity.checkedAt?: number` ikut backup (divalidasi). Kondisi badan hanya dicatat — tidak ada diagnosis.
