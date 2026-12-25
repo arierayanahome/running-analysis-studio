@@ -13,6 +13,7 @@ import { useToday } from '../../lib/today'
 import { useLiveQuery } from '../../modules/storage'
 import { loadRacePrediction } from './racePrediction'
 import { WidgetCard } from '../widget/WidgetCard'
+import { RaceWidgetCard } from '../widget/RaceWidgetCard'
 import { WeeklyPanel } from '../home/WeeklySummary'
 import { LoadPanel } from '../load/LoadPanel'
 import { IntensityPanel, PhysioPanel } from '../physio/PhysioPanel'
@@ -63,7 +64,12 @@ export function ProgressView({ summary, hasStreams, section }: { summary: Fitnes
     { id: 'rekap', label: 'Rekap tahunan', short: 'Story tahunan', icon: ic(CalendarRange), body: <RekapCard /> },
     { id: 'tantangan', label: 'Tantangan bulanan', short: 'Target pribadi', icon: ic(Target), body: <ChallengeManager /> },
     { id: 'rapor', label: 'Rapor bulanan', short: 'Satu bulan, bisa dibagikan', icon: ic(FileText), body: <RaporCard /> },
-    { id: 'widget', label: 'Widget Android', short: 'Kirim ke layar utama', icon: ic(Smartphone), body: <WidgetCard /> },
+    { id: 'widget', label: 'Widget Android', short: 'Progres & lomba ke layar utama', icon: ic(Smartphone), body: (
+        <div className="space-y-3">
+          <WidgetCard />
+          <RaceWidgetCard />
+        </div>
+      ) },
     { id: 'peta', label: 'Peta latihan', short: '12 minggu, bulatan per hari', icon: ic(MapIcon), body: <TrainingMapSection /> },
     { id: 'volume', label: 'Volume mingguan', short: 'Km per minggu', icon: ic(ChartColumn), body: <VolumeCard s={summary} /> },
     { id: 'habit', label: 'Kebiasaan lari', short: 'Lari/minggu, pace tipikal', icon: ic(Repeat), body: <FitnessCard s={summary} /> },

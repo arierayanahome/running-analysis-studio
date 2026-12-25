@@ -1,12 +1,17 @@
-import { ChartNoAxesColumn, CircleCheck, Grip, HeartPulse, LayoutGrid, Lightbulb, Settings, Smartphone, TriangleAlert, X } from 'lucide-react'
+import { ChartNoAxesColumn, CircleCheck, Grip, HeartPulse, LayoutGrid, Lightbulb, Map as MapIcon, Settings, TriangleAlert, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { hrefFor } from '../../app/router'
 import { cn } from '../../lib/cn'
 import type { Insight } from '../../modules/insights'
 import type { ReadinessSummary } from '../../modules/readiness'
-import { useWidgetBehind } from '../widget/WidgetNudge'
-import { WidgetSendSheet } from '../widget/WidgetSendSheet'
+import { BottomSheet } from '../../components/ui/BottomSheet'
+import { useToday } from '../../lib/today'
+import { useWidgetLine } from '../widget/SendToWidget'
+import { useActivities } from '../trainingmap/MapCards'
+import { RUN_COLOR } from '../trainingmap/MapGrid'
+import { TrainingMapSection } from '../trainingmap/TrainingMapSection'
+import { insightLine, petaLine, progressLine, readinessLine, type PetaLine } from './menuInfo'
 import { readinessState, type ReadinessState } from './HomeTop'
 import { ProgressSheet } from './ProgressSheet'
 
@@ -20,7 +25,46 @@ const STATE_LABEL: Record<ReadinessState, string> = {
 const STATE_SHORT: Record<ReadinessState, string> = { todo: 'belum', baseline: 'baseline', ok: 'biasa', warn: 'ada beda' }
 
 const badgeCls = 'absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-bg px-1 text-[10px] font-bold leading-none'
-const rowCls = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-left text-[15px] text-ink active:bg-surface-2'
+const rowCls = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-left text-[15px] text-ink active:bg-surface-2'
+const subCls = 'mt-0.5 block text-[11.5px] leading-tight text-ink-3'
+const groupCls = 'px-2.5 pb-0.5 pt-2 text-[10.5px] font-medium uppercase tracking-wider text-ink-3'
+
+function Label({ title, sub, name }: { title: string; sub: string | null; name: string }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block">{title}</span>
+      {sub && (
+        <span className={subCls} data-menu-sub={name}>
+          {sub}
+        </span>
+      )}
+    </span>
+  )
+}
+
+function PetaLabel({ p }: { p: PetaLine | null }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block">Peta latihan</span>
+      {p && (
+        <>
+          <span className={subCls} data-menu-sub="peta">
+            {p.title}
+          </span>
+          <span className={cn(subCls, 'flex items-center gap-1.5')} data-menu-peta-week={p.weekCount}>
+            Minggu ini {p.weekCount}×
+            <span className="inline-flex items-center gap-[3px]" aria-hidden>
+              {p.week.map((d, i) => (
+                <i key={i} className={cn('block rounded-full', d ? 'size-[7px]' : 'size-1 bg-line-strong', d === null && 'opacity-50')} style={d ? { background: RUN_COLOR } : undefined} data-menu-peta-day={d === null ? 'future' : d ? 'run' : 'none'} />
+              ))}
+            </span>
+            <span className="text-ink-3/70">Sen–Min</span>
+          </span>
+        </>
+      )}
+    </span>
+  )
+}
 
 /**
  * Paket E: satu tombol menu di header (ganti 3 ikon + ↻ + pill). Badge gabungan: angka = insight, titik = check-in belum / ada angka beda.
@@ -28,7 +72,8 @@ const rowCls = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-l
  * Tutup: ✕, ketuk latar, Escape, atau tombol Back HP. Selalu mulai tertutup (tidak diingat).
  * Isi panel tetap di DOM saat tertutup (`hidden`) — atribut data-* lama (insight, kesiapan, setelan, pill) tetap bisa dibaca.
  * Paket H: + "Progres lari" (kartu yang dulu di Beranda, kini lembar) dan baris versi aplikasi di paling bawah.
- * Paket F: + "Kirim ke widget" (lembar 2 widget Android); "Muat ulang" dihapus (data lokal langsung tampil, tanggal ganti otomatis).
+ * Paket F: "Muat ulang" dihapus (data lokal langsung tampil, tanggal ganti otomatis).
+ * Paket Q: kelompok Hari ini → Progres → aplikasi; "Kirim ke widget" diganti "Peta latihan" (lembar); tiap baris punya info kecil dari data nyata.
  */
 export function HeaderMenu({
   readiness,
@@ -53,9 +98,12 @@ export function HeaderMenu({
   const st = readinessState(readiness)
   const n = insights.length
   const warn = insights.some((i) => i.tone === 'warn')
-  const behind = useWidgetBehind()
-  const [widgetOpen, setWidgetOpen] = useState(false)
+  const [petaOpen, setPetaOpen] = useState(false)
   const [progressOpen, setProgressOpen] = useState(false)
+  const today = useToday()
+  const acts = useActivities()
+  const { s: ws } = useWidgetLine()
+  const peta = acts ? petaLine(acts, today) : null
 
   const close = useCallback(() => {
     setOpen(false)
@@ -134,9 +182,12 @@ export function HeaderMenu({
             role={open ? 'dialog' : undefined}
             aria-label="Menu"
             style={{ top: pos.top + 52 }}
-            className="absolute right-3 w-[264px] max-w-[calc(100vw-24px)] divide-y divide-line rounded-2xl border border-line-strong bg-surface-2 p-1.5 shadow-2xl shadow-black/60"
+            className="absolute right-3 w-[288px] max-w-[calc(100vw-24px)] rounded-2xl border border-line-strong bg-surface-2 p-1.5 shadow-2xl shadow-black/60"
             data-header-menu-panel
           >
+            <p className={groupCls} data-menu-group="today">
+              Hari ini
+            </p>
             <button
               type="button"
               onClick={pick(onReadiness)}
@@ -146,31 +197,30 @@ export function HeaderMenu({
               data-checkin-icon={checkedIn ? 'done' : 'todo'}
             >
               <RIcon size={19} className={cn('shrink-0', st === 'ok' ? 'text-ok' : st === 'warn' || st === 'todo' ? 'text-warn' : 'text-ink-2')} aria-hidden />
-              <span className="flex-1">{checkedIn ? 'Kesiapan pagi' : 'Check-in pagi'}</span>
+              <Label title={checkedIn ? 'Kesiapan pagi' : 'Check-in pagi'} sub={readinessLine(readiness)} name="readiness" />
               <span className={cn('text-xs', st === 'ok' ? 'text-ok' : st === 'warn' || st === 'todo' ? 'text-warn' : 'text-ink-3')}>{STATE_SHORT[st]}</span>
-            </button>
-            <button type="button" onClick={pick(() => setProgressOpen(true))} className={rowCls} data-header-menu-progress>
-              <ChartNoAxesColumn size={19} className="shrink-0 text-ink-2" aria-hidden />
-              <span className="flex-1">Progres lari</span>
             </button>
             <button type="button" onClick={pick(onInsights)} aria-label={`Insight (${n})`} className={rowCls} data-insight-icon={String(n)}>
               <Lightbulb size={19} className="shrink-0 text-ink-2" aria-hidden />
-              <span className="flex-1">Insight</span>
+              <Label title="Insight" sub={insightLine(insights)} name="insight" />
               {n > 0 && (
                 <span className={cn('rounded-full px-2 py-0.5 text-xs font-bold', warn ? 'bg-warn text-bg' : 'bg-line-strong text-ink')} data-insight-count>
                   {n}
                 </span>
               )}
             </button>
-            <button type="button" onClick={pick(() => setWidgetOpen(true))} aria-label={`Kirim ke widget${behind ? ` — ${behind} lari belum masuk` : ''}`} className={rowCls} data-header-menu-widget>
-              <Smartphone size={19} className="shrink-0 text-ink-2" aria-hidden />
-              <span className="flex-1">Kirim ke widget</span>
-              {behind > 0 && (
-                <span className="rounded-full bg-warn px-2 py-0.5 text-xs font-bold text-bg" data-header-menu-widget-behind>
-                  {behind}
-                </span>
-              )}
+            <p className={groupCls} data-menu-group="progress">
+              Progres
+            </p>
+            <button type="button" onClick={pick(() => setPetaOpen(true))} className={rowCls} data-header-menu-peta>
+              <MapIcon size={19} className="shrink-0" style={{ color: RUN_COLOR }} aria-hidden />
+              <PetaLabel p={peta} />
             </button>
+            <button type="button" onClick={pick(() => setProgressOpen(true))} className={rowCls} data-header-menu-progress>
+              <ChartNoAxesColumn size={19} className="shrink-0 text-ink-2" aria-hidden />
+              <Label title="Progres lari" sub={progressLine(ws)} name="progress" />
+            </button>
+            <div className="mx-[-6px] my-1 border-t border-line-strong" aria-hidden data-menu-group="app" />
             {viewSwitch && (
               <div className={cn(rowCls, 'active:bg-transparent')} data-header-menu-view>
                 <LayoutGrid size={19} className="shrink-0 text-ink-2" aria-hidden />
@@ -194,7 +244,9 @@ export function HeaderMenu({
         document.body,
       )}
       <ProgressSheet open={progressOpen} onClose={() => setProgressOpen(false)} />
-      <WidgetSendSheet open={widgetOpen} onClose={() => setWidgetOpen(false)} behind={behind} />
+      <BottomSheet open={petaOpen} title="Peta latihan" onClose={() => setPetaOpen(false)}>
+        <div data-peta-sheet>{petaOpen && <TrainingMapSection bare />}</div>
+      </BottomSheet>
     </>
   )
 }

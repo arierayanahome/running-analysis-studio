@@ -128,7 +128,7 @@ export interface MapRaceOption {
 }
 
 /** Paket P · tempat 4: Lari › Progres › Peta latihan. */
-export function TrainingMapPanel({ today, next, past, workouts }: { today: string; next: MapRaceOption | null; past: MapRaceOption[]; workouts: readonly PlanWorkout[] }) {
+export function TrainingMapPanel({ today, next, past, workouts, bare = false }: { today: string; next: MapRaceOption | null; past: MapRaceOption[]; workouts: readonly PlanWorkout[]; bare?: boolean }) {
   const acts = useActivities()
   const [mode, setMode] = useState<Mode>('recent')
   const [raceId, setRaceId] = useState<string | null>(past[0]?.id ?? null)
@@ -140,8 +140,7 @@ export function TrainingMapPanel({ today, next, past, workouts }: { today: strin
     return buildTrainingMap({ activities: acts, today })
   }, [acts, mode, next, picked, today, workouts])
 
-  return (
-    <Card title="Peta latihan" icon={<MapIcon size={14} aria-hidden />}>
+  const body = (
       <div data-training-map={mode}>
         <div className="flex rounded-full bg-surface-2 p-[3px] text-[12px]" role="radiogroup" aria-label="Rentang peta">
           {MODES.map((m) => (
@@ -177,6 +176,10 @@ export function TrainingMapPanel({ today, next, past, workouts }: { today: strin
           </>
         )}
       </div>
+  )
+  return bare ? body : (
+    <Card title="Peta latihan" icon={<MapIcon size={14} aria-hidden />}>
+      {body}
     </Card>
   )
 }
