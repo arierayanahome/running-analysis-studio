@@ -71,8 +71,8 @@ function HeaderBody() {
       const h = el.getBoundingClientRect().height
       // jarak gulir sampai ringkas: tinggi isi − baris ringkas (60 px); 0 = tidak ada bentuk besar (mis. saat memuat)
       d = body ? Math.max(0, Math.round(h - safe - COMPACT_H)) : 0
-      // ikon: dari baris atas (top 12 px) ke tengah baris ringkas
-      shift = body ? body.offsetHeight - COMPACT_H + (COMPACT_H - 44) / 2 - 12 : 0
+      // ikon: dari baris atas (top 17 px, Paket F) ke tengah baris ringkas
+      shift = body ? body.offsetHeight - COMPACT_H + (COMPACT_H - 44) / 2 - 17 : 0
       el.style.top = d ? `-${d}px` : ''
       el.dataset.collapse = String(d)
       root.style.setProperty('--app-header-h', `${Math.round(h - d)}px`)
@@ -116,7 +116,7 @@ function HeaderBody() {
           viewSwitch={mainHome ? <ViewSwitch value={d.homeView} onChange={setView} name="Beranda" /> : null}
         />
       ) : (
-        <div className={`flex ${home ? 'min-h-[100px]' : 'h-[60px]'} items-center gap-2 py-3`} aria-busy="true" aria-label="Memuat header">
+        <div className={`flex ${home ? 'min-h-[92px]' : 'h-[60px]'} items-center gap-2 py-3`} aria-busy="true" aria-label="Memuat header">
           <div className="flex-1 space-y-1.5">
             <div className="h-4 w-32 animate-pulse rounded bg-surface-2" />
             <div className="h-3 w-44 animate-pulse rounded bg-surface-2" />

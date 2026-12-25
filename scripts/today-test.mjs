@@ -6,7 +6,6 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/today-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
-import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -60,13 +59,13 @@ check('lari hari ini (12 Des) langsung masuk total header', /1 hari lari · 5 km
 const vol = (await page.locator('main').innerText()).replace(/\s+/g, ' ')
 check('Volume minggu ini menghitung lari hari ini', /Minggu ini · 7 Des–13 Des 5 km 1 lari/.test(vol), (vol.match(/Minggu ini[^·]*·[^L]*/) ?? [''])[0])
 
-// 3. Tombol ↻: jam berganti hari tanpa event apa pun → tekan refresh
+// 3. Jam berganti hari tanpa event apa pun → aplikasi dibuka lagi (focus) — Paket F: tombol ↻ dihapus
 await page.clock.setSystemTime(new Date('2026-12-13T07:15:00+07:00'))
 check('tanpa event, header belum berganti (pembanding)', /12 Des/.test(await date()))
-await tapMenu(page, '[data-refresh]')
+await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 await page.waitForFunction(() => /13 Des/.test(document.querySelector('[data-header-date]')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {})
-check('tombol ↻ → header Minggu, 13 Des + jam muat ulang 07.15', /Minggu, 13 Des 2026/.test(await date()) && /^07[.:]15$/.test(await page.locator('[data-refreshed-at]').innerText()), await date())
-check('tombol ↻ punya label aksesibel', (await page.locator('[data-refresh]').getAttribute('aria-label')) === 'Muat ulang data')
+check('dibuka lagi → tanggal Minggu, 13 Des (dibacakan TalkBack)', /Minggu, 13 Des 2026/.test(await date()), await date())
+check('tombol ↻ sudah tidak ada (Paket F)', (await page.locator('[data-refresh]').count()) === 0)
 await page.locator('[data-app-header]').screenshot({ path: `${outDir}/today-header.png` })
 
 // Halaman lain ikut tanggal baru (Lari › Ringkasan memakai useToday)

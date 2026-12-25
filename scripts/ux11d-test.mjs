@@ -6,7 +6,6 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/ux11d-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
-import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -77,10 +76,6 @@ check('import GPX → total di header Beranda langsung berubah (tanpa muat ulang
 const weekAfter = await page.locator('[data-dash-week]').innerText()
 check('import GPX → minggu ini di dashboard ikut berubah', weekAfter !== weekBefore && (await page.locator('[data-dash-day="2026-12-14"]').innerText()).trim() !== '–', weekAfter.replace(/\n/g, ' '))
 
-// 3) tombol ↻
-await tapMenu(page, '[data-refresh]')
-await page.locator('[data-refreshed-at]').first().waitFor({ state: 'attached' })
-check('tombol ↻ memuat ulang semua data (jam muat ulang tampil)', (await page.locator('[data-progress-dash]').count()) === 1)
 
 // 4) atur Beranda: dashboard bisa dipindah/disembunyikan, Progres bulanan bisa dinyalakan lagi
 await page.goto(`${BASE}/#dashboard/layout`)

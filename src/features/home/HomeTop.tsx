@@ -70,7 +70,7 @@ export function HomeHeader({
     </span>
   )
   const icons = (
-    <div className={cn('absolute right-0 will-change-transform', compact ? 'top-2' : 'top-3')} data-header-icons>
+    <div className={cn('absolute right-0 will-change-transform', compact ? 'top-2' : 'top-[17px]')} data-header-icons>
       <HeaderMenu
         readiness={readiness}
         checkedIn={checkedIn}
@@ -120,19 +120,15 @@ export function HomeHeader({
   return (
     <div className="relative" data-header-body>
       {/* Bentuk besar: tingginya tetap; saat discroll sebagian besar ikut bergulir ke atas & memudar */}
-      <div className="pb-3 pt-3" data-header-expanded>
-        <div className={cn('flex min-h-11 items-center gap-3', ICONS_W)}>
+      <div className="pb-3 pt-4" data-header-expanded>
+        {/* Paket F: tanpa baris tanggal — avatar, sapaan & tombol menu sebaris, sejajar di tengah. Tanggal tetap dibacakan TalkBack. */}
+        <div className={cn('flex min-h-[46px] items-center gap-3', ICONS_W)}>
           {avatar('size-[46px] text-base')}
-          <div className="min-w-0 flex-1">
-            <Greet className="truncate text-[21px] font-bold leading-tight tracking-tight text-ink" data-home-greeting>
-              {greeting} 👋
-            </Greet>
-            <p className="truncate whitespace-nowrap text-xs text-ink-3" data-header-date>
-              {dateLabel}
-            </p>
-          </div>
+          <Greet className="min-w-0 flex-1 truncate text-[21px] font-bold leading-tight tracking-tight text-ink" data-home-greeting>
+            {greeting} 👋<span className="sr-only" data-header-date>, {dateLabel}</span>
+          </Greet>
         </div>
-        <div className="mt-2.5">
+        <div className="mt-3">
           <div>
             <p className="text-[13px] leading-snug text-ink-2" data-home-totals>
               {nextUp ? (
