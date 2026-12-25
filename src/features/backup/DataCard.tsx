@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { coachStore } from '../coach/store'
-import { backupToFile, BackupError, buildBackup, canShareFiles, clearAllData, importBackup, LAST_BACKUP_VIA_KEY, lastBackupText, shareFile, validBackupVia, TABLE_LABEL, TABLES, type BackupFile, type BackupVia, type ImportReport } from '../../modules/backup'
+import { backupJsonFile, backupToFile, BackupError, buildBackup, canShareFiles, clearAllData, importBackup, LAST_BACKUP_VIA_KEY, lastBackupText, shareFile, validBackupVia, TABLE_LABEL, TABLES, type BackupFile, type BackupVia, type ImportReport } from '../../modules/backup'
 import { formatBytes } from '../../lib/format'
 import { AI_TOTAL_APPROX_BYTES } from '../../modules/pose/assets'
 import { ai } from '../ai/aiStore'
@@ -76,7 +76,8 @@ export function DataCard() {
     setReport(null)
     setPending(null)
     try {
-      const { data, file } = await prepare()
+      const { data } = await prepare()
+      const file = backupJsonFile(data)
       download(file)
       await markDone('download')
       setMsg({ tone: 'ok', text: `Cadangan diunduh: ${summary(data, file.size)}` })
@@ -101,7 +102,7 @@ export function DataCard() {
       setMsg({ tone: 'ok', text: 'File cadangan siap. Tekan "Bagikan sekarang" untuk membuka menu share.' })
     } else {
       setPending(null)
-      download(file)
+      download(backupJsonFile(data))
       await markDone('download')
       setMsg({ tone: 'ok', text: `Menu share tidak tersedia, cadangan diunduh: ${summary(data, file.size)} Unggah file dari folder Download ke Drive secara manual.` })
     }
@@ -192,7 +193,7 @@ export function DataCard() {
         <input
           ref={fileRef}
           type="file"
-          accept="application/json,.json"
+          accept="application/json,.json,text/plain,.txt"
           data-testid="import-input"
           className="hidden"
           onChange={(e) => void onImport(e.target.files?.[0])}

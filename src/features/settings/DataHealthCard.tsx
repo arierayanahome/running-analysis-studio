@@ -1,5 +1,5 @@
 import { ChevronRight, CircleCheck, Info, ShieldCheck, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { hrefFor, type RouteName } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
@@ -10,9 +10,11 @@ import { EMPTY_PHYSIO, PHYSIO_KEY, type PhysioSettings } from '../../modules/phy
 import { BODY_KEY, validBody } from '../../modules/profile/body'
 import { RACE_CALENDAR_KEY, validCalendar } from '../../modules/race'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
+import { FROM_HEALTH, takeOpenHealth } from './healthReturn'
 
 const SHOW = 5
-const link = (r: string[]) => hrefFor(r[0] as RouteName, ...r.slice(1))
+// lari dibuka dengan penanda supaya kembali/hapus pulang ke kartu ini
+const link = (r: string[]) => hrefFor(r[0] as RouteName, ...r.slice(1), ...(r[0] === 'runs' && r.length === 2 ? [FROM_HEALTH] : []))
 
 async function load(today: string) {
   const db = getDb()
@@ -44,14 +46,20 @@ async function load(today: string) {
 export function DataHealthCard() {
   const today = useToday()
   const q = useLiveQuery(() => load(today), [today])
-  const [open, setOpen] = useState(false)
+  const [back] = useState(takeOpenHealth)
+  const [open, setOpen] = useState(back)
+  const ref = useRef<HTMLDivElement>(null)
+  const ready = q.status === 'ready'
+  useEffect(() => {
+    if (back && ready) ref.current?.scrollIntoView({ block: 'start' })
+  }, [back, ready])
   if (q.status !== 'ready') return null
   const { findings, orphanIds } = q.data
   const warn = findings.filter((f) => f.level === 'warn').length
   const summary = findings.length === 0 ? 'Semua baik — tidak ada yang perlu dibereskan.' : `${warn ? `${warn} perlu dicek` : ''}${warn && findings.length - warn ? ' · ' : ''}${findings.length - warn ? `${findings.length - warn} info` : ''}`
   return (
     <Card title="Cek kesehatan data" icon={<ShieldCheck size={14} aria-hidden />}>
-      <div data-data-health={findings.length} data-data-health-warn={warn}>
+      <div ref={ref} className="scroll-mt-20" data-data-health={findings.length} data-data-health-warn={warn} data-data-health-open={open ? '1' : '0'}>
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between gap-2 text-left text-sm text-ink" data-data-health-toggle>
           <span className="flex items-center gap-2">
             {findings.length === 0 ? <CircleCheck size={16} className="text-ok" aria-hidden /> : warn ? <TriangleAlert size={16} className="text-warn" aria-hidden /> : <Info size={16} className="text-ink-2" aria-hidden />}

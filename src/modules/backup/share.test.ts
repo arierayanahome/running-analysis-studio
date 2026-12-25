@@ -11,10 +11,10 @@ const nav = (share: ShareNav['share'], can = true): ShareNav => ({ share, canSha
 // tes lama memakai jam lokal perangkat (zona 'Ikuti HP'); zona tetap diuji di tz.test.ts
 beforeAll(() => _setOffsetForTest(null))
 describe('9C share cadangan', () => {
-  it('file JSON bernama tanggal lokal, isi = cadangan', async () => {
+  it('file .txt (Chrome Android menolak .json) bernama tanggal lokal, isi = cadangan JSON', async () => {
     const f = backupToFile(data, new Date(2026, 11, 18, 23, 30))
-    expect(f.name).toBe('road-to-40-backup-2026-12-18.json')
-    expect(f.type).toBe('application/json')
+    expect(f.name).toBe('road-to-40-backup-2026-12-18.txt')
+    expect(f.type).toBe('text/plain')
     expect(JSON.parse(await f.text()).dbVersion).toBe(9)
   })
   it('deteksi dukungan share file', () => {

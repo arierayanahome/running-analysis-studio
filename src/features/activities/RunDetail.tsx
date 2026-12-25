@@ -14,6 +14,7 @@ import type { RunType } from '../../modules/storage/types'
 import { analyzeStream, classifyRun, getStream, paceReference, RUN_TYPE_LABEL, STEADY_TYPES, type StreamAnalysis } from '../../modules/streams'
 import { ComparePicker } from './ComparePicker'
 import { DeleteRun } from './DeleteRun'
+import { backToHealth, FROM_HEALTH } from '../settings/healthReturn'
 import { RunTypeCard } from './RunTypeCard'
 import { RunFeelCard } from '../journal/RunFeelCard'
 import { ShoePicker } from '../shoes/ShoePicker'
@@ -36,12 +37,18 @@ async function load(id: string) {
 type Metric = 'pace' | 'hr' | 'ele'
 
 /** Detail satu lari: ringkasan, grafik, split per km, usaha terbaik, decoupling, kualitas data. */
-export default function RunDetail({ id }: { id: string }) {
+export default function RunDetail({ id, from }: { id: string; from?: string }) {
+  const fromHealth = from === FROM_HEALTH
   const q = useLiveQuery(() => load(id), [id])
   const an = useMemo(() => (q.status === 'ready' && q.data.stream ? analyzeStream(q.data.stream) : null), [q])
   const back = (
-    <a href={hrefFor('runs', 'history')} className="inline-flex items-center gap-1 text-sm text-ink-2">
-      <ArrowLeft size={15} aria-hidden /> Riwayat lari
+    <a
+      href={fromHealth ? hrefFor('settings') : hrefFor('runs', 'history')}
+      onClick={fromHealth ? (e) => { e.preventDefault(); backToHealth() } : undefined}
+      className="inline-flex items-center gap-1 text-sm text-ink-2"
+      data-run-back={fromHealth ? 'health' : 'history'}
+    >
+      <ArrowLeft size={15} aria-hidden /> {fromHealth ? 'Cek kesehatan data' : 'Riwayat lari'}
     </a>
   )
   if (q.status === 'loading') return <p className="py-6 text-center text-sm text-ink-3">Memuat…</p>
@@ -119,7 +126,7 @@ export default function RunDetail({ id }: { id: string }) {
         </>
       )}
       <ShoePicker activity={activity} />
-      <DeleteRun activity={activity} hasStream={!!an} />
+      <DeleteRun activity={activity} hasStream={!!an} onDone={fromHealth ? backToHealth : undefined} />
     </div>
   )
 }

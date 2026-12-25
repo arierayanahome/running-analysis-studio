@@ -6,8 +6,8 @@ import { deleteActivity, runDisplayName } from '../../modules/activities'
 import { getDb } from '../../modules/storage'
 import type { Activity } from '../../modules/storage/types'
 
-/** Hapus satu lari (beserta rekaman detail) — dengan konfirmasi; kembali ke Riwayat. */
-export function DeleteRun({ activity, hasStream }: { activity: Activity; hasStream: boolean }) {
+/** Hapus satu lari (beserta rekaman detail) — dengan konfirmasi; kembali ke Riwayat (atau ke asal, lewat onDone). */
+export function DeleteRun({ activity, hasStream, onDone }: { activity: Activity; hasStream: boolean; onDone?: () => void }) {
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   return (
@@ -21,7 +21,7 @@ export function DeleteRun({ activity, hasStream }: { activity: Activity; hasStre
         </p>
         <button
           type="button"
-          onClick={() => void deleteActivity(getDb(), activity.id).then(() => navigate('runs', 'history'))}
+          onClick={() => void deleteActivity(getDb(), activity.id).then(() => (onDone ? onDone() : navigate('runs', 'history')))}
           className="mt-4 w-full rounded-lg bg-bad px-3 py-2.5 text-sm font-semibold text-white"
         >
           Hapus lari

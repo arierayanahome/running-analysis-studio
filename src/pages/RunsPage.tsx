@@ -31,7 +31,7 @@ export default function RunsPage() {
         />
       ) : (
         <Suspense fallback={<p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}>
-          {first === 'compare' ? <RunCompare a={rest[0] ?? ''} b={rest[1] ?? ''} /> : <RunDetail id={first!} />}
+          {first === 'compare' ? <RunCompare a={rest[0] ?? ''} b={rest[1] ?? ''} /> : <RunDetail id={first!} from={rest[0]} />}
         </Suspense>
       )}
     </div>

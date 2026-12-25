@@ -1150,3 +1150,8 @@ Tidak ada kartu/menu baru yang menumpuk: Rekor pribadi menggantikan ubin "Lari t
   - Strip maksimal 7 hari yang selalu berakhir di hari lomba; tanpa program, label hari dikosongkan (tidak ditulis "libur").
   - UI `features/home/TaperNote.tsx` di bawah `RaceChip` (Lengkap) dan `RaceChipsRow` (Ringkas).
 - **Tes** — unit `records.test.ts`, `review.test.ts`; e2e `scripts/rapi14l-test.mjs` (24 cek).
+
+### Perbaikan 14L.1 — cadangan Drive & kembali ke Cek kesehatan data
+
+- `modules/backup/share.ts`: Chrome Android hanya membagikan jenis file tertentu (txt, csv, pdf, gambar, audio, video, html) — `.json` ditolak `canShare()`, sehingga tombol share tersembunyi / menu share tidak terbuka. `backupToFile()` kini membuat `road-to-40-backup-YYYY-MM-DD.txt` (`text/plain`, isi JSON yang sama); `backupJsonFile()` untuk Export JSON & cadangan unduhan bila share gagal. Input Import menerima `.json` dan `.txt`. `share-test` memakai `canShare` palsu yang meniru daftar Chrome.
+- `features/settings/healthReturn.ts`: tautan lari dari Cek kesehatan data memakai `#runs/<id>/health`; `RunDetail` menampilkan "← Cek kesehatan data" dan `DeleteRun` memanggil `backToHealth()` (penanda `sessionStorage` sekali pakai → kartu terbuka & digulir ke layar). Lari yang dibuka dari tempat lain tetap kembali ke Riwayat lari.
