@@ -83,6 +83,7 @@ const firstStr = ws.filter((w) => w.kind === 'strength').sort((a, b) => a.date.l
 const runOnStrDay = ws.some((w) => w.date === firstStr.date && w.kind !== 'strength')
 // tab Strength: library & ilustrasi
 await p1.goto(`${BASE}/#training/strength`)
+await p1.locator('[data-template-picker-open]').click()
 await p1.locator('[data-templates]').waitFor()
 check('tab Strength: 16 template termasuk badan atas & full body', (await p1.locator('[data-templates] li').count()) === 16 && /Badan atas dorong — rumah[\s\S]*Full body — gym/.test(await p1.locator('[data-templates]').innerText()))
 await p1.close()
