@@ -15,11 +15,11 @@ describe('tata letak Beranda (10F)', () => {
     expect(normalizeLayout('x')).toEqual(DEFAULT_LAYOUT)
     const l = normalizeLayout({ order: ['month', 'calendar', 'race'], hidden: ['race'] })
     expect(l.order).toHaveLength(DEFAULT_LAYOUT.order.length)
-    expect(l.order.slice(0, 4)).toEqual(['month', 'calendar', 'today', 'dash'])
+    expect(l.order.slice(0, 4)).toEqual(['month', 'calendar', 'today', 'family'])
     // 'tiles' (bawaan setelah race) menyusul race
     expect(l.order.indexOf('tiles')).toBe(l.order.indexOf('race') + 1)
-    // 11D: dashboard baru ditambahkan → Progres bulanan disembunyikan
-    expect(l.hidden.sort()).toEqual(['month', 'race'])
+    // Paket H: tanpa kartu Progres lari, pilihan Progres bulanan tidak diubah
+    expect(l.hidden.sort()).toEqual(['race'])
   })
   it('pindah & sembunyikan', () => {
     const o = DEFAULT_LAYOUT.order
@@ -61,7 +61,7 @@ describe('tata letak Beranda (10F)', () => {
 
 describe('nomor tampil (10H)', () => {
   it('kartu tersembunyi / tanpa isi tidak dinomori; nomor = posisi di Beranda', () => {
-    const avail = { dash: false, family: false, challenge: false, race: false, tiles: true, calendar: true, today: false, volume: true, zones: false, weekly: true, fitness: true, month: true } as const
+    const avail = { family: false, challenge: false, race: false, tiles: true, calendar: true, today: false, volume: true, zones: false, weekly: true, fitness: true, month: true } as const
     const nums = shownNumbers({ order: ['race', 'tiles', 'calendar', 'today', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: ['weekly'] }, avail)
     expect([...nums.values()]).toEqual([null, 1, 2, null, 3, null, null, 4, 5])
   })
@@ -71,10 +71,10 @@ describe('migrasi tata letak 0.10.8 → 10I (Minggu ini + Mileage bulanan = Volu
   it('kartu gabungan menempati posisi kartu lama pertama; urutan lain dipertahankan', () => {
     const old = { order: ['month', 'tiles', 'calendar', 'monthly', 'race', 'today', 'week', 'weekly', 'fitness'], hidden: ['week'] }
     expect(validHomeLayout(old)).toBe(true)
-    expect(normalizeLayout(old)).toEqual({ order: ['month', 'tiles', 'calendar', 'volume', 'zones', 'race', 'today', 'dash', 'family', 'challenge', 'weekly', 'fitness'], hidden: ['month'] })
+    expect(normalizeLayout(old)).toEqual({ order: ['month', 'tiles', 'calendar', 'volume', 'zones', 'race', 'today', 'family', 'challenge', 'weekly', 'fitness'], hidden: [] })
   })
   it('tersembunyi hanya bila kedua kartu asal disembunyikan', () => {
-    expect(normalizeLayout({ order: ['week', 'monthly', 'race'], hidden: ['week', 'monthly', 'race'] }).hidden.sort()).toEqual(['month', 'race', 'volume'])
+    expect(normalizeLayout({ order: ['week', 'monthly', 'race'], hidden: ['week', 'monthly', 'race'] }).hidden.sort()).toEqual(['race', 'volume'])
   })
   it('tata letak baru tidak diubah', () => {
     const now = { order: ['volume', 'race'], hidden: [] }
@@ -85,30 +85,23 @@ describe('migrasi tata letak 0.10.8 → 10I (Minggu ini + Mileage bulanan = Volu
 describe('kartu baru Zona HR (10J)', () => {
   it('tata letak tersimpan 10I mendapat kartu Zona HR tepat setelah Volume lari, urutan pengguna dipertahankan', () => {
     const saved = { order: ['calendar', 'volume', 'race', 'tiles', 'today', 'weekly', 'fitness', 'month'], hidden: ['fitness'] }
-    expect(normalizeLayout(saved)).toEqual({ order: ['calendar', 'volume', 'zones', 'race', 'tiles', 'today', 'dash', 'family', 'challenge', 'weekly', 'fitness', 'month'], hidden: ['fitness', 'month'] })
+    expect(normalizeLayout(saved)).toEqual({ order: ['calendar', 'volume', 'zones', 'race', 'tiles', 'today', 'family', 'challenge', 'weekly', 'fitness', 'month'], hidden: ['fitness'] })
   })
 })
 
-describe('kartu baru Progres lari (11D)', () => {
-  it('bawaan: dashboard setelah Latihan hari ini (layar pertama tetap), Progres bulanan tersembunyi', () => {
-    expect(DEFAULT_LAYOUT.order.indexOf('dash')).toBe(DEFAULT_LAYOUT.order.indexOf('today') + 1)
+describe('kartu Progres lari keluar dari Beranda (Paket H)', () => {
+  it('bawaan tanpa dashboard; Progres bulanan tetap tersembunyi; Keluarga setelah Latihan hari ini', () => {
+    expect(DEFAULT_LAYOUT.order).not.toContain('dash')
     expect(DEFAULT_LAYOUT.hidden).toEqual(['month'])
+    expect(DEFAULT_LAYOUT.order.indexOf('family')).toBe(DEFAULT_LAYOUT.order.indexOf('today') + 1)
   })
-  it('tata letak lama: dashboard disisipkan setelah Latihan hari ini & Progres bulanan disembunyikan sekali', () => {
-    const saved = { order: ['race', 'tiles', 'calendar', 'today', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: [] }
-    expect(normalizeLayout(saved)).toEqual({ order: ['race', 'tiles', 'calendar', 'today', 'dash', 'family', 'challenge', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: ['month'] })
+  it('tata letak tersimpan dengan dashboard: id dibuang, urutan & pilihan lain tetap', () => {
+    const mine = { order: ['race', 'dash', 'family', 'challenge', 'tiles', 'calendar', 'today', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: ['dash', 'zones'] }
+    expect(validHomeLayout(mine)).toBe(true)
+    expect(normalizeLayout(mine)).toEqual({ order: ['race', 'family', 'challenge', 'tiles', 'calendar', 'today', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: ['zones'] })
   })
-  it('sesudah disimpan dengan dashboard: pilihan pengguna untuk Progres bulanan dipertahankan', () => {
-    const mine = { order: ['race', 'dash', 'family', 'tiles', 'calendar', 'today', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: [] }
-    // Paket C: kartu Tantangan baru disisipkan setelah Keluarga, pilihan lain tetap
-    expect(normalizeLayout(mine)).toEqual({ ...mine, order: ['race', 'dash', 'family', 'challenge', 'tiles', 'calendar', 'today', 'volume', 'zones', 'weekly', 'fitness', 'month'] })
-  })
-})
-
-describe('kartu baru Keluarga (11E)', () => {
-  it('bawaan tepat setelah Progres lari; tata letak 11D mendapatnya di posisi itu tanpa mengubah pilihan lain', () => {
-    expect(DEFAULT_LAYOUT.order.indexOf('family')).toBe(DEFAULT_LAYOUT.order.indexOf('dash') + 1)
+  it('tata letak 11D tanpa Keluarga: Keluarga & Tantangan disisipkan di posisi bawaannya', () => {
     const saved = { order: ['dash', 'race', 'tiles', 'calendar', 'today', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: ['zones'] }
-    expect(normalizeLayout(saved)).toEqual({ order: ['dash', 'family', 'challenge', 'race', 'tiles', 'calendar', 'today', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: ['zones'] })
+    expect(normalizeLayout(saved)).toEqual({ order: ['race', 'tiles', 'calendar', 'today', 'family', 'challenge', 'volume', 'zones', 'weekly', 'fitness', 'month'], hidden: ['zones'] })
   })
 })

@@ -15,18 +15,24 @@ interface BottomSheetProps {
  * Panel dari bawah layar (pola mobile) untuk detail. Tutup: tombol ×, ketuk latar, atau Escape.
  * Dirender di document.body agar menutupi navigasi bawah dan tidak memicu geser tab.
  */
+/** Paket H: lembar bisa bertumpuk (Progres lari → grafik tren); Escape hanya menutup yang paling atas. */
+const stack: object[] = []
+
 export function BottomSheet({ open, title, onClose, children, titleAddon }: BottomSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
     const prevFocus = document.activeElement as HTMLElement | null
     panelRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const me = {}
+    stack.push(me)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && stack[stack.length - 1] === me && onClose()
     window.addEventListener('keydown', onKey)
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
       window.removeEventListener('keydown', onKey)
+      stack.splice(stack.indexOf(me), 1)
       document.body.style.overflow = overflow
       prevFocus?.focus?.()
     }

@@ -9,7 +9,6 @@ import { FitnessCard, InjuryChip, MonthCard, RaceChip, RaceDoneChip, StartCard, 
 import { DotCalendarCard, RaceTilesCard } from '../features/home/HomeTop'
 import { WEEKLY_DISMISSED_KEY } from '../features/home/homeData'
 import { useHomeData } from '../features/home/useHomeData'
-import { ProgressDashCard } from '../features/home/ProgressDashCard'
 import { FamilyHomeCard } from '../features/family/FamilyCards'
 import { FamilyPage } from '../features/family/FamilyPage'
 import { WeeklyCard } from '../features/home/WeeklySummary'
@@ -44,7 +43,6 @@ export default function DashboardPage() {
 
   // Kartu mana yang punya isi sekarang (10H) — dipakai Beranda & kedua mode atur, supaya nomor di daftar = posisi di Beranda
   const avail: HomeCardAvailability | null = d && {
-    dash: d.hasRuns,
     family: d.hasRuns,
     race: !!d.home.race,
     tiles: d.hasRuns,
@@ -59,7 +57,6 @@ export default function DashboardPage() {
   }
   // Isi tiap kartu yang bisa diatur; dipakai di Beranda biasa & mode atur langsung (10G, #dashboard/edit)
   const cards: Record<HomeCardId, ReactNode> | null = d && {
-    dash: <ProgressDashCard />,
     family: <FamilyHomeCard />,
     race: d.home.race && <RaceChip race={d.home.race} />,
     tiles: <RaceTilesCard tiles={d.home.tiles} />,

@@ -1,4 +1,4 @@
-import { CircleCheck, Grip, HeartPulse, LayoutGrid, Lightbulb, Settings, Smartphone, TriangleAlert, X } from 'lucide-react'
+import { ChartNoAxesColumn, CircleCheck, Grip, HeartPulse, LayoutGrid, Lightbulb, Settings, Smartphone, TriangleAlert, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { hrefFor } from '../../app/router'
@@ -8,6 +8,7 @@ import type { ReadinessSummary } from '../../modules/readiness'
 import { useWidgetBehind } from '../widget/WidgetNudge'
 import { WidgetSendSheet } from '../widget/WidgetSendSheet'
 import { readinessState, type ReadinessState } from './HomeTop'
+import { ProgressSheet } from './ProgressSheet'
 
 const STATE_LABEL: Record<ReadinessState, string> = {
   todo: 'belum diisi',
@@ -26,6 +27,7 @@ const rowCls = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-l
  * Ketuk → panel daftar di bawah tombol (dirender di body supaya tidak terpotong header yang blur).
  * Tutup: ✕, ketuk latar, Escape, atau tombol Back HP. Selalu mulai tertutup (tidak diingat).
  * Isi panel tetap di DOM saat tertutup (`hidden`) — atribut data-* lama (insight, kesiapan, setelan, pill) tetap bisa dibaca.
+ * Paket H: + "Progres lari" (kartu yang dulu di Beranda, kini lembar) dan baris versi aplikasi di paling bawah.
  * Paket F: + "Kirim ke widget" (lembar 2 widget Android); "Muat ulang" dihapus (data lokal langsung tampil, tanggal ganti otomatis).
  */
 export function HeaderMenu({
@@ -53,6 +55,7 @@ export function HeaderMenu({
   const warn = insights.some((i) => i.tone === 'warn')
   const behind = useWidgetBehind()
   const [widgetOpen, setWidgetOpen] = useState(false)
+  const [progressOpen, setProgressOpen] = useState(false)
 
   const close = useCallback(() => {
     setOpen(false)
@@ -146,6 +149,10 @@ export function HeaderMenu({
               <span className="flex-1">{checkedIn ? 'Kesiapan pagi' : 'Check-in pagi'}</span>
               <span className={cn('text-xs', st === 'ok' ? 'text-ok' : st === 'warn' || st === 'todo' ? 'text-warn' : 'text-ink-3')}>{STATE_SHORT[st]}</span>
             </button>
+            <button type="button" onClick={pick(() => setProgressOpen(true))} className={rowCls} data-header-menu-progress>
+              <ChartNoAxesColumn size={19} className="shrink-0 text-ink-2" aria-hidden />
+              <span className="flex-1">Progres lari</span>
+            </button>
             <button type="button" onClick={pick(onInsights)} aria-label={`Insight (${n})`} className={rowCls} data-insight-icon={String(n)}>
               <Lightbulb size={19} className="shrink-0 text-ink-2" aria-hidden />
               <span className="flex-1">Insight</span>
@@ -179,10 +186,14 @@ export function HeaderMenu({
               <Settings size={19} className="shrink-0 text-ink-2" aria-hidden />
               <span className="flex-1">Setelan</span>
             </a>
+            <p className="px-2.5 pb-1 pt-2.5 text-xs text-ink-3" data-header-menu-version>
+              Versi {__APP_VERSION__} · build {__BUILD_ID__}
+            </p>
           </div>
         </div>,
         document.body,
       )}
+      <ProgressSheet open={progressOpen} onClose={() => setProgressOpen(false)} />
       <WidgetSendSheet open={widgetOpen} onClose={() => setWidgetOpen(false)} behind={behind} />
     </>
   )

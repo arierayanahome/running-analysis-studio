@@ -1083,3 +1083,11 @@ Perapian tampilan tanpa mengubah data atau perhitungan.
 - `PlanView`: daftar hari selalu `CompactRow` (`data-days-view="compact"`, baris membawa `data-status` & `data-workout`). Ketuk baris → `BottomSheet` "Detail sesi" berisi `DayCard` (`data-day-sheet`). "Ubah" menutup popup lalu membuka sheet edit. Setelan `planView` tidak dibaca lagi (kunci lama di backup dibiarkan).
 - `StrengthPanel`: `TemplateButton` jadi baris pendek yang membuka `TemplateDetail` (popup: alat, deskripsi, area, daftar gerakan + `doseText`, tombol `data-template-start`). Sesi baru dimulai hanya dari tombol itu.
 - Tes: `scripts/rapi14g-test.mjs` (22 cek). Helper `scripts/lib/plan.mjs` (`openDay`, `closeDay`, `dayRows`, `startTemplate`) dipakai tes Jadwal/Strength lama.
+
+## Progres lari di menu (Phase 14H / Paket H)
+
+- Kartu `dash` dihapus dari `HOME_CARDS`. `migrateLayout` membuang id yang ada di `RETIRED` (`['dash']`) dari `order` & `hidden` tata letak tersimpan/cadangan, urutan kartu lain tetap. `SUPERSEDES` kosong: Progres bulanan tidak lagi otomatis disembunyikan saat kartu baru disisipkan.
+- `features/home/ProgressSheet.tsx`: `BottomSheet` "Progres lari" (`data-progress-sheet`). Isi = `ProgressDashCard bare` (tanpa bingkai `Card`, judul + Detail jadi baris kecil, `data-progress-sheet-body`) bila km 6 bulan > 0, selain itu petunjuk import (`data-progress-sheet-empty`). Dirender hanya saat terbuka.
+- `HeaderMenu`: baris `data-header-menu-progress` setelah Kesiapan pagi (menu ditutup lalu lembar dibuka), dan `data-header-menu-version` di paling bawah: `Versi {__APP_VERSION__} · build {__BUILD_ID__}` (sumber sama dengan Setelan), teks biasa.
+- `BottomSheet`: tumpukan modul — Escape hanya menutup lembar paling atas (Progres lari → grafik tren metrik).
+- Tes: `scripts/rapi14h-test.mjs` (15 cek). Helper `openProgress(page)` di `scripts/lib/menu.mjs` dipakai tes kartu Progres lama (ux11d, ux11k, ux11n, ux11o).

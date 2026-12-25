@@ -8,6 +8,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { openProgress } from './lib/menu.mjs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
@@ -91,7 +92,7 @@ await page.locator('[data-today-card]').screenshot({ path: `${outDir}/today.png`
 
 // Progres: kesimpulan per baris
 const dash = page.locator('[data-progress-dash]')
-await dash.waitFor()
+await openProgress(page)
 const rows = await dash.locator('[data-dash-metric]').evaluateAll((els) => els.map((e) => ({ id: e.getAttribute('data-dash-metric'), chip: e.querySelector('[data-dash-chip]')?.textContent ?? null })))
 const by = Object.fromEntries(rows.map((r) => [r.id, r.chip]))
 check('VDOT tanpa profil → level', /^(Pemula|Rekreasi|Terlatih|Kompetitif|Elite)$/.test(by.vdot ?? ''), JSON.stringify(rows))

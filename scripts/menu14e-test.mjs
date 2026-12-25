@@ -70,11 +70,11 @@ const mb = await menuBtn.boundingBox()
 check('sapaan & tombol menu sejajar di tengah (selisih ≤ 3 px)', Math.abs(av.y + av.height / 2 - (mb.y + mb.height / 2)) <= 3, `${Math.round(av.y + av.height / 2)} vs ${Math.round(mb.y + mb.height / 2)}`)
 await page.screenshot({ path: `${outDir}/01-tertutup.png` })
 
-// 2) Buka: 5 baris di Beranda
+// 2) Buka: 7 baris di Beranda (14H: + Progres lari, + versi)
 await menuBtn.click()
 check('ketuk → panel terbuka', await isOpen())
 const rows = await panel.evaluate((p) => [...p.children].map((c) => c.textContent.trim().replace(/\s+/g, ' ')))
-check('5 baris: check-in, insight, kirim ke widget, tampilan, setelan (tanpa Muat ulang)', rows.length === 5 && /Check-in pagi/.test(rows[0]) && /Insight/.test(rows[1]) && /Kirim ke widget/.test(rows[2]) && /Tampilan/.test(rows[3]) && /Setelan/.test(rows[4]), rows.join(' | '))
+check('7 baris: check-in, progres lari (14H), insight, kirim ke widget, tampilan, setelan, versi (tanpa Muat ulang)', rows.length === 7 && /Check-in pagi/.test(rows[0]) && /Progres lari/.test(rows[1]) && /Insight/.test(rows[2]) && /Kirim ke widget/.test(rows[3]) && /Tampilan/.test(rows[4]) && /Setelan/.test(rows[5]) && /^Versi /.test(rows[6]), rows.join(' | '))
 check('check-in: status "belum"', /belum/.test(rows[0]))
 const pb = await panel.boundingBox()
 const bb = await page.locator('[data-header-menu-close]').boundingBox()
@@ -138,7 +138,7 @@ check('Back dari Setelan → Beranda, menu tertutup', (await page.evaluate(() =>
 await page.goto(`${BASE}/#runs`)
 await page.locator('[data-header-menu]').click()
 const rows2 = await panel.evaluate((p) => [...p.children].map((c) => c.textContent.trim()))
-check('di Lari: 4 baris (tanpa Tampilan)', rows2.length === 4 && !rows2.some((r) => /Tampilan/.test(r)), rows2.join(' | '))
+check('di Lari: 6 baris (tanpa Tampilan)', rows2.length === 6 && !rows2.some((r) => /Tampilan/.test(r)), rows2.join(' | '))
 await page.screenshot({ path: `${outDir}/03-lari.png` })
 await page.keyboard.press('Escape')
 

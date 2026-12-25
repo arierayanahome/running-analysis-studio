@@ -7,6 +7,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { openProgress } from './lib/menu.mjs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
@@ -41,7 +42,7 @@ await page.evaluate(() => new Promise((res) => {
 await page.goto(`${BASE}/`)
 await page.reload()
 const dash = page.locator('[data-progress-dash]')
-await dash.waitFor()
+await openProgress(page)
 check('keterangan: ketuk baris untuk grafik', /ketuk baris untuk grafik/.test(await txt(dash.locator('[data-dash-basis]'))))
 const ids = await dash.locator('[data-dash-open]').evaluateAll((els) => els.map((e) => e.getAttribute('data-dash-open')))
 check('semua baris bisa diketuk', ids.length >= 4, ids.join(','))

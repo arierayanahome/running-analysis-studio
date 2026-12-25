@@ -11,7 +11,6 @@ export const HOME_CARDS = [
   { id: 'tiles', label: 'Prediksi waktu lomba' },
   { id: 'calendar', label: 'Kalender latihan' },
   { id: 'today', label: 'Latihan hari ini' },
-  { id: 'dash', label: 'Progres lari' },
   { id: 'family', label: 'Keluarga' },
   { id: 'challenge', label: 'Tantangan bulan ini' },
   { id: 'volume', label: 'Volume lari' },
@@ -31,8 +30,11 @@ const IDS: readonly string[] = HOME_CARDS.map((c) => c.id)
 const isId = (v: unknown): v is HomeCardId => typeof v === 'string' && IDS.includes(v)
 export const HOME_CARD_LABEL = Object.fromEntries(HOME_CARDS.map((c) => [c.id, c.label])) as Record<HomeCardId, string>
 
-/** Kartu baru yang menggantikan kartu lama: saat kartu baru pertama kali ditambahkan ke tata letak, kartu lamanya disembunyikan (masih bisa dinyalakan). 11D: dashboard Progres lari ⊃ Progres bulanan. */
-const SUPERSEDES: Partial<Record<HomeCardId, HomeCardId[]>> = { dash: ['month'] }
+/** Kartu baru yang menggantikan kartu lama: saat kartu baru pertama kali ditambahkan ke tata letak, kartu lamanya disembunyikan (masih bisa dinyalakan). */
+const SUPERSEDES: Partial<Record<HomeCardId, HomeCardId[]>> = {}
+
+/** Paket H: kartu yang keluar dari Beranda (dibuka dari menu header). Id-nya dibuang dari tata letak tersimpan, urutan kartu lain tetap. */
+const RETIRED: readonly string[] = ['dash']
 
 export const DEFAULT_LAYOUT: HomeLayout = { order: HOME_CARDS.map((c) => c.id), hidden: ['month'] }
 
@@ -48,10 +50,11 @@ export function migrateLayout(v: unknown): unknown {
   const r = v as Record<string, unknown>
   if (!Array.isArray(r.order) || !Array.isArray(r.hidden)) return v
   const o = { order: r.order as unknown[], hidden: r.hidden as unknown[] }
-  if (![...o.order, ...o.hidden].some((x) => typeof x === 'string' && x in LEGACY)) return v
+  const gone = (x: unknown) => typeof x === 'string' && RETIRED.includes(x)
+  if (![...o.order, ...o.hidden].some((x) => typeof x === 'string' && (x in LEGACY || gone(x)))) return v
   const map = (x: unknown) => (typeof x === 'string' && x in LEGACY ? LEGACY[x]! : x)
-  const order = [...new Set(o.order.map(map))]
-  const hidden = new Set(o.hidden.filter((x) => !(typeof x === 'string' && x in LEGACY)))
+  const order = [...new Set(o.order.filter((x) => !gone(x)).map(map))]
+  const hidden = new Set(o.hidden.filter((x) => !(typeof x === 'string' && x in LEGACY) && !gone(x)))
   for (const now of new Set(Object.values(LEGACY))) {
     const sources = Object.keys(LEGACY).filter((k) => LEGACY[k] === now && o.order.includes(k))
     if (sources.length && sources.every((k) => o.hidden.includes(k))) hidden.add(now)
