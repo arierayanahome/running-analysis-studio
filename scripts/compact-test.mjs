@@ -94,8 +94,8 @@ await page.locator('[data-home-readiness="done"]').waitFor()
 
 // 5) Header
 check('header: sapaan nama', (await page.locator('[data-home-greeting]').innerText()).includes('Hi, Budi Santoso'))
-// 11N: ada program aktif → header menampilkan latihan berikutnya (bukan total lari)
-check('header: latihan berikutnya dari program', (await page.locator('[data-home-next]').count()) === 1 && /(Hari ini|Besok|Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu|\d+ \w+):|selesai ✓|istirahat/.test(await page.locator('[data-home-totals]').innerText()), await page.locator('[data-home-totals]').innerText())
+// Paket R: rencana hari ini/besok pindah ke kartu Hari ini; header selalu total lari
+check('header: total lari (rencana ada di kartu Hari ini)', (await page.locator('[data-home-next]').count()) === 0 && /hari lari/.test(await page.locator('[data-home-totals]').innerText()), await page.locator('[data-home-totals]').innerText())
 check('header: ikon check-in ✓ (sudah diisi)', (await page.locator('[data-checkin-icon="done"]').count()) === 1)
 const nIns = await page.locator('[data-insight-icon]').getAttribute('data-insight-icon')
 check('header: angka insight = jumlah di popup', Number(nIns) > 0 && (await page.locator('[data-insight-count]').innerText()) === nIns)
@@ -148,7 +148,8 @@ const fit = await page.evaluate(() => {
 const weekKmBefore = await page.locator('[data-week-km]').innerText()
 // 11N: jarak antarbaris bar Latihan hari ini dilonggarkan atas permintaan (label skala cadence 11K + jarak Jarak→Cadence),
 // jadi kartu itu boleh sedikit lewat layar pertama — judul sesinya tetap harus terlihat
-check('layar pertama: lomba, prediksi, kesiapan, kalender muat + judul latihan hari ini terlihat', fit.todayHead !== undefined && fit.todayHead <= fit.nav && fit.cal <= fit.nav, JSON.stringify(fit))
+// Paket R: Hari ini paling atas, lalu Status lomba & prediksi; kalender boleh di layar ke-2
+check('layar pertama: Hari ini (paling atas), lomba & prediksi muat', fit.todayHead !== undefined && fit.today !== undefined && fit.today <= fit.race && fit.race <= fit.nav && fit.tiles <= fit.nav, JSON.stringify(fit))
 // 10J: header besar di atas; setelah header mengecil (scroll sejauh data-collapse) kartu Volume lari mulai terlihat
 const weekTop = await page.evaluate(async () => {
   window.scrollTo(0, Number(document.querySelector('[data-app-header]').dataset.collapse))

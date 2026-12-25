@@ -6,7 +6,8 @@ import { HomeInlineEditor } from '../features/home/HomeInlineEditor'
 import { HomeLayoutEditor } from '../features/home/HomeLayoutEditor'
 import type { HomeCardAvailability, HomeCardId } from '../modules/layout'
 import { BadmintonSheet, DaySheet } from '../features/home/DaySheet'
-import { FitnessCard, InjuryChip, MonthCard, RaceChip, RaceDoneChip, StartCard, VolumeCard } from '../features/home/HomeCards'
+import { FitnessCard, InjuryChip, MonthCard, StartCard, VolumeCard } from '../features/home/HomeCards'
+import { RaceStatusCard } from '../features/home/RaceStatusCard'
 import { DotCalendarCard, RaceTilesCard } from '../features/home/HomeTop'
 import { WEEKLY_DISMISSED_KEY } from '../features/home/homeData'
 import { useHomeData } from '../features/home/useHomeData'
@@ -16,7 +17,6 @@ import { WeeklyCard } from '../features/home/WeeklySummary'
 import { ZonesCard } from '../features/home/ZonesCard'
 import { TodayCard } from '../features/plan/TodayCard'
 import { AiConsultTab } from '../features/coach/AiConsultTab'
-import { RecoveryCard } from '../features/recovery/RecoveryCard'
 import { WidgetNudge } from '../features/widget/WidgetNudge'
 import { RekapChip } from '../features/rekap/RekapChip'
 import { ChallengeCard, ChallengeStrip } from '../features/tantangan/ChallengeHome'
@@ -45,10 +45,8 @@ export default function DashboardPage() {
   // Kartu mana yang punya isi sekarang (10H) — dipakai Beranda & kedua mode atur, supaya nomor di daftar = posisi di Beranda
   const avail: HomeCardAvailability | null = d && {
     family: d.hasRuns,
-    race: !!d.home.race || !!d.taper,
     tiles: d.hasRuns,
     calendar: true,
-    today: d.hasPlan,
     challenge: true,
     volume: d.hasRuns || d.hasPlan,
     zones: d.hasRuns,
@@ -59,15 +57,8 @@ export default function DashboardPage() {
   // Isi tiap kartu yang bisa diatur; dipakai di Beranda biasa & mode atur langsung (10G, #dashboard/edit)
   const cards: Record<HomeCardId, ReactNode> | null = d && {
     family: <FamilyHomeCard />,
-    race: (d.home.race || d.taper) && (
-      <div className="space-y-1.5">
-        {d.home.race && <RaceChip race={d.home.race} />}
-        {d.taper && <TaperNote t={d.taper} />}
-      </div>
-    ),
     tiles: <RaceTilesCard tiles={d.home.tiles} />,
     calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
-    today: <TodayCard zones={d.zoneStats?.zones ?? null} />,
     challenge: <ChallengeCard items={d.challenges.items} rest={d.challenges.rest} />,
     volume: <VolumeCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} monthly={d.monthly} weeks={d.weeks} yearly={d.yearly} today={today} />,
     zones: <ZonesCard stats={d.zoneStats} />,
@@ -91,11 +82,24 @@ export default function DashboardPage() {
 
       {d && (
         <>
-          {/* Layar pertama: lomba → prediksi 4 jarak → kalender → latihan hari ini → minggu ini */}
+          {/* Paket R: layar pertama = Hari ini (apa yang dilakukan) → Status lomba (satu kartu sesuai fase) → kartu lain */}
           {!d.hasRuns && !d.hasPlan && <StartCard />}
-          {/* 13C: review hasil lomba tetap tampil di atas kartu pemulihan */}
-          {d.raceDone && <RaceDoneChip race={d.raceDone} />}
-          {d.recovery && <RecoveryCard r={d.recovery.r} readiness={d.recovery.readiness} checkedInToday={!!d.checkinToday} onCheckin={checkin} />}
+          {d.hasPlan && (
+            <div data-home-top="today">
+              <TodayCard zones={d.zoneStats?.zones ?? null} />
+            </div>
+          )}
+          <div data-home-top="race">
+            <RaceStatusCard
+              recovery={d.recovery}
+              raceDone={d.raceDone}
+              race={d.home.race}
+              taper={d.taper}
+              showNext={d.homeView !== 'compact'}
+              checkedInToday={!!d.checkinToday}
+              onCheckin={checkin}
+            />
+          </div>
           {d.activeInjuries.length > 0 && <InjuryChip injuries={d.activeInjuries} />}
           {/* 10V: widget Android ketinggalan dari lari yang baru di-import */}
           {d.rekapChip && <RekapChip year={d.rekapChip} />}
@@ -108,7 +112,6 @@ export default function DashboardPage() {
               <WeekStripCard w={d.ringkas.week} onDay={setDay} />
               <WeekTiles w={d.ringkas.week} />
               {d.challenges.items.length > 0 && <ChallengeStrip items={d.challenges.items} rest={d.challenges.rest} />}
-              {d.hasPlan && <TodayCard zones={d.zoneStats?.zones ?? null} />}
               <FullStatsLink onClick={() => setView('full')} />
             </div>
           ) : (

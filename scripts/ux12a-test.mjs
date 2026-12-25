@@ -77,8 +77,9 @@ const shot = (n) => page.screenshot({ path: `${outDir}/${n}.png`, fullPage: true
 const wos = () => table(page, 'planWorkouts')
 
 // pintasan
-const next = page.locator('[data-home-next]')
-check('header: baris sesi berikutnya = tautan ke jadwal', (await next.count()) === 1 && (await next.getAttribute('href'))?.endsWith('#training/plan'), await next.getAttribute('href'))
+// Paket R: baris rencana di header diganti kartu Hari ini (paling atas) yang menautkan ke jadwal
+await page.locator('[data-home-top="today"] [data-today-schedule]').waitFor()
+check('kartu Hari ini paling atas, tanpa baris rencana di header', (await page.locator('[data-home-next]').count()) === 0 && (await page.locator('[data-home-top="today"] [data-today-schedule]').getAttribute('href'))?.endsWith('#training/plan'))
 check('kartu Hari ini: "Lihat jadwal"', (await page.locator('[data-today-schedule]').innerText()).trim() === 'Lihat jadwal')
 await page.locator('[data-quick-actions]').click()
 const quick = page.getByRole('button', { name: /Jadwal latihan/ })

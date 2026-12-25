@@ -104,7 +104,6 @@ function HeaderBody() {
           initials={d.initials}
           dateLabel={dateLabel(today)}
           totals={d.totals}
-          nextUp={d.nextUp}
           online={online}
           checkedIn={!!d.checkinToday}
           readiness={d.readiness}

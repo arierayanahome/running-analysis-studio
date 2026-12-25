@@ -73,7 +73,8 @@ await page.waitForTimeout(500)
 
 // 1) Tata letak versi lama dimigrasi: Volume lari di posisi "Mileage bulanan" lama
 const homeOrder = await page.locator('[data-home-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-home-card')))
-check('tata letak 0.10.8 dimigrasi: Volume lari menggantikan Minggu ini + Mileage (posisi ke-2)', homeOrder[0] === 'calendar' && homeOrder[1] === 'volume' && !homeOrder.includes('week') && !homeOrder.includes('monthly'), homeOrder.join(','))
+// Paket R: Keluarga & Tantangan (kartu baru sejak 0.10.8) tersisip setelah kalender; race/today keluar dari tata letak
+check('tata letak 0.10.8 dimigrasi: Volume lari menggantikan Minggu ini + Mileage (setelah kalender & kartu baru)', homeOrder[0] === 'calendar' && homeOrder.indexOf('volume') === homeOrder.indexOf('challenge') + 1 && !homeOrder.includes('race') && !homeOrder.includes('today') && !homeOrder.includes('week') && !homeOrder.includes('monthly'), homeOrder.join(','))
 
 // 2) Lomba berikutnya: hari saja + target
 const race = await page.locator('[data-home-race]').innerText()
@@ -85,10 +86,10 @@ const tgt = await page.locator('[data-today-card] [data-bar="cad"]').first().inn
 const tdur = await page.locator('[data-today-card] [data-actual-sub]').first().innerText()
 check('Latihan hari ini (10T): baris Cadence "— spm" · nilai belum lari "—"', /Cadence\s*— spm/.test(tgt) && /Durasi — · HR —/.test(tdur.replace(/\s+/g, ' ')), `${tgt.replace(/\n/g, ' ')} | ${tdur}`)
 
-await page.evaluate(() => document.querySelector('[data-home-card="race"]').scrollIntoView({ block: 'center' }))
+await page.evaluate(() => document.querySelector('[data-home-top="race"]').scrollIntoView({ block: 'center' }))
 await page.waitForTimeout(300)
-await page.locator('[data-home-card="race"]').screenshot({ path: `${outDir}/kartu-lomba.png` })
-await page.locator('[data-home-card="today"]').screenshot({ path: `${outDir}/kartu-latihan.png` })
+await page.locator('[data-home-top="race"]').screenshot({ path: `${outDir}/kartu-lomba.png` })
+await page.locator('[data-home-top="today"]').screenshot({ path: `${outDir}/kartu-latihan.png` })
 
 // 4) Kartu Volume lari: Mingguan → Bulanan → Tahunan (diingat)
 const vol = page.locator('[data-home-card="volume"]')
@@ -154,7 +155,7 @@ await s14.waitFor({ state: 'detached' })
 await page.goto(`${BASE}/#dashboard/layout`)
 await page.locator('[data-layout-row]').first().waitFor()
 const rowsL = await page.locator('[data-layout-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layout-row')))
-check('Atur Beranda: 11 kartu (+ Zona HR 10J, + Keluarga 11E, + Tantangan 14C; Progres lari pindah ke menu 14H), "Volume lari" menggantikan dua kartu lama', rowsL.length === 11 && !rowsL.includes('dash') && rowsL.includes('volume') && /Volume lari/.test(await page.locator('[data-layout-row="volume"]').innerText()), rowsL.join(','))
+check('Atur Beranda: 9 kartu (+ Zona HR 10J, + Keluarga 11E, + Tantangan 14C; Progres lari pindah ke menu 14H; Hari ini & Status lomba tetap di atas 14R), "Volume lari" menggantikan dua kartu lama', rowsL.length === 9 && !rowsL.includes('dash') && !rowsL.includes('race') && !rowsL.includes('today') && rowsL.includes('volume') && /Volume lari/.test(await page.locator('[data-layout-row="volume"]').innerText()), rowsL.join(','))
 
 // 9) 360 px + Terang: popup hari
 await page.setViewportSize({ width: 360, height: 780 })

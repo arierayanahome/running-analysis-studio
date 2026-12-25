@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Checkin, PlanWorkout } from '../storage/types'
 import { buildRecap } from '../streams/recap'
-import { adjustedLabel, suggestAdjustment } from './adjust'
+import { adjustedLabel, suggestAdjustment, upcomingRecoveryAdjust } from './adjust'
 import { effectiveStatus } from './track'
 
 const T = '2026-12-17'
@@ -64,5 +64,23 @@ describe('status & rekap sesi yang disesuaikan', () => {
     expect(r.sessions.find((s) => s.workout.id === 'w2')!.status).toBe('match')
     expect(r.headline).toMatch(/1 dari 1 sesi terencana dijalani/)
     expect(r.headline).toMatch(/1 diistirahatkan/)
+  })
+})
+
+describe('upcomingRecoveryAdjust (Paket R)', () => {
+  const rec = { raceName: 'Lomba 10K', day: 6, windowDays: 7 }
+  it('sesi berat besok masih di masa pemulihan → saran easy 60% dengan H+ hari sesi', () => {
+    const s = upcomingRecoveryAdjust(w('long', 14, { date: '2026-12-18' }), rec, 1)!
+    expect(s).toMatchObject({ to: 'easy', km: 8.5, source: 'recovery', reason: 'Pemulihan Lomba 10K (H+7 dari ±7 hari)' })
+  })
+  it('lewat masa pemulihan, sesi ringan, sudah diputuskan, atau tanpa pemulihan → tanpa saran', () => {
+    expect(upcomingRecoveryAdjust(w('long', 14), rec, 2)).toBeNull()
+    expect(upcomingRecoveryAdjust(w('easy', 6), rec, 1)).toBeNull()
+    expect(upcomingRecoveryAdjust(w('quality', 8, { adjustment: { decision: 'kept', to: 'easy', km: 5, reason: 'x', at: 0 } }), rec, 1)).toBeNull()
+    expect(upcomingRecoveryAdjust(w('quality', 8), null, 1)).toBeNull()
+    expect(upcomingRecoveryAdjust(w('quality', 8), rec, 0)).toBeNull()
+  })
+  it('saran hari-H tetap sama (source recovery)', () => {
+    expect(suggestAdjustment(w('quality', 8), [], T, { raceName: 'Lomba 10K', day: 3, windowDays: 7 })).toMatchObject({ to: 'easy', km: 5, source: 'recovery' })
   })
 })

@@ -149,7 +149,7 @@ await importGpx(shifted('zepp-fartlek.gpx', '2026-12-11T', '2026-12-19T')) // 19
 await blk.waitFor({ timeout: 5000 }).catch(() => {})
 const off = await txt(section)
 check('hari istirahat + lari: judul "Lari hari ini", "Lari di luar jadwal", tanpa bar jarak, ada cadence, badge hijau', (await blk.getAttribute('data-today-actual')) === 'off-plan' && /^Lari hari ini/i.test(off) && /Lari di luar jadwal · 5,15 km/.test(off) && (await bar('km').count()) === 0 && (await bar('cad').count()) === 1 && (await bar('hr').count()) === 1 && (await section.locator('[data-today-badge="done"]').count()) === 1, off.slice(0, 120))
-check('satu baris latihan berikutnya: "Berikutnya Senin, …: Long run 8 km"', /Berikutnya Senin, 21 Des 2026: Long run 8 km/.test(await txt(card.locator('[data-today-next]'))), await txt(card.locator('[data-today-next]')))
+check('satu baris latihan berikutnya: "Besok, …: Long run 8 km" (14R)', /Besok, 21 Des 2026: Long run 8 km/.test(await txt(card.locator('[data-today-next]'))), await txt(card.locator('[data-today-next]')))
 await section.screenshot({ path: `${outDir}/today-compact-offplan.png` })
 
 // 3. Senin 21 Des: dua lari, keduanya tanpa HR, satu tanpa jarak → total jujur, tanpa bar HR
