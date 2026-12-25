@@ -1,3 +1,4 @@
+import { TaperNote } from '../features/home/TaperNote'
 import { List, Move } from 'lucide-react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { hrefFor, navigate, useRoute } from '../app/router'
@@ -44,7 +45,7 @@ export default function DashboardPage() {
   // Kartu mana yang punya isi sekarang (10H) — dipakai Beranda & kedua mode atur, supaya nomor di daftar = posisi di Beranda
   const avail: HomeCardAvailability | null = d && {
     family: d.hasRuns,
-    race: !!d.home.race,
+    race: !!d.home.race || !!d.taper,
     tiles: d.hasRuns,
     calendar: true,
     today: d.hasPlan,
@@ -58,7 +59,12 @@ export default function DashboardPage() {
   // Isi tiap kartu yang bisa diatur; dipakai di Beranda biasa & mode atur langsung (10G, #dashboard/edit)
   const cards: Record<HomeCardId, ReactNode> | null = d && {
     family: <FamilyHomeCard />,
-    race: d.home.race && <RaceChip race={d.home.race} />,
+    race: (d.home.race || d.taper) && (
+      <div className="space-y-1.5">
+        {d.home.race && <RaceChip race={d.home.race} />}
+        {d.taper && <TaperNote t={d.taper} />}
+      </div>
+    ),
     tiles: <RaceTilesCard tiles={d.home.tiles} />,
     calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
     today: <TodayCard zones={d.zoneStats?.zones ?? null} />,
@@ -98,6 +104,7 @@ export default function DashboardPage() {
           {d.homeView === 'compact' ? (
             <div className="space-y-2.5" data-home-view="compact">
               {d.ringkas.chips.length ? <RaceChipsRow chips={d.ringkas.chips} /> : <NoRaceHint />}
+              {d.taper && <TaperNote t={d.taper} />}
               <WeekStripCard w={d.ringkas.week} onDay={setDay} />
               <WeekTiles w={d.ringkas.week} />
               {d.challenges.items.length > 0 && <ChallengeStrip items={d.challenges.items} rest={d.challenges.rest} />}

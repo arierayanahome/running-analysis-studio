@@ -1128,3 +1128,25 @@ Halaman **Lari › Progres › Prediksi waktu lomba** dirombak tanpa rumus baru:
   3. Semua lomba musim ini dengan chip status. Catatan: prediksi = kemampuan hari ini, bukan perkiraan hari H.
   4. "Yang dikejar" — lomba pertama yang di bawah target.
 - **Tes** — unit `predictor.test.ts`; e2e `scripts/rapi14k-test.mjs` (12 cek). `predict-test` disesuaikan: arah 6 bulan bukan lipatan lagi.
+
+## Rekor pribadi, evaluasi lomba & masa taper (Phase 14L / Paket L)
+
+Tidak ada kartu/menu baru yang menumpuk: Rekor pribadi menggantikan ubin "Lari tercepat per jarak", evaluasi masuk kartu "Hasil lomba" yang sudah ada, popup hanya muncul sekali per lomba, panel taper menempel di bawah chip lomba Beranda dan hanya selama masa taper.
+
+- **Rekor pribadi — `src/modules/records/records.ts`**
+  - `PR_DISTANCES = [1, 2, 5, 7, 10]`. Per lari satu kandidat terbaik: waktu resmi (isian evaluasi, jarak lomba ±5%) → lari penuh berjarak D…D+4% (lomba: elapsed, latihan: moving) → segmen tercepat dari `analyzeStream().best` (segmen 2 & 7 km ditambahkan; segmen 7 km tidak dipakai prediksi). Trail run & pace < 2:30/km dibuang.
+  - `personalRecords()` → rekor + rekor sebelumnya (tanggal lebih awal); `isNew` hanya bila memecahkan rekor lama ≤ 14 hari. `recordsBy()` untuk "Rekor baru" di evaluasi.
+  - Data UI: `features/race/recordsData.ts` (`loadRecords`) — dipakai `RecordsCard` dan halaman lomba.
+- **Evaluasi lomba**
+  - Jawaban disimpan di `RacePlanState.review` (`RaceAnswers`: waktu resmi, RPE, cuaca, start, tidur, nyeri) + `dismissed` — setelan `racePlans` yang sudah ikut backup; `validRacePlans` memvalidasi bentuknya.
+  - `modules/race/races.ts`: `pastRaceRuns()` (program + Jadwal lomba tanpa duplikat, lari lomba pilihan manual atau `findRaceActivity`), `pendingReview()` (≤ 14 hari, lari ada, belum dijawab/ditolak).
+  - `RaceReviewPrompt` (dipasang di App) membuka `RaceReviewSheet`; "Nanti" menutup untuk sesi ini, "Ini latihan biasa" → `dismissed`. Simpan → lari ditandai lomba (bukan untuk lomba santai) lalu pindah ke halaman lomba.
+  - `modules/race/review.ts` `raceInsights()`: pacing (start terlalu cepat / ketahan keramaian / melambat / negative split / rata), `hrDrift()` (km 2 → km terakhir, sprint finis tidak dihitung; panas bila dijawab), RPE vs prediksi, tidur < 5 jam, nyeri (bukan diagnosis), GPS vs jarak lomba bila ada waktu resmi, setara lomba berikutnya (Riegel, bukan lomba santai, ≤ 90 hari).
+  - Waktu resmi dipakai di kartu Hasil lomba dan chip "Lomba selesai" di Beranda.
+- **Masa taper — `modules/race/taper.ts`**
+  - `taperDays`: ≤ 6 km 7 hari, ≤ 12 km 10 hari, lainnya 14. Lomba santai tidak ada taper.
+  - Volume 7 hari terakhir vs rata-rata 4 minggu sebelum taper (minimal 3 lari). Peringatan: volume > 85% rata-rata di ≤ 7 hari terakhir, sesi `quality` di H-2/H-1, lari keras (tempo/interval/fartlek/race/progression) di H-2/H-1.
+  - Lomba lain ≤ 21 hari sebelumnya → tampil sejak sehari setelahnya: "Pulih dulu … lalu taper mini" (masa pulih = `recoveryDays`).
+  - Strip maksimal 7 hari yang selalu berakhir di hari lomba; tanpa program, label hari dikosongkan (tidak ditulis "libur").
+  - UI `features/home/TaperNote.tsx` di bawah `RaceChip` (Lengkap) dan `RaceChipsRow` (Ringkas).
+- **Tes** — unit `records.test.ts`, `review.test.ts`; e2e `scripts/rapi14l-test.mjs` (24 cek).

@@ -1,2 +1,5 @@
 export * from './race'
 export * from './calendar'
+export * from './review'
+export * from './taper'
+export * from './races'

@@ -41,8 +41,42 @@ export interface RacePlanState {
   activityId: string | null
   /** 12C: kelonggaran panas (0 = tidak ada) */
   heat?: HeatLevel
+  /** Paket L: jawaban evaluasi setelah lomba */
+  review?: RaceAnswers
+  /** Paket L: pengguna menyatakan lari yang terdeteksi bukan lomba — popup tidak muncul lagi */
+  dismissed?: boolean
 }
 export type RacePlans = Record<string, RacePlanState>
+
+// ---------- Paket L: jawaban evaluasi lomba ----------
+export type RaceWeather = 'cool' | 'hot' | 'rain'
+export type RaceStart = 'fast' | 'ok' | 'crowd'
+export type RaceSleep = 'lt5' | '5to7' | 'gt7'
+export type RacePain = 'none' | 'mild' | 'bad'
+export interface RaceAnswers {
+  /** waktu resmi (chip time) dari panitia, detik; null = tidak diisi */
+  officialSec: number | null
+  rpe: number | null
+  weather: RaceWeather | null
+  start: RaceStart | null
+  sleep: RaceSleep | null
+  pain: RacePain | null
+  at: number
+}
+const inSet = (v: unknown, xs: readonly string[]) => v === null || (typeof v === 'string' && xs.includes(v))
+export function validAnswers(v: unknown): v is RaceAnswers {
+  if (typeof v !== 'object' || v === null) return false
+  const a = v as RaceAnswers
+  return (
+    (a.officialSec === null || (typeof a.officialSec === 'number' && a.officialSec > 0)) &&
+    (a.rpe === null || (typeof a.rpe === 'number' && a.rpe >= 1 && a.rpe <= 10)) &&
+    inSet(a.weather, ['cool', 'hot', 'rain']) &&
+    inSet(a.start, ['fast', 'ok', 'crowd']) &&
+    inSet(a.sleep, ['lt5', '5to7', 'gt7']) &&
+    inSet(a.pain, ['none', 'mild', 'bad']) &&
+    typeof a.at === 'number'
+  )
+}
 export const DEFAULT_RACE_PLAN: RacePlanState = { strategy: 'conservative', checked: [], activityId: null }
 
 export function validRacePlans(v: unknown): v is RacePlans {
@@ -55,7 +89,9 @@ export function validRacePlans(v: unknown): v is RacePlans {
       Array.isArray((p as RacePlanState).checked) &&
       (p as RacePlanState).checked.every((c) => typeof c === 'string') &&
       ((p as RacePlanState).activityId === null || typeof (p as RacePlanState).activityId === 'string') &&
-      ((p as RacePlanState).heat === undefined || [0, 1, 2, 3].includes((p as RacePlanState).heat as number)),
+      ((p as RacePlanState).heat === undefined || [0, 1, 2, 3].includes((p as RacePlanState).heat as number)) &&
+      ((p as RacePlanState).review === undefined || validAnswers((p as RacePlanState).review)) &&
+      ((p as RacePlanState).dismissed === undefined || typeof (p as RacePlanState).dismissed === 'boolean'),
   )
 }
 

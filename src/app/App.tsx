@@ -8,6 +8,7 @@ import DashboardPage from '../pages/DashboardPage'
 import { AppHeader } from '../features/shell/AppHeader'
 import { HomeDataProvider } from '../features/home/HomeDataContext'
 import { useAutoRepace } from '../features/plan/useAutoRepace'
+import { RaceReviewPrompt } from '../features/race/RaceReviewPrompt'
 
 // Dashboard dimuat langsung (halaman awal); halaman lain di-lazy-load.
 const PAGES: Record<RouteName, ComponentType | LazyExoticComponent<ComponentType>> = {
@@ -77,6 +78,7 @@ export function App() {
       </main>
       <UpdatePrompt />
       <BottomNav active={route.name} routeKey={routeKey} />
+      <RaceReviewPrompt />
     </div>
     </HomeDataProvider>
   )
