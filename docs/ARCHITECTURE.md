@@ -1112,3 +1112,19 @@ Belum diubah: widget Android Progres Bulanan masih membandingkan dengan bulan la
 - **Dua angka VO2max** — `modules/physio/explain.ts` `explainVo2(vdot, hrVo2)`. VDOT = kemampuan lari (pace lari acuan), HR = efisiensi jantung di pace stabil. Selisih ≤ `VO2_ALIGNED_GAP` (3) → selaras. Bila salah satu berkeyakinan rendah, arti selisih tidak ditulis. HR lebih tinggi → ambang/kecepatan belum mengejar (lari acuan keras) atau VDOT masih di bawah kemampuan (lari acuan bukan lari keras). VDOT lebih tinggi → HR di atas normal (panas, tidur, kafein, sensor) atau HR maks/istirahat belum pas. Tampil di Profil fisiologis (`data-vo2-explain`). Tanpa skor gabungan.
 - **Cek kesehatan data** — `modules/datahealth/dataHealth.ts` `checkDataHealth()` murni & hanya-baca: lari bertanggal masa depan, tanpa jarak/waktu, pace di luar 2:30–20:00/km, HR tidak wajar, kemungkinan dobel (hari sama, jam mulai ±15 menit, jarak ±0,15 km), >1 program aktif, sesi tanpa program, lomba Jadwal lomba ≠ program, HR maks isian < tercatat (tersaring) − 3, profil tubuh kosong, backup belum pernah / > 30 hari. Peringatan diurutkan sebelum info. UI `features/settings/DataHealthCard.tsx` di Setelan › Cadangan & penyimpanan; satu-satunya aksi tulis: "Bersihkan sisa sesi" (hapus planWorkouts yang programnya sudah tidak ada).
 - **Helper tanggal** — `src/lib/dates.ts` (`DAY_MS`, `dayMs`, `isoOfMs`, `addDays`, `daysBetween`, `mondayOf`), semua UTC pada string yyyy-mm-dd. Salinan lokal di 50 file diganti impor (nama lokal dipertahankan lewat alias, ekspor lama tetap ada), jadi perilaku tidak berubah. `lib/tz.ts` tetap terpisah (zona aplikasi).
+
+## Race predictor musim lomba (Phase 14K / Paket K)
+
+Halaman **Lari › Progres › Prediksi waktu lomba** dirombak tanpa rumus baru: semua angka tetap dari `predict()` (Riegel, usaha tercepat 6 minggu, keyakinan tinggi/sedang/rendah).
+
+- **Modul `src/modules/insights/predictor.ts`**
+  - `seasonRaces(planRaces, calendar, today)` — lomba mendatang dari program aktif + Jadwal lomba; lomba yang sama (`sameRace`: tanggal & jarak) hanya sekali, data program didahulukan, target kalender mengisi bila program kosong. Maksimal 8.
+  - `targetGap(prediction, targetSec)` — `ahead` / `close` (di depan target < 5%) / `behind` / `unsure` (keyakinan rendah atau belum ada prediksi — tidak dibandingkan) / `none` (tanpa target). Memberi selisih detik, pace target & pace prediksi (dtk/km) serta VDOT setara keduanya (`vdotOf`).
+  - `confidenceTip(prediction, longestKm)` — data apa yang membuat prediksi lebih yakin (lari ≥ 16 km untuk 21K, lari keras/time trial dengan jarak yang dekat). Bukan resep latihan; tidak tampil bila keyakinan sudah tinggi.
+  - `predictionSeries` kini juga mengembalikan `range` per bulan untuk pita grafik.
+- **UI `PredictionPanel.tsx`** — empat kartu:
+  1. Lomba berikutnya (bukan fun run): rentang, keyakinan, dasar, bar rentang + garis target + kesimpulan.
+  2. Grafik arah 6 bulan (SVG) dengan pilihan 5K/10K/21K; garis target lomba berjarak sama; target yang jauh dari data (>20%) tidak digambar agar skala tidak gepeng.
+  3. Semua lomba musim ini dengan chip status. Catatan: prediksi = kemampuan hari ini, bukan perkiraan hari H.
+  4. "Yang dikejar" — lomba pertama yang di bawah target.
+- **Tes** — unit `predictor.test.ts`; e2e `scripts/rapi14k-test.mjs` (12 cek). `predict-test` disesuaikan: arah 6 bulan bukan lipatan lagi.

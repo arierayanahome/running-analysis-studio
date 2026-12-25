@@ -5,7 +5,7 @@ import { monthsBetween, pbTrend, phaseBlocks, seasonRaces, seasonSummary } from 
 
 const race = (id: string, date: string, km: number, targetSec: number | null, goal?: 'pb' | 'fun'): PlanRace => ({ id, name: id, date, distanceKm: km, targetSec, goal })
 const act = (id: string, date: string, km: number, elapsedSec: number): Activity => ({ id, source: 'gpx', dedupeKey: id, name: id, sport: 'run', sportRaw: 'run', startTime: 0, date, distanceKm: km, movingSec: elapsedSec - 20, elapsedSec, elevationGainM: 0, avgHr: null, maxHr: null, importedAt: 0 })
-const pt = (ym: string, timeSec: number | null, confidence: PredictionPoint['confidence'] = 'medium'): PredictionPoint => ({ ym, timeSec, confidence, level: null })
+const pt = (ym: string, timeSec: number | null, confidence: PredictionPoint['confidence'] = 'medium'): PredictionPoint => ({ ym, timeSec, range: null, confidence, level: null })
 
 describe('fase', () => {
   it('minggu berurutan dengan fase sama digabung; fase minggu = terbanyak', () => {
