@@ -1,4 +1,4 @@
-import { BookOpenText, ChevronRight, History, Play, Plus, ShieldCheck, Trash2, TrendingUp } from 'lucide-react'
+import { ChevronRight, History, Play, Plus, ShieldCheck, Trash2, TrendingUp } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
@@ -16,7 +16,6 @@ import {
   exerciseById,
   exerciseHistory,
   EXERCISES,
-  GROUP_LABEL,
   listStrength,
   PREVENTION_TEMPLATES,
   saveStrength,
@@ -24,10 +23,10 @@ import {
   summarizeSets,
   TEMPLATES,
   type Exercise,
-  type ExerciseGroup,
   type SessionTemplate,
 } from '../../modules/strength'
 import { ExerciseDetail } from './ExerciseDetail'
+import { Library } from './Library'
 import { SessionRunner } from './SessionRunner'
 
 /** Alat wajib template; beban (dumbel/plate) pada latihan lain bersifat opsional. */
@@ -103,7 +102,7 @@ export function StrengthPanel({ focus }: { focus?: string }) {
         </p>
       </Card>
 
-      <Library onOpen={setDetail} />
+      <Library history={history} onOpen={setDetail} />
       <HistoryCard history={history} />
       <ProgressCard history={history} />
 
@@ -174,63 +173,6 @@ function TemplateDetail({ t, onStart }: { t: SessionTemplate; onStart: () => voi
         <Play size={16} aria-hidden /> Mulai latihan
       </button>
     </div>
-  )
-}
-
-/** 11A: library tertutup secara bawaan (22 latihan = ±4 layar) + kolom cari nama/otot. */
-function Library({ onOpen }: { onOpen: (e: Exercise) => void }) {
-  const groups = Object.keys(GROUP_LABEL) as ExerciseGroup[]
-  const [open, setOpen] = useState(false)
-  const [q, setQ] = useState('')
-  const term = q.trim().toLowerCase()
-  const shown = EXERCISES.filter((e) => !term || `${e.name} ${e.muscles}`.toLowerCase().includes(term))
-  return (
-    <Card title={`Library latihan (${EXERCISES.length})`} icon={<BookOpenText size={14} aria-hidden />}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="flex h-10 w-full items-center justify-between rounded-lg border border-line px-3 text-sm text-ink-2"
-        data-library-toggle
-      >
-        {open ? 'Tutup library' : 'Lihat semua latihan & caranya'}
-        <ChevronRight size={15} className={open ? '-rotate-90' : 'rotate-90'} aria-hidden />
-      </button>
-      {open && <div className="mt-3 space-y-3" data-library>
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Cari latihan atau otot, mis. glute"
-          aria-label="Cari latihan"
-          className="h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
-          data-library-search
-        />
-        {shown.length === 0 && <p className="text-sm text-ink-3">Tidak ada latihan yang cocok.</p>}
-        {groups.filter((g) => shown.some((e) => e.group === g)).map((g) => (
-          <div key={g}>
-            <p className="mb-1 text-xs font-medium uppercase tracking-wide text-ink-3">{GROUP_LABEL[g]}</p>
-            <ul className="divide-y divide-line">
-              {shown.filter((e) => e.group === g).map((e) => (
-                <li key={e.id}>
-                  <button type="button" onClick={() => onOpen(e)} className="flex w-full items-center gap-2 py-2 text-left">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm text-ink">{e.name}</span>
-                      <span className="block truncate text-xs text-ink-3">
-                        {e.muscles} · {e.needs.length ? e.needs.map((n) => EQUIPMENT_LABEL[n]).join(', ') : 'tanpa alat'}
-                        {e.loadable && !e.needs.some((n) => n === 'dumbbell' || n === 'barbell') ? ' (+ beban opsional)' : ''}
-                      </span>
-                    </span>
-                    <span className="text-xs text-ink-3">{'●'.repeat(e.level)}</span>
-                    <ChevronRight size={15} className="text-ink-3" aria-hidden />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>}
-    </Card>
   )
 }
 

@@ -57,8 +57,8 @@ await page.locator('[data-templates]').waitFor()
 check('tab Strength: 16 template (12C+: paha depan & lutut) + library 46 latihan', (await page.locator('[data-templates] li').count()) === 16 && /Library latihan \(46\)/i.test(await page.locator('main').innerText()))
 
 // Library detail
-await page.locator('[data-library-toggle]').click()
-await page.locator('[data-library]').getByRole('button', { name: /Bulgarian split squat/ }).click()
+await page.locator('[data-lib-category="hip-leg"]').click()
+await page.locator('[data-library]').getByRole('button', { name: /^Bulgarian split squat — lihat cara/ }).click()
 const det = await sheet().locator('[data-exercise-detail]').innerText()
 check('detail latihan: cara, kesalahan umum, variasi, dosis', /Cara melakukan/.test(det) && /Kesalahan umum/.test(det) && /Lebih mudah/.test(det) && /3 set × 6–10 rep per sisi/.test(det))
 await page.screenshot({ path: `${outDir}/exercise-detail.png` })

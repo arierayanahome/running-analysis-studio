@@ -35,7 +35,6 @@ check('nama & area tampil', /Cegah shin splint/.test(txt) && /Ankle stabil/.test
 check('catatan: pencegahan, bukan pengobatan', /bukan pengobatan/.test(await page.locator('[data-prevention-note]').innerText()))
 check('template biasa tetap 16', (await page.locator('[data-templates] li').count()) === 16)
 check('library 46 latihan', /Library latihan \(46\)/i.test(await page.locator('main').innerText()))
-await page.locator('[data-library-toggle]').click()
 await page.locator('[data-library-search]').fill('heel drop')
 check('cari latihan baru di library', /Heel drop eksentrik/.test(await page.locator('[data-library]').innerText()))
 await page.locator('[data-library-search]').fill('')
