@@ -4,6 +4,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/plan-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { closeDay, dayRows, openDay } from './lib/plan.mjs'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -98,17 +99,21 @@ check('hari lomba ada di jadwal', wos.some((w) => w.kind === 'race' && w.date ==
 check('tidak ada lari hari Sabtu (kecuali lomba)', wos.filter((w) => w.kind !== 'strength' && w.kind !== 'race' && new Date(`${w.date}T00:00:00Z`).getUTCDay() === 6).length === 0)
 check('countdown lomba', /109\s*hari lagi/i.test(await page.locator('[data-races]').innerText()))
 check('minggu ini tampil', /Minggu 1 dari \d+ · minggu ini/.test(await page.locator('[data-week-label]').innerText()))
-const todayCard = page.locator('[data-days] li').filter({ hasText: 'hari ini' })
-check('kartu hari ini disorot', (await todayCard.count()) >= 1)
+check('baris hari ini disorot', await page.locator('[data-days] [data-compact-row]').evaluateAll((els) => els.some((e) => e.className.includes('border-volt/60'))))
+check('Paket G: daftar hari ringkas, tanpa kartu panjang di halaman', (await page.locator('[data-days] li[data-status] [data-status-label]').count()) === 0 && (await dayRows(page).count()) >= 3)
 await shot('02-view')
 
 // Tandai selesai / lewati / batalkan
-const first = page.locator('[data-days] li[data-status="planned"]').first()
-await first.getByRole('button', { name: 'Selesai' }).click()
-await page.locator('[data-days] li[data-status="done"]').first().waitFor()
-check('tandai Selesai', (await page.locator('[data-days] li[data-status="done"]').count()) === 1)
-await page.locator('[data-days] li[data-status="done"]').first().getByRole('button', { name: 'Batalkan tanda' }).click()
-await page.locator('[data-days] li[data-status="planned"]').first().getByRole('button', { name: 'Lewati' }).click()
+let card = await openDay(page, '[data-status="planned"]')
+check('ketuk baris → popup kartu lengkap', (await card.locator('[data-status-label]').count()) === 1)
+await card.getByRole('button', { name: 'Selesai' }).click()
+await page.locator('[data-day-sheet] > li[data-status="done"]').waitFor()
+await closeDay(page)
+check('tandai Selesai', (await dayRows(page, '[data-status="done"]').count()) === 1)
+card = await openDay(page, '[data-status="done"]')
+await card.getByRole('button', { name: 'Batalkan tanda' }).click()
+await page.locator('[data-day-sheet] > li[data-status="planned"]').waitFor()
+await card.getByRole('button', { name: 'Lewati' }).click()
 const skipSheet = page.locator('[data-skip-sheet]')
 await skipSheet.waitFor()
 check('lewati: alasan wajib dulu (tombol mati sebelum memilih)', await skipSheet.locator('[data-skip-submit]').isDisabled() && (await skipSheet.locator('[data-skip-reason]').count()) === 8)
@@ -119,9 +124,10 @@ await skipSheet.locator('[data-skip-note]').fill('nikahan sepupu')
 check('lewati: alasan dipilih → bisa disimpan', await skipSheet.locator('[data-skip-submit]').isEnabled())
 await shot('02b-lewati-alasan')
 await skipSheet.locator('[data-skip-submit]').click()
-await page.locator('[data-days] li[data-status="skipped"]').first().waitFor()
-const skippedCard = page.locator('[data-days] li[data-status="skipped"]').first()
-check('batalkan & lewati', (await page.locator('[data-days] li[data-status="skipped"]').count()) === 1 && (await page.locator('[data-days] li[data-status="done"]').count()) === 0)
+await page.locator('[data-day-sheet] > li[data-status="skipped"]').waitFor()
+await closeDay(page)
+check('batalkan & lewati', (await dayRows(page, '[data-status="skipped"]').count()) === 1 && (await dayRows(page, '[data-status="done"]').count()) === 0)
+const skippedCard = await openDay(page, '[data-status="skipped"]')
 check('lewati: badge "Dilewati · Acara keluarga" + keterangan', /Dilewati · Acara keluarga/.test(await skippedCard.locator('[data-status-label]').innerText()) && /nikahan sepupu/.test(await skippedCard.innerText()))
 const savedSkip = await page.evaluate(() => new Promise((res) => {
   const r = indexedDB.open('running-analysis-studio')
@@ -129,17 +135,19 @@ const savedSkip = await page.evaluate(() => new Promise((res) => {
 }))
 check('lewati: alasan tersimpan', savedSkip?.reason === 'family' && savedSkip?.note === 'nikahan sepupu', JSON.stringify(savedSkip))
 await skippedCard.getByRole('button', { name: 'Batalkan tanda' }).click()
-await page.locator('[data-days] li[data-status="skipped"]').waitFor({ state: 'detached' })
+await page.locator('[data-day-sheet] > li[data-status="planned"]').waitFor()
+await closeDay(page)
 const cleared = await page.evaluate(() => new Promise((res) => {
   const r = indexedDB.open('running-analysis-studio')
   r.onsuccess = () => { const q = r.result.transaction('planWorkouts').objectStore('planWorkouts').getAll(); q.onsuccess = () => res(q.result.filter((w) => w.skip).length) }
 }))
 check('batalkan tanda: alasan ikut dihapus', cleared === 0)
-await page.locator('[data-days] li[data-status="planned"]').first().getByRole('button', { name: 'Lewati' }).click()
+await (await openDay(page, '[data-status="planned"]')).getByRole('button', { name: 'Lewati' }).click()
 await skipSheet.locator('[data-skip-reason="sick"]').click()
 check('lewati karena sakit: info skor disiplin', (await skipSheet.locator('[data-skip-health]').count()) === 1)
 await skipSheet.locator('[data-skip-submit]').click()
-await page.locator('[data-days] li[data-status="skipped"]').first().waitFor()
+await page.locator('[data-day-sheet] > li[data-status="skipped"]').waitFor()
+await closeDay(page)
 
 // Navigasi minggu
 await page.getByRole('button', { name: 'Minggu berikutnya' }).click()

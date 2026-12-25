@@ -6,6 +6,7 @@ import { useToday } from '../../lib/today'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
+import { StickySubNav, subNavCls, subNavItemCls } from '../../components/ui/SubNav'
 import { Card } from '../../components/ui/Card'
 import { activityPace, clearActivities, importActivityFiles, listActivities, runDisplayName, type ImportReport } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
@@ -16,6 +17,7 @@ import { RUN_TYPE_LABEL, RUN_TYPES, streamIds } from '../../modules/streams'
 import { summarizeFitness } from '../../modules/training'
 import { RecapCard } from './RecapCard'
 import { ProgressView } from './ProgressView'
+import { HistoryChart } from './HistoryChart'
 import { ShoesCard } from '../shoes/ShoesCard'
 
 const BattlePanel = lazy(() => import('../battle/BattlePanel'))
@@ -67,10 +69,10 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
         </Card>
       )}
       {hasData && (
-        <div className="flex items-center gap-2">
-          <nav aria-label="Bagian lari" className="flex flex-1 rounded-full border border-line p-0.5 text-sm">
+        <StickySubNav className="-my-1 flex items-center gap-2">
+          <nav aria-label="Bagian lari" className={subNavCls}>
             {VIEWS.map((v) => (
-              <a key={v.id} href={viewHref(v.id)} aria-current={view === v.id ? 'page' : undefined} className={`min-w-0 flex-1 truncate rounded-full px-1 py-1.5 text-center ${view === v.id ? 'bg-surface-2 font-medium text-ink' : 'text-ink-3'}`}>
+              <a key={v.id} href={viewHref(v.id)} aria-current={view === v.id ? 'page' : undefined} className={subNavItemCls(view === v.id)}>
                 {v.label}
               </a>
             ))}
@@ -78,7 +80,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
           <button type="button" onClick={() => setSheet(true)} aria-label="Import" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-volt px-3 py-1.5 text-sm font-semibold text-volt-ink max-[380px]:px-2" data-import-open>
             <Plus size={15} aria-hidden /> <span className="max-[380px]:hidden">Import</span>
           </button>
-        </div>
+        </StickySubNav>
       )}
       {imp.error && (
         <p role="alert" className="rounded-lg bg-bad/10 p-3 text-sm text-bad">
@@ -301,8 +303,12 @@ function History({ list, streams, filter }: { list: Activity[]; streams: Set<str
     </a>
   )
 
+  const today = useToday()
+  const filterLabel = filter === 'pending' ? 'perlu konfirmasi' : (RUN_TYPES as string[]).includes(filter) ? RUN_TYPE_LABEL[filter as RunType] : null
+
   return (
     <>
+      <HistoryChart list={shown} today={today} filterLabel={filterLabel} />
       <div ref={fade} className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1" data-history-filters>
         {chip('all', `Semua ${list.length}`)}
         {pending.length > 0 && chip('pending', `Perlu konfirmasi ${pending.length}`)}

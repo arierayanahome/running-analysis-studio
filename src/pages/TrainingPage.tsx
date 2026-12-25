@@ -1,7 +1,6 @@
-import { BookOpen, CalendarDays, Dumbbell, Footprints, Metronome } from 'lucide-react'
 import { navigate, useRoute } from '../app/router'
 import { PageHeader } from '../components/ui/PageHeader'
-import { Tabs, type TabItem } from '../components/ui/Tabs'
+import { PillTabs, StickySubNav } from '../components/ui/SubNav'
 import { JournalPanel } from '../features/journal/JournalPanel'
 import { MetronomePanel } from '../features/metronome/MetronomePanel'
 import { RunFormPanel } from '../features/runform/RunFormPanel'
@@ -13,12 +12,12 @@ import { StrengthPanel } from '../features/strength/StrengthPanel'
 import { HealthShortcut } from '../features/health/HealthShortcut'
 
 type TabKey = 'plan' | 'strength' | 'form' | 'journal' | 'metronome'
-const TABS: TabItem<TabKey>[] = [
-  { key: 'plan', label: 'Jadwal', icon: <CalendarDays size={15} aria-hidden /> },
-  { key: 'strength', label: 'Strength', icon: <Dumbbell size={15} aria-hidden /> },
-  { key: 'form', label: 'Form', icon: <Footprints size={15} aria-hidden /> },
-  { key: 'journal', label: 'Jurnal', icon: <BookOpen size={15} aria-hidden /> },
-  { key: 'metronome', label: 'Metronom', icon: <Metronome size={15} aria-hidden /> },
+const TABS: { key: TabKey; label: string }[] = [
+  { key: 'plan', label: 'Jadwal' },
+  { key: 'strength', label: 'Strength' },
+  { key: 'form', label: 'Form' },
+  { key: 'journal', label: 'Jurnal' },
+  { key: 'metronome', label: 'Metronom' },
 ]
 const isTab = (v: string | undefined): v is TabKey => TABS.some((t) => t.key === v)
 
@@ -29,7 +28,9 @@ export default function TrainingPage() {
   return (
     <div className="space-y-3">
       <PageHeader title="Latihan" />
-      <Tabs items={TABS} value={tab} onChange={(k) => navigate('training', k)} label="Bagian latihan" dense />
+      <StickySubNav className="-mt-1">
+        <PillTabs items={TABS} value={tab} onChange={(k) => navigate('training', k)} label="Bagian latihan" />
+      </StickySubNav>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'plan' && !params[1] && (
           <div className="mb-3 space-y-2">

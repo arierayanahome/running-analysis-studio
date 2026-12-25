@@ -6,6 +6,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/prevent-plan-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { closeDay } from './lib/plan.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -63,11 +64,15 @@ check('tidak di hari sesi kunci / sehari sebelum long run', keyOrNext.length ===
 
 // tampil di jadwal minggu yang memuatnya & bisa dibuka
 const first = prev.sort((a, b) => a.date.localeCompare(b.date))[0]
-const card = page.locator('[data-days] li').filter({ hasText: 'Pencegahan' }).first()
-for (let i = 0; i < 3 && !(await card.count()); i++) await page.getByRole('button', { name: /Minggu berikutnya/i }).click().catch(() => {})
-check('kartu "Pencegahan" tampil di jadwal', (await card.count()) === 1, first?.date)
+const row = page.locator('[data-days] [data-compact-row]').filter({ hasText: 'Cegah shin splint' }).first()
+for (let i = 0; i < 3 && !(await row.count()); i++) await page.getByRole('button', { name: /Minggu berikutnya/i }).click().catch(() => {})
+check('baris program pencegahan tampil di jadwal', (await row.count()) === 1, first?.date)
 await page.locator('[data-plan-view]').screenshot({ path: `${outDir}/plan.png` })
-check('nama program di kartu', /Cegah shin splint/.test(await card.innerText()), (await card.innerText()).slice(0, 120))
+await row.click()
+const card = page.locator('[data-day-sheet] > li')
+await card.waitFor()
+check('popup: kartu pencegahan + nama program', /pencegahan/i.test(await card.innerText()) && /Cegah shin splint/.test(await card.innerText()), (await card.innerText()).slice(0, 120))
+await closeDay(page)
 
 // ganti ke Tidak ada → sesi hilang
 await page.getByRole('button', { name: /Ubah \/ susun ulang/ }).first().click()
