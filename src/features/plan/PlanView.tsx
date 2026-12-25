@@ -40,9 +40,8 @@ import {
   removeRaceFromPlan,
 } from '../../modules/plan'
 import { AddRaceSheet } from './AddRaceSheet'
-import { getDb, getSetting, setSetting, useLiveQuery } from '../../modules/storage'
-import { PLAN_VIEW_KEY, rowBadge, validView, type RowBadge, type ViewMode } from '../../modules/ringkas'
-import { ViewSwitch } from '../home/RingkasView'
+import { getDb } from '../../modules/storage'
+import { rowBadge, type RowBadge } from '../../modules/ringkas'
 import { SkipSheet } from './SkipSheet'
 import type { Activity, PlanGoal, PlanRace, PlanWorkout, StrengthSession, TrainingPlan } from '../../modules/storage/types'
 import { summaryLine, templateById, templateForPlace, templateSummary, withPlanSets } from '../../modules/strength'
@@ -92,10 +91,8 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   // 12A: ubah sesi & mode minggu
   const ctx = useMemo(() => editContext(plan, today), [plan, today])
   const [editing, setEditing] = useState<PlanWorkout | null>(null)
-  const pv = useLiveQuery(() => getSetting<unknown>(getDb(), PLAN_VIEW_KEY, 'full'), [])
-  const planView: ViewMode = pv.status === 'ready' && validView(pv.data) ? pv.data : 'full'
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
-  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  // Paket G: daftar hari selalu ringkas; ketuk baris → popup kartu lengkap
+  const [detailId, setDetailId] = useState<string | null>(null)
   const closeEdit = useCallback(() => setEditing(null), [])
   const warnings = useMemo(() => weekWarnings(days), [days])
   const mode = activeWeekMode(days)
@@ -287,35 +284,33 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
               ))}
             </ul>
           )}
-          {/* Paket A: Ringkas | Lengkap untuk daftar hari — Lengkap = kartu yang sudah ada */}
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <p className="text-xs text-ink-3">Hari minggu ini · {planView === 'compact' ? 'ringkas' : 'lengkap'}</p>
-            <ViewSwitch value={planView} onChange={(v) => void setSetting(getDb(), PLAN_VIEW_KEY, v)} name="Jadwal" />
-          </div>
-          {planView === 'compact' ? (
-            <ul className="mt-2 space-y-1.5" data-days data-days-view="compact">
-              {days.map((w, i) =>
-                open.has(w.id) ? (
-                  <li key={w.id} data-compact-open={w.id}>
-                    <button type="button" onClick={() => toggle(w.id)} className="mb-1 text-xs font-medium text-ink-3" data-compact-close>
-                      ▲ Ringkas
-                    </button>
-                    <ul>
-                      <DayCard w={w} match={matches.get(w.id)} today={today} goal={plan.goal} week={days} onEdit={setEditing} />
-                    </ul>
-                  </li>
-                ) : (
-                  <CompactRow key={w.id} w={w} match={matches.get(w.id)} today={today} showDate={i === 0 || days[i - 1]!.date !== w.date} onOpen={() => toggle(w.id)} />
-                ),
-              )}
-            </ul>
-          ) : (
-            <ul className="mt-3 space-y-2" data-days data-days-view="full">
-              {days.map((w) => (
-                <DayCard key={w.id} w={w} match={matches.get(w.id)} today={today} goal={plan.goal} week={days} onEdit={setEditing} />
-              ))}
-            </ul>
-          )}
+          <ul className="mt-3 space-y-1.5" data-days data-days-view="compact">
+            {days.map((w, i) => (
+              <CompactRow key={w.id} w={w} match={matches.get(w.id)} today={today} showDate={i === 0 || days[i - 1]!.date !== w.date} onOpen={() => setDetailId(w.id)} />
+            ))}
+          </ul>
+          {(() => {
+            const w = days.find((x) => x.id === detailId)
+            return (
+              <BottomSheet open={!!w} title="Detail sesi" onClose={() => setDetailId(null)}>
+                {w && (
+                  <ul data-day-sheet={w.id}>
+                    <DayCard
+                      w={w}
+                      match={matches.get(w.id)}
+                      today={today}
+                      goal={plan.goal}
+                      week={days}
+                      onEdit={(x) => {
+                        setDetailId(null)
+                        setEditing(x)
+                      }}
+                    />
+                  </ul>
+                )}
+              </BottomSheet>
+            )
+          })()}
         </Card>
       )}
 
@@ -579,7 +574,7 @@ const BADGE_TONE: Record<RowBadge['kind'], string> = {
   planned: '',
 }
 
-/** Paket A: satu baris padat per sesi. Tap → kartu lengkap di tempat. */
+/** Paket A/G: satu baris padat per sesi. Tap → popup kartu lengkap (Paket G). */
 function CompactRow({ w, match, today, showDate, onOpen }: { w: PlanWorkout; match: WorkoutMatch | undefined; today: string; showDate: boolean; onOpen: () => void }) {
   const { badge, note } = rowBadge(w, match, today, (d) => DAY_LONG[dayOfWeek(d)]!, (r) => SKIP_LABEL[r as keyof typeof SKIP_LABEL] ?? r)
   const rest = !!w.edit?.rest
@@ -588,7 +583,7 @@ function CompactRow({ w, match, today, showDate, onOpen }: { w: PlanWorkout; mat
   const isToday = w.date === today
   const tpl = w.strengthTemplateId ? templateById(w.strengthTemplateId) : undefined
   const title = rest ? 'Istirahat' : w.kind === 'strength' ? `Strength: ${tpl?.name ?? 'latihan kekuatan'}` : `${w.title}${w.distanceKm !== null ? ` · ${km(w.distanceKm)}` : ''}`
-  const sub = match ? (match.by === 'activity' ? `Aktual ${match.km !== null ? km(match.km) : match.label}` : `Sesi: ${match.label}`) : w.paceSec ? formatPaceRange(w.paceSec) : w.effort
+  const sub = match ? (match.by === 'activity' ? `Aktual ${match.km !== null ? km(match.km) : match.label}` : `Sesi: ${match.label}`) : rest ? 'pemulihan' : w.kind === 'strength' ? (tpl ? `±${tpl.minutes} menit · ${tpl.items.length} gerakan` : 'latihan kekuatan') : w.paceSec ? formatPaceRange(w.paceSec) : w.effort
   return (
     <li>
       <button
@@ -597,6 +592,8 @@ function CompactRow({ w, match, today, showDate, onOpen }: { w: PlanWorkout; mat
         className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left ${isToday ? 'border-volt/60' : 'border-line'} bg-surface-2 ${dim ? 'opacity-60' : ''}`}
         data-compact-row={w.id}
         data-badge={badge.kind}
+        data-status={effectiveStatus(w, match, today)}
+        data-workout={w.kind}
       >
         <span className="w-9 shrink-0 text-center">
           {showDate && (

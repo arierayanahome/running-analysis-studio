@@ -4,6 +4,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/adjust-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { closeDay, openDay } from './lib/plan.mjs'
 import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -69,6 +70,7 @@ await page.locator('[data-adjust-apply]').click()
 await page.locator('[data-today-adjusted]').waitFor()
 check('pakai saran: Easy run · 5 km, rencana awal tetap terlihat (dicoret)', /Easy run · 5 km/.test(await page.locator('[data-today-adjusted]').innerText()) && /Tempo · 8 km/.test(await today.innerText()))
 await page.goto(`${BASE}/#training/plan`)
+await openDay(page, '[data-workout="quality"]')
 await page.locator('[data-adjusted]').waitFor()
 check('jadwal: sesi ditandai disesuaikan + alasannya', /Disesuaikan: Easy run · 5 km · Lelah 4\/5/.test(await page.locator('[data-adjusted]').innerText()))
 
@@ -86,8 +88,11 @@ const rest = await page.locator('[data-adjust-suggestion]').innerText()
 check('nyeri 6/10 → saran istirahat / tanpa benturan + kapan ke dokter', /Istirahat \/ latihan tanpa benturan/.test(rest) && /Nyeri lutut kiri 6\/10/.test(rest) && /dokter atau fisioterapis/.test(rest))
 await page.locator('[data-adjust-apply]').click()
 await page.goto(`${BASE}/#training/plan`)
-await page.locator('[data-adjusted]').waitFor()
-check('jadwal: status "Disesuaikan" (bukan terlewat)', (await page.locator('[data-workout="quality"]').getAttribute('data-status')) === 'adjusted')
+await page.locator('[data-days] [data-compact-row][data-workout="quality"]').waitFor()
+check('jadwal: status "Disesuaikan" (bukan terlewat)', (await page.locator('[data-days] [data-compact-row][data-workout="quality"]').getAttribute('data-status')) === 'adjusted')
+await openDay(page, '[data-workout="quality"]')
+check('popup: tanda disesuaikan', (await page.locator('[data-day-sheet] [data-adjusted]').count()) === 1)
+await closeDay(page)
 
 // 6) Sepatu
 await page.goto(`${BASE}/#runs/import`)

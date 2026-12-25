@@ -112,10 +112,8 @@ check('Lengkap memuat angka minggu yang sama (5,2 km)', /5,2/.test(volTxt))
 
 // ---- Jadwal Ringkas
 await a.goto(`${BASE}/#training/plan`)
-await a.locator('[data-view-switch="Jadwal"]').waitFor()
-check('Jadwal default: Lengkap', (await a.locator('[data-days-view="full"]').count()) === 1)
-await a.locator('[data-view-switch="Jadwal"] [data-view="compact"]').click()
 await a.locator('[data-days-view="compact"]').waitFor()
+check('Jadwal selalu ringkas, tanpa switch Ringkas/Lengkap (Paket G)', (await a.locator('[data-view-switch="Jadwal"]').count()) === 0)
 const badges = await a.locator('[data-compact-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-badge')))
 check('badge per baris', badges.join(',') === 'done,skipped,missed,today,moved', badges.join(','))
 const rows = await a.locator('[data-compact-row]').allTextContents()
@@ -124,13 +122,10 @@ check('Selesai + km aktual, hari benar', /^SEN21/.test(rows[0]) && /Aktual 5,2 k
 check('Dipindah dari Sabtu', (await a.locator('[data-compact-note]').textContent()).includes('Dipindah dari Sabtu'))
 await shotEl(a, '[data-days-view="compact"]', '02-jadwal-ringkas')
 await a.locator('[data-compact-row="r-2026-12-24-easy"]').click()
-check('tap baris → kartu lengkap di tempat', (await a.locator('[data-compact-open="r-2026-12-24-easy"] [data-workout]').count()) === 1)
-await a.locator('[data-compact-open] [data-edit-open]').click()
-check('Ubah membuka sheet edit', await a.getByRole('dialog').isVisible())
+check('tap baris → popup kartu lengkap (Paket G)', (await a.locator('[data-day-sheet="r-2026-12-24-easy"] [data-workout]').count()) === 1)
+await a.locator('[data-day-sheet] [data-edit-open]').click()
+check('Ubah: popup ditutup, sheet edit terbuka', (await a.locator('[data-day-sheet]').count()) === 0 && (await a.getByRole('dialog').isVisible()))
 await a.keyboard.press('Escape')
-await a.reload()
-await a.locator('[data-days-view="compact"]').waitFor()
-check('pilihan Jadwal tetap setelah reload', true)
 
 // ---- angka Ringkas = Jadwal setelah volume ditahan
 const vol = await a.locator('[data-week-volume]').first().textContent()
@@ -146,11 +141,11 @@ await a.locator('[data-home-view="full"]').waitFor()
 const backupHas = await a.evaluate(async () => {
   const r = await new Promise((res) => { const o = indexedDB.open('running-analysis-studio'); o.onsuccess = () => res(o.result) })
   const get = (k) => new Promise((res) => { const q = r.transaction('settings').objectStore('settings').get(k); q.onsuccess = () => res(q.result?.value) })
-  const v = [await get('homeView'), await get('planView')]
+  const v = [await get('homeView')]
   r.close()
   return v.join(',')
 })
-check('setting tersimpan (homeView, planView)', backupHas === 'full,compact', backupHas)
+check('setting tersimpan (homeView; planView tidak dipakai lagi sejak Paket G)', backupHas === 'full', backupHas)
 await a.close()
 
 // ================= B: tanpa program

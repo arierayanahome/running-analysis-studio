@@ -5,6 +5,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/ux12a-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { closeDay, openDay } from './lib/plan.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -87,7 +88,8 @@ await page.locator('[data-plan-view]').waitFor()
 check('aksi cepat membuka jadwal', page.url().endsWith('#training/plan'))
 
 // sesi terlewat → pindah
-const missed = page.locator('[data-missed-move]').first()
+await openDay(page, '[data-status="missed"]')
+const missed = page.locator('[data-day-sheet] [data-missed-move]').first()
 check('sesi terlewat: tombol "Pindah ke <hari>"', (await missed.count()) === 1, await missed.innerText().catch(() => ''))
 const before = await wos()
 await missed.click()
@@ -100,6 +102,8 @@ check('badge "diubah" + baris rencana awal', /Rencana awal/.test(await page.loca
 const note = page.locator('[data-coach-session]').first()
 await note.locator('summary').click()
 check('catatan coach: tujuan + pemanasan/inti/pendinginan', /Pemanasan[\s\S]*Inti[\s\S]*Pendinginan/.test(await note.innerText()))
+
+await closeDay(page)
 
 // mode minggu sibuk → batalkan
 await page.locator('[data-week-mode-set="busy"]').click()
@@ -122,10 +126,10 @@ check('batalkan mode sakit: pindahan tetap', (await wos()).find((w) => w.id === 
 let found = false
 for (let k = 0; k < 8 && !found; k++) {
   await page.getByRole('button', { name: 'Minggu berikutnya' }).click()
-  found = (await page.locator('[data-workout="quality"] [data-edit-open]').count()) > 0
+  found = (await page.locator('[data-days] [data-compact-row][data-workout="quality"][data-status="planned"]').count()) > 0
 }
 check('ada minggu dengan sesi berat', found)
-const q = page.locator('[data-workout="quality"]').first()
+const q = await openDay(page, '[data-workout="quality"][data-status="planned"]')
 const qTitle = (await q.locator('p.font-medium').innerText()).split(' · ')[0]
 await q.locator('[data-edit-open]').click()
 await page.locator('[data-edit-sheet]').waitFor()
@@ -143,15 +147,14 @@ await page.locator('[data-edit-sheet]').waitFor({ state: 'detached' })
 const eased = (await wos()).find((w) => w.edit?.reason === 'manual' && w.edit.original.kind === 'quality')
 check('tersimpan: jadi easy 5 km, rencana awal (sesi berat) tersimpan', eased?.kind === 'easy' && eased.distanceKm === 5 && eased.edit.original.title === qTitle, eased && `${eased.edit.original.title} → ${eased.title}`)
 // kembalikan
-await page.locator(`[data-edited]`).first().waitFor()
-await page.locator('li[data-workout]').filter({ has: page.locator('[data-edited]') }).first().locator('[data-edit-open]').click()
+await (await openDay(page, `[data-compact-row="${eased.id}"]`)).locator('[data-edit-open]').click()
 await page.locator('[data-edit-restore]').click()
 await page.locator('[data-edit-sheet]').waitFor({ state: 'detached' })
 const back = (await wos()).find((w) => w.id === eased.id)
 check('Kembalikan ke rencana awal', back.kind === 'quality' && back.title === qTitle && !back.edit)
 
 // tukar hari: easy → hari yang sudah ada lari
-const easyCard = page.locator('li[data-workout="easy"]').filter({ has: page.locator('[data-edit-open]') }).first()
+const easyCard = await openDay(page, '[data-workout="easy"][data-status="planned"]')
 await easyCard.locator('[data-edit-open]').click()
 const busyDay = page.locator('[data-edit-day]').filter({ hasText: 'ada' }).first()
 await busyDay.click()

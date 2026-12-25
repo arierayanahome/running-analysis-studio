@@ -141,12 +141,15 @@ const barbellWeek = wos.find((w) => w.kind === 'strength' && w.strengthTemplateI
 let swapped = false
 if (barbellWeek) {
   for (let k = 0; k < 14; k++) {
-    const card = page.locator('[data-workout="strength"]').filter({ hasText: 'Barbel' })
-    if (await card.count()) {
-      await card.first().getByRole('radio', { name: 'Rumah' }).click()
-      await page.locator('[data-workout="strength"]').filter({ hasText: 'Setara barbel' }).first().waitFor({ timeout: 3000 })
+    const row = page.locator('[data-days] [data-compact-row][data-workout="strength"]').filter({ hasText: 'Barbel' })
+    if (await row.count()) {
+      await row.first().click()
+      await page.locator('[data-day-sheet] [data-workout="strength"]').getByRole('radio', { name: 'Rumah' }).click()
+      await page.locator('[data-day-sheet] [data-workout="strength"]').filter({ hasText: 'Setara barbel' }).first().waitFor({ timeout: 3000 })
       swapped = (await table(page, 'planWorkouts')).some((w) => w.strengthPlace === 'home' && w.strengthTemplateId === 'barbell-home-db')
       await shot('03-rumah-gym')
+      await page.keyboard.press('Escape')
+      await page.locator('[data-day-sheet]').waitFor({ state: 'detached' })
       break
     }
     await page.getByRole('button', { name: 'Minggu berikutnya' }).click()

@@ -4,6 +4,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/strength-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { startTemplate } from './lib/plan.mjs'
 import { mkdirSync, readFileSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -64,7 +65,7 @@ await page.screenshot({ path: `${outDir}/exercise-detail.png` })
 await sheet().getByRole('button', { name: /Tutup/ }).click()
 
 // Mulai template pemula
-await page.getByRole('button', { name: 'Mulai Pemula tanpa alat' }).click()
+await startTemplate(page, 'Pemula tanpa alat')
 await runner().waitFor()
 const setRows = await page.locator('[data-set-row]').count()
 check('sesi dibuat: split squat 2 set × kiri/kanan + latihan lain', (await page.locator('[data-entry-card]').count()) === 5 && setRows === 4 + 3 + 4 + 2 + 4, `${setRows} baris set`)
@@ -91,7 +92,7 @@ check('selesai: hanya set dicentang yang disimpan, RPE tercatat', saved.finished
 check('riwayat sesi tampil', /Pemula tanpa alat/.test(await page.locator('[data-strength-history]').innerText()))
 
 // Sesi berikutnya: isian dari latihan terakhir
-await page.getByRole('button', { name: 'Mulai Pemula tanpa alat' }).click()
+await startTemplate(page, 'Pemula tanpa alat')
 await runner().waitFor()
 check('sesi berikutnya: "Terakhir …" & isian awal dari sesi sebelumnya', /Terakhir .*Ki 10 \| Ka 8/.test(await page.locator('[data-entry-card]').first().innerText()) && (await page.getByLabel('rep Set 1 kiri Split squat', { exact: true }).inputValue()) === '10')
 await runner().getByRole('button', { name: 'Buang' }).click()
@@ -139,7 +140,7 @@ check('export JSON berisi sesi strength', file.counts.strengthSessions === 3)
 // Offline
 await context.setOffline(true)
 await page.goto(`${BASE}/#training/strength`)
-await page.getByRole('button', { name: 'Mulai Core & stabilitas' }).click()
+await startTemplate(page, 'Core & stabilitas')
 await runner().waitFor()
 await page.getByRole('button', { name: 'Selesai Set 1 Dead bug' }).click()
 await finish(5)

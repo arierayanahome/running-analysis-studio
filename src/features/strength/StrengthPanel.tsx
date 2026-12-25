@@ -11,6 +11,7 @@ import type { StrengthSession } from '../../modules/storage/types'
 import {
   deleteStrength,
   doneSets,
+  doseText,
   EQUIPMENT_LABEL,
   exerciseById,
   exerciseHistory,
@@ -51,6 +52,7 @@ export function StrengthPanel({ focus }: { focus?: string }) {
   const active = all.find((s) => s.finishedAt === null) ?? null
   const history = useMemo(() => all.filter((s) => s.finishedAt !== null), [all])
   const [detail, setDetail] = useState<Exercise | null>(null)
+  const [tpl, setTpl] = useState<SessionTemplate | null>(null)
   const [custom, setCustom] = useState(false)
   const closeDetail = useCallback(() => setDetail(null), [])
   const closeCustom = useCallback(() => setCustom(false), [])
@@ -76,7 +78,7 @@ export function StrengthPanel({ focus }: { focus?: string }) {
         <ul className="space-y-2" data-templates>
           {TEMPLATES.map((t) => (
             <li key={t.id}>
-              <TemplateButton t={t} onStart={() => void start({ template: t })} />
+              <TemplateButton t={t} onOpen={() => setTpl(t)} />
             </li>
           ))}
         </ul>
@@ -92,7 +94,7 @@ export function StrengthPanel({ focus }: { focus?: string }) {
         <ul className="space-y-2" data-prevention>
           {PREVENTION_TEMPLATES.map((t) => (
             <li key={t.id} id={`prevent-${t.id}`}>
-              <TemplateButton t={t} focused={focus === t.id} onStart={() => void start({ template: t })} />
+              <TemplateButton t={t} focused={focus === t.id} onOpen={() => setTpl(t)} />
             </li>
           ))}
         </ul>
@@ -105,6 +107,18 @@ export function StrengthPanel({ focus }: { focus?: string }) {
       <HistoryCard history={history} />
       <ProgressCard history={history} />
 
+      <BottomSheet open={tpl !== null} title={tpl?.name ?? ''} onClose={() => setTpl(null)}>
+        {tpl && (
+          <TemplateDetail
+            t={tpl}
+            onStart={() => {
+              const t = tpl
+              setTpl(null)
+              void start({ template: t })
+            }}
+          />
+        )}
+      </BottomSheet>
       <BottomSheet open={detail !== null} title={detail?.name ?? ''} onClose={closeDetail}>
         {detail && <ExerciseDetail ex={detail} />}
       </BottomSheet>
@@ -114,28 +128,52 @@ export function StrengthPanel({ focus }: { focus?: string }) {
 }
 
 /** Tombol mulai satu template (program biasa & pencegahan). */
-function TemplateButton({ t, onStart, focused = false }: { t: SessionTemplate; onStart: () => void; focused?: boolean }) {
+/** Paket G: baris pendek (nama · menit · jumlah gerakan); ketuk → popup isi template, baru Mulai. */
+function TemplateButton({ t, onOpen, focused = false }: { t: SessionTemplate; onOpen: () => void; focused?: boolean }) {
   return (
     <button
       type="button"
-      onClick={onStart}
-      className={cn('flex w-full items-center gap-3 rounded-xl border bg-surface-2 p-3 text-left', focused ? 'border-volt ring-1 ring-volt' : 'border-line')}
-      aria-label={`Mulai ${t.name}`}
+      onClick={onOpen}
+      className={cn('flex w-full items-center gap-3 rounded-xl border bg-surface-2 px-3 py-2.5 text-left', focused ? 'border-volt ring-1 ring-volt' : 'border-line')}
+      aria-label={`${t.name}, ±${t.minutes} menit, ${t.items.length} gerakan — lihat isi`}
       data-template={t.id}
       data-template-focused={focused ? '1' : undefined}
     >
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-ink">
-          {t.name} <span className="font-normal text-ink-3">· ±{t.minutes} menit</span>
-        </p>
-        <p className="mt-0.5 text-xs text-ink-2">{t.description}</p>
-        {t.prevent && <p className="mt-1 text-xs text-ink-2" data-template-areas>Area: {t.prevent.map((a) => PAIN_LABEL[a]).join(', ')}</p>}
-        <p className="mt-1 text-xs text-ink-3">
-          {t.items.length} latihan · {equipmentOf(t)}
-        </p>
-      </div>
-      <Play size={16} className="shrink-0 text-volt" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium text-ink">{t.name}</span>
+        <span className="block truncate text-xs text-ink-3">
+          ±{t.minutes} menit · {t.items.length} gerakan{t.prevent ? ` · ${t.prevent.map((a) => PAIN_LABEL[a]).join(', ')}` : ''}
+        </span>
+      </span>
+      <ChevronRight size={16} className="shrink-0 text-ink-3" aria-hidden />
     </button>
+  )
+}
+
+function TemplateDetail({ t, onStart }: { t: SessionTemplate; onStart: () => void }) {
+  return (
+    <div className="space-y-3" data-template-sheet={t.id}>
+      <p className="text-xs text-ink-2">
+        ±{t.minutes} menit · {equipmentOf(t)} · {t.items.length} gerakan
+      </p>
+      <p className="text-sm text-ink-2">{t.description}</p>
+      {t.prevent && <p className="text-xs text-ink-2" data-template-areas>Area: {t.prevent.map((a) => PAIN_LABEL[a]).join(', ')}</p>}
+      <ul className="divide-y divide-line border-y border-line" data-template-items>
+        {t.items.map((it) => {
+          const e = exerciseById(it.exerciseId)
+          if (!e) return null
+          return (
+            <li key={it.exerciseId} className="flex items-center justify-between gap-3 py-2 text-sm">
+              <span className="min-w-0 truncate text-ink">{e.name}</span>
+              <span className="shrink-0 text-xs text-ink-2">{doseText(e, { ...e.dose, ...it.dose })}</span>
+            </li>
+          )
+        })}
+      </ul>
+      <button type="button" onClick={onStart} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-volt text-sm font-bold text-volt-ink" data-template-start>
+        <Play size={16} aria-hidden /> Mulai latihan
+      </button>
+    </div>
   )
 }
 

@@ -5,6 +5,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/prevent-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
+import { startTemplate } from './lib/plan.mjs'
 import { mkdirSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -30,7 +31,7 @@ await prev.waitFor()
 const names = await prev.locator('[data-template]').evaluateAll((e) => e.map((x) => x.getAttribute('data-template')))
 check('4 program pencegahan', names.join(',') === 'prevent-shin,prevent-ankle,prevent-knee,prevent-achilles', names.join(','))
 const txt = await prev.innerText()
-check('nama & area tampil', /Cegah shin splint/.test(txt) && /Ankle stabil/.test(txt) && /Lutut pelari/.test(txt) && /Achilles & telapak/.test(txt) && /Area: Tulang kering/.test(txt))
+check('nama & area tampil', /Cegah shin splint/.test(txt) && /Ankle stabil/.test(txt) && /Lutut pelari/.test(txt) && /Achilles & telapak/.test(txt) && /Tulang kering/.test(txt))
 check('catatan: pencegahan, bukan pengobatan', /bukan pengobatan/.test(await page.locator('[data-prevention-note]').innerText()))
 check('template biasa tetap 16', (await page.locator('[data-templates] li').count()) === 16)
 check('library 46 latihan', /Library latihan \(46\)/i.test(await page.locator('main').innerText()))
@@ -41,7 +42,7 @@ await page.locator('[data-library-search]').fill('')
 await page.locator('[data-prevention]').screenshot({ path: `${outDir}/prevention.png` })
 
 // mulai sesi Cegah shin splint
-await page.locator('[data-template="prevent-shin"]').click()
+await startTemplate(page, 'prevent-shin')
 await page.getByText('Tibialis raise').first().waitFor()
 const run = await page.locator('main').innerText()
 check('sesi dimulai berisi latihan program', ['Tibialis raise', 'Jalan tumit', 'Inversi pergelangan', 'Soleus raise', 'Berdiri satu kaki'].every((n) => run.toLowerCase().includes(n.toLowerCase())), run.slice(0, 120))
