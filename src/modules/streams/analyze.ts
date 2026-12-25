@@ -97,7 +97,10 @@ function channelAvg(s: ActivityStream, ch: (number | null)[] | null, a: number, 
 
 const BEST: { label: string; m: number }[] = [
   { label: '1 km', m: 1000 },
+  // Paket L: 2 & 7 km untuk rekor pribadi
+  { label: '2 km', m: 2000 },
   { label: '5 km', m: 5000 },
+  { label: '7 km', m: 7000 },
   { label: '10 km', m: 10000 },
   { label: 'Half', m: 21097.5 },
 ]

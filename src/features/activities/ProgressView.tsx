@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, ChevronLeft, ChevronRight, Crosshair, FileText, Gauge, HeartPulse, ListOrdered, Repeat, Scale, Smartphone, Target, Timer, TrendingUp, TriangleAlert, Trophy } from 'lucide-react'
+import { ArrowLeft, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, ChevronLeft, ChevronRight, Crosshair, FileText, Gauge, HeartPulse, Repeat, Scale, Smartphone, Target, Timer, TrendingUp, TriangleAlert, Trophy } from 'lucide-react'
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -21,6 +21,7 @@ import { RaporCard } from '../rapor/RaporCard'
 import { RekapCard } from '../rekap/RekapCard'
 import { ChallengeManager } from '../tantangan/ChallengeManager'
 import { PredictionPanel } from './PredictionPanel'
+import { RecordsCard } from './RecordsCard'
 import { TargetTrendCard } from './TargetTrendCard'
 import { WeeklyChart } from './WeeklyChart'
 
@@ -28,12 +29,6 @@ const ProgressCard = lazy(() => import('./ProgressCard'))
 
 const km = (v: number | null, d = 1) => (v === null ? '—' : `${v.toLocaleString('id-ID', { maximumFractionDigits: d })} km`)
 const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
-const dur = (sec: number) => {
-  const h = Math.floor(sec / 3600)
-  const m = Math.floor((sec % 3600) / 60)
-  const s = Math.round(sec % 60)
-  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`
-}
 
 /** Bagian detail Progres (urutan tampil = urutan menu). id dipakai tautan #runs/progress/<id>. */
 export const PROGRESS_SECTIONS = ['rekap', 'tantangan', 'rapor', 'widget', 'volume', 'habit', 'weekly', 'monthly', 'load', 'physio', 'intensity', 'target', 'prediction', 'trend', 'best'] as const
@@ -92,7 +87,8 @@ export function ProgressView({ summary, hasStreams, section }: { summary: Fitnes
         </Card>
       ),
     },
-    { id: 'best', label: 'Lari tercepat per jarak', short: '12 minggu terakhir', icon: ic(Trophy), body: <BestCard s={summary} />, show: summary.best.length > 0 },
+    // Paket L: "Lari tercepat per jarak (12 minggu)" diganti Rekor pribadi sepanjang waktu
+    { id: 'best', label: 'Rekor pribadi', short: '1K · 2K · 5K · 7K · 10K', icon: ic(Trophy), body: <RecordsCard /> },
   ]
   const shown = items.filter((i) => i.show !== false)
   const cur = shown.find((i) => i.id === section) ?? null
@@ -286,24 +282,3 @@ function VolumeCard({ s }: { s: FitnessSummary }) {
   )
 }
 
-function BestCard({ s }: { s: FitnessSummary }) {
-  if (!s.best.length) return null
-  return (
-    <Card title="Lari tercepat per jarak (12 minggu)" icon={<ListOrdered size={14} aria-hidden />}>
-      <ul data-best className="divide-y divide-line text-sm">
-        {s.best.map((b) => (
-          <li key={b.label} className="flex items-center justify-between gap-3 py-2">
-            <div className="min-w-0">
-              <p className="font-medium text-ink">{b.label}</p>
-              <p className="text-xs tabular-nums text-ink-2">
-                {km(b.distanceKm, 2)} · {dur(b.timeSec)} · {formatDate(b.date)}
-              </p>
-            </div>
-            <span className="shrink-0 text-base font-semibold tabular-nums text-ink">{formatPace(b.paceSec)} /km</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-xs text-ink-3">Dari rata-rata seluruh aktivitas yang jaraknya mendekati, bukan segmen terbaik di dalam lari. Rute, cuaca & elevasi tidak diperhitungkan.</p>
-    </Card>
-  )
-}

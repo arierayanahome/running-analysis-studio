@@ -188,7 +188,8 @@ export function bestSegments(streams: readonly ActivityStream[], fromMs: number)
   const out = new Map<string, BestEffort[]>()
   streams.forEach((s) => {
     if (s.startTime < fromMs) return
-    const best = analyzeStream(s).best.filter((b) => b.distM >= 3000)
+    // Paket L: segmen 7 km (rekor pribadi) tidak dipakai prediksi — dasar prediksi tetap 5/10 km/half
+    const best = analyzeStream(s).best.filter((b) => b.distM >= 3000 && b.distM !== 7000)
     if (best.length) out.set(s.activityId, best)
   })
   return out

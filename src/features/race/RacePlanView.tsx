@@ -30,6 +30,9 @@ import {
   validCalendar,
   raceChecklist,
   raceResult,
+  raceInsights,
+  calendarAsPlanRace,
+  sameRace,
   recentPain,
   STRATEGY_HINT,
   STRATEGY_LABEL,
@@ -46,6 +49,9 @@ import { GoalBadge } from '../plan/PlanView'
 import { RecoveryDetail } from '../recovery/RecoveryCard'
 import { postRaceDays, RECOVERY_MAX_DAYS, recoveryDays, returnReadiness, addDay as addRecDay, type Recovery } from '../../modules/recovery'
 import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
+import { recordsBy } from '../../modules/records'
+import { loadRecords } from './recordsData'
+import { RaceEvaluation } from './RaceEvaluation'
 
 const STRATEGIES: RaceStrategy[] = ['conservative', 'even', 'negative']
 const signed = (s: number) => `${s > 0 ? '+' : s < 0 ? '−' : '±'}${formatRaceTime(Math.abs(s))}`
@@ -70,7 +76,11 @@ async function load(raceId: string, today: string) {
   const chosen = state.activityId ? (base.activities.find((a) => a.id === state.activityId) ?? null) : auto
   const stream = chosen ? (base.streamById.get(chosen.id) ?? null) : null
   const recChecks = race.date < today ? await listCheckins(db, race.date) : []
-  return { race, source: found.source, startTime: found.startTime, active, prediction, after, state, plans, checkins, recChecks, activities: base.activities, shoe: picked?.total ?? null, shoeReason: picked?.reason, lthr: base.zones?.method === 'lthr' ? (base.lthr?.value ?? null) : null, candidates, chosen, stream }
+  // Paket L: lomba berikutnya (bukan santai, ≤ 90 hari) & rekor pribadi untuk evaluasi
+  const upcoming = [...(active?.plan.races ?? []), ...calendar.filter((c) => !(active?.plan.races ?? []).some((p) => sameRace(p, c))).map(calendarAsPlanRace)]
+  const next = upcoming.filter((r) => r.date > race.date && r.date <= shiftDay(race.date, 90) && r.goal !== 'fun' && r.id !== race.id).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
+  const records = race.date <= today && chosen ? (await loadRecords(today)).records : null
+  return { next, records, race, source: found.source, startTime: found.startTime, active, prediction, after, state, plans, checkins, recChecks, activities: base.activities, shoe: picked?.total ?? null, shoeReason: picked?.reason, lthr: base.zones?.method === 'lthr' ? (base.lthr?.value ?? null) : null, candidates, chosen, stream }
 }
 
 const HEAT_LEVELS: HeatLevel[] = [0, 1, 2, 3]
@@ -94,8 +104,13 @@ export function RacePlanView({ raceId }: { raceId: string }) {
     const pain = recentPain(d.checkins, today)
     const checklist = raceChecklist({ race: d.race, today, workouts: d.source === 'plan' ? (d.active?.workouts ?? null) : null, checkins: d.checkins, pain, shoe: d.shoe, shoeReason: d.shoeReason, startTime: d.startTime })
     const an = d.stream ? analyzeStream(d.stream) : null
-    const result = d.chosen ? raceResult(d.chosen, goal.sec, fun ? null : d.prediction, an?.splits ?? null) : null
+    const result0 = d.chosen ? raceResult(d.chosen, goal.sec, fun ? null : d.prediction, an?.splits ?? null) : null
+    // Paket L: waktu resmi (isian evaluasi) menggantikan waktu jam
+    const off = d.state.review?.officialSec ?? null
+    const result = result0 && off ? { ...result0, timeSec: off, vsGoalSec: goal.sec ? off - goal.sec : null, vsPrediction: d.prediction.range && d.prediction.confidence !== 'low' && !fun ? (off < d.prediction.range[0] ? ('faster' as const) : off > d.prediction.range[1] ? ('slower' as const) : ('within' as const)) : null } : result0
     const compare = an && rows.length ? compareSplits(rows, an.splits) : null
+    const insights = result && d.chosen ? raceInsights({ result, timeSec: result.timeSec, distanceKm: d.race.distanceKm, splits: an?.splits ?? null, compare, answers: d.state.review ?? null, gpsKm: d.chosen.distanceKm, fun, next: d.next ? { name: d.next.name, date: d.next.date, distanceKm: d.next.distanceKm, targetSec: d.next.targetSec ?? null } : null }) : []
+    const broke = d.records && d.chosen ? recordsBy(d.records, d.chosen.id) : []
     // pemulihan untuk lomba INI (bukan lomba terakhir) selama ≤ 28 hari setelahnya
     const since = -days
     const rec: Recovery | null =
@@ -106,7 +121,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
           })()
         : null
     const recovery = rec ? { r: rec, days: postRaceDays(d.race.date, d.recChecks, today), readiness: returnReadiness(rec, d.recChecks, d.activities, today) } : null
-    return { goal, rows, days, checklist, result, compare, recovery }
+    return { goal, rows, days, checklist, result, compare, recovery, insights, broke, official: off !== null }
   }, [d, today])
 
   if (q.status === 'loading') return <p className="py-6 text-center text-sm text-ink-3">Memuat…</p>
@@ -121,7 +136,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
     )
 
   const { race, state, prediction } = d
-  const { goal, rows, days, checklist, result, compare, recovery } = view
+  const { goal, rows, days, checklist, result, compare, recovery, insights, broke, official } = view
   const save = (next: Partial<RacePlanState>) => void setSetting(getDb(), RACE_PLANS_KEY, { ...d.plans, [race.id]: { ...state, ...next } })
   const done = days <= 0
   const fun = race.goal === 'fun'
@@ -329,7 +344,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
                       <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink" data-result-time>
                         {formatRaceTime(result.timeSec)}
                       </p>
-                      <p className="text-[11px] text-ink-2">{result.basis === 'elapsed' ? 'waktu total jam (mendekati resmi)' : 'waktu bergerak'}</p>
+                      <p className="text-[11px] text-ink-2">{official ? 'waktu resmi' : result.basis === 'elapsed' ? 'waktu total jam (mendekati resmi)' : 'waktu bergerak'}</p>
                     </div>
                     <div className="rounded-xl bg-surface-2 p-3">
                       <p className="text-xs text-ink-3">vs acuan</p>
@@ -389,6 +404,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
                       Ditandai sebagai lomba — prediksi & VDOT berikutnya memakai hasil ini.
                     </p>
                   )}
+                  <RaceEvaluation run={{ source: d.source, race, state, activity: d.chosen }} insights={insights} broke={broke} />
                 </>
               )
             )}
