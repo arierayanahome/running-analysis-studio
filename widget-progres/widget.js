@@ -149,18 +149,18 @@ widget = {
     const chip = (c, long) => say(long ? c[0] : c[1], 13, SemiBold, c[3]);   // class or zone: its own color, on the dark ground
     // all 7 metrics at once, no scrolling: a grid of keys whose columns and lines follow the room (Paket G+)
     const fs = Math.min(ctx.fontScale, 1.2), all = stats(d);
-    const shape = (cols, two) => { const rows = Math.ceil(all.length / cols); return { cols, two, rows, h: rows * (two ? 31 : 17) * fs + (rows - 1) * (two ? 6 : 5) }; };
-    const pick = (room, B, opts = [[2, true], [3, true], [2, false], [3, false], [1, true], [1, false]]) => {
-      for (const [c, two] of opts) { const cw = (room - (c - 1) * 12) / c; if (cw >= (two ? 100 : 120) && shape(c, two).h <= B) return shape(c, two); }
+    const shape = (cols, two) => { const rows = Math.ceil(all.length / cols); return { cols, two, rows, h: rows * (two ? 29 : 16) * fs + (rows - 1) * (two ? 6 : 5) }; };
+    const pick = (room, B, opts = [[2, true], [3, true], [2, false], [3, false], [1, true], [1, false]], one = 120) => {
+      for (const [c, two] of opts) { const cw = (room - (c - 1) * 12) / c; if (cw >= (two ? 100 : one) && shape(c, two).h <= B) return shape(c, two); }
       return null;
     };
     const cell = (s, two, cw) => {
-      const meta = s.value == null ? "–" : two && wid(s.value, 13) <= cw * 0.92 ? s.value : s.sv, chipOk = two && s.chip && s.value != null && wid(meta, 13) + 8 + wid(s.chip[0], 13) <= cw * 0.92;
-      const dl = s.dl ? say(s.dl.short, 13, SemiBold, s.dl.tone) : null;
+      const meta = s.value == null ? "–" : two && wid(s.value, 12) <= cw * 0.92 ? s.value : s.sv, chipOk = two && s.chip && s.value != null && wid(meta, 12) + 8 + wid(s.chip[0], 12) <= cw * 0.92;
+      const dl = s.dl ? say(s.dl.short, 12, SemiBold, s.dl.tone) : null;
       return two ? Column(M.weight(1), { verticalArrangement: gap(2) },
-          Row(M.fillMaxWidth(), { verticalAlignment: middle, horizontalArrangement: gap(6) }, say(s.short, 13, SemiBold, K.ink, M.weight(1)), dl),
-          Row({ verticalAlignment: middle, horizontalArrangement: gap(6) }, say(meta, 13, Normal, K.soft), chipOk ? chip(s.chip, true) : null))
-        : Row(M.weight(1), { verticalAlignment: middle, horizontalArrangement: gap(6) }, say(s.short, 13, Normal, K.soft), say(meta, 13, SemiBold, K.ink, M.weight(1)), dl);
+          Row(M.fillMaxWidth(), { verticalAlignment: middle, horizontalArrangement: gap(6) }, say(s.short, 12, SemiBold, K.ink, M.weight(1)), dl),
+          Row({ verticalAlignment: middle, horizontalArrangement: gap(6) }, say(meta, 12, Normal, K.soft), chipOk ? say(s.chip[0], 12, SemiBold, s.chip[3]) : null))
+        : Row(M.weight(1), { verticalAlignment: middle, horizontalArrangement: gap(6) }, say(s.short, 12, Normal, K.soft), say(meta, 12, SemiBold, K.ink, M.weight(1)), dl);
     };
     const grid = (g, room) => { const cw = (room - (g.cols - 1) * 12) / g.cols;
       return Column(M.fillMaxWidth(), { verticalArrangement: gap(g.two ? 6 : 5) }, Array.from({ length: g.rows }, (_, r) => Row(M.fillMaxWidth(), { horizontalArrangement: gap(12), verticalAlignment: Alignment.Top },
@@ -209,8 +209,8 @@ widget = {
         wkOn ? Column({ verticalArrangement: gap(6) }, Row(M.fillMaxWidth(), { verticalAlignment: middle }, say(weekName, 15, SemiBold, K.ink, M.weight(1), { maxLines: 2 }), hit ? Canvas(M.size(16), { viewport: [20, 20] }, c => c.drawPath({ path: Path(FLAME), color: K.fire })) : null), segs(M.fillMaxWidth())) : null));
     }
     // large
-    const B0 = H - 12 - 40 - 4 - 66 - (old && inner < 300 ? 19 : 0) - 16 - 12, wkH = 72 + dotSize, chH = 104 + 12;
-    let charts = H >= 480 && !!pick(inner, B0 - wkH - 12 - chH, [[2, true]]), week = H >= 330, g = pick(inner, B0 - (charts ? chH : 0) - (week ? wkH + 12 : 0));
+    const B0 = H - 12 - 40 - 4 - 66 - (old && inner < 300 ? 19 : 0) - 16 - 12, wkH = 50 + dotSize, chH = 104 + 12;
+    let charts = H >= 480 && !!pick(inner, B0 - wkH - 12 - chH, [[2, true]]), week = H >= 330, g = pick(inner, B0 - (charts ? chH : 0) - (week ? wkH + 12 : 0), undefined, 106);
     const k = fits(B0 + 4 - (week ? wkH + 12 : 0), 52, ctx);
     const chartCol = (title, vals, lit, dim) => Column(M.weight(1), { verticalArrangement: gap(4) }, say(title, 13, Normal, K.soft), vals === d.km ? kmBars(vals, M.fillMaxWidth(), 76) : bars(vals, lit, dim, M.fillMaxWidth().height(76), true));
     return root(top((long ? "Progres " : "") + mNow + " vs " + mPrev), Column(M.weight(1).padding({ start: E, end: E, bottom: 16, top: 4 }), { verticalArrangement: gap(12) },
