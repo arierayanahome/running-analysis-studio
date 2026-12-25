@@ -17,6 +17,7 @@ import type { Activity, ActivityStream, RunType } from '../storage/types'
 import { analyzeStream, type BestEffort } from '../streams/analyze'
 import type { Confidence } from '../streams/monthly'
 import { estimateMaxHr } from '../physio/baseHr'
+import { DAY_MS as DAY, dayMs as dms } from '../../lib/dates'
 
 export const RIEGEL_EXP = 1.06
 export const riegelTime = (timeSec: number, fromKm: number, toKm: number) => timeSec * (toKm / fromKm) ** RIEGEL_EXP
@@ -74,8 +75,6 @@ export interface PredictInput {
   maxHr?: number | null
 }
 
-const DAY = 86_400_000
-const dms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
 
 /**
  * HR maks tercatat (12 bulan) untuk menilai tingkat usaha. Paket I (audit): sama dengan halaman Fisiologi —

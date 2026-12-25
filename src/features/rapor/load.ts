@@ -12,8 +12,8 @@ import { CHALLENGES_KEY, challengeProgress, challengeTitle, progressLine, validS
 import { buildMonthly, shiftMonth } from '../../modules/streams'
 import { listStrength } from '../../modules/strength'
 import { runTypes } from '../home/runTypes'
+import { DAY_MS as DAY } from '../../lib/dates'
 
-const DAY = 86_400_000
 
 export interface RaporData {
   /** bulan pertama yang punya lari (untuk batas tombol bulan sebelumnya) */

@@ -8,9 +8,8 @@ import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Checkin } from '../../modules/storage/types'
 import { CheckinSummary } from './CheckinCard'
 import { CheckinSheet } from './CheckinSheet'
+import { addDays as shift } from '../../lib/dates'
 
-const DAY = 86_400_000
-const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 
 /** Riwayat check-in 14 hari (tab Jurnal): baris per hari, hari tanpa check-in ditandai "—". */
 export function CheckinHistory() {

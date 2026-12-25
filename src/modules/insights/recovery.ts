@@ -8,10 +8,8 @@ import { painFlags } from '../checkin/checkin'
 import { WARN_RATIO, type ShoeTotal } from '../shoes/shoes'
 import type { Checkin } from '../storage/types'
 import type { Insight } from './home'
+import { DAY_MS as DAY, addDays as shift, dayMs as dms } from '../../lib/dates'
 
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
-const shift = (d: string, n: number) => new Date(dms(d) + n * DAY).toISOString().slice(0, 10)
 
 export interface RecoveryInput {
   today: string

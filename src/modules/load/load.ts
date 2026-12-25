@@ -12,6 +12,7 @@
 import type { Insight } from '../insights/home'
 import { timeInZones, zoneOf, type Zones } from '../physio/physio'
 import type { Activity, ActivityStream, PerformanceJournalEntry, PlanWorkout, RunType, StrengthSession } from '../storage/types'
+import { addDays as addD } from '../../lib/dates'
 
 export type LoadMethod = 'hr' | 'avgHr' | 'rpe' | 'type' | 'assumed'
 export type Conf = 'high' | 'medium' | 'low'
@@ -24,9 +25,6 @@ export const METHOD_LABEL: Record<LoadMethod, string> = {
 }
 const MEASURED = new Set<LoadMethod>(['hr', 'avgHr'])
 
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
-const addD = (iso: string, n: number) => new Date(dms(iso) + n * DAY).toISOString().slice(0, 10)
 const r1 = (v: number) => Math.round(v * 10) / 10
 
 /** Bobot zona rata-rata per jenis lari (perkiraan bila tanpa HR). */

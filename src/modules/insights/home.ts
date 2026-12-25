@@ -16,6 +16,7 @@ import type { BestEffort } from '../streams/analyze'
 import { checkTarget, formatRaceTime, predict, type Prediction, type TargetCheck } from './predict'
 import { raceTiles, type RaceTile } from './tiles'
 import { daysUntil, nextRace, raceReminder, type CalendarRace, type NextRace } from '../race/calendar'
+import { DAY_MS as DAY, dayMs as dms, isoOfMs as iso } from '../../lib/dates'
 
 export type InsightTone = 'warn' | 'info' | 'ok'
 export interface Insight {
@@ -100,9 +101,6 @@ export interface HomeReport {
   daysSinceRun: number | null
 }
 
-const DAY = 86_400_000
-const dms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
-const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 export function mondayOf(d: string): string {
   const t = dms(d)
   return iso(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY)

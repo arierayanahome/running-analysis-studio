@@ -1,5 +1,6 @@
 import type { StudioDB } from '../storage/db'
 import type { Checkin, PainArea, PainEntry, Side } from '../storage/types'
+import { addDays as shiftDate } from '../../lib/dates'
 
 export const PAIN_AREAS: readonly PainArea[] = ['foot', 'achilles', 'calf', 'shin', 'knee', 'hamstring', 'quad', 'hip', 'lower-back', 'other']
 export const PAIN_LABEL: Record<PainArea, string> = {
@@ -23,8 +24,6 @@ export const painKey = (p: Pick<PainEntry, 'area' | 'side'>) => `${p.area}:${p.s
 
 export const checkinId = (date: string) => `checkin-${date}`
 
-const DAY = 86_400_000
-const shiftDate = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 
 export interface PainFlag {
   key: string

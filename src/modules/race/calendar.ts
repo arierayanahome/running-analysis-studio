@@ -4,6 +4,7 @@
  * Disimpan di settings (`raceCalendar`) & ikut cadangan.
  */
 import type { PlanRace } from '../storage/types'
+import { DAY_MS as DAY } from '../../lib/dates'
 
 export const RACE_CALENDAR_KEY = 'raceCalendar'
 export const CALENDAR_MAX = 50
@@ -64,7 +65,6 @@ export function splitCalendar(rs: readonly CalendarRace[], today: string) {
   return { upcoming: sorted.filter((r) => r.date >= today), past: sorted.filter((r) => r.date < today).reverse() }
 }
 
-const DAY = 86_400_000
 export const daysUntil = (date: string, today: string) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY)
 
 /** Lomba program & jadwal lomba yang sama (tanggal sama, jarak ±0,5 km) dianggap satu. */

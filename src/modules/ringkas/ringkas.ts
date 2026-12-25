@@ -9,16 +9,13 @@ import { runKm } from '../plan/generate'
 import { sameRace, type CalendarRace } from '../race/calendar'
 import { weekStart } from '../training/fitness'
 import type { Activity, PlanRace, PlanWorkout } from '../storage/types'
+import { addDays, daysBetween } from '../../lib/dates'
 
 export const HOME_VIEW_KEY = 'homeView'
 export const PLAN_VIEW_KEY = 'planView'
 export type ViewMode = 'full' | 'compact'
 export const validView = (v: unknown): v is ViewMode => v === 'full' || v === 'compact'
 
-const DAY = 86_400_000
-const ms = (d: string) => Date.parse(`${d}T00:00:00Z`)
-const addDays = (d: string, n: number) => new Date(ms(d) + n * DAY).toISOString().slice(0, 10)
-const daysBetween = (a: string, b: string) => Math.round((ms(b) - ms(a)) / DAY)
 const r1 = (v: number) => Math.round(v * 10) / 10
 const isRunWorkout = (w: PlanWorkout) => w.kind !== 'strength' && !w.edit?.rest
 

@@ -13,8 +13,8 @@ import { analyzeStream } from '../../modules/streams/analyze'
 import { listStrength } from '../../modules/strength'
 import { runTypes } from '../home/runTypes'
 import { getActivePlan } from '../../modules/plan'
+import { DAY_MS as DAY } from '../../lib/dates'
 
-const DAY = 86_400_000
 
 export interface RekapData {
   years: string[]

@@ -1,11 +1,8 @@
 import type { PredictionPoint } from '../insights/predict'
 import { findRaceActivity, type RacePlans } from '../race/race'
 import type { Activity, PlanPhase, PlanRace, PlanWorkout } from '../storage/types'
+import { addDays as addD, daysBetween as days } from '../../lib/dates'
 
-const DAY = 86_400_000
-const toMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
-const addD = (iso: string, n: number) => new Date(toMs(iso) + n * DAY).toISOString().slice(0, 10)
-const days = (a: string, b: string) => Math.round((toMs(b) - toMs(a)) / DAY)
 
 // ---------- Fase ----------
 

@@ -17,6 +17,7 @@ import { SKIP_LABEL } from '../plan/skip'
 import type { Split } from '../streams/analyze'
 import type { FitnessSummary } from '../training'
 import { physioOut, type PhysioFacts } from './physio'
+import { DAY_MS as DAY, addDays as shift, dayMs as ms } from '../../lib/dates'
 
 export type TypeSource = 'confirmed' | 'suggested'
 
@@ -78,9 +79,6 @@ function programOut(p: NonNullable<CoachContextInput['program']>) {
   }
 }
 
-const DAY = 86_400_000
-const ms = (d: string) => Date.parse(`${d}T00:00:00Z`)
-const shift = (d: string, n: number) => new Date(ms(d) + n * DAY).toISOString().slice(0, 10)
 const r1 = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? null : Math.round(v * 10) / 10)
 
 export function clock(sec: number | null | undefined): string | null {

@@ -16,6 +16,7 @@ import { DOT_COLOR, MARK_LABEL } from './HomeTop'
 import type { DayIntensity, IntensityReason } from '../../modules/calendar'
 import { RUN_TYPE_LABEL, RUN_TYPES } from '../../modules/streams/classify'
 import { MergeOffer } from '../activities/MergeRuns'
+import { addDays as shiftDay } from '../../lib/dates'
 
 const CONF_LABEL = { high: 'keyakinan tinggi', medium: 'keyakinan sedang' } as const
 function reasonText(r: IntensityReason, many: boolean, names: ReadonlyMap<string, string>): string {
@@ -51,7 +52,6 @@ export interface DayData {
   streamInfo?: ReadonlyMap<string, StreamChannels>
 }
 
-const shiftDay = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 const WEEKDAY = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 const SWIPE_MIN = 60
 

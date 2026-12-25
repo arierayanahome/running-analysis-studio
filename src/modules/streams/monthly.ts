@@ -13,6 +13,7 @@
 import type { Activity, PlanPhase, PlanWorkout, RunType } from '../storage/types'
 import { STEADY_TYPES } from './classify'
 import { INTENSITY_OF } from './recap'
+import { DAY_MS as DAY, dayMs, isoOfMs as isoUtc } from '../../lib/dates'
 
 export type Confidence = 'high' | 'medium' | 'low'
 export type LoadStatus = 'down' | 'stable' | 'up' | 'spike'
@@ -171,7 +172,6 @@ export interface MonthlyInput {
 }
 
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
-const DAY = 86_400_000
 const r1 = (v: number) => Math.round(v * 10) / 10
 const pct = (now: number, before: number) => r1(((now - before) / before) * 100)
 const median = (xs: readonly number[]): number | null => {
@@ -188,8 +188,6 @@ export function shiftMonth(ym: string, by: number): string {
   return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`
 }
 const daysIn = (ym: string) => new Date(Date.UTC(num(ym.slice(0, 4)), num(ym.slice(5, 7)), 0)).getUTCDate()
-const isoUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-const dayMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
 const mondayOf = (iso: string) => {
   const ms = dayMs(iso)
   return isoUtc(ms - ((new Date(ms).getUTCDay() + 6) % 7) * DAY)

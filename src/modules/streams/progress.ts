@@ -10,6 +10,7 @@
 import type { Activity, ActivityStream, RunType } from '../storage/types'
 import { analyzeStream, type StreamAnalysis } from './analyze'
 import { STEADY_TYPES, streamBins, WALK_CAD, type Bin } from './classify'
+import { DAY_MS as DAY } from '../../lib/dates'
 
 export interface ProgressRun {
   activityId: string
@@ -39,7 +40,6 @@ export interface Trend {
 
 const WARMUP_SEC = 300
 const MIN_MINUTES = 5
-const DAY = 86_400_000
 
 /** Siapkan data per lari sekali (bins & analisa) — dipakai semua deret. */
 export function progressRuns(pairs: readonly { activity: Activity; stream: ActivityStream; type: RunType }[]): ProgressRun[] {

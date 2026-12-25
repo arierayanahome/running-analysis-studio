@@ -14,6 +14,7 @@ import {
   MIX_LOW_TARGET,
   mixAdvice,
   mixByWeek,
+  explainVo2,
   vdotSeries,
   ZONE_LABEL,
   ZONE_METHOD_LABEL,
@@ -28,10 +29,9 @@ import { analyzeStream, CONFIDENCE_LABEL, shiftMonth } from '../../modules/strea
 import { CONF_TONE, dd } from '../home/PredictionCard'
 import { loadPhysioBase } from './load'
 import { PhysioSheet } from './PhysioSheet'
+import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
-const DAY = 86_400_000
-const shiftDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 
 export function ConfPill({ c }: { c: Conf }) {
@@ -117,6 +117,14 @@ export function PhysioPanel() {
             </p>
           )}
           {!vdot && <p className="text-xs text-ink-2">Belum ada lari 12–150 menit dalam 6 minggu terakhir untuk menghitung VDOT.</p>}
+          {(() => {
+            const ex = explainVo2(vdot, hrVo2)
+            return (
+              <p className="rounded-lg bg-surface-2 p-2.5 text-xs text-ink-2" data-vo2-explain={ex.kind}>
+                <b className="text-ink">Kenapa ada dua angka?</b> {ex.text}
+              </p>
+            )
+          })()}
           <ul className="space-y-0.5 text-[11px] text-ink-3">
             {vdot?.notes.map((n) => <li key={n}>• {n}</li>)}
             {hrVo2.notes.map((n) => <li key={n}>• {n}</li>)}

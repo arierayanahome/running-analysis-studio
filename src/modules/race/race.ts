@@ -12,11 +12,9 @@ import type { Prediction } from '../insights/predict'
 import type { ShoeTotal } from '../shoes/shoes'
 import type { Activity, Checkin, PlanRace, PlanWorkout } from '../storage/types'
 import type { Split } from '../streams/analyze'
+import { addDays as addD, daysBetween as daysTo } from '../../lib/dates'
+export { daysTo }
 
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
-const addD = (iso: string, n: number) => new Date(dms(iso) + n * DAY).toISOString().slice(0, 10)
-export const daysTo = (from: string, to: string) => Math.round((dms(to) - dms(from)) / DAY)
 
 // ---------- Setelan per lomba ----------
 

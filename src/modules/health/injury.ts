@@ -1,5 +1,6 @@
 import { CENTER_AREAS, PAIN_AREAS, painLabel } from '../checkin/checkin'
 import type { Checkin, Injury, PainArea, Side } from '../storage/types'
+import { DAY_MS as DAY, addDays, dayMs as ms } from '../../lib/dates'
 
 export const INJURY_LIMITS = { label: 80, notes: 2000 } as const
 /** Grafik nyeri: sampai 14 hari setelah pulih. */
@@ -8,10 +9,7 @@ export const AFTER_DAYS = 14
 export const SUGGEST_SCORE = 4
 export const SUGGEST_DAYS = 3
 
-const DAY = 86_400_000
 const DATE = /^\d{4}-\d{2}-\d{2}$/
-const ms = (d: string) => Date.parse(`${d}T00:00:00Z`)
-const addDays = (d: string, n: number) => new Date(ms(d) + n * DAY).toISOString().slice(0, 10)
 
 export const injuryName = (i: Pick<Injury, 'area' | 'side'>) => painLabel(i)
 export const isActive = (i: Pick<Injury, 'recoveredDate'>) => i.recoveredDate === null

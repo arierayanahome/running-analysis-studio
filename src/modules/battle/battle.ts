@@ -4,6 +4,7 @@
  * Pemenang hanya per metrik; TIDAK ada skor total / pemenang keseluruhan.
  */
 import type { Activity, BattleRun } from '../storage/types'
+import { DAY_MS as DAY, addDays as addD, dayMs as dms } from '../../lib/dates'
 
 export type BattleMode = 'year' | '12m' | 'all' | 'start'
 export const MODE_LABEL: Record<BattleMode, string> = { year: 'Tahun ini', '12m': '12 bulan', all: 'Semua', start: 'Sejak mulai' }
@@ -12,10 +13,6 @@ export const EFFORT_BAND: Record<'5k' | '10k', [number, number]> = { '5k': [4.8,
 export const MAX_PROFILES = 8
 export const NAME_MAX = 30
 
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
-const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-const addD = (d: string, n: number) => iso(dms(d) + n * DAY)
 const mondayOf = (d: string) => addD(d, -((new Date(dms(d)).getUTCDay() + 6) % 7))
 const r1 = (v: number) => Math.round(v * 10) / 10
 

@@ -9,6 +9,7 @@
  * - Tanpa nama, rute, GPS, atau catatan.
  */
 import type { Confidence, LoadStatus, MonthlyReport } from '../streams/monthly'
+import { addDays as shift, dayMs as dms, isoOfMs as iso } from '../../lib/dates'
 
 export const RAPOR_WEEK_TARGET = 5
 
@@ -101,10 +102,6 @@ export interface Rapor {
   challenges?: { title: string; status: string; line: string }[]
 }
 
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
-const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-const shift = (d: string, n: number) => iso(dms(d) + n * DAY)
 const monday = (d: string) => shift(d, -((new Date(dms(d)).getUTCDay() + 6) % 7))
 const r1 = (v: number) => Math.round(v * 10) / 10
 

@@ -8,11 +8,9 @@ import { getDb, useLiveQuery } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
 import { buildRecap, classifyRun, INTENSITY_LABEL, paceReference, RUN_TYPE_LABEL, STATUS_LABEL, type Recap, type RecapRun, type SessionStatus, type TypeSource } from '../../modules/streams'
 import { weekStart } from '../../modules/training'
+import { DAY_MS as DAY, dayMs as toUtc, isoOfMs as iso } from '../../lib/dates'
 
 type Mode = 'week' | 'month'
-const DAY = 86_400_000
-const toUtc = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
-const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const MONTHS_LONG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const short = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`

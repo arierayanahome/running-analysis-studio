@@ -1,5 +1,6 @@
 import type { Activity } from '../storage/types'
 import { weekStart } from '../training/fitness'
+import { DAY_MS as DAY, dayMs as toUtc, isoOfMs as toIso } from '../../lib/dates'
 
 /**
  * Paket G: volume lari per periode untuk grafik di Riwayat (Minggu · Bulan · Semester · Tahun).
@@ -19,9 +20,6 @@ export interface PeriodBar {
 }
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
-const DAY = 86_400_000
-const toUtc = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
-const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const r1 = (v: number) => Math.round(v * 10) / 10
 const dm = (iso: string) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]}`
 

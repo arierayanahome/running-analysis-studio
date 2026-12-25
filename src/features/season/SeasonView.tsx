@@ -16,13 +16,12 @@ import { CONF_TONE } from '../home/PredictionCard'
 import { loadPhysioBase } from '../physio/load'
 import { PHASE_TONE } from '../plan/PlanPreview'
 import { GoalBadge } from '../plan/PlanView'
+import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
 
-const DAY = 86_400_000
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const LONG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const monthLabel = (ym: string) => `${LONG[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`
 const shortMonth = (ym: string) => `${SHORT[Number(ym.slice(5, 7)) - 1]} ${ym.slice(2, 4)}`
-const shiftDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 const shiftYm = (ym: string, n: number) => {
   const d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1))
   return d.toISOString().slice(0, 7)

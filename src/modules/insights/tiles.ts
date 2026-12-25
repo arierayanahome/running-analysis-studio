@@ -7,6 +7,7 @@
 import type { Activity, PlanRace } from '../storage/types'
 import type { Confidence } from '../streams/monthly'
 import { checkTarget, predict, type PredictInput, type TargetStatus } from './predict'
+import { DAY_MS as DAY } from '../../lib/dates'
 
 export const TILE_DISTANCES = [
   { key: '5K', km: 5, unlockKm: null },
@@ -33,7 +34,6 @@ export interface RaceTile {
   target: TargetStatus | null
 }
 
-const DAY = 86_400_000
 const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.25, b * 0.03)
 
 export function raceTiles(input: Omit<PredictInput, 'distanceKm'> & { activities: readonly Activity[] }, nextPb: Pick<PlanRace, 'distanceKm' | 'targetSec'> | null): RaceTile[] {

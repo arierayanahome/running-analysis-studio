@@ -9,11 +9,10 @@
  */
 import type { PlanRace, PlanStart, PlanWorkout, TrainingPlan } from '../storage/types'
 import { pacesFrom, planRaces, riegel } from './generate'
+import { DAY_MS as DAY, dayMs as dms } from '../../lib/dates'
 
 /** Selisih minimal (dtk/km pace setara 10K) supaya pace diperbarui — mencegah jadwal berubah-ubah kecil. */
 export const REPACE_MIN_SEC = 3
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
 
 export interface Repace {
   plan: TrainingPlan

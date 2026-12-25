@@ -4,6 +4,7 @@
  * tidak ada angka yang dikarang dan tidak ada penilaian "bagus/buruk".
  */
 import type { Activity } from '../storage/types'
+import { DAY_MS as DAY, addDays, dayMs as toUtc, isoOfMs as toIso } from '../../lib/dates'
 
 export interface WeekBucket {
   /** Senin (yyyy-mm-dd) */
@@ -49,16 +50,12 @@ export interface FitnessSummary {
   notes: string[]
 }
 
-const DAY = 86_400_000
-const toUtc = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
-const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 /** Senin dari minggu yang memuat tanggal ini. */
 export function weekStart(iso: string): string {
   const t = toUtc(iso)
   const dow = (new Date(t).getUTCDay() + 6) % 7
   return toIso(t - dow * DAY)
 }
-const addDays = (iso: string, n: number) => toIso(toUtc(iso) + n * DAY)
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b)
   const m = s.length >> 1

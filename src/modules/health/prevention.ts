@@ -9,6 +9,7 @@ import type { Insight } from '../insights/home'
 import type { Checkin, Injury, PainArea, Side, StrengthSession } from '../storage/types'
 import { preventionFor } from '../strength/templates'
 import { isActive, type InjurySuggestion } from './injury'
+import { addDays as shift } from '../../lib/dates'
 
 /** Jendela pengamatan & ambang: area yang sama dilaporkan nyeri ≥ 4 hari dalam 28 hari terakhir. */
 export const PREVENT_WINDOW = 28
@@ -16,8 +17,6 @@ export const PREVENT_MIN_DAYS = 4
 /** Program yang sudah dikerjakan dalam 14 hari terakhir tidak disarankan lagi. */
 export const PREVENT_DONE_DAYS = 14
 
-const DAY = 86_400_000
-const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 
 export interface PreventionHint {
   area: PainArea

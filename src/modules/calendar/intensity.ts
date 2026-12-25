@@ -15,6 +15,7 @@ import type { RunLoad } from '../load/load'
 import { timeInZones, zoneOf, type Zones } from '../physio/physio'
 import type { Activity, ActivityStream, RunType } from '../storage/types'
 import { INTENSITY_OF, type TypeSource } from '../streams/recap'
+import { DAY_MS as DAY, dayMs as dms } from '../../lib/dates'
 
 export const HARD_HR_MIN = 20
 export const HR_COVERAGE_MIN = 60
@@ -48,8 +49,6 @@ export interface IntensityInput {
   today: string
 }
 
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
 
 /** Alasan intensitas untuk satu lari (tanpa aturan beban). */
 export function runReasons(a: Pick<Activity, 'id' | 'avgHr'>, input: Pick<IntensityInput, 'types' | 'zones' | 'maxHr' | 'reliable' | 'streams'>): IntensityReason[] {

@@ -13,10 +13,9 @@ import { checkManualZones, effectiveRestHr, estimateMaxHr, estimateRestHr, type 
 import type { BestEffort, StreamAnalysis } from '../streams/analyze'
 import type { Insight } from '../insights/home'
 import { formatPace, parsePace } from '../journal/validate'
+import { DAY_MS as DAY, addDays as addD, dayMs as dms } from '../../lib/dates'
 
 export type Conf = 'high' | 'medium' | 'low'
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
 const r1 = (v: number) => Math.round(v * 10) / 10
 
 // ---------- Setelan ----------
@@ -575,7 +574,6 @@ export function compareLt(zepp: ZeppLt | null | undefined, app: LthrEstimate | n
 
 // ---------- Distribusi intensitas ----------
 
-const addD = (iso: string, n: number) => new Date(dms(iso) + n * DAY).toISOString().slice(0, 10)
 
 /** Distribusi per minggu (Senin) untuk `weeks` minggu terakhir s.d. minggu `lastMonday`. */
 export function mixByWeek(activities: readonly Activity[], streams: ReadonlyMap<string, ActivityStream>, z: Zones, maxHr: number | null, lastMonday: string, weeks: number) {
