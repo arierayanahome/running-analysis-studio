@@ -201,3 +201,18 @@ export function familyShareText(c: FamilyCard, link: string): string {
   const kmS = km.toLocaleString('id-ID', { maximumFractionDigits: 1 })
   return `Progres lari ${c.name}: ${kmS} km di ${MON[Number(c.t.slice(5, 7)) - 1]}, minggu ini ${runs}/${c.target} lari. Buka di Road To 40: ${link}`
 }
+
+/**
+ * Paket I (audit): Keluarga ikut backup. Pulihkan = gabung: identitas "saya" di perangkat dipertahankan (kalau belum
+ * ada, pakai dari file); anggota digabung per id — kartu yang lebih baru (tanggal kartu, lalu waktu terima) menang.
+ */
+export function mergeFamily(cur: FamilyState, incoming: FamilyState): FamilyState {
+  const me = cur.me ?? incoming.me
+  const byId = new Map(cur.members.map((m) => [m.card.id, m]))
+  for (const m of incoming.members) {
+    if (me && m.card.id === me.id) continue
+    const have = byId.get(m.card.id)
+    if (!have || m.card.t > have.card.t || (m.card.t === have.card.t && m.receivedAt > have.receivedAt)) byId.set(m.card.id, m)
+  }
+  return { me, members: [...byId.values()].slice(0, FAMILY_MAX_MEMBERS) }
+}

@@ -212,6 +212,11 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
           Titik awal: {km(plan.start.weeklyKm)}/minggu, terpanjang {km(plan.start.longestKm)} ({plan.start.source === 'strava' ? 'dari Strava' : 'diisi manual'}).
           {plan.start.ref ? ` Acuan pace: ${km(plan.start.ref.distanceKm)} ${formatDuration(plan.start.ref.timeSec)} (${formatDate(plan.start.ref.date)}).` : ' Tanpa acuan pace — pakai panduan effort.'}
         </p>
+        {plan.repaced && (
+          <p className="mt-1 text-xs text-ok" data-plan-repaced>
+            Pace diperbarui dari lari acuan {formatDate(plan.repaced.refDate)}: setara 10K {formatPaceRange([plan.repaced.fromP10, plan.repaced.fromP10])} → {formatPaceRange([plan.repaced.toP10, plan.repaced.toP10])} ({plan.repaced.count} sesi mendatang; sesi yang diubah manual tetap).
+          </p>
+        )}
       </Card>
 
       {holds.map((h) => (

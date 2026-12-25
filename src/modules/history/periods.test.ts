@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity } from '../storage/types'
-import { changePct, periodVolumes } from './periods'
+import { changePct, currentVsPrevToDate, periodVolumes } from './periods'
 
 const act = (id: string, date: string, km: number | null, sec: number | null = km ? km * 400 : null) => ({ id, date, distanceKm: km, movingSec: sec, elapsedSec: null }) as unknown as Activity
 const T = '2026-12-24'
@@ -36,5 +36,24 @@ describe('periodVolumes', () => {
     expect(changePct(m, 11)).toBe(2)
     expect(changePct(m, 10)).toBeNull()
     expect(changePct(m, 0)).toBeNull()
+  })
+})
+
+describe('Paket I: periode berjalan vs periode lalu s.d. titik yang sama', () => {
+  const run = (date: string, km: number) => ({ id: date + km, date, distanceKm: km, movingSec: km * 400, elapsedSec: null }) as unknown as import('../storage/types').Activity
+  const acts = [run('2026-11-05', 10), run('2026-11-18', 10), run('2026-11-25', 30), run('2026-12-03', 8), run('2026-12-15', 8)]
+  it('bulan: 1–19 Des dibanding 1–19 Nov (bukan November penuh)', () => {
+    const bars = periodVolumes(acts, 'month', '2026-12-19')
+    expect(currentVsPrevToDate(acts, bars, 'month', '2026-12-19')).toEqual({ pct: -20, prevKm: 20, to: '2026-11-19' })
+  })
+  it('tanggal 31 dibatasi panjang bulan lalu; minggu: Senin–hari ini vs Senin–hari yang sama minggu lalu', () => {
+    const a = [run('2026-11-30', 5), run('2026-12-31', 5)]
+    expect(currentVsPrevToDate(a, periodVolumes(a, 'month', '2026-12-31'), 'month', '2026-12-31')!.to).toBe('2026-11-30')
+    const w = [run('2026-12-08', 6), run('2026-12-12', 6), run('2026-12-15', 3)]
+    expect(currentVsPrevToDate(w, periodVolumes(w, 'week', '2026-12-16'), 'week', '2026-12-16')).toEqual({ pct: -50, prevKm: 6, to: '2026-12-09' })
+  })
+  it('pembanding kosong → null', () => {
+    const a = [run('2026-12-03', 5)]
+    expect(currentVsPrevToDate(a, periodVolumes(a, 'month', '2026-12-19'), 'month', '2026-12-19')).toBeNull()
   })
 })

@@ -16,6 +16,7 @@
 import type { Activity, ActivityStream, RunType } from '../storage/types'
 import { analyzeStream, type BestEffort } from '../streams/analyze'
 import type { Confidence } from '../streams/monthly'
+import { estimateMaxHr } from '../physio/baseHr'
 
 export const RIEGEL_EXP = 1.06
 export const riegelTime = (timeSec: number, fromKm: number, toKm: number) => timeSec * (toKm / fromKm) ** RIEGEL_EXP
@@ -69,16 +70,20 @@ export interface PredictInput {
   distanceKm: number
   /** lebar jendela (hari), bawaan 42 */
   windowDays?: number
+  /** Paket I: HR maks isian manual (Fisiologi). Tanpa ini dipakai HR maks tercatat yang sudah disaring dari lonjakan sensor. */
+  maxHr?: number | null
 }
 
 const DAY = 86_400_000
 const dms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
 
-/** HR maks tercatat (12 bulan) — dari HR maks per lari; null bila tidak ada. */
+/**
+ * HR maks tercatat (12 bulan) untuk menilai tingkat usaha. Paket I (audit): sama dengan halaman Fisiologi —
+ * lonjakan sensor dibuang (estimateMaxHr), dulu nilai mentah tertinggi yang dipakai sehingga lari keras bisa
+ * terbaca "sedang".
+ */
 export function observedMaxHr(activities: readonly Activity[], asOf: string): number | null {
-  const from = dms(asOf) - 365 * DAY
-  const vals = activities.filter((a) => dms(a.date) >= from && dms(a.date) <= dms(asOf) && a.maxHr && a.maxHr >= 120 && a.maxHr <= 230).map((a) => a.maxHr!)
-  return vals.length ? Math.max(...vals) : null
+  return estimateMaxHr(activities, asOf)?.value ?? null
 }
 
 function levelOf(a: Activity, type: RunType | undefined, maxHr: number | null): EffortLevel {
@@ -96,7 +101,7 @@ export function effortsFor(input: PredictInput): Effort[] {
   const { activities, types, segments, asOf, distanceKm } = input
   const to = dms(asOf)
   const from = to - (input.windowDays ?? 42) * DAY
-  const maxHr = observedMaxHr(activities, asOf)
+  const maxHr = input.maxHr ?? observedMaxHr(activities, asOf)
   const out: Effort[] = []
   activities.forEach((a) => {
     const t = dms(a.date)

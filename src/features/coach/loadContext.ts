@@ -49,7 +49,7 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
   const runs = activities.filter((a) => a.date <= today)
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
   const races = (active?.plan.races ?? []).filter((r) => r.date >= today)
-  const predictions = races.map((r) => ({ raceId: r.id, p: predict({ activities: runs, types: plainTypes, segments, asOf: today, distanceKm: r.distanceKm }) }))
+  const predictions = races.map((r) => ({ raceId: r.id, p: predict({ activities: runs, types: plainTypes, segments, asOf: today, distanceKm: r.distanceKm, maxHr: physio.maxHr }) }))
   const nextPb = [...races].sort((a, b) => a.date.localeCompare(b.date)).find((r) => r.goal !== 'fun') ?? null
   const tiles = raceTiles({ activities: runs, types: plainTypes, segments, asOf: today }, nextPb)
   // split per km hanya untuk rekaman lari terbaru (lihat SPLIT_RUNS)

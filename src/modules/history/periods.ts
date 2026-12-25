@@ -107,3 +107,30 @@ export function changePct(bars: readonly PeriodBar[], i: number): number | null 
   if (!prev || !cur || prev.km <= 0) return null
   return Math.round(((cur.km - prev.km) / prev.km) * 100)
 }
+
+/** Tanggal mulai periode dari kuncinya. */
+function startOf(key: string, mode: PeriodMode): string {
+  if (mode === 'week') return key
+  if (mode === 'month') return `${key}-01`
+  if (mode === 'semester') return `${key.slice(0, 4)}-${key.endsWith('-1') ? '01' : '07'}-01`
+  return `${key}-01-01`
+}
+
+/**
+ * Paket I (audit): periode BERJALAN dibanding periode sebelumnya sampai titik yang sama (mis. 1–19 Des vs 1–19 Nov),
+ * bukan dengan periode sebelumnya yang sudah penuh — dulu awal minggu/bulan selalu tampak turun jauh.
+ * Periode yang sudah lewat tetap dibanding penuh (changePct). null bila periode pembanding kosong.
+ */
+export function currentVsPrevToDate(acts: readonly Activity[], bars: readonly PeriodBar[], mode: PeriodMode, today: string): { pct: number; prevKm: number; to: string } | null {
+  const cur = bars.at(-1)
+  const prev = bars.at(-2)
+  if (!cur || !prev) return null
+  const elapsed = Math.round((toUtc(today) - toUtc(startOf(cur.key, mode))) / DAY)
+  const pStart = startOf(prev.key, mode)
+  const pEndFull = toIso(toUtc(startOf(cur.key, mode)) - DAY)
+  const cut = toIso(toUtc(pStart) + elapsed * DAY)
+  const to = cut < pEndFull ? cut : pEndFull
+  const prevKm = r1(acts.filter((a) => a.date >= pStart && a.date <= to).reduce((s, a) => s + (a.distanceKm ?? 0), 0))
+  if (prevKm <= 0) return null
+  return { pct: Math.round(((cur.km - prevKm) / prevKm) * 100), prevKm, to }
+}

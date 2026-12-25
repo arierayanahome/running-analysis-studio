@@ -2,7 +2,7 @@ import { BarChart3 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
-import { changePct, periodVolumes, type PeriodMode } from '../../modules/history'
+import { changePct, currentVsPrevToDate, periodVolumes, type PeriodMode } from '../../modules/history'
 import { formatPace } from '../../modules/journal'
 import type { Activity } from '../../modules/storage/types'
 
@@ -21,6 +21,7 @@ const readMode = (): PeriodMode => {
     return 'month'
   }
 }
+const SHORT_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const PREV: Record<PeriodMode, string> = { week: 'minggu lalu', month: 'bulan lalu', semester: 'semester lalu', year: 'tahun lalu' }
 const km = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 
@@ -35,7 +36,9 @@ export function HistoryChart({ list, today, filterLabel }: { list: Activity[]; t
   const i = pick !== null && pick < bars.length ? pick : bars.length - 1
   const b = bars[i]!
   const max = Math.max(1, ...bars.map((x) => x.km))
-  const ch = changePct(bars, i)
+  // Paket I: periode berjalan dibanding periode lalu s.d. titik yang sama
+  const live = i === bars.length - 1 ? currentVsPrevToDate(list, bars, mode, today) : null
+  const ch = i === bars.length - 1 ? (live?.pct ?? null) : changePct(bars, i)
   const choose = (m: PeriodMode) => {
     setMode(m)
     setPick(null)
@@ -66,7 +69,7 @@ export function HistoryChart({ list, today, filterLabel }: { list: Activity[]; t
           {ch !== null && (
             <span className={ch >= 0 ? 'text-ok' : 'text-warn'}>
               {' '}
-              · {ch >= 0 ? '▲' : '▼'} {Math.abs(ch)}% vs {PREV[mode]}
+              · {ch >= 0 ? '▲' : '▼'} {Math.abs(ch)}% vs {PREV[mode]}{live ? ` s.d. ${Number(live.to.slice(8, 10))} ${SHORT_MON[Number(live.to.slice(5, 7)) - 1]}` : ''}
             </span>
           )}
         </p>

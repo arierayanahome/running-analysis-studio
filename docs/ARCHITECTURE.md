@@ -1091,3 +1091,18 @@ Perapian tampilan tanpa mengubah data atau perhitungan.
 - `HeaderMenu`: baris `data-header-menu-progress` setelah Kesiapan pagi (menu ditutup lalu lembar dibuka), dan `data-header-menu-version` di paling bawah: `Versi {__APP_VERSION__} · build {__BUILD_ID__}` (sumber sama dengan Setelan), teks biasa.
 - `BottomSheet`: tumpukan modul — Escape hanya menutup lembar paling atas (Progres lari → grafik tren metrik).
 - Tes: `scripts/rapi14h-test.mjs` (15 cek). Helper `openProgress(page)` di `scripts/lib/menu.mjs` dipakai tes kartu Progres lama (ux11d, ux11k, ux11n, ux11o).
+
+## Audit rumus & sinkron data (Phase 14I / Paket I)
+
+Audit seluruh rumus (Daniels VDOT, Riegel 1.06, ACSM/Swain, Friel & Karvonen, WMA 2025, Edwards TRIMP, ACWR, pace = waktu/jarak total) — rumusnya benar; yang diperbaiki adalah **sambungan data antar-halaman**:
+
+- **Pace Jadwal ikut kebugaran** — `modules/plan/repace.ts`. Dulu pace dibekukan dari `plan.start.ref` saat program dibuat. `useAutoRepace` (dipasang sekali di `App`) menghitung lari acuan terbaru (`startFromFitness(summarizeFitness())`, sama dengan saat membuat program). Bila acuan lebih baru (atau acuan lama > 12 minggu) dan setara-10K bergeser ≥ `REPACE_MIN_SEC` (3 dtk), sesi **mendatang, belum selesai, tanpa ubahan manual** digeser sebesar selisihnya (lomba/"Pace lomba" tanpa target diskalakan Riegel; yang ber-target tetap). Disimpan lewat `saveHold`; `plan.repaced` dicatat → teks di kartu Program (`data-plan-repaced`). Tidak berulang selama acuan sama.
+- **Jadwal lomba ↔ program** — `modules/plan/syncRace.ts`. Lomba yang sama (`sameRace`: tanggal sama, jarak ±0,5 km) dikenali; menyimpan di Jadwal lomba membawa **nama & target** ke `plan.races` dan menghitung ulang pace lomba sesi mendatang. Tanggal & jarak dikunci di form (`data-race-linked`) karena siklus latihan dibangun di sekitarnya — ubah lewat Jadwal latihan.
+- **Pembanding adil** — `prevMonthToDate` (widget/kartu Progres) & `currentVsPrevToDate` (grafik Riwayat): periode berjalan dibanding periode lalu sampai titik yang sama (1–19 Des vs 1–19 Nov; dibatasi panjang bulan lalu). Periode yang sudah lewat tetap dibanding penuh.
+- **LTHR widget** memakai `zctx.lthr` (sumber pilihan di Fisiologi, sama dengan zona), baru analisa app bila kosong.
+- **Tingkat usaha prediksi** — `observedMaxHr` memakai `estimateMaxHr` (lonjakan sensor dibuang); `PredictInput.maxHr` (isian manual) didahulukan di Prediksi, widget & konteks Tanya AI.
+- **Km 1 desimal** di kartu Progres (sama dengan Beranda, Riwayat, Rapor).
+- **Keluarga ikut backup** — `data.family` (divalidasi `validFamily`); pulihkan = `mergeFamily`: identitas saya di perangkat dipertahankan, kartu anggota yang lebih baru menang.
+- **Tes sinkron** — `scripts/rapi14i-test.mjs` membandingkan km Desember di Volume, Progres & Riwayat dengan isi IndexedDB, sebelum dan sesudah lari dihapus (tanpa reload).
+
+Belum diubah: widget Android Progres Bulanan masih membandingkan dengan bulan lalu penuh (format baris widget tidak membawa angka s.d. tanggal; widget tidak dipakai di HP).

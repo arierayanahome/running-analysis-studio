@@ -16,6 +16,7 @@ import { validCheckupRow } from '../health/checkup'
 import { validInjuryRow } from '../health/injury'
 import { validParqRow } from '../health/parq'
 import { PROFILE_NAME_KEY, validProfileName } from '../profile/profile'
+import { FAMILY_KEY, mergeFamily, validFamily, type FamilyState } from '../family/family'
 import { BODY_KEY, validBody, type BodyProfile } from '../profile/body'
 import { PHYSIO_KEY, validPhysio, type PhysioSettings } from '../physio/physio'
 import { HOME_LAYOUT_KEY, validHomeLayout, type HomeLayout } from '../layout/homeLayout'
@@ -69,6 +70,8 @@ export interface BackupFile {
     racePlans?: RacePlans
     /** Jadwal lomba (terpisah dari program) */
     raceCalendar?: CalendarRace[]
+    /** Paket I: Keluarga — identitas saya & kartu anggota (hanya angka ringkas yang memang dibagikan lewat tautan) */
+    family?: FamilyState
     /** Phase 9A: badminton untuk kalender */
     crossSessions?: CrossSession[]
     /** Phase 9A: nama sapaan Beranda */
@@ -141,6 +144,9 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
     const views = { ...(homeViewRow && validView(homeViewRow.value) ? { home: homeViewRow.value } : {}), ...(planViewRow && validView(planViewRow.value) ? { plan: planViewRow.value } : {}) }
     const chRow = await db.settings.get(CHALLENGES_KEY)
     const challenges = chRow && validStore(chRow.value) && Object.keys(chRow.value).length ? chRow.value : undefined
+    const famRow = await db.settings.get(FAMILY_KEY)
+    const famV = famRow ? validFamily(famRow.value) : null
+    const family = famV && (famV.me || famV.members.length) ? famV : undefined
     const landmarks = opts.landmarks
       ? (await db.landmarks.toArray()).map((l) => ({ ...l, landmarkData: Array.from(l.landmarkData, round) }))
       : undefined
@@ -151,7 +157,7 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
       counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, crossSessions: crossSessions.length, checkups: checkups.length, parq: parq.length, injuries: injuries.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(landmarks ? { landmarks } : {}) },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(family ? { family } : {}), ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -161,6 +167,13 @@ export function backupFileName(d = new Date()): string {
 }
 
 // ---------- Validasi ----------
+
+/** Keluarga di file backup: dibersihkan lewat validFamily; kosong → tidak dipakai. */
+const familyOf = (v: unknown): FamilyState | null => {
+  if (v === undefined) return null
+  const f = validFamily(v)
+  return f.me || f.members.length ? f : null
+}
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const str = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= 2000
@@ -433,6 +446,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       ...(validStore(d.challenges) ? { challenges: d.challenges } : {}),
       ...(validRacePlans(d.racePlans) ? { racePlans: d.racePlans } : {}),
       ...(validCalendar(d.raceCalendar) ? { raceCalendar: d.raceCalendar } : {}),
+      ...(familyOf(d.family) ? { family: familyOf(d.family)! } : {}),
       landmarks: take('landmarks', d.landmarks, validLandmark),
     },
   }
@@ -618,6 +632,12 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
       const have: CalendarRace[] = validCalendar(cur) ? cur : []
       const ids = new Set(have.map((r) => r.id))
       await db.settings.put({ id: RACE_CALENDAR_KEY, key: RACE_CALENDAR_KEY, value: [...have, ...file.data.raceCalendar.filter((r) => !ids.has(r.id))].slice(0, CALENDAR_MAX) })
+    }
+
+    // Keluarga: gabung (identitas saya di perangkat dipertahankan, kartu anggota yang lebih baru menang)
+    if (file.data.family) {
+      const cur = (await db.settings.get(FAMILY_KEY))?.value
+      await db.settings.put({ id: FAMILY_KEY, key: FAMILY_KEY, value: mergeFamily(validFamily(cur), file.data.family) })
     }
 
     // tata letak Beranda: hanya dipulihkan bila perangkat belum mengaturnya

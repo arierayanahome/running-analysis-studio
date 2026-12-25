@@ -16,7 +16,8 @@ const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'O
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 const mon = (ym: string) => SHORT[Number(ym.slice(5, 7)) - 1]!
 const n1 = (v: number) => v.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-const kmText = (v: number) => (v >= 10 ? String(Math.round(v)) : n1(v))
+/** Paket I: km 1 desimal (tanpa ,0) — sama dengan Beranda, Riwayat & Rapor */
+const kmText = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 
 interface Delta {
   text: string
@@ -69,7 +70,11 @@ function Mileage({ s }: { s: WidgetSummary }) {
   const cur = ms[ms.length - 1]
   const prev = ms[ms.length - 2]
   const max = Math.max(1, ...ms.map((m) => m.km))
-  const pct = cur && prev && prev.km > 0 ? Math.round(((cur.km - prev.km) / prev.km) * 100) : null
+  // Paket I: bulan berjalan dibanding bulan lalu s.d. tanggal yang sama (bukan bulan lalu penuh)
+  const base = s.prevToDate ?? prev?.km ?? 0
+  const day = Number(s.today.slice(8, 10))
+  const pct = cur && prev && base > 0 ? Math.round(((cur.km - base) / base) * 100) : null
+  const vs = prev ? (s.prevToDate !== undefined && s.prevToDate !== null ? `1–${Math.min(day, new Date(Date.UTC(Number(prev.ym.slice(0, 4)), Number(prev.ym.slice(5, 7)), 0)).getUTCDate())} ${mon(prev.ym)}` : mon(prev.ym)) : ''
   return (
     <div className="flex items-end gap-4" data-dash-mileage>
       <div className="min-w-0 flex-1">
@@ -78,7 +83,7 @@ function Mileage({ s }: { s: WidgetSummary }) {
         </p>
         {pct !== null ? (
           <p className={cn('mt-1.5 text-sm font-semibold', pct >= 0 ? 'text-ok' : 'text-low')} data-dash-km-delta>
-            {pct > 0 ? '▲' : pct < 0 ? '▼' : '='} {Math.abs(pct)}% vs {prev ? mon(prev.ym) : ''}
+            {pct > 0 ? '▲' : pct < 0 ? '▼' : '='} {Math.abs(pct)}% vs {vs}
           </p>
         ) : (
           <p className="mt-1.5 text-[13px] text-ink-3">Belum ada pembanding</p>
