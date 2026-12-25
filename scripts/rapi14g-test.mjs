@@ -124,8 +124,9 @@ check('Latihan: menu menempel di bawah header saat scroll', Math.abs(latNav.y - 
 
 // 4) Strength: baris pendek → popup → Mulai
 await page.getByRole('tab', { name: 'Strength' }).click()
+await page.locator('[data-template-picker-open]').click()
 await page.locator('[data-templates]').waitFor()
-const tpl = page.locator('[data-template]').first()
+const tpl = page.locator('[data-templates] [data-template]').first()
 const th = (await tpl.boundingBox()).height
 check('template: baris pendek (≤ 64 px), tanpa deskripsi', th <= 64 && !(await tpl.innerText()).includes('\n\n'), `${Math.round(th)} px`)
 const id = await tpl.getAttribute('data-template')

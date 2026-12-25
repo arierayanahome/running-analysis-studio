@@ -1173,3 +1173,16 @@ File GPX/CSV tidak membawa RPE maupun sepatu, jadi aplikasi menanyakannya sesuda
 - Detail lari: `RunFeelCard` kini membuka `RunCheckSheet` (tanpa nomor urut & tanpa "Lewati"): "Belum diisi — Isi sekarang" atau "Ubah" dengan jawaban lama terisi (`parseCondition`).
 - Evaluasi lomba (`RaceReviewSheet`) mendapat `ShoeChoice` (daftar sepatu bersama) dan menandai lari `checkedAt` saat disimpan; "Ini latihan biasa" membiarkannya sehingga Cek lari baru tetap bertanya.
 - `Activity.checkedAt?: number` ikut backup (divalidasi). Kondisi badan hanya dicatat — tidak ada diagnosis.
+
+## Strength baru (Phase 14O / Paket O)
+
+Tab Strength sebelumnya ±5 layar (16 template + 4 program + Library di bawah). Susunan baru: target minggu → Library → Program pencegahan → Mulai latihan → Riwayat|Progres.
+
+- **Modul** `src/modules/strength/hub.ts` (murni, dites di `hub.test.ts`):
+  - `weekStrength(history, today)`: hari Senin–Minggu dengan sesi selesai; target `STRENGTH_WEEK_TARGET` = 2 (sesuai catatan program pencegahan).
+  - `templateLastDone(history)`: tanggal terakhir per template → "5 hari lalu" / "belum pernah" (`lastDoneText`).
+  - `painCounts(journal, today)`: hitung area dari catatan Jurnal "Ada nyeri: …" (`parseCondition`, Cek lari baru) dalam `PAIN_WINDOW_DAYS` = 14 hari. `rankPrevention` memindahkan program yang areanya tercatat ≥ `PAIN_MIN_HITS` (2) kali ke depan; seri → urutan asli. `painBadge` → "Catatan nyeri: Betis 2×". Hanya pengingat dari catatan pengguna, bukan diagnosis.
+  - `matchesTemplateFilter` (Rumah / Gym = `barbell` & `*-gym` / Tanpa alat = semua gerakan tanpa alat), `searchTemplates` (nama, deskripsi, area).
+  - `todayStrength` & `tomorrowHint` dari Jadwal aktif (abaikan sesi dilewati / penyesuaian istirahat-easy). `startTemplateId`: Jadwal hari ini → terakhir dipakai → `beginner-bw`.
+- **UI** `StrengthPanel`: `WeekCard`, `Library` (chip memakai utilitas `no-scrollbar` + mask pudar, tanpa border; hasil cari menampilkan Program di atas Gerakan), `PreventionCard` (grid 2 kolom, `PreventArt` SVG flat per program, tinggi kartu sama), `StartCard` + `TemplatePicker` (BottomSheet 16 template), `HistoryProgressCard` (tab Riwayat/Progres).
+- Atribut tes: `data-strength-week`, `data-lib-chips`, `data-lib-templates`, `data-prevent-art`, `data-prevent-badge`, `data-start-card`, `data-template-picker-open`, `data-templates` (kini di popup), `data-strength-tab`. Helper e2e `startTemplate` membuka popup bila template tidak ada di halaman.

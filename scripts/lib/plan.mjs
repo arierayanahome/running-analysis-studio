@@ -21,10 +21,21 @@ export async function closeDay(page) {
 /** jumlah baris ringkas yang cocok */
 export const dayRows = (page, sel = '') => page.locator(`[data-days] [data-compact-row]${sel}`)
 
+/** 14O: buka popup "Pilih template" (16 template). */
+export async function openTemplatePicker(page) {
+  await page.locator('[data-template-picker-open]').click()
+  await page.locator('[data-templates]').waitFor()
+}
+
 /** Paket G: template strength → popup isi → "Mulai latihan". `which` = id template atau nama persis. */
 export async function startTemplate(page, which) {
-  const byId = page.locator(`[data-template="${which}"]`)
-  const row = (await byId.count()) ? byId : page.locator('[data-template]').filter({ has: page.getByText(which, { exact: true }) })
-  await row.first().click()
+  const find = () => {
+    const byId = page.locator(`[data-template="${which}"]`)
+    return byId.or(page.locator('[data-template]').filter({ has: page.getByText(which, { exact: true }) }))
+  }
+  // 14O: template biasa ada di popup "Pilih template"; program pencegahan langsung di halaman
+  await page.locator('[data-template-picker-open]').waitFor()
+  if (!(await find().count())) await page.locator('[data-template-picker-open]').click()
+  await find().first().click()
   await page.locator('[data-template-start]').click()
 }

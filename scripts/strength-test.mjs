@@ -4,7 +4,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/strength-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
-import { startTemplate } from './lib/plan.mjs'
+import { openTemplatePicker, startTemplate } from './lib/plan.mjs'
 import { mkdirSync, readFileSync } from 'node:fs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -49,12 +49,14 @@ const finish = async (rpe) => {
   await runner().getByRole('button', { name: 'Selesai', exact: true }).click()
   if (rpe) await sheet().getByRole('button', { name: String(rpe), exact: true }).click()
   await sheet().getByRole('button', { name: 'Simpan sesi' }).click()
-  await page.locator('[data-templates]').waitFor()
+  await page.locator('[data-template-picker-open]').waitFor()
 }
 
 await page.goto(`${BASE}/#training/strength`)
-await page.locator('[data-templates]').waitFor()
+await openTemplatePicker(page)
 check('tab Strength: 16 template (12C+: paha depan & lutut) + library 46 latihan', (await page.locator('[data-templates] li').count()) === 16 && /Library latihan \(46\)/i.test(await page.locator('main').innerText()))
+await page.getByRole('button', { name: 'Tutup detail' }).click()
+await page.locator('[data-templates]').waitFor({ state: 'detached' })
 
 // Library detail
 await page.locator('[data-lib-category="hip-leg"]').click()
@@ -97,7 +99,7 @@ await runner().waitFor()
 check('sesi berikutnya: "Terakhir …" & isian awal dari sesi sebelumnya', /Terakhir .*Ki 10 \| Ka 8/.test(await page.locator('[data-entry-card]').first().innerText()) && (await page.getByLabel('rep Set 1 kiri Split squat', { exact: true }).inputValue()) === '10')
 await runner().getByRole('button', { name: 'Buang' }).click()
 await sheet().getByRole('button', { name: 'Buang sesi' }).click()
-await page.locator('[data-templates]').waitFor()
+await page.locator('[data-template-picker-open]').waitFor()
 check('buang sesi berjalan → tidak masuk riwayat', (await rows()).length === 1)
 
 // Saran naik level: 2 sesi glute bridge 3×15 dengan RPE ≤ 7
@@ -121,7 +123,8 @@ check('saran naik level muncul setelah 2 sesi di batas atas & RPE ≤ 7', /menam
 await runner().getByRole('button', { name: 'Buang' }).click()
 await sheet().getByRole('button', { name: 'Buang sesi' }).click()
 
-// Progres per latihan
+// Progres per latihan (14O: tab Progres di kartu Riwayat|Progres)
+await page.locator('[data-strength-tab="progress"]').click()
 await page.locator('[data-progress-table]').waitFor()
 await page.getByLabel('Pilih latihan').selectOption({ label: 'Glute bridge' })
 check('progres per latihan: tabel 2 sesi glute bridge', (await page.locator('[data-progress-table] tr').count()) === 2)

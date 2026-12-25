@@ -3,7 +3,7 @@
  * Filter alat (diingat) & level, cari nama/otot, favorit ⭐ (diingat, ikut backup), "terakhir dikerjakan",
  * tanda "Di template" hanya untuk template yang pernah dipakai. Animasi hanya jalan di kartu yang terlihat.
  */
-import { BookOpenText, ChevronLeft, Search, Star } from 'lucide-react'
+import { BookOpenText, ChevronLeft, Dumbbell, Search, ShieldCheck, Star } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
@@ -24,6 +24,10 @@ import {
   LIB_EQUIPS,
   lastDoneText,
   poseFor,
+  PREVENTION_TEMPLATES,
+  searchTemplates,
+  TEMPLATES,
+  type SessionTemplate,
   STRENGTH_LIBRARY_KEY,
   toggleFavorite,
   validLibraryPrefs,
@@ -106,16 +110,17 @@ function ExerciseCard({ e, fav, use, today, onOpen, onFav }: { e: Exercise; fav:
   )
 }
 
-function Chips<T extends string | number>({ items, value, label, onPick, attr }: { items: readonly T[]; value: T; label: (v: T) => string; onPick: (v: T) => void; attr: string }) {
+/** Satu kelompok chip (tanpa garis tepi); baris geser & ujung pudar diatur pembungkus. */
+function Chips<T extends string | number>({ items, value, label, onPick, attr, name }: { items: readonly T[]; value: T; label: (v: T) => string; onPick: (v: T) => void; attr: string; name: string }) {
   return (
-    <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="group" {...{ [attr]: String(value) }}>
+    <div className="flex shrink-0 gap-1.5" role="group" aria-label={name} {...{ [attr]: String(value) }}>
       {items.map((v) => (
         <button
           key={v}
           type="button"
           onClick={() => onPick(v)}
           aria-pressed={v === value}
-          className={cn('shrink-0 rounded-full border px-2.5 py-1 text-xs', v === value ? 'border-volt bg-volt font-semibold text-volt-ink' : 'border-line text-ink-2')}
+          className={cn('shrink-0 rounded-full px-3 py-1.5 text-xs', v === value ? 'bg-volt font-semibold text-volt-ink' : 'bg-surface-2 text-ink-2')}
           data-chip={v}
         >
           {label(v)}
@@ -125,7 +130,7 @@ function Chips<T extends string | number>({ items, value, label, onPick, attr }:
   )
 }
 
-export function Library({ history, onOpen }: { history: readonly StrengthSession[]; onOpen: (e: Exercise) => void }) {
+export function Library({ history, onOpen, onOpenTemplate }: { history: readonly StrengthSession[]; onOpen: (e: Exercise) => void; onOpenTemplate: (t: SessionTemplate) => void }) {
   const today = useToday()
   const q = useLiveQuery(() => getSetting<unknown>(getDb(), STRENGTH_LIBRARY_KEY, null), [])
   const prefs: LibraryPrefs = q.status === 'ready' && validLibraryPrefs(q.data) ? q.data : EMPTY_LIBRARY
@@ -139,6 +144,8 @@ export function Library({ history, onOpen }: { history: readonly StrengthSession
   const use = useMemo(() => exerciseUse(history), [history])
   const favs = prefs.favorites.map(exerciseById).filter((e): e is Exercise => !!e)
   const topRef = useRef<HTMLDivElement>(null)
+  // 14O: kata kunci juga mencari program/template (mis. "lutut" → Lutut pelari)
+  const tpls = useMemo(() => searchTemplates([...PREVENTION_TEMPLATES, ...TEMPLATES], term), [term])
 
   const openCat = (g: ExerciseGroup | null) => {
     setCat(g)
@@ -160,6 +167,25 @@ export function Library({ history, onOpen }: { history: readonly StrengthSession
     const groups = GROUPS.filter((g) => shown.some((e) => e.group === g))
     body = (
       <div data-lib-view="results">
+        {tpls.length > 0 && (
+          <div data-lib-templates={tpls.length}>
+            {section('Program', tpls.length)}
+            <ul className="space-y-1.5">
+              {tpls.map((t) => (
+                <li key={t.id}>
+                  <button type="button" onClick={() => onOpenTemplate(t)} className="flex w-full items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left" data-lib-template={t.id}>
+                    {t.prevent ? <ShieldCheck size={14} className="shrink-0 text-volt" aria-hidden /> : <Dumbbell size={14} className="shrink-0 text-volt" aria-hidden />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold text-ink">{t.name}</span>
+                      <span className="block text-[11px] text-ink-3">{t.prevent ? 'Pencegahan' : 'Template'} · ±{t.minutes} menit · {t.items.length} gerakan</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {section('Gerakan', shown.length)}
+          </div>
+        )}
         <p className="mt-2 text-xs text-ink-2" data-lib-count={shown.length}>
           {shown.length ? `${shown.length} latihan${prefs.equip === 'none' && !term.trim() && !level ? ' bisa tanpa alat — cocok di rumah / hotel' : ''}.` : 'Tidak ada latihan yang cocok.'}
         </p>
@@ -224,16 +250,17 @@ export function Library({ history, onOpen }: { history: readonly StrengthSession
             type="search"
             value={term}
             onChange={(e) => setTerm(e.target.value)}
-            placeholder="Cari latihan atau otot, mis. glute"
+            placeholder="Cari latihan, otot atau program"
             aria-label="Cari latihan"
-            className="h-10 w-full rounded-lg border border-line bg-surface-2 pl-8 pr-3 text-sm text-ink"
+            className="h-10 w-full rounded-xl bg-surface-2 pl-8 pr-3 text-sm text-ink placeholder:text-ink-3"
             data-library-search
           />
         </label>
-        <Chips<LibEquip> items={LIB_EQUIPS} value={prefs.equip} label={(v) => LIB_EQUIP_LABEL[v]} onPick={(v) => save({ ...prefs, equip: v })} attr="data-lib-equip" />
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-ink-3">Level</span>
-          <Chips<0 | 1 | 2 | 3> items={[0, 1, 2, 3]} value={level} label={(v) => (v ? '●'.repeat(v) : 'Semua')} onPick={setLevel} attr="data-lib-level" />
+        <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 [mask-image:linear-gradient(90deg,#000_85%,transparent)]" data-lib-chips>
+          <Chips<LibEquip> name="Alat" items={LIB_EQUIPS} value={prefs.equip} label={(v) => (v === 'all' ? 'Semua alat' : LIB_EQUIP_LABEL[v])} onPick={(v) => save({ ...prefs, equip: v })} attr="data-lib-equip" />
+          <span className="mx-0.5 h-5 w-px shrink-0 bg-line" aria-hidden />
+          <Chips<0 | 1 | 2 | 3> name="Level" items={[0, 1, 2, 3]} value={level} label={(v) => (v ? `Level ${'●'.repeat(v)}` : 'Semua level')} onPick={setLevel} attr="data-lib-level" />
+          <span className="w-6 shrink-0" aria-hidden />
         </div>
         {body}
       </div>
