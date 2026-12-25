@@ -94,3 +94,9 @@ export function ExercisePose({ exerciseId, compact = false }: { exerciseId: stri
     </div>
   )
 }
+
+/** Paket M: figur untuk kartu library (pola gerakan tertentu); animasi hanya bila diminta & tidak "kurangi gerakan". */
+export function PoseFigure({ poseKey, animate, className }: { poseKey: keyof typeof POSES; animate: boolean; className?: string }) {
+  const { frames, props } = POSES[poseKey]
+  return <Figure frames={frames} props={props} animate={animate && !reduced()} className={className} />
+}

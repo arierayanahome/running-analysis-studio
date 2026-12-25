@@ -27,6 +27,7 @@ const validViews = (v: unknown): v is { home?: ViewMode; plan?: ViewMode } =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && Object.entries(v).every(([k, x]) => (k === 'home' || k === 'plan') && validView(x))
 import { RACE_PLANS_KEY, validRacePlans, type RacePlans } from '../race/race'
 import { CALENDAR_MAX, RACE_CALENDAR_KEY, validCalendar, type CalendarRace } from '../race/calendar'
+import { EMPTY_LIBRARY, mergeLibraryPrefs, STRENGTH_LIBRARY_KEY, validLibraryPrefs, type LibraryPrefs } from '../strength/library'
 import type { Activity, ActivityStream, AnalysisResult, Checkin, Checkup, CrossSession, Injury, ParqRecord, Shoe, LandmarkFrame, PerformanceJournalEntry, PlanWorkout, Session, StrengthSession, TrainingPlan } from '../storage/types'
 
 export const BACKUP_APP = 'running-analysis-studio'
@@ -63,6 +64,8 @@ export interface BackupFile {
     physio?: PhysioSettings
     /** Phase 10F: urutan & kartu tersembunyi di Beranda */
     homeLayout?: HomeLayout
+    /** Paket M: favorit & filter alat Library strength */
+    strengthLibrary?: LibraryPrefs
     /** Paket A: pilihan tampilan Ringkas/Lengkap (Beranda & Jadwal) */
     views?: { home?: ViewMode; plan?: ViewMode }
     challenges?: ChallengeStore
@@ -144,6 +147,8 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
     const views = { ...(homeViewRow && validView(homeViewRow.value) ? { home: homeViewRow.value } : {}), ...(planViewRow && validView(planViewRow.value) ? { plan: planViewRow.value } : {}) }
     const chRow = await db.settings.get(CHALLENGES_KEY)
     const challenges = chRow && validStore(chRow.value) && Object.keys(chRow.value).length ? chRow.value : undefined
+    const libRow = await db.settings.get(STRENGTH_LIBRARY_KEY)
+    const strengthLibrary = libRow && validLibraryPrefs(libRow.value) && libRow.value.favorites.length ? libRow.value : undefined
     const famRow = await db.settings.get(FAMILY_KEY)
     const famV = famRow ? validFamily(famRow.value) : null
     const family = famV && (famV.me || famV.members.length) ? famV : undefined
@@ -157,7 +162,7 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
       counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, crossSessions: crossSessions.length, checkups: checkups.length, parq: parq.length, injuries: injuries.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(family ? { family } : {}), ...(landmarks ? { landmarks } : {}) },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(strengthLibrary ? { strengthLibrary } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(family ? { family } : {}), ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -442,6 +447,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       ...(validBody(d.profileBody) ? { profileBody: d.profileBody } : {}),
       ...(validPhysio(d.physio) ? { physio: d.physio } : {}),
       ...(validHomeLayout(d.homeLayout) ? { homeLayout: d.homeLayout } : {}),
+      ...(validLibraryPrefs(d.strengthLibrary) ? { strengthLibrary: d.strengthLibrary } : {}),
       ...(validViews(d.views) ? { views: d.views } : {}),
       ...(validStore(d.challenges) ? { challenges: d.challenges } : {}),
       ...(validRacePlans(d.racePlans) ? { racePlans: d.racePlans } : {}),
@@ -642,6 +648,11 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
 
     // tata letak Beranda: hanya dipulihkan bila perangkat belum mengaturnya
     if (file.data.homeLayout && !(await db.settings.get(HOME_LAYOUT_KEY))) await db.settings.put({ id: HOME_LAYOUT_KEY, key: HOME_LAYOUT_KEY, value: file.data.homeLayout })
+    // favorit Library strength: digabung, filter alat perangkat dipertahankan
+    if (file.data.strengthLibrary) {
+      const cur = (await db.settings.get(STRENGTH_LIBRARY_KEY))?.value
+      await db.settings.put({ id: STRENGTH_LIBRARY_KEY, key: STRENGTH_LIBRARY_KEY, value: mergeLibraryPrefs(validLibraryPrefs(cur) ? cur : EMPTY_LIBRARY, file.data.strengthLibrary) })
+    }
     // pilihan tampilan: hanya dipulihkan bila perangkat belum memilih
     for (const [k, v] of [[HOME_VIEW_KEY, file.data.views?.home], [PLAN_VIEW_KEY, file.data.views?.plan]] as const)
       if (v && !(await db.settings.get(k))) await db.settings.put({ id: k, key: k, value: v })

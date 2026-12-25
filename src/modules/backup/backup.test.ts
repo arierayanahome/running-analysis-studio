@@ -264,3 +264,24 @@ describe('Keluarga (Paket I)', () => {
     expect(parseBackup(JSON.stringify(bad)).file.data.family).toBeUndefined()
   })
 })
+
+describe('Library strength (Paket M)', () => {
+  it('favorit ikut export; import menggabungkan favorit, filter perangkat dipertahankan; rusak dibuang', async () => {
+    await db.settings.put({ id: 'strengthLibrary', key: 'strengthLibrary', value: { favorites: ['glute-bridge', 'dead-bug'], equip: 'none' } })
+    const f = await buildBackup(db, { landmarks: false })
+    expect(f.data.strengthLibrary).toEqual({ favorites: ['glute-bridge', 'dead-bug'], equip: 'none' })
+    const other = new StudioDB(`b-${newId()}`)
+    await other.open()
+    try {
+      await other.settings.put({ id: 'strengthLibrary', key: 'strengthLibrary', value: { favorites: ['calf-raise'], equip: 'band' } })
+      await importBackup(other, JSON.stringify(f))
+      expect((await other.settings.get('strengthLibrary'))?.value).toEqual({ favorites: ['calf-raise', 'glute-bridge', 'dead-bug'], equip: 'band' })
+    } finally {
+      other.close()
+      await other.delete()
+    }
+    const bad = JSON.parse(JSON.stringify(f))
+    bad.data.strengthLibrary = { favorites: [5], equip: 'all' }
+    expect(parseBackup(JSON.stringify(bad)).file.data.strengthLibrary).toBeUndefined()
+  })
+})
