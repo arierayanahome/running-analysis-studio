@@ -29,7 +29,8 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 
 const MENUS = [['#dashboard', 'Beranda'], ['#runs', 'Lari'], ['#training', 'Latihan'], ['#history', 'Video'], ['#settings', 'Setelan'], ['#health', 'Kesehatan'], ['#runs/progress', 'Progres']]
 const snap = () => page.evaluate(() => ({
-  greet: document.querySelector('[data-home-greeting]')?.textContent.trim(),
+  // Paket F: tanggal sr-only di dalam sapaan Beranda tidak ikut dibandingkan
+  greet: (() => { const g = document.querySelector('[data-home-greeting]')?.cloneNode(true); g?.querySelector('[data-header-date]')?.remove(); return g?.textContent.trim() })(),
   days: document.querySelector('[data-total-days]')?.textContent.trim() ?? null,
   km: document.querySelector('[data-total-km]')?.textContent.trim() ?? null,
   insights: document.querySelector('[data-insight-icon]')?.getAttribute('data-insight-icon'),

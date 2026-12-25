@@ -5,7 +5,6 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/todayrun-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
-import { tapMenu } from './lib/menu.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -131,7 +130,7 @@ await sheet.waitFor({ state: 'detached' })
 
 // 2. Minggu 20 Des: istirahat di jadwal, tapi lari (fartlek) → di luar jadwal
 await page.clock.setSystemTime(new Date('2026-12-20T08:00:00+07:00'))
-await tapMenu(page, '[data-refresh]')
+await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 await page.waitForFunction(() => /20 Des/.test(document.querySelector('[data-header-date]')?.textContent ?? ''))
 await page.waitForFunction(() => !document.querySelector('[data-today-actual]'), null, { timeout: 5000 }).catch(() => {})
 check('hari berikutnya tanpa lari: kartu "Latihan berikutnya", tanpa badge', (await card.locator('[data-today-actual]').count()) === 0 && /Latihan berikutnya/i.test(await txt(section)) && (await section.locator('[data-today-badge]').count()) === 0)

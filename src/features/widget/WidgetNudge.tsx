@@ -8,14 +8,19 @@ import { SendToWidgetButton, useWidgetLine, WIDGET_NAME } from './SendToWidget'
  * Hanya muncul bila pengguna pernah mengirim ke widget; hilang sendiri setelah terkirim lagi.
  */
 export function WidgetNudge() {
+  const n = useWidgetBehind()
+  return n > 0 ? <Behind n={n} /> : null
+}
+
+/** Jumlah lari yang belum masuk widget "Progres Lari" (0 bila belum pernah mengirim). */
+export function useWidgetBehind(): number {
   const q = useLiveQuery(async () => {
     const db = getDb()
     const sent = await getSetting<unknown>(db, WIDGET_SENT_KEY, null)
     if (sent === null) return 0
     return runsSinceSent(sent, await db.activities.toArray())
   }, [])
-  const n = q.status === 'ready' ? q.data : 0
-  return n > 0 ? <Behind n={n} /> : null
+  return q.status === 'ready' ? q.data : 0
 }
 
 function Behind({ n }: { n: number }) {

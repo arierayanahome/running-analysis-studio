@@ -1,12 +1,12 @@
-import { CircleCheck, Grip, HeartPulse, LayoutGrid, Lightbulb, RefreshCw, Settings, TriangleAlert, X } from 'lucide-react'
+import { CircleCheck, Grip, HeartPulse, LayoutGrid, Lightbulb, Settings, Smartphone, TriangleAlert, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { hrefFor } from '../../app/router'
 import { cn } from '../../lib/cn'
-import { refreshAll, useRefreshedAt } from '../../lib/today'
-import { appTime } from '../../lib/tz'
 import type { Insight } from '../../modules/insights'
 import type { ReadinessSummary } from '../../modules/readiness'
+import { useWidgetBehind } from '../widget/WidgetNudge'
+import { WidgetSendSheet } from '../widget/WidgetSendSheet'
 import { readinessState, type ReadinessState } from './HomeTop'
 
 const STATE_LABEL: Record<ReadinessState, string> = {
@@ -25,7 +25,8 @@ const rowCls = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-l
  * Paket E: satu tombol menu di header (ganti 3 ikon + ↻ + pill). Badge gabungan: angka = insight, titik = check-in belum / ada angka beda.
  * Ketuk → panel daftar di bawah tombol (dirender di body supaya tidak terpotong header yang blur).
  * Tutup: ✕, ketuk latar, Escape, atau tombol Back HP. Selalu mulai tertutup (tidak diingat).
- * Isi panel tetap di DOM saat tertutup (`hidden`) — atribut data-* lama (insight, kesiapan, setelan, ↻, pill) tetap bisa dibaca.
+ * Isi panel tetap di DOM saat tertutup (`hidden`) — atribut data-* lama (insight, kesiapan, setelan, pill) tetap bisa dibaca.
+ * Paket F: + "Kirim ke widget" (lembar 2 widget Android); "Muat ulang" dihapus (data lokal langsung tampil, tanggal ganti otomatis).
  */
 export function HeaderMenu({
   readiness,
@@ -50,8 +51,8 @@ export function HeaderMenu({
   const st = readinessState(readiness)
   const n = insights.length
   const warn = insights.some((i) => i.tone === 'warn')
-  const at = useRefreshedAt()
-  const [spin, setSpin] = useState(false)
+  const behind = useWidgetBehind()
+  const [widgetOpen, setWidgetOpen] = useState(false)
 
   const close = useCallback(() => {
     setOpen(false)
@@ -154,6 +155,15 @@ export function HeaderMenu({
                 </span>
               )}
             </button>
+            <button type="button" onClick={pick(() => setWidgetOpen(true))} aria-label={`Kirim ke widget${behind ? ` — ${behind} lari belum masuk` : ''}`} className={rowCls} data-header-menu-widget>
+              <Smartphone size={19} className="shrink-0 text-ink-2" aria-hidden />
+              <span className="flex-1">Kirim ke widget</span>
+              {behind > 0 && (
+                <span className="rounded-full bg-warn px-2 py-0.5 text-xs font-bold text-bg" data-header-menu-widget-behind>
+                  {behind}
+                </span>
+              )}
+            </button>
             {viewSwitch && (
               <div className={cn(rowCls, 'active:bg-transparent')} data-header-menu-view>
                 <LayoutGrid size={19} className="shrink-0 text-ink-2" aria-hidden />
@@ -161,25 +171,6 @@ export function HeaderMenu({
                 {viewSwitch}
               </div>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                refreshAll()
-                setSpin(true)
-                setTimeout(() => setSpin(false), 700)
-              }}
-              aria-label="Muat ulang data"
-              className={rowCls}
-              data-refresh
-            >
-              <RefreshCw size={19} className={cn('shrink-0 text-ink-2', spin && 'animate-spin')} aria-hidden />
-              <span className="flex-1">Muat ulang</span>
-              {at !== null && (
-                <span className="text-xs text-ink-3" title="Terakhir dimuat ulang" data-refreshed-at>
-                  {appTime(at)}
-                </span>
-              )}
-            </button>
             <a href={hrefFor('settings')} onClick={() => {
                 // entri menu dipakai ulang oleh halaman Setelan (tanpa Back ganda)
                 pushed.current = false
@@ -192,6 +183,7 @@ export function HeaderMenu({
         </div>,
         document.body,
       )}
+      <WidgetSendSheet open={widgetOpen} onClose={() => setWidgetOpen(false)} behind={behind} />
     </>
   )
 }
