@@ -166,6 +166,8 @@ export interface PredictionPoint {
   /** yyyy-mm */
   ym: string
   timeSec: number | null
+  /** Paket K: rentang untuk pita di grafik */
+  range: [number, number] | null
   confidence: Confidence
   level: EffortLevel | null
 }
@@ -177,7 +179,7 @@ export function predictionSeries(input: Omit<PredictInput, 'asOf'>, months: read
     const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
     const asOf = end < today ? end : today
     const p = predict({ ...input, asOf })
-    return { ym, timeSec: p.timeSec, confidence: p.confidence, level: p.basis?.level ?? null }
+    return { ym, timeSec: p.timeSec, range: p.range, confidence: p.confidence, level: p.basis?.level ?? null }
   })
 }
 
