@@ -169,11 +169,11 @@ widget = {
         Column({ verticalArrangement: gap(6) }, Row(M.fillMaxWidth(), { verticalAlignment: middle }, say(weekName, 15, SemiBold, K.ink, M.weight(1), { maxLines: 2 }), hit ? Canvas(M.size(16), { viewport: [20, 20] }, c => c.drawPath({ path: Path(FLAME), color: K.fire })) : null), segs(M.fillMaxWidth()))));
     }
     // large
-    const charts = H >= 480, k = fits(H - 12 - 40 - 4 - 66 - (charts ? 104 : 0) - (week ? 72 + dotSize : 0) - 24, 52, ctx);
+    const charts = H >= 480, k = fits(H - 12 - 40 - 4 - 66 - (old && inner < 300 ? 19 : 0) - (charts ? 104 : 0) - (week ? 72 + dotSize : 0) - 24, 52, ctx);
     const chartCol = (title, vals, lit, dim) => Column(M.weight(1), { verticalArrangement: gap(4) }, say(title, 13, Normal, K.soft), bars(vals, lit, dim, M.fillMaxWidth().height(76), true));
     return root(top((long ? "Progres " : "") + mNow + " vs " + mPrev), Column(M.weight(1).padding({ start: E, end: E, bottom: 16, top: 4 }), { verticalArrangement: gap(12) },
       Row(M.fillMaxWidth(), { verticalAlignment: Alignment.Bottom, horizontalArrangement: gap(16) },
-        Column(M.weight(1), { verticalArrangement: gap(4) }, hero(K, kmHero, inner / 2), Row({ horizontalArrangement: gap(8), verticalAlignment: middle }, kmDl, old ? say(old, 13, Normal, K.soft) : null)),
+        Column(M.weight(1), { verticalArrangement: gap(4) }, hero(K, kmHero, inner / 2), inner >= 300 ? Row({ horizontalArrangement: gap(8), verticalAlignment: middle }, kmDl, old ? say(old, 13, Normal, K.soft) : null) : kmDl, inner < 300 && old ? say(old, 13, Normal, K.soft) : null),
         charts ? null : bars(d.km, HEX.accent, HEX.track, M.weight(1).height(56), false)),
       charts ? Row(M.fillMaxWidth(), { horizontalArrangement: gap(16) }, chartCol("Km per bulan", d.km, HEX.accent, HEX.track), chartCol("HR per bulan", d.hr, HEX.goldNow, HEX.gold)) : null,
       list(k, long, inner),
