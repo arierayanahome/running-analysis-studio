@@ -1,30 +1,37 @@
 import { NotebookPen } from 'lucide-react'
-import { hrefFor } from '../../app/router'
+import { useState } from 'react'
 import { getDb, useLiveQuery } from '../../modules/storage'
+import type { Activity, RunType } from '../../modules/storage/types'
+import { RunCheckSheet } from '../runcheck/RunCheckSheet'
 
-/** Detail lari (11C): rasa badan dari Jurnal untuk lari ini, atau tombol untuk mencatatnya. */
-export function RunFeelCard({ activityId }: { activityId: string }) {
-  const q = useLiveQuery(() => getDb().performanceJournal.filter((e) => e.activityId === activityId).first(), [activityId])
+/**
+ * Detail lari (11C → Cek lari baru): rasa badan dari Jurnal untuk lari ini. "Isi sekarang"/"Ubah" membuka popup
+ * Cek lari baru (jenis lari, RPE, sepatu, kondisi) — lari yang dilewati di popup diisi dari sini.
+ */
+export function RunFeelCard({ activity, guess }: { activity: Activity; guess: RunType | null }) {
+  const q = useLiveQuery(() => getDb().performanceJournal.filter((e) => e.activityId === activity.id).first(), [activity.id])
+  const [open, setOpen] = useState(false)
   if (q.status !== 'ready') return null
-  const e = q.data
-  const href = hrefFor('training', 'journal', 'run', activityId)
+  const e = q.data ?? null
+  const filled = !!e && (e.rpe !== null || !!e.bodyCondition || !!e.notes)
   return (
-    <section className="snap-start rounded-2xl border border-line bg-surface px-3 py-2.5" data-run-feel={e ? 'filled' : 'empty'}>
+    <section className="snap-start rounded-2xl border border-line bg-surface px-3 py-2.5" data-run-feel={filled ? 'filled' : 'empty'}>
       <div className="flex items-center gap-2">
         <NotebookPen size={14} className="shrink-0 text-ink-3" aria-hidden />
-        {e ? (
+        {filled ? (
           <p className="min-w-0 flex-1 text-sm text-ink">
             <span className="text-ink-3">Rasa badan: </span>
             {[e.rpe !== null && `RPE ${e.rpe}`, e.bodyCondition].filter(Boolean).join(' · ') || 'tercatat'}
           </p>
         ) : (
-          <p className="min-w-0 flex-1 text-sm text-ink-2">Seberapa berat rasanya? Catat RPE & kondisi badan.</p>
+          <p className="min-w-0 flex-1 text-sm text-ink-2">Belum diisi — RPE, sepatu & kondisi badan.</p>
         )}
-        <a href={href} className="shrink-0 rounded-full border border-line px-3 py-1 text-xs text-ink" data-run-feel-edit>
-          {e ? 'Ubah' : 'Catat'}
-        </a>
+        <button type="button" onClick={() => setOpen(true)} className="shrink-0 rounded-full border border-line px-3 py-1 text-xs text-ink" data-run-feel-edit>
+          {filled ? 'Ubah' : 'Isi sekarang'}
+        </button>
       </div>
-      {e?.notes && <p className="mt-1 line-clamp-2 pl-6 text-xs text-ink-3">{e.notes}</p>}
+      {filled && e.notes && <p className="mt-1 line-clamp-2 pl-6 text-xs text-ink-3">{e.notes}</p>}
+      {open && <RunCheckSheet activity={activity} guess={guess} journal={e} step={null} onDone={() => setOpen(false)} onClose={() => setOpen(false)} />}
     </section>
   )
 }

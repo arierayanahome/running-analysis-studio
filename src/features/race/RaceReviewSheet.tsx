@@ -6,6 +6,8 @@ import { setRunType } from '../../modules/activities'
 import { formatRaceTime } from '../../modules/insights'
 import { parseDuration } from '../../modules/plan'
 import { RACE_PLANS_KEY, type RaceAnswers, type RacePlans, type RaceRun } from '../../modules/race'
+import { setActivityShoe } from '../../modules/shoes'
+import { ShoeChoice } from '../shoes/ShoeChoice'
 import { getDb, getSetting, setSetting } from '../../modules/storage'
 
 type Opt<T extends string> = { v: T; l: string }
@@ -69,6 +71,7 @@ export function RaceReviewSheet({ run, open, onClose, onSaved, confirm = true }:
   const [start, setStart] = useState(prev?.start ?? null)
   const [sleep, setSleep] = useState(prev?.sleep ?? null)
   const [pain, setPain] = useState(prev?.pain ?? null)
+  const [shoeId, setShoeId] = useState<string | null | undefined>(run.activity?.shoeId)
   const a = run.activity
   const offSec = official.trim() ? parseDuration(official) : null
   const bad = official.trim() !== '' && offSec === null
@@ -77,6 +80,8 @@ export function RaceReviewSheet({ run, open, onClose, onSaved, confirm = true }:
     const review: RaceAnswers = { officialSec: offSec, rpe, weather, start, sleep, pain, at: Date.now() }
     await savePlan(run.race.id, { review, dismissed: false, activityId: run.state.activityId ?? a?.id ?? null })
     if (a && !fun && a.runType?.type !== 'race') await setRunType(getDb(), a.id, 'race', Date.now())
+    // sepatu lomba + tandai sudah dicek (popup Cek lari baru tidak menanyakan lari ini lagi)
+    if (a) await setActivityShoe(getDb(), a.id, shoeId).then(() => getDb().activities.update(a.id, { checkedAt: Date.now() }))
     onSaved?.()
     onClose()
   }
@@ -118,6 +123,7 @@ export function RaceReviewSheet({ run, open, onClose, onSaved, confirm = true }:
             ))}
           </div>
         </div>
+        {a && <ShoeChoice date={a.date} value={shoeId} onChange={setShoeId} />}
         <div>
           <p className="mb-1.5 text-xs text-ink-2">Cuaca</p>
           <Chips name="weather" opts={WEATHER} value={weather} onPick={setWeather} />

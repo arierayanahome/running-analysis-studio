@@ -82,7 +82,7 @@ export default function RunDetail({ id, from }: { id: string; from?: string }) {
 
       {activity.merged && <MergedParts activity={activity} />}
       {activity && <RunTypeCard activity={activity} cls={cls} planned={planned} />}
-      {activity && <RunFeelCard activityId={activity.id} />}
+      {activity && <RunFeelCard activity={activity} guess={cls?.type ?? null} />}
       {!an ? (
         <Card>
           <EmptyState

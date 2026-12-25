@@ -9,6 +9,18 @@ import { createRequire } from 'node:module'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+/** popup "Cek lari baru" (14N) muncul untuk GPX baru — lewati agar tidak menutupi langkah tes ini */
+const skipRunChecks = async (page) => {
+  for (let i = 0; i < 10; i++) {
+    const skip = page.locator('[data-check-skip]')
+    if (!(await skip.waitFor({ timeout: 1500 }).then(() => true, () => false))) return
+    const id = await page.locator('[data-run-check]').getAttribute('data-run-check')
+    await skip.click()
+    await page.locator(`[data-run-check="${id}"]`).waitFor({ state: 'detached' })
+  }
+}
+
+
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
 const outDir = process.argv[2] ?? 'test-results/ux11j'
@@ -67,6 +79,7 @@ const open = async (timezoneId) => {
   await page.goto(`${BASE}/#runs`)
   await page.getByTestId('activity-input').setInputFiles(gpx)
   await page.getByText(/1 lari baru ditambahkan/).waitFor({ timeout: 15000 })
+  await skipRunChecks(page)
   check('HP UTC: lari 05:00 WIB tersimpan tanggal 20 Des (bukan 19)', JSON.stringify(await activityDates(page)) === '["2026-12-20"]', JSON.stringify(await activityDates(page)))
   await page.goto(`${BASE}/#dashboard`)
   const card = page.locator('[data-today-card]')

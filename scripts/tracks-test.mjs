@@ -41,10 +41,21 @@ await page.evaluate(() => new Promise((res) => {
 await page.reload()
 await page.locator('[data-home-readiness]').waitFor()
 
+/** popup "Cek lari baru" (14N) muncul untuk GPX baru — lewati agar tidak menutupi langkah tes ini */
+const skipRunChecks = async () => {
+  for (let i = 0; i < 10; i++) {
+    const skip = page.locator('[data-check-skip]')
+    if (!(await skip.waitFor({ timeout: 1500 }).then(() => true, () => false))) return
+    const id = await page.locator('[data-run-check]').getAttribute('data-run-check')
+    await skip.click()
+    await page.locator(`[data-run-check="${id}"]`).waitFor({ state: 'detached' })
+  }
+}
 const importFiles = async (files) => {
   await page.goto(`${BASE}/#runs/import`)
   await page.getByTestId('activity-input').setInputFiles(files.map(fx))
   await page.locator('[data-import-report]').waitFor()
+  await skipRunChecks()
   return page.locator('[data-import-report]').innerText()
 }
 

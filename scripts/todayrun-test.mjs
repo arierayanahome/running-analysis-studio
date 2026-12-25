@@ -61,10 +61,21 @@ check('sebelum lari: badge pojok merah (belum sesuai jadwal), tanpa ikon', (awai
 await sec0.screenshot({ path: `${outDir}/today-empty.png` })
 const emptyH = (await sec0.boundingBox()).height
 
+/** popup "Cek lari baru" (14N) muncul untuk GPX baru — lewati agar tidak menutupi langkah tes ini */
+const skipRunChecks = async () => {
+  for (let i = 0; i < 10; i++) {
+    const skip = page.locator('[data-check-skip]')
+    if (!(await skip.waitFor({ timeout: 1500 }).then(() => true, () => false))) return
+    const id = await page.locator('[data-run-check]').getAttribute('data-run-check')
+    await skip.click()
+    await page.locator(`[data-run-check="${id}"]`).waitFor({ state: 'detached' })
+  }
+}
 const importGpx = async (file) => {
   await page.goto(`${BASE}/#runs`)
   await page.getByTestId('activity-input').setInputFiles(file)
   await page.getByText(/1 lari baru ditambahkan/).waitFor({ timeout: 15000 })
+  await skipRunChecks()
   await page.goto(`${BASE}/#dashboard`)
   await card.waitFor()
 }
