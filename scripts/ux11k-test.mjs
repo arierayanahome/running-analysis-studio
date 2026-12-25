@@ -8,6 +8,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { openProgress } from './lib/menu.mjs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
@@ -104,7 +105,7 @@ const baseline = (page) =>
   await page.goto(`${BASE}/#dashboard`)
   await importFiles(page, [resolve('tests/fixtures/strava/monthly-6m.csv'), resolve('tests/fixtures/gpx/zepp-easy-run.gpx'), resolve('tests/fixtures/gpx/zepp-fartlek.gpx')])
   await page.goto(`${BASE}/#dashboard`)
-  await page.locator('[data-progress-dash]').waitFor()
+  await openProgress(page)
   await page.waitForFunction(() => true)
   await page.waitForTimeout(800)
   const b1 = await baseline(page)
@@ -113,14 +114,14 @@ const baseline = (page) =>
   const hot = fx('zepp-fartlek').replaceAll('2026-12-11T', '2026-12-17T').replace(/<gpxtpx:hr>(\d+)/g, (_, v) => `<gpxtpx:hr>${Number(v) + 22}`)
   await importFiles(page, write('des-hot', hot))
   await page.goto(`${BASE}/#dashboard`)
-  await page.locator('[data-progress-dash]').waitFor()
+  await openProgress(page)
   await page.waitForTimeout(800)
   const b2 = await baseline(page)
   check('impor lari bulan ini: angka bulan lalu tetap sama', JSON.stringify(b2) === JSON.stringify(b1), JSON.stringify(b2?.v))
   // lari November yang baru diimpor (data bulan lalu berubah) → pembanding dihitung ulang
   await importFiles(page, write('nov-run', fx('zepp-easy-run').replaceAll('2026-12-10T', '2026-11-24T')))
   await page.goto(`${BASE}/#dashboard`)
-  await page.locator('[data-progress-dash]').waitFor()
+  await openProgress(page)
   await page.waitForTimeout(800)
   const b3 = await baseline(page)
   check('impor lari bulan lalu: pembanding dihitung ulang', b3?.ym === '2026-11' && b3.sig !== b1.sig, `${b1?.sig} → ${b3?.sig}`)

@@ -8,6 +8,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { openProgress } from './lib/menu.mjs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
@@ -40,17 +41,18 @@ await page.goto(`${BASE}/#runs`)
 await page.getByTestId('activity-input').setInputFiles([resolve('tests/fixtures/strava/monthly-6m.csv'), gpx('zepp-easy-run'), gpx('zepp-fartlek')])
 await page.locator('[data-import-report]').waitFor()
 await page.goto(`${BASE}/#dashboard`)
-await page.locator('[data-progress-dash]').waitFor()
+await page.locator('[data-home-card]').first().waitFor()
 await page.waitForTimeout(500)
 const firstCard = await page.evaluate(() => {
   const main = document.querySelector('main')
   const ids = [...main.querySelectorAll('[data-home-card]')].map((e) => e.getAttribute('data-home-card'))
-  return { ids: ids.join(','), index: ids.indexOf('dash'), after: ids.indexOf('dash') > ids.indexOf('calendar'), month: !!main.querySelector('[data-home-month]') }
+  return { ids: ids.join(','), dash: ids.includes('dash') || !!main.querySelector('[data-progress-dash]'), month: !!main.querySelector('[data-home-month]') }
 })
-check('dashboard setelah Latihan hari ini; "Progres bulanan" disembunyikan', firstCard.index >= 0 && !firstCard.month && firstCard.after, JSON.stringify(firstCard))
-const dash = page.locator('[data-progress-dash]')
-const title = await dash.locator('xpath=ancestor::section').locator('h2').innerText()
-check('judul "Progres Des vs Nov" + tautan Detail ke Progres', /Progres Des vs Nov/i.test(title) && (await dash.locator('xpath=ancestor::section').locator('a[href="#runs/progress"]').count()) === 1, title)
+check('Paket H: Beranda tanpa kartu Progres lari; "Progres bulanan" tetap tersembunyi', !firstCard.dash && !firstCard.month, JSON.stringify(firstCard))
+await openProgress(page)
+const body = page.locator('[data-progress-sheet-body]')
+const title = await body.innerText()
+check('lembar Progres lari: judul "Progres Des vs Nov" + tautan Detail ke Progres', /Progres Des vs Nov/i.test(title) && (await body.locator('a[href="#runs/progress"]').count()) === 1, title.split('\n')[0])
 const km1 = await page.locator('[data-dash-km]').innerText()
 check('hero: km bulan ini + perubahan vs bulan lalu', /\d+ km/.test(km1) && /(▲|▼|=) \d+% vs Nov/.test(await page.locator('[data-dash-km-delta]').innerText()), `${km1} · ${await page.locator('[data-dash-km-delta]').innerText()}`)
 const bars = await page.locator('[data-dash-mileage] [role="img"]').getAttribute('aria-label')
@@ -60,8 +62,10 @@ check('metrik widget tampil bila ada datanya', metrics.length >= 2 && metrics.ev
 const days = await page.locator('[data-dash-day]').count()
 check('minggu ini: 7 hari Sen–Min + target lari', days === 7 && /Minggu ini \d\/5 lari/.test(await page.locator('[data-dash-week]').innerText()))
 const weekBefore = await page.locator('[data-dash-week]').innerText()
-check('Beranda tanpa singkatan "mg"', !/\bmg\b/.test(await page.locator('main').innerText()))
-await page.screenshot({ path: `${outDir}/beranda-dashboard.png`, fullPage: true })
+check('Beranda & lembar tanpa singkatan "mg"', !/\bmg\b/.test(await page.locator('main').innerText()) && !/\bmg\b/.test(title))
+await page.screenshot({ path: `${outDir}/beranda-dashboard.png` })
+await page.keyboard.press('Escape')
+await page.locator('[data-progress-dash]').waitFor({ state: 'detached' })
 
 // 2) import GPX baru tanpa muat ulang → Beranda (header + dashboard) ikut berubah
 const totals1 = await page.locator('[data-home-totals]').innerText()
@@ -69,8 +73,9 @@ await page.evaluate(() => (location.hash = '#runs'))
 await page.getByTestId('activity-input').setInputFiles([gpx('zepp-long-run')])
 await page.locator('[data-import-report]').waitFor()
 await page.evaluate(() => (location.hash = '#dashboard'))
-await page.locator('[data-progress-dash]').waitFor()
+await page.locator('[data-home-totals]').waitFor()
 await page.waitForTimeout(800)
+await openProgress(page)
 const totals2 = await page.locator('[data-home-totals]').innerText()
 check('import GPX → total di header Beranda langsung berubah (tanpa muat ulang)', totals1 !== totals2, `${totals1.replace(/\n/g, ' ')} → ${totals2.replace(/\n/g, ' ')}`)
 const weekAfter = await page.locator('[data-dash-week]').innerText()
@@ -79,9 +84,9 @@ check('import GPX → minggu ini di dashboard ikut berubah', weekAfter !== weekB
 
 // 4) atur Beranda: dashboard bisa dipindah/disembunyikan, Progres bulanan bisa dinyalakan lagi
 await page.goto(`${BASE}/#dashboard/layout`)
-await page.getByText('Progres lari').first().waitFor()
+await page.getByText('Progres bulanan').first().waitFor()
 const list = await page.locator('main').innerText()
-check('daftar Atur Beranda memuat "Progres lari" & "Progres bulanan"', /Progres lari/.test(list) && /Progres bulanan/.test(list))
+check('Paket H: daftar Atur Beranda tanpa "Progres lari", "Progres bulanan" tetap ada', !/Progres lari/.test(list) && /Progres bulanan/.test(list))
 
 check('tanpa error konsol', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()

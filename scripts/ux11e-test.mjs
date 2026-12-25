@@ -62,7 +62,7 @@ await importRuns(A, [resolve('tests/fixtures/strava/monthly-6m.csv'), gpx('zepp-
 await A.evaluate(() => (location.hash = '#dashboard'))
 await A.locator('[data-family-card]').waitFor()
 const order = await A.locator('[data-home-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-home-card')))
-check('Beranda: kartu Keluarga tepat setelah Progres lari', order.indexOf('family') === order.indexOf('dash') + 1, order.join(','))
+check('Beranda: kartu Keluarga tampil, tanpa kartu Progres lari (Paket H)', order.includes('family') && !order.includes('dash'), order.join(','))
 check('kartu kosong: ajakan + tombol Kirim progres saya', /WhatsApp/.test(await A.locator('[data-family-card]').innerText()) && (await A.locator('[data-family-card] [data-family-member]').count()) === 0)
 await A.locator('[data-family-card] button[data-family-send]').click()
 await A.locator('[data-family-name]').fill('Ayah')

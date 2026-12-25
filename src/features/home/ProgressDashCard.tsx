@@ -148,7 +148,8 @@ function Week({ s }: { s: WidgetSummary }) {
  * ditambah metrik yang di widget hanya muat di ukuran lain (HR per sesi, cadence, HR di pace easy, prediksi 5K).
  * Hijau = membaik, oranye = menurun. Ikut diperbarui otomatis setiap data berubah (import, edit) dan lewat tombol ↻.
  */
-export function ProgressDashCard() {
+/** Paket H: dibuka dari menu header (lembar "Progres lari"); `bare` = tanpa bingkai kartu, judul jadi baris kecil di atas. */
+export function ProgressDashCard({ bare = false }: { bare?: boolean }) {
   const { s } = useWidgetLine()
   const [open, setOpen] = useState<TrendMetric | null>(null)
   if (!s) return null
@@ -165,16 +166,12 @@ export function ProgressDashCard() {
     s.hrEasy.now !== null && { id: 'easy', name: `HR di pace easy${s.hrEasy.pace ? ` ${formatPace(s.hrEasy.pace)}` : ''}`, value: `${s.hrEasy.now} bpm`, chip: chipOf(easyHrVerdict(s.easyZone ?? null, s.easyZone ? ZONE_LABEL[s.easyZone - 1]! : null)), d: delta(s.hrEasy.now, s.hrEasy.prev, -1, (v) => `${v} bpm`, 0) },
     s.pred5k.now !== null && { id: 'p5', name: 'Prediksi 5K', value: `${formatRaceTime(s.pred5k.now)}${s.pred5k.target ? ` · target ${formatRaceTime(s.pred5k.target)}` : ''}`, chip: chipOf(pred5kVerdict(s.pred5k.now, s.pred5k.target)), d: delta(s.pred5k.now, s.pred5k.prev, -1, (v) => formatRaceTime(v), 0) },
   ].filter((m) => !!m)
-  return (
-    <Card
-      title={title}
-      icon={<Flag size={14} aria-hidden />}
-      action={
-        <a href={hrefFor('runs', 'progress')} className="text-xs font-medium text-volt">
-          Detail
-        </a>
-      }
-    >
+  const detail = (
+    <a href={hrefFor('runs', 'progress')} className="text-xs font-medium text-volt">
+      Detail
+    </a>
+  )
+  const body = (
       <div className="space-y-3" data-progress-dash>
         <Mileage s={s} />
         {metrics.length > 0 && (
@@ -189,7 +186,24 @@ export function ProgressDashCard() {
         )}
         <Week s={s} />
       </div>
-      <MetricTrendSheet metric={open} onClose={() => setOpen(null)} />
+  )
+  const trend = <MetricTrendSheet metric={open} onClose={() => setOpen(null)} />
+  if (bare)
+    return (
+      <div data-progress-sheet-body>
+        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-2">
+          <Flag size={14} aria-hidden />
+          <span className="flex-1">{title}</span>
+          {detail}
+        </div>
+        {body}
+        {trend}
+      </div>
+    )
+  return (
+    <Card title={title} icon={<Flag size={14} aria-hidden />} action={detail}>
+      {body}
+      {trend}
     </Card>
   )
 }
