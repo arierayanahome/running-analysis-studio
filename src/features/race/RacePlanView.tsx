@@ -52,6 +52,7 @@ import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
 import { recordsBy } from '../../modules/records'
 import { loadRecords } from './recordsData'
 import { RaceEvaluation } from './RaceEvaluation'
+import { RaceJourneyCard } from '../trainingmap/MapCards'
 
 const STRATEGIES: RaceStrategy[] = ['conservative', 'even', 'negative']
 const signed = (s: number) => `${s > 0 ? '+' : s < 0 ? '−' : '±'}${formatRaceTime(Math.abs(s))}`
@@ -405,6 +406,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
                     </p>
                   )}
                   <RaceEvaluation run={{ source: d.source, race, state, activity: d.chosen }} insights={insights} broke={broke} />
+                  <RaceJourneyCard race={race} today={today} />
                 </>
               )
             )}

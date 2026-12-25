@@ -50,6 +50,7 @@ import { ProgramProgress } from './ProgramProgress'
 import { weekStart } from '../../modules/training'
 import { PHASE_TONE } from './PlanPreview'
 import { EditedBadge } from './EditedBadge'
+import { NextRaceMapCard } from '../trainingmap/MapCards'
 import { WorkoutEditSheet } from './WorkoutEditSheet'
 
 interface Props {
@@ -317,6 +318,20 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
             )
           })()}
         </Card>
+      )}
+
+      {upcoming[0] && (
+        <NextRaceMapCard
+          race={upcoming[0]}
+          workouts={workouts}
+          today={today}
+          onWeek={(start) => {
+            const k = summaries.findIndex((x) => x.week === start)
+            if (k < 0) return
+            setIdx(k)
+            document.querySelector('[data-week-label]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          }}
+        />
       )}
 
       <Card title="Semua minggu" icon={<ListChecks size={14} aria-hidden />}>
