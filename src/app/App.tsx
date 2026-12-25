@@ -7,6 +7,7 @@ import { useCardSnap } from './useCardSnap'
 import DashboardPage from '../pages/DashboardPage'
 import { AppHeader } from '../features/shell/AppHeader'
 import { HomeDataProvider } from '../features/home/HomeDataContext'
+import { useAutoRepace } from '../features/plan/useAutoRepace'
 
 // Dashboard dimuat langsung (halaman awal); halaman lain di-lazy-load.
 const PAGES: Record<RouteName, ComponentType | LazyExoticComponent<ComponentType>> = {
@@ -55,6 +56,8 @@ export function App() {
 
   // 10E: scroll berhenti pas di batas kartu, hanya di halaman ringkasan (tanpa sub-rute/form)
   useCardSnap(route.params.length === 0 && SNAP_ROUTES.includes(route.name))
+  // Paket I: pace Jadwal mengikuti lari acuan terbaru
+  useAutoRepace()
 
   return (
     <HomeDataProvider>

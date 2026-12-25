@@ -8,7 +8,7 @@ import { AG_MIN_AGE, ageGrade5k, ageOn, agClass, BODY_KEY, validBody, vo2Class, 
 import { getActivePlan } from '../../modules/plan'
 import { getDb, getSetting, setSetting } from '../../modules/storage'
 import { analyzeStream, buildMonthly, shiftMonth } from '../../modules/streams'
-import { BASELINE_KEY, baselineSig, monthHr, pickBaseline, WEEK_TARGET, weekDays, weekStreak, type WidgetSummary } from '../../modules/widget'
+import { BASELINE_KEY, baselineSig, monthHr, pickBaseline, prevMonthToDate, WEEK_TARGET, weekDays, weekStreak, type WidgetSummary } from '../../modules/widget'
 import { runTypes } from '../home/runTypes'
 
 const DAY = 86_400_000
@@ -50,7 +50,7 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
 
   // VDOT, threshold, prediksi 5K: sekarang vs akhir bulan lalu
   const segments = bestSegments(streams, Date.parse(`${shiftMonth(ym, -2)}-01T00:00:00Z`) - 42 * DAY)
-  const pin = { activities, types: plainTypes, segments }
+  const pin = { activities, types: plainTypes, segments, maxHr: physio.maxHr }
   const vNow = estimateVdot({ ...pin, asOf: today })
   const vPrev = estimateVdot({ ...pin, asOf: prevEnd })
   const age = body ? ageOn(body.birthDate, today) : null
@@ -103,13 +103,15 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
     zone,
     vo2: { now: voNow.value, prev: pv.vo2, cls },
     vdot: { now: vNow?.value ?? null, prev: pv.vdot, ag },
-    lt: { pace: vNow ? paceAt(vNow.value, 0.89) : null, prevPace: pv.ltPace, hr: zctx.lthrApp?.value ?? zctx.lthr?.value ?? null },
+    // Paket I: LTHR mengikuti sumber yang dipilih di Fisiologi (sama dengan zona HR), baru analisa app bila kosong
+    lt: { pace: vNow ? paceAt(vNow.value, 0.89) : null, prevPace: pv.ltPace, hr: zctx.lthr?.value ?? zctx.lthrApp?.value ?? null },
     cad: { now: cadOf(ym), prev: cadOf(prevYm) },
     hrEasy: { ...hrEasy, prev: pv.hrEasy },
     pred5k: { now: p5Now.timeSec, prev: pv.p5, target },
     maxHr: zctx.maxHr.value,
     easyZone: hrEasy.now && zctx.zones ? zoneOf(hrEasy.now, zctx.zones) + 1 : null,
     week: weekDays(runs, hard, today),
+    prevToDate: prevMonthToDate(runs, today).km,
     streak: weekStreak(runs, today),
     target: WEEK_TARGET,
   }

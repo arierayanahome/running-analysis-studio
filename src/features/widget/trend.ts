@@ -71,7 +71,7 @@ export async function loadTrend(metric: TrendMetric, grain: TrendGrain, today: s
 
   // estimasi bergulir: segmen terbaik sejak 6 minggu sebelum periode pertama
   const segments = bestSegments(streams, Date.parse(`${first}T00:00:00Z`) - 42 * DAY)
-  const pin = { activities, types: plainTypes, segments }
+  const pin = { activities, types: plainTypes, segments, maxHr: physio.maxHr }
   if (metric === 'vo2') {
     const from = shiftDay(first, -42)
     const byId = new Map(activities.map((a) => [a.id, a]))

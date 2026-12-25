@@ -236,3 +236,31 @@ describe('tantangan bulanan (Paket C)', () => {
     }
   })
 })
+
+describe('Keluarga (Paket I)', () => {
+  const card = (id: string, name: string, t: string, km: number) => ({ id, name, t, km: [km], week: [null, null, null, null, null, null, null], streak: 0, target: 3, vo2: [null, null], p5: [null, null], last: null })
+  it('ikut export; import menggabungkan per anggota, identitas saya di perangkat dipertahankan, kartu lebih baru menang', async () => {
+    await db.settings.put({ id: 'family', key: 'family', value: { me: { id: 'meA12345', name: 'Budi' }, members: [{ card: card('ani12345', 'Ani', '2026-12-10', 20), receivedAt: 1 }, { card: card('eko12345', 'Eko', '2026-12-01', 5), receivedAt: 1 }] } })
+    const text = JSON.stringify(await buildBackup(db, { landmarks: false }))
+    expect(JSON.parse(text).data.family.members).toHaveLength(2)
+    const other = new StudioDB(`b-${newId()}`)
+    await other.open()
+    try {
+      await other.settings.put({ id: 'family', key: 'family', value: { me: { id: 'meB12345', name: 'Pelari' }, members: [{ card: card('ani12345', 'Ani', '2026-12-15', 30), receivedAt: 2 }] } })
+      await importBackup(other, text)
+      const v = (await other.settings.get('family'))?.value as { me: { id: string }; members: { card: { id: string; km: number[] } }[] }
+      expect(v.me.id).toBe('meB12345')
+      expect(v.members.map((m) => [m.card.id, m.card.km[0]]).sort()).toEqual([['ani12345', 30], ['eko12345', 5]])
+    } finally {
+      other.close()
+      await other.delete()
+    }
+  })
+  it('kosong → tidak ikut; data rusak di file dibuang', async () => {
+    const f = await buildBackup(db, { landmarks: false })
+    expect('family' in f.data).toBe(false)
+    const bad = JSON.parse(JSON.stringify(f))
+    bad.data.family = { me: { id: '!', name: 'x' }, members: [{ card: { id: 'zz' }, receivedAt: 1 }] }
+    expect(parseBackup(JSON.stringify(bad)).file.data.family).toBeUndefined()
+  })
+})

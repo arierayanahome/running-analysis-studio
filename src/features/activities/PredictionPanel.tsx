@@ -4,7 +4,8 @@ import { useMemo } from 'react'
 import { Card } from '../../components/ui/Card'
 import { bestSegments, checkTarget, formatRaceTime, predict, predictionSeries, type PredictInput } from '../../modules/insights'
 import { getActivePlan, pacesFrom } from '../../modules/plan'
-import { getDb, useLiveQuery } from '../../modules/storage'
+import { EMPTY_PHYSIO, PHYSIO_KEY, type PhysioSettings } from '../../modules/physio'
+import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import type { PlanRace, RunType } from '../../modules/storage/types'
 import { classifyRun, CONFIDENCE_LABEL, paceReference, shiftMonth } from '../../modules/streams'
 import { CONF_TONE, PredictionBody } from '../home/PredictionCard'
@@ -14,7 +15,7 @@ const DISTANCES = [5, 10, 21.1]
 
 async function load(today: string) {
   const db = getDb()
-  const [activities, streams, active] = await Promise.all([db.activities.toArray(), db.activityStreams.toArray(), getActivePlan(db)])
+  const [activities, streams, active, physio] = await Promise.all([db.activities.toArray(), db.activityStreams.toArray(), getActivePlan(db), getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO)])
   const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
   const byId = new Map(streams.map((s) => [s.activityId, s]))
   const types = new Map<string, RunType>()
@@ -24,7 +25,7 @@ async function load(today: string) {
   })
   const from = Date.parse(`${shiftMonth(today.slice(0, 7), -6)}-01T00:00:00Z`) - 42 * 86_400_000
   const race: PlanRace | null = active?.plan.races.filter((r) => r.date >= today && r.goal !== 'fun').sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
-  return { activities, types, segments: bestSegments(streams, from), race }
+  return { activities, types, segments: bestSegments(streams, from), race, maxHr: physio?.maxHr ?? null }
 }
 
 /** Prediksi waktu lomba: jarak lomba berikutnya + 5K/10K/21K + arah per bulan. */
@@ -34,7 +35,7 @@ export function PredictionPanel() {
   const d = q.status === 'ready' ? q.data : null
   const view = useMemo(() => {
     if (!d) return null
-    const base: Omit<PredictInput, 'asOf' | 'distanceKm'> = { activities: d.activities, types: d.types, segments: d.segments }
+    const base: Omit<PredictInput, 'asOf' | 'distanceKm'> = { activities: d.activities, types: d.types, segments: d.segments, maxHr: d.maxHr }
     const D = d.race?.distanceKm ?? 10
     const main = predict({ ...base, asOf: today, distanceKm: D })
     const target = d.race?.targetSec && main.confidence !== 'low' ? checkTarget(main, d.race.targetSec) : null

@@ -6,7 +6,7 @@ import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
 import { useToday } from '../../lib/today'
-import { formatDuration, parseDuration } from '../../modules/plan'
+import { formatDuration, getActivePlan, linkedPlanRace, parseDuration, saveHold, syncPlanRace } from '../../modules/plan'
 import {
   CALENDAR_MAX,
   daysUntil,
@@ -69,6 +69,9 @@ export function RaceCalendarShortcut() {
 export function RaceCalendarView() {
   const today = useToday()
   const q = useLiveQuery(loadCalendar, [])
+  // Paket I: lomba yang juga ada di program → nama & target ikut ke program, tanggal & jarak dikunci
+  const pq = useLiveQuery(() => getActivePlan(getDb()), [])
+  const active = pq.status === 'ready' ? pq.data : null
   const [editing, setEditing] = useState<CalendarRace | 'new' | null>(null)
   if (q.status !== 'ready') return null
   const list = q.data
@@ -107,7 +110,7 @@ export function RaceCalendarView() {
           </ul>
         </Card>
       )}
-      {editing && <RaceSheet list={list} race={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <RaceSheet list={list} race={editing === 'new' ? null : editing} active={active} today={today} onClose={() => setEditing(null)} />}
     </div>
   )
 }
@@ -163,7 +166,8 @@ function RaceRow({ r, today, onEdit }: { r: CalendarRace; today: string; onEdit:
   )
 }
 
-function RaceSheet({ list, race, onClose }: { list: CalendarRace[]; race: CalendarRace | null; onClose: () => void }) {
+function RaceSheet({ list, race, active, today, onClose }: { list: CalendarRace[]; race: CalendarRace | null; active: Awaited<ReturnType<typeof getActivePlan>>; today: string; onClose: () => void }) {
+  const linked = race ? linkedPlanRace(active?.plan, race) : null
   const [f, setF] = useState<CalendarForm>(() => (race ? toCalendarForm(race, formatDuration) : emptyCalendarForm()))
   const [tried, setTried] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
@@ -173,6 +177,10 @@ function RaceSheet({ list, race, onClose }: { list: CalendarRace[]; race: Calend
     const { race: r } = parseCalendarForm(f, parseDuration, { id: race?.id ?? newId(), createdAt: race?.createdAt ?? nowMs() })
     if (!r) return
     await saveCalendar(upsertRace(list, r))
+    if (race && active) {
+      const sync = syncPlanRace(active.plan, active.workouts, race, r, today)
+      if (sync) await saveHold(getDb(), sync.plan, sync.changed)
+    }
     onClose()
   }
   const del = async () => {
@@ -184,6 +192,11 @@ function RaceSheet({ list, race, onClose }: { list: CalendarRace[]; race: Calend
   return (
     <BottomSheet open title={race ? 'Ubah lomba' : 'Tambah lomba'} onClose={onClose}>
       <div className="space-y-3" data-race-sheet>
+        {linked && (
+          <p className="rounded-lg bg-surface-2 p-2.5 text-xs text-ink-2" data-race-linked>
+            Lomba ini juga ada di <b className="text-ink">program latihan</b>. Nama & target yang diubah di sini ikut ke program (pace lomba di jadwal disesuaikan). Tanggal & jarak dikunci — ubah lewat Jadwal latihan supaya siklus latihannya ikut disusun ulang.
+          </p>
+        )}
         <label className="block text-xs text-ink-2">
           Nama lomba
           <input className={input} value={f.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} placeholder="mis. Jakarta Marathon" data-race-name />
@@ -191,7 +204,7 @@ function RaceSheet({ list, race, onClose }: { list: CalendarRace[]; race: Calend
         <div className="grid grid-cols-2 gap-2">
           <label className="text-xs text-ink-2">
             Tanggal
-            <input type="date" className={input} value={f.date} onChange={(e) => set({ date: e.target.value })} data-race-date />
+            <input type="date" className={cn(input, linked && 'opacity-60')} value={f.date} disabled={!!linked} onChange={(e) => set({ date: e.target.value })} data-race-date />
           </label>
           <label className="text-xs text-ink-2">
             Jam start (opsional)
@@ -201,9 +214,9 @@ function RaceSheet({ list, race, onClose }: { list: CalendarRace[]; race: Calend
         <div>
           <label className="block text-xs text-ink-2">
             Jarak (km)
-            <input inputMode="decimal" className={input} value={f.distance} onChange={(e) => set({ distance: e.target.value })} data-race-distance />
+            <input inputMode="decimal" className={cn(input, linked && 'opacity-60')} value={f.distance} disabled={!!linked} onChange={(e) => set({ distance: e.target.value })} data-race-distance />
           </label>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <div className={cn('mt-1.5 flex flex-wrap gap-1.5', linked && 'hidden')}>
             {PRESETS.map((p) => (
               <button key={p.v} type="button" className={chip(f.distance === p.v)} onClick={() => set({ distance: p.v })}>
                 {p.l}

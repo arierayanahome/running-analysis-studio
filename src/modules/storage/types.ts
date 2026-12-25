@@ -337,6 +337,8 @@ export interface TrainingPlan {
   goal?: PlanGoal
   /** 12B: kapan diarsipkan (status 'archived') */
   archivedAt?: number
+  /** Paket I: pembaruan pace otomatis terakhir (lari acuan baru) — untuk catatan di Jadwal */
+  repaced?: { at: number; fromP10: number; toP10: number; refDate: string; count: number }
 }
 
 /** 12B: jenis tujuan utama (12C: vo2 = kejar VO2max, interval lebih sering, uji 5 km). race = menuju lomba; pace = target pace di jarak uji; hr = aerobik (pace santai di HR target); base = konsisten & volume. */

@@ -49,6 +49,8 @@ export interface WidgetSummary {
   /** 11N: zona (1..5) dari HR di pace easy */
   easyZone?: number | null
   week: WeekDay[]
+  /** Paket I: km bulan lalu s.d. tanggal yang sama (pembanding adil untuk bulan berjalan); null bila tidak ada lari */
+  prevToDate?: number | null
   streak: number
   target: number
 }
@@ -59,6 +61,22 @@ type RunLite = { date: string; distanceKm: number | null; avgHr: number | null }
 export function monthHr(runs: readonly RunLite[], ym: string): number | null {
   const hs = runs.filter((a) => a.date.slice(0, 7) === ym && (a.distanceKm ?? 0) > 0 && a.avgHr).map((a) => a.avgHr!)
   return hs.length ? Math.round(hs.reduce((s, h) => s + h, 0) / hs.length) : null
+}
+
+/**
+ * Paket I: km bulan lalu dari tanggal 1 s.d. tanggal yang sama dengan hari ini (dibatasi panjang bulan lalu),
+ * supaya bulan berjalan dibandingkan secara adil — bukan dengan bulan lalu yang sudah penuh.
+ */
+export function prevMonthToDate(runs: readonly RunLite[], today: string): { km: number; day: number; ym: string } {
+  const [y, m, d] = today.split('-').map(Number) as [number, number, number]
+  const py = m === 1 ? y - 1 : y
+  const pm = m === 1 ? 12 : m - 1
+  const ym = `${py}-${String(pm).padStart(2, '0')}`
+  const len = new Date(Date.UTC(py, pm, 0)).getUTCDate()
+  const day = Math.min(d, len)
+  const end = `${ym}-${String(day).padStart(2, '0')}`
+  const km = runs.filter((a) => a.date >= `${ym}-01` && a.date <= end).reduce((s, a) => s + (a.distanceKm ?? 0), 0)
+  return { km: Math.round(km * 10) / 10, day, ym }
 }
 
 /** Senin–Minggu minggu ini: km per hari (null = belum lewat) + tanda intensitas tinggi. */

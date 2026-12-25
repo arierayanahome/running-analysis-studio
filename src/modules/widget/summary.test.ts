@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { encodeWidget, mondayOfDay, monthHr, runDaysInWeek, WIDGET_MAX, weekDays, weekStreak, type WidgetSummary } from './summary'
+import { encodeWidget, mondayOfDay, monthHr, prevMonthToDate, runDaysInWeek, WIDGET_MAX, weekDays, weekStreak, type WidgetSummary } from './summary'
 
 const run = (date: string, km = 5, avgHr: number | null = 150) => ({ date, distanceKm: km, avgHr })
 
@@ -63,5 +63,15 @@ describe('kirim teks (10U)', () => {
     expect(await shareText({ clipboard: { writeText: async (t) => void (clip = t) } }, 'b')).toBe('copied')
     expect(clip).toBe('b')
     expect(await shareText({}, 'c')).toBe('failed')
+  })
+})
+
+describe('Paket I: km bulan lalu s.d. tanggal yang sama', () => {
+  const r = (date: string, km: number) => ({ date, distanceKm: km, avgHr: null })
+  it('19 Des → 1–19 Nov; 31 Mar → 1–28 Feb; Januari → Desember tahun lalu', () => {
+    const runs = [r('2026-11-02', 5), r('2026-11-19', 4.25), r('2026-11-20', 9), r('2027-02-28', 3), r('2026-12-31', 7)]
+    expect(prevMonthToDate(runs, '2026-12-19')).toEqual({ km: 9.3, day: 19, ym: '2026-11' })
+    expect(prevMonthToDate(runs, '2027-03-31')).toEqual({ km: 3, day: 28, ym: '2027-02' })
+    expect(prevMonthToDate(runs, '2027-01-31').km).toBe(7)
   })
 })
