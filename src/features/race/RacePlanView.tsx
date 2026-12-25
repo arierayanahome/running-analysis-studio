@@ -45,9 +45,8 @@ import { loadPhysioBase } from '../physio/load'
 import { GoalBadge } from '../plan/PlanView'
 import { RecoveryDetail } from '../recovery/RecoveryCard'
 import { postRaceDays, RECOVERY_MAX_DAYS, recoveryDays, returnReadiness, addDay as addRecDay, type Recovery } from '../../modules/recovery'
+import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
 
-const DAY = 86_400_000
-const shiftDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 const STRATEGIES: RaceStrategy[] = ['conservative', 'even', 'negative']
 const signed = (s: number) => `${s > 0 ? '+' : s < 0 ? '−' : '±'}${formatRaceTime(Math.abs(s))}`
 

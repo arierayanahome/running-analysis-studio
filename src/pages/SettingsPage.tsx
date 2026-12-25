@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
 import { AiModelCard } from '../features/ai/AiModelCard'
 import { DataCard } from '../features/backup/DataCard'
+import { DataHealthCard } from '../features/settings/DataHealthCard'
 import { CoachSettingsCard } from '../features/coach/CoachSettingsCard'
 import { DiagnosticsCard } from '../features/diagnostics/DiagnosticsCard'
 import { ProfileCard } from '../features/settings/ProfileCard'
@@ -23,6 +24,7 @@ import {
 import { useReadiness } from '../modules/pwa/useReadiness'
 import { LAST_BACKUP_KEY } from '../modules/backup'
 import { getDb, getSetting, useLiveQuery } from '../modules/storage'
+import { DAY_MS as DAY } from '../lib/dates'
 
 export default function SettingsPage() {
   const { report, refresh } = useReadiness()
@@ -82,6 +84,7 @@ export default function SettingsPage() {
       <Group title="Cadangan & penyimpanan" />
       <div id="settings-backup" className="scroll-mt-20 space-y-3">
         <DataCard />
+        <DataHealthCard />
       <Card title="Penyimpanan lokal" icon={<Database size={14} aria-hidden />}>
         <dl className="space-y-2 text-sm">
           <Row label="Terpakai">{formatBytes(storage?.usageBytes)}</Row>
@@ -202,7 +205,6 @@ function Group({ title }: { title: string }) {
   return <h2 className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-ink-3">{title}</h2>
 }
 
-const DAY = 86_400_000
 /** 11B: hal yang perlu perhatian di paling atas — belum dicadangkan (> 14 hari) & penyimpanan persisten tidak aktif. */
 function AttentionBanner({ persisted }: { persisted: boolean | null }) {
   const q = useLiveQuery(async () => {

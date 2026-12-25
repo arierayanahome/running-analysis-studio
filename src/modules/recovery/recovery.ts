@@ -6,11 +6,9 @@
 import { painLabel } from '../checkin/checkin'
 import type { Insight } from '../insights/home'
 import type { Activity, Checkin, PlanRace, PlanWorkout } from '../storage/types'
+import { addDays as addDay, daysBetween } from '../../lib/dates'
+export { addDay, daysBetween }
 
-const DAY = 86_400_000
-const toMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
-export const addDay = (iso: string, n: number) => new Date(toMs(iso) + n * DAY).toISOString().slice(0, 10)
-export const daysBetween = (a: string, b: string) => Math.round((toMs(b) - toMs(a)) / DAY)
 
 /** Jendela tampil maksimal setelah lomba. */
 export const RECOVERY_MAX_DAYS = 28

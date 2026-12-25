@@ -7,6 +7,7 @@ import { cn } from '../../lib/cn'
 import { CENTER_AREAS, emptyCheckin, listCheckins, PAIN_AREAS, PAIN_LABEL, painKey, SIDE_LABEL, saveCheckin, toCheckinForm, validateCheckin, type CheckinForm } from '../../modules/checkin'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Checkin, PainArea, Side } from '../../modules/storage/types'
+import { addDays as shift } from '../../lib/dates'
 
 const SCALES = {
   sleepQuality: { label: 'Kualitas tidur', lo: 'buruk', hi: 'nyenyak' },
@@ -53,8 +54,6 @@ const ZEPP_ROWS: { k: 'sleepHours' | 'hrv' | 'rhr' | 'zeppFatigue' | 'zeppFitnes
 /** Form check-in pagi (satu per hari): angka Zepp + rasa badan + nyeri. */
 /** v0.10.55: check-in boleh untuk hari ini s.d. 6 hari lalu (lupa isi). */
 export const CHECKIN_DAYS_BACK = 6
-const DAY = 86_400_000
-const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 const WD = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 const dayLabel = (d: string, today: string) => (d === today ? 'Hari ini' : d === shift(today, -1) ? 'Kemarin' : `${WD[new Date(`${d}T00:00:00Z`).getUTCDay()]} ${Number(d.slice(8))}`)
 

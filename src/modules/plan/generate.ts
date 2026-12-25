@@ -11,6 +11,8 @@
 import { weekStart } from '../training/fitness'
 import type { PlanGoal, PlanPhase, PlanRace, PlanSettings, PlanStart, PlanWorkout, PlanWorkoutKind } from '../storage/types'
 import { templateForPlace } from '../strength/templates'
+import { addDays, dayMs as toUtc, daysBetween } from '../../lib/dates'
+export { addDays, daysBetween }
 
 export interface PlanInput {
   /** Hari ini (yyyy-mm-dd): workout sebelum tanggal ini tidak dibuat */
@@ -65,11 +67,6 @@ const RIEGEL = 1.06
 const MIN_EASY = 3
 
 // ---------- tanggal ----------
-const DAY = 86_400_000
-const toUtc = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
-const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-export const addDays = (iso: string, n: number) => toIso(toUtc(iso) + n * DAY)
-export const daysBetween = (a: string, b: string) => Math.round((toUtc(b) - toUtc(a)) / DAY)
 /** 0 = Senin … 6 = Minggu */
 export const dayOfWeek = (iso: string) => (new Date(toUtc(iso)).getUTCDay() + 6) % 7
 

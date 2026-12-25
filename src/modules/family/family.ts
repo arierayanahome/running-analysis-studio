@@ -9,6 +9,8 @@
  * Tautan: <alamat app>#dashboard/family/<RAF1 base64url>. Isi tautan adalah masukan tak tepercaya → divalidasi ketat.
  */
 import type { WidgetSummary } from '../widget'
+import { DAY_MS as DAY, dayMs as dms, daysBetween } from '../../lib/dates'
+export { daysBetween }
 
 export const FAMILY_KEY = 'family'
 /** Maksimal 3 orang termasuk saya → 2 anggota lain. */
@@ -175,9 +177,6 @@ export function removeFamilyMember(state: FamilyState, id: string): FamilyState 
 
 // --- tampilan ----------------------------------------------------------------------------------------------------
 
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
-export const daysBetween = (from: string, to: string) => Math.round((dms(to) - dms(from)) / DAY)
 const mondayOf = (d: string) => dms(d) - ((new Date(dms(d)).getUTCDay() + 6) % 7) * DAY
 
 /** "hari ini", "kemarin", "3 hari lalu". */

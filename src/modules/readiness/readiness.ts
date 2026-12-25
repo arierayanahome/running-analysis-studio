@@ -9,6 +9,7 @@
  */
 import type { Checkin } from '../storage/types'
 import type { Confidence } from '../streams/monthly'
+import { addDays as shift } from '../../lib/dates'
 
 export const BASELINE_DAYS = 7
 export const BASELINE_MIN = 5
@@ -40,7 +41,6 @@ export interface ReadinessSummary {
 const LABEL: Record<ReadinessKey, string> = { sleep: 'Tidur', hrv: 'HRV', rhr: 'RHR', zeppFatigue: 'Lelah·Zepp', zeppFitness: 'Fitness·Zepp' }
 const KEYS: ReadinessKey[] = ['sleep', 'hrv', 'rhr', 'zeppFatigue', 'zeppFitness']
 const pick = (c: Checkin, k: ReadinessKey): number | null => (k === 'sleep' ? c.sleepHours : (c[k] ?? null))
-const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 const r1 = (v: number) => Math.round(v * 10) / 10
 
 export function readinessSummary(checkins: readonly Checkin[], today: string): ReadinessSummary {

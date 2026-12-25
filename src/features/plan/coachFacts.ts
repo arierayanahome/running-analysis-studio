@@ -9,8 +9,8 @@ import { ageOn, BODY_KEY, validBody } from '../../modules/profile'
 import { getDb, getSetting } from '../../modules/storage'
 import type { PlanStart } from '../../modules/storage/types'
 import { loadPhysioBase } from '../physio/load'
+import { DAY_MS as DAY } from '../../lib/dates'
 
-const DAY = 86_400_000
 
 export async function loadCoachFacts(today: string, start: PlanStart): Promise<CoachFacts> {
   const db = getDb()

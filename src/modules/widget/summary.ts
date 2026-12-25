@@ -14,16 +14,14 @@
  *   ;st=<streak minggu ≥ target>;tg=<target lari per minggu>
  */
 import type { AgClass, Vo2Class } from '../profile/body'
+import { addDays as shiftDay, dayMs as dms } from '../../lib/dates'
+export { shiftDay }
 
 export const WIDGET_PREFIX = 'RAS1'
 export const WIDGET_MAX = 500
 export const WEEK_TARGET = 5
 export const STREAK_MAX_WEEKS = 52
 
-const DAY = 86_400_000
-const dms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
-const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-export const shiftDay = (d: string, n: number) => iso(dms(d) + n * DAY)
 /** Senin dari minggu tanggal d. */
 export const mondayOfDay = (d: string) => shiftDay(d, -((new Date(dms(d)).getUTCDay() + 6) % 7))
 

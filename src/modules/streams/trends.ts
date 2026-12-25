@@ -6,6 +6,7 @@ import type { Activity, ActivityStream } from '../storage/types'
 import { analyzeStream, type StreamAnalysis } from './analyze'
 import { classifyRun, STEADY_TYPES } from './classify'
 import type { RunType } from '../storage/types'
+import { DAY_MS as DAY } from '../../lib/dates'
 
 export interface RunPoint {
   activityId: string
@@ -38,7 +39,6 @@ const median = (xs: number[]) => {
   const m = s.length >> 1
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2
 }
-const DAY = 86_400_000
 
 /** type: jenis efektif (dikonfirmasi atau saran). Fartlek/interval/tempo/progresif/lari-jalan tidak dibandingkan untuk EF. */
 export function runPoint(a: Activity, an: StreamAnalysis, type: RunType = a.runType?.type ?? 'easy'): RunPoint {

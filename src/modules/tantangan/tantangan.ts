@@ -2,6 +2,7 @@
  * Paket C — tantangan bulanan pribadi. Dipilih sendiri (maks 3 per bulan), progres dihitung dari data di HP.
  * Tanpa poin/ranking. Usulan angka hanya dari data sendiri; peringatan volume bersifat info.
  */
+import { DAY_MS as DAY, addDays, dayMs as dms, isoOfMs as iso } from '../../lib/dates'
 export const CHALLENGES_KEY = 'challenges'
 export const MAX_ACTIVE = 3
 export const RAMP_WARN = 0.1
@@ -54,10 +55,6 @@ export function validStore(v: unknown): v is ChallengeStore {
 export const mergeStores = (device: ChallengeStore, incoming: ChallengeStore): ChallengeStore => ({ ...incoming, ...device })
 
 // ---------- tanggal ----------
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
-const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-const addDays = (d: string, n: number) => iso(dms(d) + n * DAY)
 const monday = (d: string) => addDays(d, -((new Date(dms(d)).getUTCDay() + 6) % 7))
 export const monthEnd = (ym: string) => iso(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0))
 export const daysInMonth = (ym: string) => Number(monthEnd(ym).slice(8))

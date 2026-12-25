@@ -14,12 +14,12 @@ import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
 import { classifyRun, paceReference, type TypeSource } from '../../modules/streams'
 import { listStrength } from '../../modules/strength'
+import { addDays as shift } from '../../lib/dates'
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const DAY_S = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 const dd = (d: string) => `${Number(d.slice(8, 10))} ${SHORT[Number(d.slice(5, 7)) - 1]}`
 const dow = (d: string) => DAY_S[(new Date(Date.parse(`${d}T00:00:00Z`)).getUTCDay() + 6) % 7]
-const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 const fmt = (n: number, d = 1) => n.toLocaleString('id-ID', { maximumFractionDigits: d })
 export const weekRange = (week: string) => `${dd(week)}–${dd(shift(week, 6))}`
 const TONE_DOT = { warn: 'bg-warn', info: 'bg-ink-3', ok: 'bg-ok' } as const

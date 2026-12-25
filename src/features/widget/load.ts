@@ -10,9 +10,8 @@ import { getDb, getSetting, setSetting } from '../../modules/storage'
 import { analyzeStream, buildMonthly, shiftMonth } from '../../modules/streams'
 import { BASELINE_KEY, baselineSig, monthHr, pickBaseline, prevMonthToDate, WEEK_TARGET, weekDays, weekStreak, type WidgetSummary } from '../../modules/widget'
 import { runTypes } from '../home/runTypes'
+import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
 
-const DAY = 86_400_000
-const shiftDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 const monthEnd = (ym: string) => {
   const [y, m] = ym.split('-').map(Number) as [number, number]
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)

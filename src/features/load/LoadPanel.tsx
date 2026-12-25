@@ -8,9 +8,8 @@ import { useLiveQuery } from '../../modules/storage'
 import { dd } from '../home/PredictionCard'
 import { ConfPill } from '../physio/PhysioPanel'
 import { loadTrainingLoad } from './data'
+import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
 
-const DAY = 86_400_000
-const shiftDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 const METHODS: LoadMethod[] = ['hr', 'avgHr', 'rpe', 'type', 'assumed']
 
 /** Lari › Progres: beban latihan 7 hari vs 4 minggu + 12 minggu terakhir. */

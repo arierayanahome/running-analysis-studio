@@ -4,6 +4,7 @@
  */
 import { newId, type StudioDB } from '../storage/db'
 import type { Activity, RunType, Shoe } from '../storage/types'
+import { addDays } from '../../lib/dates'
 
 export const DEFAULT_LIMIT_KM = 700
 /** Batas tampil pengingat (85% dari batas). */
@@ -171,7 +172,6 @@ export interface ShoeUsage {
   races: number
 }
 
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 
 /** Km per kelompok sesi per sepatu dalam `days` hari terakhir (s.d. today). Hanya sepatu yang dipakai. */
 export function shoeUsage(shoes: readonly Shoe[], activities: readonly Activity[], types: ReadonlyMap<string, RunType>, today: string, days = USAGE_DAYS): ShoeUsage[] {

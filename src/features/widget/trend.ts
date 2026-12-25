@@ -7,9 +7,8 @@ import { getDb, getSetting } from '../../modules/storage'
 import { analyzeStream, buildMonthly, comparable, paceOf } from '../../modules/streams'
 import { confFromN, trendPeriods, type TrendConf, type TrendGrain, type TrendMetric, type TrendPoint } from '../../modules/widget'
 import { runTypes } from '../home/runTypes'
+import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
 
-const DAY = 86_400_000
-const shiftDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 const median = (xs: number[]) => {
   if (!xs.length) return null
   const s = [...xs].sort((a, b) => a - b)

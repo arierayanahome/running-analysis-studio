@@ -10,10 +10,9 @@
  * Isian manual (dari jam/tes) selalu didahulukan; angka app tetap ditampilkan sebagai pembanding.
  */
 import type { Activity, Checkin } from '../storage/types'
+import { DAY_MS as DAY, dayMs as dms } from '../../lib/dates'
 
 type Conf = 'high' | 'medium' | 'low'
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
 
 /** Selisih (bpm) di atas angka tertinggi berikutnya yang dianggap lonjakan sensor. */
 export const MAXHR_SPIKE_BPM = 8

@@ -10,10 +10,8 @@ import type { Activity, Checkin, PlanHold, PlanSettings, PlanWorkout, RunType, S
 import { buildRecap, type TypeSource } from '../streams/recap'
 import type { Insight } from './home'
 import { shoeInsights } from './recovery'
+import { DAY_MS as DAY, addDays as shift, dayMs as dms } from '../../lib/dates'
 
-const DAY = 86_400_000
-const dms = (d: string) => Date.parse(`${d}T00:00:00Z`)
-const shift = (d: string, n: number) => new Date(dms(d) + n * DAY).toISOString().slice(0, 10)
 const r1 = (v: number) => Math.round(v * 10) / 10
 const avg = (xs: number[]) => (xs.length ? r1(xs.reduce((s, x) => s + x, 0) / xs.length) : null)
 
