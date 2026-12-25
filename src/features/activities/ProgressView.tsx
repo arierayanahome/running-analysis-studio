@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, ChevronLeft, ChevronRight, Crosshair, FileText, Gauge, HeartPulse, Repeat, Scale, Smartphone, Target, Timer, TrendingUp, TriangleAlert, Trophy } from 'lucide-react'
+import { ArrowLeft, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, ChevronLeft, ChevronRight, Crosshair, FileText, Gauge, HeartPulse, Map as MapIcon, Repeat, Scale, Smartphone, Target, Timer, TrendingUp, TriangleAlert, Trophy } from 'lucide-react'
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -24,6 +24,7 @@ import { PredictionPanel } from './PredictionPanel'
 import { RecordsCard } from './RecordsCard'
 import { TargetTrendCard } from './TargetTrendCard'
 import { WeeklyChart } from './WeeklyChart'
+import { TrainingMapSection } from '../trainingmap/TrainingMapSection'
 
 const ProgressCard = lazy(() => import('./ProgressCard'))
 
@@ -31,13 +32,13 @@ const km = (v: number | null, d = 1) => (v === null ? '—' : `${v.toLocaleStrin
 const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 
 /** Bagian detail Progres (urutan tampil = urutan menu). id dipakai tautan #runs/progress/<id>. */
-export const PROGRESS_SECTIONS = ['rekap', 'tantangan', 'rapor', 'widget', 'volume', 'habit', 'weekly', 'monthly', 'load', 'physio', 'intensity', 'target', 'prediction', 'trend', 'best'] as const
+export const PROGRESS_SECTIONS = ['rekap', 'tantangan', 'rapor', 'widget', 'peta', 'volume', 'habit', 'weekly', 'monthly', 'load', 'physio', 'intensity', 'target', 'prediction', 'trend', 'best'] as const
 export type ProgressSection = (typeof PROGRESS_SECTIONS)[number]
 
 /** Paket D: 4 kelompok menu Progres */
 const GROUPS: { title: string; ids: ProgressSection[] }[] = [
   { title: 'Bagikan & target', ids: ['rekap', 'tantangan', 'rapor', 'widget'] },
-  { title: 'Volume & kebiasaan', ids: ['volume', 'habit', 'weekly', 'monthly'] },
+  { title: 'Volume & kebiasaan', ids: ['peta', 'volume', 'habit', 'weekly', 'monthly'] },
   { title: 'Fisiologi & beban', ids: ['load', 'physio', 'intensity', 'target'] },
   { title: 'Performa', ids: ['prediction', 'trend', 'best'] },
 ]
@@ -63,6 +64,7 @@ export function ProgressView({ summary, hasStreams, section }: { summary: Fitnes
     { id: 'tantangan', label: 'Tantangan bulanan', short: 'Target pribadi', icon: ic(Target), body: <ChallengeManager /> },
     { id: 'rapor', label: 'Rapor bulanan', short: 'Satu bulan, bisa dibagikan', icon: ic(FileText), body: <RaporCard /> },
     { id: 'widget', label: 'Widget Android', short: 'Kirim ke layar utama', icon: ic(Smartphone), body: <WidgetCard /> },
+    { id: 'peta', label: 'Peta latihan', short: '12 minggu, bulatan per hari', icon: ic(MapIcon), body: <TrainingMapSection /> },
     { id: 'volume', label: 'Volume mingguan', short: 'Km per minggu', icon: ic(ChartColumn), body: <VolumeCard s={summary} /> },
     { id: 'habit', label: 'Kebiasaan lari', short: 'Lari/minggu, pace tipikal', icon: ic(Repeat), body: <FitnessCard s={summary} /> },
     { id: 'weekly', label: 'Ringkasan per minggu', short: 'Minggu yang lewat', icon: ic(CalendarDays), body: <WeeklyPanel /> },

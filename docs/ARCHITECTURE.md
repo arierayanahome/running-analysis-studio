@@ -1186,3 +1186,14 @@ Tab Strength sebelumnya ±5 layar (16 template + 4 program + Library di bawah). 
   - `todayStrength` & `tomorrowHint` dari Jadwal aktif (abaikan sesi dilewati / penyesuaian istirahat-easy). `startTemplateId`: Jadwal hari ini → terakhir dipakai → `beginner-bw`.
 - **UI** `StrengthPanel`: `WeekCard`, `Library` (chip memakai utilitas `no-scrollbar` + mask pudar, tanpa border; hasil cari menampilkan Program di atas Gerakan), `PreventionCard` (grid 2 kolom, `PreventArt` SVG flat per program, tinggi kartu sama), `StartCard` + `TemplatePicker` (BottomSheet 16 template), `HistoryProgressCard` (tab Riwayat/Progres).
 - Atribut tes: `data-strength-week`, `data-lib-chips`, `data-lib-templates`, `data-prevent-art`, `data-prevent-badge`, `data-start-card`, `data-template-picker-open`, `data-templates` (kini di popup), `data-strength-tab`. Helper e2e `startTemplate` membuka popup bila template tidak ada di halaman.
+
+## Peta latihan (Phase 14P / Paket P)
+
+Peta bulatan 12 minggu (terinspirasi format "12 minggu, N hari lari"): baris = minggu Senin–Minggu, bulatan = jarak lari hari itu.
+
+- **Modul** `src/modules/trainingmap/`:
+  - `buildTrainingMap({ activities, today, end?, weeks = 12, race?, plan? })`: baris terakhir = minggu `end` (default tanggal lomba atau hari ini). Lari sehari dijumlah; lari setelah hari ini — dan setelah hari lomba pada peta lomba — diabaikan. Hari tanpa lari `km: null` (bukan 0). Hari yang belum lewat memakai rencana Jadwal (`plannedRunKm`: strength, sesi dilewati dan penyesuaian "istirahat" tidak dihitung; penyesuaian "pendekkan" memakai km barunya). Hari yang sudah lewat tidak pernah memakai rencana.
+  - Ringkasan: `runDays`, `plannedDays`, `totalKm`, `longestKm`, `heaviest` (minggu terberat tanpa km lomba itu sendiri), `maxKm` (dasar `bubbleScale`, luas ~ akar jarak). `mapTitle` → "12 minggu, 34 hari lari"; `bubbleLabel` hanya untuk ≥ `LABEL_MIN_KM` (10); `raceShort` → 5K/10K/HM/FM.
+  - `drawTrainingMap(ctx, map, { title, footer, font })`: gambar 1080×1350 di canvas. Kaki = "Menuju {lomba} · tanggal" (opsional) atau rentang tanggal. Tidak memuat nama pengguna, rute, GPS, HR atau data kesehatan.
+- **UI** `src/features/trainingmap/`: `MapGrid` (grid 18px + 7 kolom + km, `grid-cols-subgrid` per baris; penuh/garis/oranye; minggu depan tanpa rencana = "—"), `MapStats`, `MapShareSheet` (judul bisa diubah, toggle nama lomba, Bagikan/Simpan PNG), `RaceJourneyCard` (di bawah evaluasi pada kartu Hasil lomba, `RacePlanView`), `NextRaceMapCard` (Jadwal, sebelum "Semua minggu"; ketuk baris → `setIdx` minggu itu), `TrainingMapSection`/`TrainingMapPanel` (Progres › `peta`, kelompok Volume & kebiasaan; lomba dari program + Jadwal lomba tanpa dobel).
+- Atribut tes: `data-map-grid`, `data-map-week`, `data-map-day` + `data-kind` (run/plan/race/empty) + `data-km`, `data-map-week-km`, `data-map-stat`, `data-race-journey`, `data-next-race-map`, `data-training-map`, `data-map-mode`, `data-map-share`, `data-map-canvas`.
