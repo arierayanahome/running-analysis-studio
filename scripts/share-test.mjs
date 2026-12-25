@@ -23,7 +23,8 @@ const NOW = new Date('2026-12-18T07:00:00+07:00')
 const fakeShare = () => {
   window.__shareMode = 'ok'
   window.__shared = []
-  navigator.canShare = (d) => Array.isArray(d?.files) && d.files.every((f) => f instanceof File)
+  // seperti Chrome Android: hanya jenis file tertentu yang boleh dibagikan (.json ditolak)
+  navigator.canShare = (d) => Array.isArray(d?.files) && d.files.every((f) => f instanceof File && /\.(txt|csv|pdf|png|jpe?g|webp|gif|mp4|webm|html?)$/i.test(f.name))
   navigator.share = async (d) => {
     const f = d.files[0]
     window.__shared.push({ name: f.name, type: f.type, size: f.size, text: await f.text() })
@@ -111,7 +112,7 @@ try {
 } catch {
   /* dicek di bawah */
 }
-check('file yang dibagikan: nama bertanggal + application/json', shared.name === 'road-to-40-backup-2026-12-18.json' && shared.type === 'application/json', shared.name)
+check('file yang dibagikan: nama bertanggal .txt + text/plain (diterima Chrome Android)', shared.name === 'road-to-40-backup-2026-12-18.txt' && shared.type === 'text/plain', shared.name)
 check('isi = cadangan valid (app, check-in ikut)', parsed?.app === 'running-analysis-studio' && parsed?.counts?.checkins === 1 && parsed?.data?.checkins?.[0]?.hrv === 45)
 check('video tidak ikut (tanpa blob/landmark)', !/"(blob|videoBlob|fileHandle)"/.test(shared.text) && parsed?.includesLandmarks === false && !parsed?.data?.landmarks)
 check('pesan jujur: "dibagikan", ingatkan pilih Drive & simpan', /dibagikan/.test(await status(page)) && /Drive/.test(await status(page)))

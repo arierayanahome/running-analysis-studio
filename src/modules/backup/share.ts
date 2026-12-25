@@ -16,15 +16,25 @@ export interface ShareNav {
   canShare?: (data: ShareData) => boolean
 }
 
-export function backupToFile(data: BackupFile, d = new Date()): File {
+/**
+ * Chrome Android hanya mau membagikan jenis file tertentu (gambar, video, audio, pdf, csv, txt, html…) — `.json` TIDAK
+ * termasuk, sehingga canShare() menolak dan menu share tidak terbuka. Karena itu file cadangan dibagikan sebagai `.txt`
+ * (text/plain); isinya tetap JSON yang sama dan Import menerima `.txt` maupun `.json`.
+ */
+/** File unduhan biasa (Export JSON / cadangan bila share gagal) — tetap `.json`. */
+export function backupJsonFile(data: BackupFile, d = new Date()): File {
   return new File([JSON.stringify(data)], backupFileName(d), { type: 'application/json' })
+}
+
+export function backupToFile(data: BackupFile, d = new Date()): File {
+  return new File([JSON.stringify(data)], backupFileName(d).replace(/\.json$/, '.txt'), { type: 'text/plain' })
 }
 
 /** Browser bisa membagikan file? (Chrome Android: ya; banyak desktop: tidak). */
 export function canShareFiles(nav: ShareNav | undefined): boolean {
   if (!nav?.share || !nav.canShare) return false
   try {
-    return nav.canShare({ files: [new File(['{}'], 'cek.json', { type: 'application/json' })] })
+    return nav.canShare({ files: [new File(['{}'], 'cek.txt', { type: 'text/plain' })] })
   } catch {
     return false
   }
