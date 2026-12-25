@@ -32,7 +32,7 @@ const sheet = page.locator('[data-progress-sheet]')
 // 1) tanpa data: baris menu tetap ada, lembar memberi petunjuk import
 await page.goto(`${BASE}/#dashboard`)
 await menu.click()
-check('menu: baris "Progres lari" tepat setelah Kesiapan pagi', (await page.locator('[data-header-menu-panel] > *').evaluateAll((els) => els.map((e) => e.textContent ?? ''))).findIndex((t) => /Progres lari/.test(t)) === 1)
+check('menu: "Progres lari" di kelompok Progres, setelah Peta latihan', await page.locator('[data-header-menu-panel] > button').evaluateAll((els) => { const t = els.map((e) => e.textContent ?? ''); const i = t.findIndex((x) => /Progres lari/.test(x)); return i > 0 && /Peta latihan/.test(t[i - 1]) }))
 const ver = await page.locator('[data-header-menu-version]').innerText()
 check('menu: versi aplikasi di paling bawah', new RegExp(`^Versi ${version.replace(/\./g, '\\.')} · build \\S+$`).test(ver) && (await page.locator('[data-header-menu-panel] > *').last().getAttribute('data-header-menu-version')) !== null, ver)
 check('versi bukan tombol / tautan', (await page.locator('[data-header-menu-version]').evaluate((e) => e.tagName)) === 'P')

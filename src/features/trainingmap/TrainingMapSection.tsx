@@ -16,9 +16,9 @@ async function load(today: string) {
 }
 
 /** Lari › Progres › Peta latihan: muat lomba (program + Jadwal lomba) dan sesi Jadwal. */
-export function TrainingMapSection() {
+export function TrainingMapSection({ bare = false }: { bare?: boolean }) {
   const today = useToday()
   const q = useLiveQuery(() => load(today), [today])
   if (q.status !== 'ready') return <p className="py-6 text-center text-sm text-ink-3">Memuat…</p>
-  return <TrainingMapPanel today={today} next={q.data.next} past={q.data.past} workouts={q.data.workouts} />
+  return <TrainingMapPanel today={today} next={q.data.next} past={q.data.past} workouts={q.data.workouts} bare={bare} />
 }
