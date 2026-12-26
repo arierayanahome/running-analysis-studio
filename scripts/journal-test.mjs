@@ -73,7 +73,7 @@ const sid = await page.evaluate(
 
 // ---- Jurnal: validasi & simpan ----
 const sheet = () => page.getByRole('dialog')
-await page.getByRole('button', { name: 'Catat', exact: true }).click()
+await page.locator('[data-journal-new]').click() // 14W: tombol "Catatan lari lain / tanpa file"
 await sheet().getByLabel(/^Tanggal/).fill('2026-12-14')
 await sheet().getByLabel(/^Jarak/).fill('10,5')
 await sheet().getByLabel(/^Pace rata-rata/).fill('5:75')
@@ -95,7 +95,7 @@ check('catatan tersimpan & tampil (pace mm:ss)', /10,5 km/.test(row) && /5:30 \/
 check('tautan ke analisa video', /Lihat analisa video terkait/.test(row))
 
 // Catatan kedua (hanya tanggal + pace) → tren muncul
-await page.getByRole('button', { name: 'Catat', exact: true }).click()
+await page.locator('[data-journal-new]').click() // 14W: tombol "Catatan lari lain / tanpa file"
 await sheet().getByLabel(/^Tanggal/).fill('2026-12-15')
 await sheet().getByLabel(/^Pace rata-rata/).fill('5:20')
 await sheet().getByRole('button', { name: 'Simpan' }).click()

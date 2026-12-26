@@ -25,17 +25,23 @@ export function CheckinHistory() {
 
   return (
     <Card
-      title="Check-in 14 hari"
+      title="Check-in pagi"
       icon={<Pulse size={14} aria-hidden />}
       action={
-        <button type="button" onClick={() => setEdit({ date: today, c: byDate.get(today) ?? null })} className="text-xs font-medium text-volt" data-checkin-today>
-          {byDate.has(today) ? 'Ubah hari ini' : 'Check-in hari ini'}
+        // 14W: pintu utama check-in (kondisi badan pagi) — beda dari catatan per lari
+        <button
+          type="button"
+          onClick={() => setEdit({ date: today, c: byDate.get(today) ?? null })}
+          className={byDate.has(today) ? 'rounded-full border border-line px-3 py-1 text-xs font-medium text-ink' : 'rounded-full bg-volt px-3 py-1 text-xs font-semibold text-volt-ink'}
+          data-checkin-today
+        >
+          {byDate.has(today) ? 'Ubah hari ini' : 'Isi hari ini'}
         </button>
       }
     >
       <div data-checkin-history>
         {filled === 0 ? (
-          <p className="text-sm text-ink-2">Belum ada check-in. Isi tiap pagi supaya Beranda bisa memberi tanda saat nyeri berulang, lelah menumpuk, atau tidur kurang.</p>
+          <p className="text-sm text-ink-2">Tidur, lelah, nyeri — ±1 menit tiap pagi. Beranda memberi tanda saat nyeri berulang, lelah menumpuk, atau tidur kurang. 14 hari terakhir: belum ada.</p>
         ) : (
           <>
             <div className="mb-3 flex gap-1" aria-label="Hari terisi" data-checkin-strip>

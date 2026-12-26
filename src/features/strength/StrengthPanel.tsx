@@ -99,9 +99,10 @@ export function StrengthPanel({ focus }: { focus?: string }) {
   return (
     <div className="space-y-3">
       <WeekCard history={history} today={today} />
-      <Library history={history} onOpen={setDetail} onOpenTemplate={tplOpen} />
-      <PreventionCard picks={extra.prevention} last={lastDone} today={today} focus={focus} onOpen={tplOpen} />
+      {/* 14W: mulai sesi dulu → pencegahan → library (referensi) */}
       <StartCard history={history} last={lastDone} today={today} planTemplateId={extra.planTemplateId} tomorrow={extra.tomorrow} onOpen={tplOpen} onPick={() => setPicker(true)} onCustom={() => setCustom(true)} />
+      <PreventionCard picks={extra.prevention} last={lastDone} today={today} focus={focus} onOpen={tplOpen} />
+      <Library history={history} onOpen={setDetail} onOpenTemplate={tplOpen} />
       <HistoryProgressCard history={history} />
 
       <TemplatePicker
@@ -201,20 +202,20 @@ function PreventionCard({ picks, last, today, focus, onOpen }: { picks: Preventi
               <button
                 type="button"
                 onClick={() => onOpen(p.t)}
-                className={cn('flex h-full w-full flex-col rounded-xl bg-surface-2 p-2.5 text-left', badge && 'ring-[1.5px] ring-inset ring-warn', focused && 'ring-[1.5px] ring-inset ring-volt')}
+                className={cn('flex h-full w-full items-center gap-2 rounded-xl bg-surface-2 p-2 text-left', badge && 'ring-[1.5px] ring-inset ring-warn', focused && 'ring-[1.5px] ring-inset ring-volt')}
                 aria-label={`${p.t.name}, ±${p.t.minutes} menit, ${p.t.items.length} gerakan${badge ? `, ${badge}` : ''} — lihat isi`}
                 data-template={p.t.id}
                 data-template-focused={focused ? '1' : undefined}
                 data-prevent-badge={badge ? p.hits[0]!.area : undefined}
               >
-                <span className="block h-5">{badge && <span className="inline-block max-w-full truncate rounded-full bg-warn px-2 py-0.5 text-[10px] font-semibold text-bg">{badge}</span>}</span>
-                <PreventArt id={p.t.id} warn={!!badge} className="mx-auto h-14 w-full max-w-[120px]" />
-                <span className="mt-1.5 block text-[13px] font-semibold leading-tight text-ink">{p.t.name}</span>
-                <span className="mt-0.5 block text-[11px] text-ink-3">
-                  ±{p.t.minutes} mnt · {p.t.items.length} gerakan
-                </span>
-                <span className="mt-auto block pt-1 text-[10px] text-ink-2" data-template-last>
-                  {last.get(p.t.id) ? `Terakhir ${lastText(last, p.t.id, today)}` : 'Belum pernah'}
+                {/* 14W: gambar kecil di kiri, kartu setengah tinggi */}
+                <PreventArt id={p.t.id} warn={!!badge} className="h-10 w-11 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  {badge && <span className="mb-0.5 inline-block max-w-full truncate rounded-full bg-warn px-2 py-0.5 text-[10px] font-semibold text-bg">{badge}</span>}
+                  <span className="block text-[13px] font-semibold leading-tight text-ink">{p.t.name}</span>
+                  <span className="mt-0.5 block text-[11px] text-ink-3">
+                    ±{p.t.minutes} mnt · <span data-template-last>{last.get(p.t.id) ? `terakhir ${lastText(last, p.t.id, today)}` : 'belum pernah'}</span>
+                  </span>
                 </span>
               </button>
             </li>

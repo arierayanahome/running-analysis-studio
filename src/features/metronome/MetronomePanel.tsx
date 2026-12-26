@@ -1,7 +1,8 @@
 import { appDate } from '../../lib/tz'
-import { Minus, Pause, Play, Plus, Timer } from 'lucide-react'
+import { Minus, Pause, Play, Plus, Timer, Volume2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Card } from '../../components/ui/Card'
+import { FoldCard } from '../../components/ui/FoldCard'
 import { cn } from '../../lib/cn'
 import { AUTO_STOP, BPM_MAX, BPM_MIN, cadenceReference, clampBpm, ENGINE_LABEL, SOUND_LABEL, type Accent, type Engine, type MetroSettings, type Sound } from '../../modules/metronome'
 import { getDb, useLiveQuery } from '../../modules/storage'
@@ -146,7 +147,8 @@ export function MetronomePanel() {
         )}
       </Card>
 
-      <Card title="Suara">
+      {/* 14W: setelan biasanya diatur sekali → dilipat, ringkasannya di judul */}
+      <FoldCard title="Suara" icon={<Volume2 size={14} aria-hidden />} hint={`${SOUND_LABEL[s.sound]} · aksen ${s.accent ? `tiap ${s.accent}` : 'mati'} · ${Math.round(s.volume * 100)}%`} data-metro-fold="sound">
         <div className="space-y-3">
           <div>
             <p className="mb-1 text-xs text-ink-2">Aksen (ketukan pertama lebih nyaring)</p>
@@ -161,9 +163,9 @@ export function MetronomePanel() {
             <input type="range" min={0} max={100} value={Math.round(s.volume * 100)} onChange={(e) => change({ volume: Number(e.target.value) / 100 })} className="w-full accent-[var(--color-volt)]" data-metro-volume />
           </label>
         </div>
-      </Card>
+      </FoldCard>
 
-      <Card title="Saat lari" icon={<Timer size={14} aria-hidden />}>
+      <FoldCard title="Saat lari" icon={<Timer size={14} aria-hidden />} hint={`berhenti ${s.autoStopMin ? `${s.autoStopMin}′` : 'mati'} · ${ENGINE_LABEL[s.engine].toLowerCase()}`} data-metro-fold="run">
         <div className="space-y-3">
           <div>
             <p className="mb-1 text-xs text-ink-2">Berhenti otomatis</p>
@@ -185,7 +187,7 @@ export function MetronomePanel() {
             </span>
           </label>
         </div>
-      </Card>
+      </FoldCard>
       <p className="px-1 text-[11px] text-ink-3">Perilaku saat layar mati dan bersama musik tergantung HP & versi Chrome — belum diuji di perangkat Android nyata.</p>
     </div>
   )

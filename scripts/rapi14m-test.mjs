@@ -40,9 +40,14 @@ const raw = (fn) =>
     fn.toString(),
   )
 const lib = page.locator('[data-library]')
+const browse = async () => { // 14W: kategori bergambar dibuka lewat "Telusuri per kategori"
+  const b = lib.locator('[data-lib-browse]')
+  if (await b.count()) await b.click()
+}
 const go = async () => {
   await page.goto(`${BASE}/#training/strength`)
   await lib.waitFor()
+  await browse()
 }
 
 // 1) beranda library: 6 kotak kategori bergambar, tanpa daftar panjang
@@ -109,6 +114,7 @@ await raw((db) => {
 })
 await page.reload()
 await lib.waitFor()
+await browse()
 await lib.locator('[data-lib-category="hip-leg"]').click()
 const gb = lib.locator('[data-lib-card="glute-bridge"]')
 check('kartu: "Di template" + "3 hari lalu" untuk latihan yang dikerjakan', (await gb.locator('[data-lib-badge="template"]').count()) === 1 && (await gb.locator('[data-lib-badge="last"]').innerText()) === '3 hari lalu')

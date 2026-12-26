@@ -66,7 +66,7 @@ await page.reload()
 await page.locator('[data-start-card="plan"]').waitFor()
 const y = async (sel) => (await page.locator(sel).first().boundingBox()).y
 const [yWeek, yLib, yPrev, yStart, yTabs] = [await y('[data-strength-week]'), await y('[data-library]'), await y('[data-prevention]'), await y('[data-start-card]'), await y('[data-strength-tabs]')]
-check('urutan: target minggu → Library → pencegahan → Mulai latihan → Riwayat|Progres', yWeek < yLib && yLib < yPrev && yPrev < yStart && yStart < yTabs, [yWeek, yLib, yPrev, yStart, yTabs].map(Math.round).join(' < '))
+check('urutan (14W): target minggu → Mulai latihan → pencegahan → Library → Riwayat|Progres', yWeek < yStart && yStart < yPrev && yPrev < yLib && yLib < yTabs, [yWeek, yStart, yPrev, yLib, yTabs].map(Math.round).join(' < '))
 const days = await page.locator('[data-week-day]').evaluateAll((els) => els.map((e) => e.getAttribute('data-week-day')))
 check('Strength minggu ini 1/2: Senin terisi, Sabtu = hari ini', (await page.locator('[data-strength-week]').getAttribute('data-strength-week')) === '1' && days[0] === 'done' && days[5] === 'today' && /1 lagi/.test(await page.locator('[data-strength-week]').innerText()), days.join(','))
 const chipStyle = await page.locator('[data-lib-equip] [data-chip="none"]').evaluate((e) => getComputedStyle(e).borderTopWidth)
@@ -80,7 +80,7 @@ const boxes = await cards.evaluateAll((els) => els.map((e) => e.getBoundingClien
 check('2 kolom, tinggi kartu sebaris sama', boxes[0][1] === boxes[1][1] && boxes[0][0] < boxes[1][0] && boxes[0][2] === boxes[1][2] && boxes[2][2] === boxes[3][2], JSON.stringify(boxes))
 check('catatan nyeri Betis 2× → Ankle stabil & Achilles di depan + badge', ids[0] === 'prevent-ankle' && ids[1] === 'prevent-achilles' && /Catatan nyeri: Betis 2×/.test(await cards.nth(0).innerText()) && (await page.locator('[data-prevent-badge]').count()) === 2)
 check('Lutut cuma 1× & tulang kering di luar 14 hari → tanpa badge', !(await page.locator('[data-template="prevent-knee"]').getAttribute('data-prevent-badge')) && !(await page.locator('[data-template="prevent-shin"]').getAttribute('data-prevent-badge')))
-check('terakhir dikerjakan di kartu', /Terakhir minggu lalu/.test(await page.locator('[data-template="prevent-knee"] [data-template-last]').innerText()) && /Belum pernah/.test(await page.locator('[data-template="prevent-shin"] [data-template-last]').innerText()))
+check('terakhir dikerjakan di kartu', /terakhir minggu lalu/i.test(await page.locator('[data-template="prevent-knee"] [data-template-last]').innerText()) && /belum pernah/i.test(await page.locator('[data-template="prevent-shin"] [data-template-last]').innerText()))
 check('catatan: bukan diagnosis', /bukan diagnosis/.test(await page.locator('[data-prevention-note]').innerText()))
 await page.screenshot({ path: `${outDir}/atas.png` })
 await page.locator('[data-prevention]').scrollIntoViewIfNeeded()

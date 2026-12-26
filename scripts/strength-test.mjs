@@ -59,6 +59,7 @@ await page.getByRole('button', { name: 'Tutup detail' }).click()
 await page.locator('[data-templates]').waitFor({ state: 'detached' })
 
 // Library detail
+await page.locator('[data-lib-browse]').click() // 14W
 await page.locator('[data-lib-category="hip-leg"]').click()
 await page.locator('[data-library]').getByRole('button', { name: /^Bulgarian split squat — lihat cara/ }).click()
 const det = await sheet().locator('[data-exercise-detail]').innerText()

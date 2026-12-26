@@ -1244,3 +1244,12 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - **Ringkasan**: tab "Ringkasan"; `RecapCard compact` menampilkan strip 3 angka (`data-recap-strip`) sampai "Lihat detail".
 - Uji: `scripts/lari14u-test.mjs` (30 cek), `runList.test.ts`.
 
+## Halaman Latihan lebih rapi (Phase 14W)
+
+- **Tab** (`TrainingPage.tsx`): `plan | strength | journal | tools`. Rute `form`, `metronome` & `tools` → tab Alat aktif; `tools` = `ToolsHub` (`features/tools/ToolsHub.tsx`, `data-tool`), `form`/`metronome` = panel alat + `ToolBack` ("← Alat / judul").
+- **`FoldCard`** dipindah ke `components/ui/FoldCard.tsx` (dipakai detail lari & Metronom; `data-*` diteruskan ke `<details>`).
+- **Strength** (`StrengthPanel.tsx`): urutan WeekCard → StartCard → PreventionCard (baris: gambar 44×40 kiri, nama, ±menit · terakhir) → Library → Riwayat|Progres. `Library` beranda: favorit + tombol `data-lib-browse`; grid kategori baru tampil setelah ditekan.
+- **Jurnal** (`JournalPanel.tsx`, `CheckinHistory.tsx`): kartu "Check-in pagi" (tombol `data-checkin-today` "Isi hari ini"/"Ubah hari ini") & "Catatan per lari" — baris `data-journal-todo` = lari terbaru ≤ 7 hari tanpa catatan (Isi → EntrySheet dengan `activityId`), tombol `data-journal-new` di bawah daftar.
+- **Metronom**: `FoldCard` `data-metro-fold="sound|run"`, hint dari setelan tersimpan.
+- Uji: `scripts/latihan14w-test.mjs` (18 cek).
+

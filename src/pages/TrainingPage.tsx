@@ -10,21 +10,24 @@ import { RaceCalendarShortcut, RaceCalendarView } from '../features/race/RaceCal
 import { SeasonView } from '../features/season/SeasonView'
 import { StrengthPanel } from '../features/strength/StrengthPanel'
 import { HealthShortcut } from '../features/health/HealthShortcut'
+import { ToolBack, ToolsHub } from '../features/tools/ToolsHub'
 
-type TabKey = 'plan' | 'strength' | 'form' | 'journal' | 'metronome'
+// 14W: 4 tab — Teknik lari (dulu "Form") & Metronom pindah ke "Alat"; #training/form & #training/metronome tetap berlaku
+type TabKey = 'plan' | 'strength' | 'journal' | 'tools'
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'plan', label: 'Jadwal' },
   { key: 'strength', label: 'Strength' },
-  { key: 'form', label: 'Form' },
   { key: 'journal', label: 'Jurnal' },
-  { key: 'metronome', label: 'Metronom' },
+  { key: 'tools', label: 'Alat' },
 ]
+const TOOLS = ['tools', 'form', 'metronome']
 const isTab = (v: string | undefined): v is TabKey => TABS.some((t) => t.key === v)
 
-/** Latihan: program (Jadwal), strength, form lari (animasi), jurnal, metronom. Lari punya tab sendiri di navigasi bawah. */
+/** Latihan: program (Jadwal), strength, jurnal, alat (teknik lari & metronom). Lari punya tab sendiri di navigasi bawah. */
 export default function TrainingPage() {
   const { params } = useRoute()
-  const tab: TabKey = isTab(params[0]) ? params[0] : 'plan'
+  const tab: TabKey = TOOLS.includes(params[0] ?? '') ? 'tools' : isTab(params[0]) ? params[0] : 'plan'
+  const tool = params[0] === 'form' || params[0] === 'metronome' ? params[0] : null
   return (
     <div className="space-y-3">
       <PageHeader title="Latihan" />
@@ -41,9 +44,20 @@ export default function TrainingPage() {
         )}
         {tab === 'plan' && (params[1] === 'race' && params[2] ? <RacePlanView raceId={params[2]} /> : params[1] === 'season' ? <SeasonView /> : params[1] === 'races' ? <RaceCalendarView /> : <PlanPanel />)}
         {tab === 'strength' && <StrengthPanel focus={params[1] === 'prevent' ? params[2] : undefined} />}
-        {tab === 'form' && <RunFormPanel />}
         {tab === 'journal' && <JournalPanel runId={params[1] === 'run' ? params[2] : undefined} />}
-        {tab === 'metronome' && <MetronomePanel />}
+        {tab === 'tools' && !tool && <ToolsHub />}
+        {tool === 'form' && (
+          <>
+            <ToolBack title="Teknik lari" />
+            <RunFormPanel />
+          </>
+        )}
+        {tool === 'metronome' && (
+          <>
+            <ToolBack title="Metronom" />
+            <MetronomePanel />
+          </>
+        )}
       </div>
     </div>
   )
