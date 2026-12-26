@@ -95,6 +95,8 @@ check('panel persetujuan: daftar dikirim & tidak pernah dikirim + biaya', /Dikir
 check('tombol setuju nonaktif sebelum dicentang', await page.locator('[data-coach-agree]').isDisabled())
 check('belum setuju → masih mati', (await page.locator('[data-coach-toggle]').getAttribute('data-coach-toggle')) === 'off')
 await page.locator('[data-coach-consent]').getByText('Lihat data yang akan dikirim').click()
+await page.locator('[data-coach-raw]').waitFor()
+await page.evaluate(() => document.querySelectorAll('[data-coach-raw]').forEach((d) => (d.open = true))) // 15B: JSON mentah terlipat
 await page.locator('[data-coach-preview]').filter({ hasNotText: 'Menyiapkan' }).waitFor()
 const preview = await page.locator('[data-coach-preview]').innerText()
 check('pratinjau data: berisi lari & check-in', /"lari_terakhir"/.test(preview) && /"hr_rata": 148/.test(preview) && /"rhr": 58/.test(preview))

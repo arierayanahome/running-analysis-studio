@@ -1,4 +1,4 @@
-import { Eye, Loader2, MessageCircle, Send, Settings, Square, Trash2, WifiOff } from 'lucide-react'
+import { Check, Copy, Eye, Loader2, MessageCircle, RotateCcw, Send, Settings, Square, Trash2, WifiOff } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { hrefFor } from '../app/router'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -91,6 +91,18 @@ export default function CoachPage() {
     setLive(null)
   }
 
+  // 15B: kirim ulang pertanyaan terakhir bila jawabannya gagal — buang pasangan tanya/jawab yang gagal dulu
+  const retry = () => {
+    const c = coachStore.get().chat
+    const last = c.at(-1)
+    const q = c.at(-2)
+    if (busy || !last || last.role !== 'assistant' || !last.error || q?.role !== 'user') return
+    coachStore.setChat(c.slice(0, -2))
+    void send(q.text)
+  }
+  const total = chat.reduce((s, m) => s + (m.costUsd ?? 0), 0)
+  const lastIdx = chat.length - 1
+
   if (!ready)
     return (
       <div className="space-y-3">
@@ -100,7 +112,7 @@ export default function CoachPage() {
           title="Tanya AI belum aktif"
           description="Nyalakan di Setelan, setujui data yang dikirim, lalu simpan kunci API Anthropic milik Anda."
           action={
-            <a href={hrefFor('settings')} className="inline-flex items-center gap-1.5 rounded-lg bg-volt px-3 py-2 text-sm font-medium text-volt-ink" data-coach-setup>
+            <a href={hrefFor('settings', 'coach')} className="inline-flex items-center gap-1.5 rounded-lg bg-volt px-3 py-2 text-sm font-medium text-volt-ink" data-coach-setup>
               <Settings size={14} aria-hidden /> Buka Setelan
             </a>
           }
@@ -115,6 +127,11 @@ export default function CoachPage() {
         title="Tanya AI"
         action={
           <div className="flex items-center gap-3 text-ink-2">
+            {total > 0 && (
+              <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-ink-3" title="Perkiraan biaya semua jawaban di obrolan ini" data-coach-total>
+                Total {formatUsd(total)}
+              </span>
+            )}
             <button type="button" onClick={() => setPreview(true)} aria-label="Lihat data yang dikirim" data-coach-preview-open>
               <Eye size={18} />
             </button>
@@ -153,7 +170,7 @@ export default function CoachPage() {
           </div>
         )}
         {chat.map((m, i) => (
-          <Bubble key={`${m.at}-${i}`} m={m} />
+          <Bubble key={`${m.at}-${i}`} m={m} onRetry={i === lastIdx && m.role === 'assistant' && m.error && m.error !== 'Dihentikan.' && !busy && online ? retry : undefined} />
         ))}
         {busy && (
           <div className="mr-6 rounded-2xl rounded-bl-md border border-line bg-surface px-3 py-2 text-sm text-ink-2" data-coach-msg="assistant" data-coach-streaming>
@@ -172,6 +189,15 @@ export default function CoachPage() {
           <p className="flex items-center gap-1.5 rounded-lg bg-warn/10 px-2.5 py-1.5 text-xs text-warn" data-coach-offline>
             <WifiOff size={12} aria-hidden /> Offline — Tanya AI butuh internet. Fitur lain tetap jalan.
           </p>
+        )}
+        {chat.length > 0 && !busy && !input && online && (
+          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]" data-coach-chips>
+            {SUGGESTIONS.filter((s) => !chat.some((m) => m.role === 'user' && m.text === s)).map((s) => (
+              <button key={s} type="button" onClick={() => void send(s)} className="shrink-0 whitespace-nowrap rounded-full border border-line-strong px-2.5 py-1 text-xs text-ink" data-coach-chip>
+                {s}
+              </button>
+            ))}
+          </div>
         )}
         <form
           className="flex items-end gap-2"
@@ -213,7 +239,27 @@ export default function CoachPage() {
   )
 }
 
-function Bubble({ m }: { m: ChatMsg }) {
+function CopyButton({ text }: { text: string }) {
+  const [done, setDone] = useState(false)
+  useEffect(() => {
+    if (!done) return
+    const t = setTimeout(() => setDone(false), 1500)
+    return () => clearTimeout(t)
+  }, [done])
+  return (
+    <button
+      type="button"
+      onClick={() => void navigator.clipboard?.writeText(text).then(() => setDone(true), () => {})}
+      aria-label={done ? 'Tersalin' : 'Salin jawaban'}
+      className="inline-flex items-center gap-1 text-[10.5px] text-ink-3"
+      data-coach-copy={done ? 'done' : 'idle'}
+    >
+      {done ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />} {done ? 'Tersalin' : 'Salin'}
+    </button>
+  )
+}
+
+function Bubble({ m, onRetry }: { m: ChatMsg; onRetry?: () => void }) {
   if (m.role === 'user')
     return (
       <div className="ml-8 whitespace-pre-wrap rounded-2xl rounded-br-md bg-volt/15 px-3 py-2 text-sm text-ink" data-coach-msg="user">
@@ -228,10 +274,20 @@ function Bubble({ m }: { m: ChatMsg }) {
           {m.error}
         </p>
       )}
-      {m.costUsd != null && (
-        <p className="mt-1 text-right text-[10px] text-ink-3" data-coach-cost>
-          {formatUsd(m.costUsd)}
-        </p>
+      {onRetry && (
+        <button type="button" onClick={onRetry} className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-2.5 py-1 text-xs text-ink" data-coach-retry>
+          <RotateCcw size={12} aria-hidden /> Coba lagi
+        </button>
+      )}
+      {(m.costUsd != null || (m.text && !m.error)) && (
+        <div className="mt-1 flex items-center justify-end gap-3">
+          {m.text && !m.error && <CopyButton text={m.text} />}
+          {m.costUsd != null && (
+            <span className="text-[10px] text-ink-3" data-coach-cost>
+              {formatUsd(m.costUsd)}
+            </span>
+          )}
+        </div>
       )}
     </div>
   )
