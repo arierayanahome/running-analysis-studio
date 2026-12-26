@@ -3,6 +3,7 @@ export { getDashboardSummary, listSessions } from './sessionsRepo'
 export type { DashboardSummary, SessionSummary } from './sessionsRepo'
 export { getSetting, setSetting } from './settingsRepo'
 export { useLiveQuery } from './useLiveQuery'
+export { useSharedLiveQuery } from './useSharedLiveQuery'
 export type * from './types'
 export {
   createSession,

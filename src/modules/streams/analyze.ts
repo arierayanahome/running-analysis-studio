@@ -128,7 +128,35 @@ export function seriesAt(s: ActivityStream, bin: number): SeriesPoint[] {
   return series
 }
 
+/**
+ * Tanda pengenal isi rekaman: aktivitas, mulai, jumlah titik, jarak/waktu akhir, dan contoh titik tengah.
+ * Rekaman tidak diubah setelah disimpan (impor ulang = rekaman baru dengan isi lain), jadi aman untuk cache.
+ */
+export function streamSig(s: ActivityStream): string {
+  const n = s.t.length
+  const m = n >> 1
+  return `${s.activityId}|${s.startTime}|${n}|${s.t[n - 1]}|${s.d[n - 1]}|${s.d[m]}|${s.hr?.[m] ?? ''}|${s.cad?.[m] ?? ''}|${s.hr ? 1 : 0}${s.cad ? 1 : 0}${s.ele ? 1 : 0}`
+}
+
+/** Cache kecil berbatas (FIFO): banyak kartu menganalisis rekaman yang sama berulang kali; hasil diperlakukan read-only. */
+export function memoCache<V>(max = 3000) {
+  const m = new Map<string, V>()
+  return (key: string, make: () => V): V => {
+    const hit = m.get(key)
+    if (hit !== undefined) return hit
+    const v = make()
+    if (m.size >= max) m.delete(m.keys().next().value as string)
+    m.set(key, v)
+    return v
+  }
+}
+const analyzeMemo = memoCache<StreamAnalysis>()
+
 export function analyzeStream(s: ActivityStream): StreamAnalysis {
+  return analyzeMemo(streamSig(s), () => analyzeStreamRaw(s))
+}
+
+function analyzeStreamRaw(s: ActivityStream): StreamAnalysis {
   const n = s.t.length
   const mt: number[] = [0]
   for (let i = 1; i < n; i++) mt.push(mt[i - 1]! + (s.moving[i] ? s.t[i]! - s.t[i - 1]! : 0))

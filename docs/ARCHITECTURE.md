@@ -1298,3 +1298,10 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - Permintaan ke API, model, prompt caching & fallback tidak berubah.
 - Uji: `scripts/coach15b-test.mjs` (12 cek, API dipalsukan).
 
+## Pindah menu tidak macet (Phase 15C)
+
+- **Masalah**: `AppHeader` memberi `key` per rute (supaya popup tertutup saat pindah menu), jadi `HeaderMenu` dipasang ulang tiap tap menu dan `useWidgetLine` menjalankan `loadWidgetSummary` lagi (semua aktivitas + semua rekaman, klasifikasi tiap lari). Dengan ratusan lari berekaman → long task ±1 dtk per pindah menu di HP kelas menengah.
+- **`modules/storage/useSharedLiveQuery.ts`**: live query bernama yang dibagi semua komponen dan hasilnya disimpan; komponen yang dipasang ulang langsung memakai hasil terakhir. Dihitung ulang hanya bila data IndexedDB terkait berubah, `key` berubah (tanggal) atau "Muat ulang"; langganan dilepas 60 dtk setelah pemakai terakhir hilang. Dipakai `useWidgetLine`.
+- **Cache per rekaman**: `analyzeStream` dan `classifyRun` di-memo dengan `streamSig(s)` (aktivitas, mulai, jumlah titik, nilai akhir & tengah) — `memoCache` FIFO 3000 entri. Beranda, widget, prediksi, fisiologi dll. tidak lagi menganalisis rekaman yang sama masing-masing. Hasil diperlakukan read-only.
+- Uji: `scripts/perf15c-test.mjs` (400 lari sintetis, CPU 2×; gagal di kode lama, lulus di kode baru).
+
