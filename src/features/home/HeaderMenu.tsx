@@ -34,7 +34,7 @@ function Label({ title, sub, name, clamp }: { title: string; sub: string | null;
     <span className="min-w-0 flex-1">
       <span className="block">{title}</span>
       {sub && (
-        <span className={cn(subCls, clamp && 'line-clamp-2')} data-menu-sub={name}>
+        <span className={clamp ? cn(subCls.replace('block', ''), 'line-clamp-2') : subCls} data-menu-sub={name}>
           {sub}
         </span>
       )}

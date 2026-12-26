@@ -5,7 +5,7 @@
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/rapi14h-test.mjs [outDir]
  */
 import { createRequire } from 'node:module'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -17,7 +17,6 @@ const check = (name, ok, detail = '') => {
   results.push(ok)
   console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`)
 }
-const version = JSON.parse(readFileSync('package.json', 'utf8')).version
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 2, timezoneId: 'Asia/Jakarta', locale: 'id-ID' })
 const page = await context.newPage()
@@ -33,9 +32,8 @@ const sheet = page.locator('[data-progress-sheet]')
 await page.goto(`${BASE}/#dashboard`)
 await menu.click()
 check('menu: "Progres lari" di kelompok Progres, setelah Peta latihan', await page.locator('[data-header-menu-panel] > button').evaluateAll((els) => { const t = els.map((e) => e.textContent ?? ''); const i = t.findIndex((x) => /Progres lari/.test(x)); return i > 0 && /Peta latihan/.test(t[i - 1]) }))
-const ver = await page.locator('[data-header-menu-version]').innerText()
-check('menu: versi aplikasi di paling bawah', new RegExp(`^Versi ${version.replace(/\./g, '\\.')} · build \\S+$`).test(ver) && (await page.locator('[data-header-menu-panel] > *').last().getAttribute('data-header-menu-version')) !== null, ver)
-check('versi bukan tombol / tautan', (await page.locator('[data-header-menu-version]').evaluate((e) => e.tagName)) === 'P')
+// 15A: versi pindah ke Setelan saja
+check('menu: tanpa baris versi (ada di Setelan)', (await page.locator('[data-header-menu-version]').count()) === 0)
 await page.screenshot({ path: `${outDir}/menu.png` })
 await row.click()
 await sheet.waitFor()
