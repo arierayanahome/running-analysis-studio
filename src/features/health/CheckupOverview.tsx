@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowRight, ArrowUp, CalendarClock, ChevronRight, CircleCheck, CircleDashed, ClipboardList, Pencil, Plus, Stethoscope, TriangleAlert } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowDown, ArrowRight, ArrowUp, CalendarClock, ChevronRight, CircleCheck, CircleDashed, ClipboardList, Info, Pencil, Plus, Stethoscope, TriangleAlert } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
@@ -64,6 +64,19 @@ const DISCLAIMER = 'Aplikasi hanya menampilkan angka & arah perubahan — tidak 
 const IND_TEXT: Record<Indicator, string> = { ok: 'semua dalam rujukan laporan', warn: 'ada yang di luar rujukan laporan', none: 'tanpa rujukan untuk dibandingkan' }
 
 /** Ikon penanda umum: hanya hitungan item vs rujukan laporan — bukan skor kesehatan. */
+/** 14Z: satu baris; ketuk untuk penjelasan lengkap (teks sama seperti sebelumnya). */
+function Disclaimer({ children }: { children: ReactNode }) {
+  return (
+    <details className="group rounded-xl border border-line px-3 py-2" data-health-disclaimer>
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs text-ink-2 [&::-webkit-details-marker]:hidden">
+        <Info size={13} className="shrink-0 text-ink-3" aria-hidden /> Bukan diagnosis — diskusikan hasil dengan dokter
+        <ChevronRight size={14} className="ml-auto shrink-0 text-ink-3 transition-transform group-open:rotate-90" aria-hidden />
+      </summary>
+      <p className="mt-1.5 text-[11px] text-ink-3">{children}</p>
+    </details>
+  )
+}
+
 function IndicatorIcon({ s, out }: { s: Indicator; out: number }) {
   const label = s === 'warn' ? `${out} item di luar rujukan laporan` : IND_TEXT[s]
   return (
@@ -145,7 +158,7 @@ export function CheckupOverview({ checkups, today }: { checkups: Checkup[]; toda
         </Card>
       )}
 
-      <p className="px-1 text-[11px] text-ink-3">Ikon & titik hanya menghitung item vs rujukan di laporan lab: hijau = semua di dalam rujukan, kuning = ada yang di luar, abu-abu = tanpa rujukan. {DISCLAIMER}</p>
+      <Disclaimer>Ikon & titik hanya menghitung item vs rujukan di laporan lab: hijau = semua di dalam rujukan, kuning = ada yang di luar, abu-abu = tanpa rujukan. {DISCLAIMER}</Disclaimer>
     </div>
   )
 }
@@ -255,7 +268,7 @@ export function CheckupDetail({ checkups, id }: { checkups: Checkup[]; id: strin
         </Card>
       )}
 
-      <p className="px-1 text-[11px] text-ink-3">{DISCLAIMER}</p>
+      <Disclaimer>{DISCLAIMER}</Disclaimer>
 
       <ItemSheet row={open} onClose={() => setOpen(null)} />
     </div>

@@ -1273,3 +1273,12 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - **RaporCard**: rapor hanya dipakai bila `rapor.ym === ym` (sebelumnya label bulan lama sempat tampil saat bulan baru dibaca).
 - Uji: `scripts/settings14y-test.mjs` (21 cek).
 
+## Kesehatan lebih rapi (Phase 14Z)
+
+- **`features/health/origin.ts`**: `setHealthOrigin('settings'|'training')` / `healthOrigin()` (sessionStorage). Diisi saat membuka Kesehatan dari Setelan (`SettingLink onClick`) atau pintasan Latihan; `App` mengembalikannya ke `training` begitu rute bukan `health`/`settings`. Dipakai HealthPage (tombol kembali) & BottomNav (Kesehatan dari Setelan → Beranda menyala).
+- **HealthPage**: `tabStatus()` → teks singkat per tab (`data-health-tab-status`) dari `checkupDue`, `parqDue`/`parqHasYes`, `isActive`. Eyebrow dihapus.
+- **CheckupOverview/Detail**: `Disclaimer` = `<details data-health-disclaimer>` satu baris; isi teks sama.
+- **CheckupEditor**: state `openG` (awal `vital`, `anthro`; dikendalikan `onToggle`), tidak lagi `open={n > 0}`. Kotak `data-checkup-search` (≥2 huruf, tanpa aksen) → `data-search-result` membuka kategori, menggulir & memfokuskan kolom. Saat simpan gagal, kategori item yang salah dibuka.
+- **ParqPanel**: "Kondisi berubah? Isi ulang" bergaris; "Isi PAR-Q+" (belum pernah) tetap tombol utama.
+- Uji: `scripts/health14z-test.mjs` (20 cek).
+

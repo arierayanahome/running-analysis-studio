@@ -25,9 +25,9 @@ export function SettingFold({ id, icon, title, sub, value, warn, open, children 
 }
 
 /** Baris yang membuka halaman lain (mis. Kesehatan). */
-export function SettingLink({ href, icon, title, sub, ...rest }: { href: string; icon: ReactNode; title: string; sub?: string; [k: `data-${string}`]: string | boolean | undefined }) {
+export function SettingLink({ href, icon, title, sub, onClick, ...rest }: { href: string; icon: ReactNode; title: string; sub?: string; onClick?: () => void; [k: `data-${string}`]: string | boolean | undefined }) {
   return (
-    <a href={href} className="flex items-center gap-2.5 border-t border-line py-2.5 first:border-t-0" {...rest}>
+    <a href={href} onClick={onClick} className="flex items-center gap-2.5 border-t border-line py-2.5 first:border-t-0" {...rest}>
       <RowIcon>{icon}</RowIcon>
       <span className="min-w-0 flex-1 text-sm text-ink">
         {title}
