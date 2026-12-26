@@ -139,6 +139,8 @@ await p3.goto(`${BASE}/#settings`)
 await p3.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await p3.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await p3.locator('[data-coach-toggle]').click()
 await p3.locator('[data-coach-consent]').getByText('Lihat data yang akan dikirim').click()
+await p3.locator('[data-coach-raw]').waitFor()
+await p3.evaluate(() => document.querySelectorAll('[data-coach-raw]').forEach((d) => (d.open = true))) // 15B: JSON mentah terlipat
 await p3.locator('[data-coach-preview]').filter({ hasNotText: 'Menyiapkan' }).waitFor()
 const ctx = await p3.locator('[data-coach-preview]').innerText()
 check('Tanya AI: konteks berisi tujuan, minggu, skor disiplin', /"program"/.test(ctx) && /"jenis": "VO2max"/.test(ctx) && /"minggu_ke": 2/.test(ctx) && /"minggu_lalu": \d+/.test(ctx))

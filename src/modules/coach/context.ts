@@ -247,3 +247,36 @@ export type CoachContext = ReturnType<typeof buildCoachContext>
 
 /** Teks yang benar-benar dikirim (juga ditampilkan di "Lihat data yang akan dikirim"). */
 export const contextText = (c: CoachContext): string => JSON.stringify(c, null, 1)
+
+/** 15B: ringkasan bahasa biasa dari blok data yang PERSIS sama dengan yang dikirim (bagian kosong dilewati). */
+export interface ContextRow {
+  id: 'runs' | 'readiness' | 'load' | 'races' | 'program' | 'physio' | 'other'
+  label: string
+  detail: string
+}
+
+const fmtKm = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
+
+export function contextSummary(c: CoachContext): ContextRow[] {
+  const rows: ContextRow[] = []
+  const r = c.ringkasan_lari
+  if (r.total_lari > 0) {
+    const splits = c.lari_terakhir.filter((a) => 'split_per_km' in a).length
+    rows.push({ id: 'runs', label: 'Lari', detail: `${r.total_lari} lari · minggu ini ${fmtKm(r.minggu_ini.km)} km · ${c.lari_terakhir.length} lari terakhir${splits ? ' + split per km' : ''}` })
+  }
+  const ci = c.checkin_14_hari.length
+  if (ci > 0 || c.kesiapan_hari_ini.metrik.some((m) => m.nilai !== null)) rows.push({ id: 'readiness', label: 'Kesiapan', detail: ci ? `check-in ${ci} hari (tidur, HRV, RHR, rasa lelah)` : 'angka pagi hari ini' })
+  if (c.beban_latihan) rows.push({ id: 'load', label: 'Beban latihan', detail: '7 hari terakhir vs rata-rata 28 hari' })
+  if (c.lomba.length) rows.push({ id: 'races', label: 'Lomba & prediksi', detail: `${c.lomba.length} lomba · target & prediksi waktu` })
+  const plan = c.rencana_7_hari.length
+  if (c.program || plan) {
+    const parts = [c.program ? `minggu ke-${c.program.minggu_ke} dari ${c.program.total_minggu}` : null, plan ? `${plan} sesi 7 hari ke depan` : null].filter(Boolean)
+    rows.push({ id: 'program', label: 'Program', detail: parts.join(' · ') })
+  }
+  if (c.fisiologi) rows.push({ id: 'physio', label: 'Fisiologi', detail: 'perkiraan VDOT, zona HR & ambang laktat' })
+  const st = c.strength_28_hari.sesi
+  const bd = c.badminton_28_hari.sesi
+  if (st || bd) rows.push({ id: 'other', label: 'Strength & badminton', detail: `${[st ? `strength ${st} sesi` : null, bd ? `badminton ${bd} sesi` : null].filter(Boolean).join(' · ')} (28 hari)` })
+  return rows
+}
+

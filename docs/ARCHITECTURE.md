@@ -1290,3 +1290,11 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - Insight `backup` menaut ke `#settings/backup`.
 - Uji: `scripts/menu15a-test.mjs` (14 cek).
 
+## Tanya AI lebih nyaman (Phase 15B)
+
+- **`modules/coach/context.ts`**: `contextSummary(ctx)` → baris `{ id, label, detail }` dalam bahasa biasa, dibuat dari blok JSON yang sama persis dengan yang dikirim (`JSON.parse(contextText)`); bagian kosong dilewati.
+- **DataPreviewSheet**: ringkasan `data-coach-summary` di atas, daftar "Tidak dikirim", lalu `<details data-coach-raw>` berisi JSON mentah (`data-coach-preview`) + perkiraan token.
+- **CoachPage**: `retry()` membuang pasangan tanya/jawab gagal terakhir lalu mengirim ulang pertanyaan yang sama (`data-coach-retry`; tidak untuk "Dihentikan."); `data-coach-chips` (contoh pertanyaan yang belum ditanya, saat kolom kosong); `CopyButton` (`data-coach-copy`); `data-coach-total` (jumlah `costUsd`). Layar belum aktif menaut ke `#settings/coach`.
+- Permintaan ke API, model, prompt caching & fallback tidak berubah.
+- Uji: `scripts/coach15b-test.mjs` (12 cek, API dipalsukan).
+

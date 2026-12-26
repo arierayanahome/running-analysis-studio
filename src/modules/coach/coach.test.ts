@@ -4,6 +4,8 @@ import type { Activity, Checkin, CrossSession, PlanRace, PlanWorkout, StrengthSe
 import { summarizeFitness } from '../training'
 import {
   buildCoachContext,
+  contextSummary,
+  type CoachContext,
   clock,
   coachReady,
   contextText,
@@ -235,5 +237,20 @@ describe('system prompt', () => {
     expect(SYSTEM_PROMPT).toMatch(/satu angka/)
     expect(SYSTEM_PROMPT).toMatch(/split_per_km/)
     expect(SYSTEM_PROMPT).toMatch(/prediksi_jarak/)
+  })
+})
+
+describe('contextSummary (15B)', () => {
+  it('ringkasan bahasa biasa dari data yang sama dengan yang dikirim', () => {
+    const ctx = buildCoachContext(input())
+    const rows = contextSummary(JSON.parse(contextText(ctx)) as CoachContext)
+    const runs = rows.find((r) => r.id === 'runs')!
+    expect(runs.detail).toMatch(new RegExp(`^${ctx.ringkasan_lari.total_lari} lari · minggu ini `))
+    if (ctx.checkin_14_hari.length) expect(rows.find((r) => r.id === 'readiness')!.detail).toBe(`check-in ${ctx.checkin_14_hari.length} hari (tidur, HRV, RHR, rasa lelah)`)
+    expect(rows.every((r) => r.detail.length > 0 && !/null|undefined/.test(r.detail))).toBe(true)
+  })
+  it('data kosong: bagian kosong dilewati', () => {
+    const empty = buildCoachContext({ ...input(), activities: [], fitness: summarizeFitness([], TODAY), load: null, checkins: [], readiness: readinessSummary([], TODAY), races: [], predictions: [], workouts: [], strength: [], cross: [], program: null, physio: null })
+    expect(contextSummary(empty)).toEqual([])
   })
 })
