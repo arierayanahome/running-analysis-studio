@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { codecWarning, describeMediaError, isFileUnreadable, readIntoMemory } from './loader'
-import { capsText, decideCap, type Cap, type CodecCaps } from './capabilities'
+import { capsSummary, capsText, decideCap, type Cap, type CodecCaps } from './capabilities'
 import type { Mp4Info } from './mp4/parseMp4'
 
 /** Blob palsu: potongan pertama gagal dibaca `failTimes` kali (meniru file galeri Android yang belum siap). */
@@ -79,5 +79,10 @@ describe('10N pesan error video & kemampuan codec', () => {
     expect(codecWarning(info('hevc', 8), caps('unknown', 'unknown'))).toBeNull()
     expect(codecWarning(info('h264', 8), caps('no', 'no'))).toBeNull()
     expect(capsText(caps('yes', 'no'))).toBe('H.264 ✓ · HEVC 8-bit ✓ · HEVC 10-bit ✗')
+  })
+  it('14X: ringkasan codec satu baris yang ramah', () => {
+    expect(capsSummary({ h264: 'yes', hevc8: 'no', hevc10: 'no' })).toBe('HP ini bisa memutar H.264 ✓ · HEVC belum didukung')
+    expect(capsSummary({ h264: 'yes', hevc8: 'yes', hevc10: 'no' })).toBe('HP ini bisa memutar H.264 ✓ · HEVC ✓')
+    expect(capsSummary({ h264: 'unknown', hevc8: 'unknown', hevc10: 'unknown' })).toBe('Dukungan H.264 belum pasti · HEVC belum pasti')
   })
 })

@@ -86,3 +86,24 @@ export function chronological<T extends { session: Session }>(x: T, y: T): [T, T
   const ky = `${y.session.date}|${String(y.session.createdAt).padStart(15, '0')}`
   return kx <= ky ? [x, y] : [y, x]
 }
+
+/**
+ * 14X: sesi terakhir (yang punya metrik) vs sesi sebelumnya dengan sudut pandang yang sama.
+ * `list` boleh urutan apa pun. Bila tidak ada pembanding → prev & result null (tanpa angka karangan).
+ * Sesi dengan sisi kamera yang sama (mis. samping kanan) diutamakan; bila tidak ada, sisi lain dari sudut pandang yang sama.
+ */
+export function latestVsPrevious(list: readonly SessionWithMetrics[]): {
+  latest: SessionWithMetrics
+  prev: SessionWithMetrics | null
+  result: ReturnType<typeof compareSessions> | null
+} | null {
+  const withM = list.filter((s) => s.metrics.length > 0)
+  if (!withM.length) return null
+  const sorted = [...withM].sort((x, y) => (chronological(x, y)[0] === x ? 1 : -1))
+  const latest = sorted[0]!
+  const view = viewOf(latest.session.cameraAngle)
+  if (view === 'unknown') return { latest, prev: null, result: null }
+  const older = sorted.slice(1)
+  const prev = older.find((s) => s.session.cameraAngle === latest.session.cameraAngle) ?? older.find((s) => viewOf(s.session.cameraAngle) === view) ?? null
+  return { latest, prev, result: prev ? compareSessions(prev, latest) : null }
+}

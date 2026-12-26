@@ -1,24 +1,26 @@
 import {
   ArrowLeft,
   CheckCircle2,
-  ClipboardCheck,
+  ChevronRight,
   Dumbbell,
   FileText,
   Footprints,
   Gauge,
   Info,
   ListChecks,
+  NotebookPen,
   Printer,
   Share2,
   ShieldCheck,
   Target,
   Trash2,
 } from 'lucide-react'
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { hrefFor, navigate } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { DetailSheet, GROUPS, parts, Row, SUMMARY, SummaryTile, toItems } from '../../components/metrics/MetricItems'
 import { Card } from '../../components/ui/Card'
+import { FoldCard } from '../../components/ui/FoldCard'
 import { CONFIDENCE, ConfidenceBadge } from '../../components/ui/ConfidenceBadge'
 import { QualityBadge } from '../../components/ui/QualityBadge'
 import { TabPanel, Tabs } from '../../components/ui/Tabs'
@@ -55,10 +57,68 @@ const fmt = (v: number, d = 0) =>
   })
 const isLegacy = (s: Session) => (s.dataVersion ?? 1) < 2
 
+// 14X: tanpa nomor bagian (dulu 1, 2, 8… karena laporan dipecah ke tab); data-section tetap untuk tes & cetak
 function Section({ n, title, icon, children }: { n: number; title: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <Card title={`${n}. ${title}`} icon={icon}>
+    <Card title={title} icon={icon}>
       <div data-section={n}>{children}</div>
+    </Card>
+  )
+}
+
+/** 14X: satu area perbaikan teratas + drill-nya + satu kekuatan; confidence rendah → tanpa saran. */
+function NextFocus({ findings, onAll }: { findings: ReturnType<typeof generateFindings>; onAll: () => void }) {
+  const imp = findings.improvements[0] ?? null
+  const drill = imp ? (findings.drills.find((d) => d.reasons.includes(imp.title)) ?? null) : (findings.drills.find((d) => d.maintenance) ?? null)
+  const str = findings.strengths[0] ?? null
+  return (
+    <Card
+      title="Fokus berikutnya"
+      icon={<Target size={14} aria-hidden />}
+      action={
+        findings.sufficient ? (
+          <button type="button" onClick={onAll} className="text-xs font-medium text-volt" data-focus-all>
+            Semua temuan ›
+          </button>
+        ) : undefined
+      }
+    >
+      <div className="space-y-2 print:hidden" data-next-focus={findings.sufficient ? (imp ? 'improve' : 'none') : 'insufficient'}>
+        {!findings.sufficient ? (
+          <p className="text-sm text-ink-2">Belum cukup data untuk saran — confidence seluruh metrik Low/Insufficient. Rekam ulang dengan kamera diam dan FPS lebih tinggi.</p>
+        ) : (
+          <>
+            <div className="rounded-xl bg-surface-2 p-3" data-focus-improve>
+              {imp ? (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium text-ink">{imp.title}</p>
+                    <ConfidenceBadge level={imp.confidence} />
+                  </div>
+                  <p className="mt-1 text-xs text-ink-2">{imp.detail}</p>
+                </>
+              ) : (
+                <p className="text-sm text-ink-2">Tidak ada metrik High/Medium di luar kisaran umum.</p>
+              )}
+              {drill && (
+                <button type="button" onClick={onAll} className="mt-2 flex w-full items-center gap-2 border-t border-line pt-2 text-left text-xs text-ink" data-focus-drill={drill.drill.id}>
+                  <Dumbbell size={14} className="shrink-0 text-volt" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">
+                    {drill.maintenance ? 'Drill pemeliharaan (opsional): ' : 'Drill: '}
+                    {drill.drill.name} · {drill.drill.dosis}
+                  </span>
+                  <span className="shrink-0 text-volt">Lihat</span>
+                </button>
+              )}
+            </div>
+            {str && (
+              <p className="flex items-start gap-2 rounded-xl bg-ok/10 px-3 py-2 text-xs text-ink" data-focus-strength>
+                <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-ok" aria-hidden /> Kekuatan: {str.title}
+              </p>
+            )}
+          </>
+        )}
+      </div>
     </Card>
   )
 }
@@ -111,6 +171,12 @@ export function SessionReport({ id }: { id: string }) {
   const items = useMemo(() => toItems(metrics), [metrics])
   const findings = useMemo(() => generateFindings(metrics), [metrics])
   const opened = items.find((it) => it.key === open) ?? null
+  // 14X: bagian terlipat ikut tercetak (Cetak / simpan PDF)
+  useEffect(() => {
+    const openAll = () => document.querySelectorAll<HTMLDetailsElement>('.report-print details').forEach((d) => (d.open = true))
+    window.addEventListener('beforeprint', openAll)
+    return () => window.removeEventListener('beforeprint', openAll)
+  }, [])
 
   if (q.status === 'loading') return <p className="py-10 text-center text-sm text-ink-3">Memuat laporan…</p>
   if (q.status === 'error')
@@ -136,6 +202,9 @@ export function SessionReport({ id }: { id: string }) {
     bio?.view ?? (session.cameraAngle === 'front' || session.cameraAngle === 'rear' ? 'frontal' : session.cameraAngle === 'unknown' ? 'unknown' : 'side')
   const summary = view === 'unknown' ? [] : SUMMARY[view]
   const counted = metrics.filter((m) => m.value !== null).length
+  const lv = LEVELS.map((l) => [l, metrics.filter((m) => m.confidence === l).length] as const).filter(([, c]) => c > 0)
+  const pose = session.poseSummary?.poseDetectedPct
+  const confHint = [lv.map(([l, c]) => `${c} ${CONFIDENCE[l].label}`).join(' · '), pose != null ? `pose ${fmt(pose)}%` : null].filter(Boolean).join(' · ') || '—'
 
   const share = async () => {
     const text = reportText(session, metrics, findings)
@@ -156,8 +225,11 @@ export function SessionReport({ id }: { id: string }) {
         <div className="min-w-0">
           <BackLink />
           <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight text-ink">Laporan sesi</h1>
-          <p className="truncate text-sm text-ink-2">
-            {formatDate(session.date)} · {CAMERA_ANGLE_LABEL[session.cameraAngle]}
+          <p className="flex items-center gap-2 text-sm text-ink-2">
+            <span className="truncate">
+              {formatDate(session.date)} · {CAMERA_ANGLE_LABEL[session.cameraAngle]}
+            </span>
+            {session.qualitySummary && <QualityBadge status={session.qualitySummary.overall} />}
           </p>
         </div>
         <div className="flex shrink-0 gap-2 print:hidden">
@@ -207,17 +279,41 @@ export function SessionReport({ id }: { id: string }) {
 
       <TabPanel id="ringkasan" active={tab === 'ringkasan'}>
         <Section n={1} title="Ringkasan sesi" icon={<Footprints size={14} aria-hidden />}>
-          {summary.length > 0 && counted > 0 && (
-            <div className="mb-3 grid grid-cols-2 gap-2">
+          {summary.length > 0 && counted > 0 ? (
+            <div className="grid grid-cols-2 gap-2">
               {summary.map((t) => (
                 <SummaryTile key={t.key} title={t.title} it={items.find((it) => it.key === t.key)} onOpen={() => setOpen(t.key)} />
               ))}
             </div>
+          ) : (
+            <p className="text-sm text-ink-3">Belum ada metrik biomekanika terhitung untuk sesi ini.</p>
           )}
+        </Section>
+
+        <NextFocus findings={findings} onAll={() => setTab('temuan')} />
+
+        {/* 14X: sambungan ke Latihan › Alat › Teknik lari */}
+        <a href={hrefFor('training', 'form')} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 print:hidden" data-report-runform>
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-volt/10 text-volt">
+            <Footprints size={18} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-ink">Lihat model teknik lari</span>
+            <span className="block text-xs text-ink-3">Latihan › Alat › Teknik lari — animasi per pace, dibandingkan dengan lari kamu</span>
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-ink-3" aria-hidden />
+        </a>
+
+        <FoldCard
+          title="Detail sesi"
+          icon={<FileText size={14} aria-hidden />}
+          hint={[session.segmentStart != null && session.segmentEnd != null ? `${fmt(session.segmentStart, 1)}–${fmt(session.segmentEnd, 1)} s` : null, session.sourceFps ? `${fmt(session.sourceFps)} fps` : null, `${counted}/${metrics.length} metrik`].filter(Boolean).join(' · ')}
+          data-report-fold="detail"
+        >
           <dl className="divide-y divide-line">
-            <KV k="Tanggal" v={formatDate(session.date)} />
+            
             <KV k="Video" v={<span className="block max-w-[11rem] truncate">{session.videoName}</span>} />
-            <KV k="Sudut kamera" v={CAMERA_ANGLE_LABEL[session.cameraAngle]} />
+            
             <KV
               k="Segmen"
               v={
@@ -230,11 +326,16 @@ export function SessionReport({ id }: { id: string }) {
             <KV k="Langkah terdeteksi" v={bio ? fmt(bio.steps) : legacy ? 'Tidak tersedia' : 'Tidak diketahui'} />
             <KV k="Metrik terhitung" v={`${counted}/${metrics.length}`} />
           </dl>
-          <Notes key={session.id} session={session} />
-          <LinkedJournal sessionId={session.id} />
-        </Section>
+        </FoldCard>
 
-        <Section n={2} title="Kualitas video" icon={<ClipboardCheck size={14} aria-hidden />}>
+        <FoldCard
+          title="Kualitas video & confidence"
+          icon={<ShieldCheck size={14} aria-hidden />}
+          hint={confHint}
+          data-report-fold="quality"
+        >
+          <div className="space-y-3">
+            <div data-section={2}>
           {session.qualitySummary ? (
             <>
               <div className="mb-2 flex items-center justify-between gap-2">
@@ -261,11 +362,17 @@ export function SessionReport({ id }: { id: string }) {
           ) : (
             <p className="text-sm text-ink-3">Quality Check tidak dijalankan untuk sesi ini.</p>
           )}
-        </Section>
+            </div>
+            <div data-section={8} className="border-t border-line pt-3">
+              <ConfidenceSection session={session} metrics={metrics} />
+            </div>
+          </div>
+        </FoldCard>
 
-        <Section n={8} title="Confidence & kualitas data" icon={<ShieldCheck size={14} aria-hidden />}>
-          <ConfidenceSection session={session} metrics={metrics} />
-        </Section>
+        <FoldCard title="Catatan & jurnal" icon={<NotebookPen size={14} aria-hidden />} hint={session.notes?.trim() ? 'ada catatan' : 'belum ada catatan'} data-report-fold="notes">
+          <Notes key={session.id} session={session} />
+          <LinkedJournal sessionId={session.id} />
+        </FoldCard>
         <DeleteSession id={session.id} />
       </TabPanel>
 

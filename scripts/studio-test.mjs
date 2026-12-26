@@ -47,8 +47,9 @@ const qualityText = async () => {
 
 // 0. Layar pilih video menampilkan kemampuan codec HP (10N)
 await page.goto(`${BASE}/#analysis`)
+await page.evaluate(() => document.querySelector('[data-picker-caps]')?.setAttribute('open', '')) // 14X: detail codec terlipat
 await page.waitForFunction(() => /Kemampuan HP ini: H\.264/.test(document.querySelector('[data-picker-caps]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {})
-const pickerCaps = (await page.locator('[data-picker-caps]').innerText().catch(() => '')).replace(/\s+/g, ' ')
+const pickerCaps = (await page.locator('[data-picker-caps]').textContent().catch(() => '')).replace(/\s+/g, ' ')
 check('10N: layar pilih video menampilkan kemampuan codec HP', /Kemampuan HP ini: H\.264 [✓?✗] · HEVC 8-bit [✓?✗] · HEVC 10-bit [✓?✗]/.test(pickerCaps) && /H\.264, Video HDR/.test(pickerCaps), pickerCaps)
 await page.screenshot({ path: `${outDir}/studio-picker-caps.png` })
 
