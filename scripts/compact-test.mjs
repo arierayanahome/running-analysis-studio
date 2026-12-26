@@ -99,11 +99,11 @@ check('header: sapaan nama', (await page.locator('[data-home-greeting]').innerTe
 check('header: total lari (rencana ada di kartu Hari ini)', (await page.locator('[data-home-next]').count()) === 0 && /hari lari/.test(await page.locator('[data-home-totals]').innerText()), await page.locator('[data-home-totals]').innerText())
 check('header: ikon check-in ✓ (sudah diisi)', (await page.locator('[data-checkin-icon="done"]').count()) === 1)
 const nIns = await page.locator('[data-insight-icon]').getAttribute('data-insight-icon')
-check('header: angka insight = jumlah di popup', Number(nIns) > 0 && (await page.locator('[data-insight-count]').innerText()) === nIns)
+check('header: angka perlu perhatian di baris menu', Number(nIns) === 0 ? (await page.locator('[data-insight-count]').count()) === 0 : (await page.locator('[data-insight-count]').innerText()) === nIns, nIns)
 check('Beranda: daftar insight tidak lagi di halaman', (await page.locator('[data-home-insights]').count()) === 0)
 await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
-check('popup insight: isi = angka badge', String(await page.locator('[data-insight-sheet] [data-insight]').count()) === nIns)
+check('popup insight: kartu perlu perhatian = angka badge', String(await page.locator('[data-insight-sheet] [data-insight][data-tone="warn"]:not([data-reminder])').count()) === nIns && (await page.locator('[data-insight-sheet] [data-insight]').count()) > 0)
 await page.screenshot({ path: `${outDir}/popup-insight.png` })
 await page.keyboard.press('Escape')
 

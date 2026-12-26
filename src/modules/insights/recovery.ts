@@ -84,7 +84,7 @@ export function recoveryInsights(input: RecoveryInput): Insight[] {
         text: 'Data hanya tersimpan di HP ini. Di Setelan, tekan "Simpan ke Drive / bagikan" (atau Export JSON) dan simpan file di tempat aman.',
         confidence: 'high',
         advice: null,
-        to: ['settings'],
+        to: ['settings', 'backup'],
       })
   }
   return out

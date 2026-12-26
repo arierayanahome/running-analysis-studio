@@ -134,7 +134,7 @@ check('scroll jari/roda sampai paling bawah tetap bisa (paskan kartu tidak mengu
 await page.goto(`${BASE}/#training`)
 await tapMenu(page, '[data-insight-icon]')
 await page.locator('[data-insight-sheet]').waitFor()
-check('Latihan: popup insight terbuka (isi sama dengan jumlah ikon)', (await page.locator('[data-insight-sheet] [data-insight]').count()) === Number(base.insights), `${await page.locator('[data-insight-sheet] [data-insight]').count()} vs ${base.insights}`)
+check('Latihan: popup insight terbuka (perlu perhatian = angka badge)', (await page.locator('[data-insight-sheet] [data-insight][data-tone="warn"]:not([data-reminder])').count()) === Number(base.insights), `${await page.locator('[data-insight-sheet] [data-insight][data-tone="warn"]:not([data-reminder])').count()} vs ${base.insights}`)
 await page.screenshot({ path: `${outDir}/latihan-insight.png` })
 await page.keyboard.press('Escape')
 await page.locator('[data-insight-sheet]').waitFor({ state: 'detached' })

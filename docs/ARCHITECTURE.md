@@ -1282,3 +1282,11 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - **ParqPanel**: "Kondisi berubah? Isi ulang" bergaris; "Isi PAR-Q+" (belum pernah) tetap tombol utama.
 - Uji: `scripts/health14z-test.mjs` (20 cek).
 
+## Menu header lebih jelas (Phase 15A)
+
+- **`modules/insights/home.ts`**: `REMINDER_IDS` (`checkup-none`, `parq-none`, `backup`), `groupInsights()` → `{ attention, info, reminders }` (attention = tone `warn` di luar pengingat), `reminderLabel()` (label pendek satu baris).
+- **HeaderMenu**: badge `data-header-menu-badge` = `attention.length` (tidak tampil bila 0); titik `data-header-menu-dot` & baris versi dihapus; ikon `Menu`. Baris Insight → "Perlu perhatian" + judul (`insightLine(insights, hasRuns)`); tanpa lari, Insight/Peta/Progres menulis `NEEDS_RUNS`.
+- **InsightList**: tiga grup `data-insight-group` (`attention`, `info`, `reminders`); pengingat = `li[data-reminder]` satu baris dengan link (Kesehatan / Setelan › Status data). Isi kartu & label keyakinan tidak berubah.
+- Insight `backup` menaut ke `#settings/backup`.
+- Uji: `scripts/menu15a-test.mjs` (14 cek).
+

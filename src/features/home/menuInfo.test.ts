@@ -15,10 +15,13 @@ describe('menu header: baris kecil', () => {
     expect(readinessLine(rs(true, [['sleep', null], ['hrv', null], ['rhr', 55]]))).toBe('RHR 55')
     expect(readinessLine(rs(true, [['sleep', null], ['hrv', null], ['rhr', null]]))).toBeNull()
   })
-  it('insight: hanya bila ada peringatan', () => {
-    const i = (tone: Insight['tone']) => ({ tone }) as Insight
-    expect(insightLine([i('warn'), i('info' as Insight['tone']), i('warn')])).toBe('2 perlu perhatian')
-    expect(insightLine([i('info' as Insight['tone'])])).toBeNull()
+  it('insight (15A): judul yang perlu perhatian; pengingat setup tidak dihitung', () => {
+    const i = (id: string, tone: Insight['tone'], title = id) => ({ id, tone, title }) as Insight
+    expect(insightLine([i('a', 'warn', 'Volume naik'), i('b', 'info'), i('c', 'warn', 'Sesi berat')], true)).toBe('Volume naik · Sesi berat')
+    expect(insightLine([i('b', 'info'), i('d', 'ok')], true)).toBe('2 info')
+    expect(insightLine([i('backup', 'info'), i('parq-none', 'info')], true)).toBeNull()
+    expect(insightLine([i('checkup-none', 'info')], false)).toBe('Muncul setelah import lari')
+    expect(insightLine([], true)).toBeNull()
   })
   it('progres: bulan ini vs bulan lalu s.d. tanggal sama', () => {
     expect(progressLine(ws([['2026-11', 90], ['2026-12', 84]], 75))).toBe('Des 84 km · +12% vs Nov')

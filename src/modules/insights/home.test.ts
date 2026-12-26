@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, PlanWorkout, StrengthSession } from '../storage/types'
-import { buildHome, mondayOf, sortInsights, type Insight } from './home'
+import { buildHome, groupInsights, mondayOf, reminderLabel, sortInsights, type Insight } from './home'
 
 let seq = 0
 const run = (date: string, km: number, pace = 420, hr: number | null = 150): Activity => ({
@@ -121,5 +121,21 @@ describe('buildHome', () => {
   it('urutan: peringatan → info → kabar baik, keyakinan tinggi dulu', () => {
     const mk = (id: string, tone: Insight['tone'], confidence: Insight['confidence']): Insight => ({ id, tone, confidence, title: id, text: '', advice: null, to: null })
     expect(sortInsights([mk('a', 'ok', 'high'), mk('b', 'info', 'high'), mk('c', 'warn', 'medium'), mk('d', 'warn', 'high')]).map((i) => i.id)).toEqual(['d', 'c', 'b', 'a'])
+  })
+})
+
+describe('groupInsights & reminderLabel (15A)', () => {
+  const i = (id: string, tone: Insight['tone'], title = id) => ({ id, tone, title }) as Insight
+  it('memisahkan perlu perhatian, info, pengingat', () => {
+    const g = groupInsights([i('w', 'warn'), i('backup', 'warn'), i('x', 'info'), i('parq-none', 'info'), i('ok', 'ok')])
+    expect(g.attention.map((x) => x.id)).toEqual(['w'])
+    expect(g.info.map((x) => x.id)).toEqual(['x', 'ok'])
+    expect(g.reminders.map((x) => x.id)).toEqual(['backup', 'parq-none'])
+  })
+  it('label pendek pengingat', () => {
+    expect(reminderLabel(i('checkup-none', 'info', 'Belum ada hasil medical checkup'))).toBe('Medical checkup')
+    expect(reminderLabel(i('parq-none', 'info'))).toBe('PAR-Q+')
+    expect(reminderLabel(i('backup', 'info', 'Data belum pernah dicadangkan'))).toBe('Cadangan data')
+    expect(reminderLabel(i('backup', 'info', 'Cadangan terakhir 20 hari lalu'))).toBe('Cadangan data · 20 hari lalu')
   })
 })

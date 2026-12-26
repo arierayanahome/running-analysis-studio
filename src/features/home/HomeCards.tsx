@@ -4,7 +4,7 @@ import { hrefFor, type RouteName } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
 import { formatPace } from '../../modules/journal'
-import { formatRaceTime, targetBadge, type HomeReport, type HomeRace, type Insight } from '../../modules/insights'
+import { formatRaceTime, groupInsights, reminderLabel, targetBadge, type HomeReport, type HomeRace, type Insight } from '../../modules/insights'
 import { CONFIDENCE_LABEL, LOAD_LABEL, type Confidence, type MonthlyReport } from '../../modules/streams'
 import type { FitnessSummary, MonthlyVolume, WeekVolume, YearlyVolume } from '../../modules/training'
 
@@ -140,57 +140,90 @@ function Mini({ label, value, sub, wrap = false }: { label: string; value: strin
 const TONE_DOT: Record<Insight['tone'], string> = { ok: 'bg-ok', warn: 'bg-warn', info: 'bg-line-strong' }
 const CONF_TONE: Record<Confidence, string> = { high: 'border-ok/40 text-ok', medium: 'border-warn/40 text-warn', low: 'border-line text-ink-3' }
 
-/** Daftar insight (popup 💡 di header Beranda). */
+/** Daftar insight (popup di menu header). 15A: dikelompokkan — Perlu perhatian · Info · Pengingat (satu baris, tidak dihitung di badge). */
 export function InsightList({ insights, hasRuns }: { insights: Insight[]; hasRuns: boolean }) {
-  const shown = insights
+  const g = groupInsights(insights)
+  const card = (i: Insight) => {
+    const body = (
+      <div className="flex items-start gap-2">
+        <span className={`mt-1.5 size-2 shrink-0 rounded-full ${TONE_DOT[i.tone]}`} aria-hidden />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-sm font-medium text-ink">{i.title}</p>
+            <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] ${CONF_TONE[i.confidence]}`} title="Tingkat keyakinan">
+              {CONFIDENCE_LABEL[i.confidence]}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-ink-2">{i.text}</p>
+          {i.advice && (
+            <p className="mt-1.5 rounded-lg bg-volt/10 px-2 py-1 text-xs text-ink" data-advice>
+              <b>Saran:</b> {i.advice}
+            </p>
+          )}
+        </div>
+      </div>
+    )
+    return (
+      <li key={i.id} data-insight={i.id} data-tone={i.tone} data-confidence={i.confidence} className="rounded-xl border border-line bg-surface-2 px-3 py-2">
+        {i.to ? (
+          <a href={go(i.to)} className="block">
+            {body}
+          </a>
+        ) : (
+          body
+        )}
+      </li>
+    )
+  }
+  const head = (id: string, label: string, n: number, note?: string) => (
+    <p className="mb-1.5 mt-3 px-0.5 text-[10.5px] font-medium uppercase tracking-wider text-ink-3 first:mt-0" data-insight-group={id}>
+      {label} · {n}
+      {note && <span className="ml-1 normal-case tracking-normal">— {note}</span>}
+    </p>
+  )
+  const cards = g.attention.length + g.info.length
   return (
     <>
-      {insights.length === 0 ? (
+      {cards === 0 && (
         <p className="text-sm text-ink-2" data-home-insights-empty>
           {hasRuns ? 'Tidak ada catatan penting saat ini — volume & program terlihat wajar.' : 'Insight muncul setelah ada riwayat lari.'}
         </p>
-      ) : (
-        <>
-          <ul className="space-y-2" data-home-insights>
-            {shown.map((i) => {
-              const body = (
-                <div className="flex items-start gap-2">
-                  <span className={`mt-1.5 size-2 shrink-0 rounded-full ${TONE_DOT[i.tone]}`} aria-hidden />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-medium text-ink">{i.title}</p>
-                      <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] ${CONF_TONE[i.confidence]}`} title="Tingkat keyakinan">
-                        {CONFIDENCE_LABEL[i.confidence]}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-ink-2">{i.text}</p>
-                    {i.advice && (
-                      <p className="mt-1.5 rounded-lg bg-volt/10 px-2 py-1 text-xs text-ink" data-advice>
-                        <b>Saran:</b> {i.advice}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )
-              return (
-                <li key={i.id} data-insight={i.id} data-tone={i.tone} data-confidence={i.confidence} className="rounded-xl border border-line bg-surface-2 px-3 py-2">
-                  {i.to ? (
-                    <a href={go(i.to)} className="block">
-                      {body}
-                    </a>
-                  ) : (
-                    body
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-          <p className="mt-2 text-[11px] text-ink-3">Hanya temuan berkeyakinan sedang/tinggi. Patokan umum, bukan diagnosis.</p>
-        </>
       )}
+      <div data-home-insights>
+        {g.attention.length > 0 && (
+          <>
+            {head('attention', 'Perlu perhatian', g.attention.length)}
+            <ul className="space-y-2">{g.attention.map(card)}</ul>
+          </>
+        )}
+        {g.info.length > 0 && (
+          <>
+            {head('info', 'Info', g.info.length)}
+            <ul className="space-y-2">{g.info.map(card)}</ul>
+          </>
+        )}
+        {g.reminders.length > 0 && (
+          <>
+            {head('reminders', 'Pengingat', g.reminders.length, 'tidak dihitung di badge')}
+            <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line">
+              {g.reminders.map((i) => (
+                <li key={i.id} data-insight={i.id} data-tone={i.tone} data-reminder>
+                  <a href={i.to ? go(i.to) : undefined} className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm text-ink" title={i.text}>
+                    <span className="min-w-0 truncate">{reminderLabel(i)}</span>
+                    <span className="shrink-0 text-xs text-ink-3">{i.to ? `${REMINDER_DEST[i.to[0]!] ?? 'Buka'} ›` : ''}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      {cards > 0 && <p className="mt-2 text-[11px] text-ink-3">Hanya temuan berkeyakinan sedang/tinggi. Patokan umum, bukan diagnosis.</p>}
     </>
   )
 }
+
+const REMINDER_DEST: Record<string, string> = { health: 'Kesehatan', settings: 'Setelan' }
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const mon = (ym: string) => MON[Number(ym.slice(5, 7)) - 1]!
