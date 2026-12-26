@@ -89,6 +89,8 @@ check('negative split', (await page.locator('[data-halves]').getAttribute('data-
 const best = await page.locator('[data-best-efforts]').innerText()
 check('usaha terbaik 1/5/10 km', /1 km/.test(best) && /5 km/.test(best) && /10 km/.test(best))
 check('saran jenis: progresif (6:00 → 5:30)', (await page.locator('[data-run-type]').getAttribute('data-run-type')) === 'progression')
+const why = await page.locator('[data-run-type-reasons]').innerText()
+check('alasan progresif: pace per km tanpa detik "60" (bug 5:60, 14U)', /6:00 → 6:00/.test(why) && !/:60\b/.test(why), why.replace(/\n/g, ' '))
 check('decoupling disembunyikan untuk lari progresif', (await page.locator('[data-decoupling-skipped]').count()) === 1)
 await page.locator('[data-change-run-type]').click()
 await page.locator('[data-pick="long"]').click()

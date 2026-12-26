@@ -9,6 +9,7 @@ import { vdotForPace } from './coach'
 import { PHASE_LABEL } from './defaults'
 import type { DisciplineSummary } from './discipline'
 import { addDays, daysBetween, runKm, type PlanInput } from './generate'
+import { clock } from '../../lib/format'
 
 export type Verdict = 'on-track' | 'watch' | 'adjust'
 export const VERDICT_LABEL: Record<Verdict, string> = { 'on-track': 'On track', watch: 'Jaga konsistensi', adjust: 'Perlu penyesuaian' }
@@ -47,7 +48,7 @@ export interface ProgressInput {
   checkins: readonly Pick<Checkin, 'date' | 'fatigue'>[]
 }
 
-const fmtPace = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+const fmtPace = clock // m:ss — total detik dibulatkan dulu (tidak lagi "5:60")
 
 function goalLine(goal: PlanGoal | undefined, plan: TrainingPlan, vdotNow: number | null, today: string): string | null {
   const startVdot = plan.start.ref ? vdotOf(plan.start.ref.distanceKm * 1000, plan.start.ref.timeSec) : null

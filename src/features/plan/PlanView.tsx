@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
-import { formatDate } from '../../lib/format'
+import { clock, formatDate } from '../../lib/format'
 import {
   daysBetween,
   DAY_LONG,
@@ -413,7 +413,7 @@ const nowMs = () => Date.now()
 const moveMissed = (w: PlanWorkout, day: string) => saveWorkouts(getDb(), [moveTo(w, day, Date.now(), 'moved')])
 const saveWeekMode = (m: WeekMode, days: PlanWorkout[], today: string, ctx: EditCtx, done: ReadonlySet<string>) => saveWorkouts(getDb(), applyWeekMode(m, days, today, ctx, Date.now(), done))
 
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+const mmss = clock // m:ss — total detik dibulatkan dulu (tidak lagi "5:60")
 
 /** 12B: ringkasan tujuan non-lomba. */
 function GoalSummary({ goal, today }: { goal: PlanGoal; today: string }) {

@@ -2,14 +2,14 @@
 import { CheckCircle2, Dumbbell, Info, Stethoscope, Target, TriangleAlert, UserRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Card } from '../../components/ui/Card'
-import { formatDate } from '../../lib/format'
+import { clock, formatDate } from '../../lib/format'
 import { GOAL_LABEL, MAX_WEEKS, MIN_WEEKS, type CoachFacts, type CoachNote, type CoachReview } from '../../modules/plan'
 import type { GoalKind, HomeEquip, PlanGoal } from '../../modules/storage/types'
 import { GYM_HOME_SWAPS, templateById } from '../../modules/strength'
 
 const input = 'w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-ink'
 const chip = (on: boolean) => `rounded-lg border px-2.5 py-1.5 text-sm ${on ? 'border-volt bg-volt/15 text-ink' : 'border-line text-ink-2'}`
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+const mmss = clock // m:ss — total detik dibulatkan dulu (tidak lagi "5:60")
 
 const GOAL_HINT: Record<GoalKind, string> = {
   race: 'Menuju tanggal lomba: dasar → bangun → puncak → taper.',

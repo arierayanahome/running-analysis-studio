@@ -1231,3 +1231,7 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - **AI Consult:** `AiConsultButton` (ikon `Sparkles` bulat 44 px) di `data-header-icons` sebelah tombol menu, di header semua halaman. Tab tegak 10S di Beranda dihapus. `ICONS_W` header jadi `pr-[6.5rem]` supaya sapaan tidak tertimpa. Privasi Tanya AI tidak berubah.
 - Uji: `scripts/jadwal14t-test.mjs`.
 
+## Format m:ss satu sumber (Phase 14U)
+
+`clock(sec)` di `src/lib/format.ts` membulatkan total detik lebih dulu lalu memecah ke menit:detik (359,6 → "6:00"). Sembilan salinan lokal `fmtPace`/`mmss`/`clock` yang membulatkan detik terpisah (bisa menghasilkan "5:60") kini memakai fungsi ini. Uji: `format.test.ts` (clock) & `streams-test.mjs` (alasan lari progresif tanpa ":60").
+
