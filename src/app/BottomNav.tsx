@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { BottomSheet } from '../components/ui/BottomSheet'
 import { cn } from '../lib/cn'
 import { hrefFor, navigate, type RouteName } from './router'
+import { healthOrigin } from '../features/health/origin'
 
 interface NavItem {
   route: RouteName
@@ -40,7 +41,9 @@ export function BottomNav({ active, routeKey }: { active: RouteName; routeKey: s
   const open = openOn === routeKey
   const setOpen = (v: boolean) => setOpenOn(v ? routeKey : null)
   const tab = ({ route, label, icon: Icon, also }: NavItem) => {
-    const isActive = route === active || !!also?.includes(active)
+    // 14Z: Kesehatan dibuka dari Setelan → Beranda yang menyala (Setelan ada di bawah Beranda)
+    const eff: RouteName = active === 'health' && healthOrigin() === 'settings' ? 'settings' : active
+    const isActive = route === eff || !!also?.includes(eff)
     return (
       <li key={route}>
         <a

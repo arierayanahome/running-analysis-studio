@@ -9,6 +9,7 @@ import { AppHeader } from '../features/shell/AppHeader'
 import { HomeDataProvider } from '../features/home/HomeDataContext'
 import { useAutoRepace } from '../features/plan/useAutoRepace'
 import { RaceReviewPrompt } from '../features/race/RaceReviewPrompt'
+import { setHealthOrigin } from '../features/health/origin'
 import { RunCheckPrompt } from '../features/runcheck/RunCheckPrompt'
 
 // Dashboard dimuat langsung (halaman awal); halaman lain di-lazy-load.
@@ -55,6 +56,11 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [routeKey])
+
+  // 14Z: asal Kesehatan hanya berlaku selama berada di Setelan/Kesehatan; rute lain → kembali ke bawaan (Latihan)
+  useEffect(() => {
+    if (route.name !== 'health' && route.name !== 'settings') setHealthOrigin('training')
+  }, [route.name])
 
   // 10E: scroll berhenti pas di batas kartu, hanya di halaman ringkasan (tanpa sub-rute/form)
   useCardSnap(route.params.length === 0 && SNAP_ROUTES.includes(route.name))

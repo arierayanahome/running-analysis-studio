@@ -102,7 +102,7 @@ export function ParqPanel({ records, today, mode }: { records: ParqRecord[]; tod
           ) : (
             <p className="text-sm text-ink-2">7 pertanyaan singkat Ya/Tidak tentang kondisi kesehatan, disarankan sebelum mulai atau menambah intensitas latihan.</p>
           )}
-          <a href={hrefFor('health', 'parq', 'new')} className="flex h-11 items-center justify-center rounded-xl bg-volt text-sm font-medium text-volt-ink" data-parq-start>
+          <a href={hrefFor('health', 'parq', 'new')} className={cn('flex h-11 items-center justify-center rounded-xl text-sm font-medium', d.last ? 'border border-line-strong text-ink' : 'bg-volt text-volt-ink')} data-parq-start>
             {d.last ? 'Kondisi berubah? Isi ulang' : 'Isi PAR-Q+'}
           </a>
         </div>

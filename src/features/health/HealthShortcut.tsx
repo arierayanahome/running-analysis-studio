@@ -1,5 +1,6 @@
 import { ChevronRight, Stethoscope } from 'lucide-react'
 import { hrefFor } from '../../app/router'
+import { setHealthOrigin } from './origin'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
 import { useToday } from '../../lib/today'
@@ -31,7 +32,7 @@ export function HealthShortcut({ chip = false }: { chip?: boolean }) {
   const warn = active > 0 || due.status === 'overdue'
   if (chip)
     return (
-      <a href={hrefFor('health')} className={cn('flex min-w-0 items-center gap-2 rounded-2xl border px-2.5 py-2', warn ? 'border-warn/40 bg-warn/10' : 'border-line bg-surface')} data-health-shortcut={warn ? 'warn' : 'ok'} data-shortcut-chip title={`${checkup}${active > 0 ? ` · ${active} cedera aktif` : ' · tanpa cedera aktif'}`}>
+      <a href={hrefFor('health')} onClick={() => setHealthOrigin('training')} className={cn('flex min-w-0 items-center gap-2 rounded-2xl border px-2.5 py-2', warn ? 'border-warn/40 bg-warn/10' : 'border-line bg-surface')} data-health-shortcut={warn ? 'warn' : 'ok'} data-shortcut-chip title={`${checkup}${active > 0 ? ` · ${active} cedera aktif` : ' · tanpa cedera aktif'}`}>
         <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', warn ? 'bg-warn/15 text-warn' : 'bg-surface-2 text-volt')}>
           <Stethoscope size={15} aria-hidden />
         </span>
@@ -43,7 +44,7 @@ export function HealthShortcut({ chip = false }: { chip?: boolean }) {
     )
   return (
     <a
-      href={hrefFor('health')}
+      href={hrefFor('health')} onClick={() => setHealthOrigin('training')}
       className={cn('flex items-center gap-3 rounded-2xl border px-3 py-2.5', warn ? 'border-warn/40 bg-warn/10' : 'border-line bg-surface')}
       data-health-shortcut={warn ? 'warn' : 'ok'}
     >

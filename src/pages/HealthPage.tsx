@@ -6,7 +6,8 @@ import { CheckupDetail, CheckupOverview } from '../features/health/CheckupOvervi
 import { InjuryPanel } from '../features/health/InjuryPanel'
 import { ParqPanel } from '../features/health/ParqPanel'
 import { listCheckins } from '../modules/checkin'
-import { listCheckups, listInjuries, listParq } from '../modules/health'
+import { checkupDue, isActive, listCheckups, listInjuries, listParq, parqDue, parqHasYes } from '../modules/health'
+import { healthOrigin } from '../features/health/origin'
 import { getDb, useLiveQuery } from '../modules/storage'
 
 type Tab = 'checkup' | 'parq' | 'injury'
@@ -36,24 +37,28 @@ export default function HealthPage() {
   const detailId = ckId && !editId ? ckId : null
   const editing = editId && editId !== 'new' ? (d?.checkups.find((c) => c.id === editId) ?? null) : null
   const deep = sub.length > 0
-  const back = editing ? hrefFor('health', 'checkup', editing.id) : deep ? hrefFor('health', ...(tab === 'checkup' ? [] : [tab])) : hrefFor('training')
+  const fromSettings = healthOrigin() === 'settings'
+  const back = editing ? hrefFor('health', 'checkup', editing.id) : deep ? hrefFor('health', ...(tab === 'checkup' ? [] : [tab])) : fromSettings ? hrefFor('settings') : hrefFor('training')
+  const status = d ? tabStatus(d, today) : null
 
   return (
     <div className="space-y-3">
       <PageHeader
-        eyebrow={deep ? 'Kesehatan' : undefined}
         title={tab === 'checkup' ? (editId ? (editing ? 'Ubah checkup' : 'Checkup baru') : detailId ? 'Hasil checkup' : 'Kesehatan') : tab === 'parq' ? 'PAR-Q+' : 'Riwayat cedera'}
         action={
           <a href={back} className="text-sm text-ink-2">
-            ← {deep ? 'Kembali' : 'Latihan'}
+            ← {deep ? 'Kembali' : fromSettings ? 'Setelan' : 'Latihan'}
           </a>
         }
       />
       {!deep && (
-        <nav aria-label="Bagian kesehatan" className="flex rounded-full border border-line p-0.5 text-sm">
+        <nav aria-label="Bagian kesehatan" className="flex gap-0.5 rounded-2xl border border-line p-0.5 text-sm">
           {TABS.map((t) => (
-            <a key={t.id} href={t.id === 'checkup' ? hrefFor('health') : hrefFor('health', t.id)} aria-current={tab === t.id ? 'page' : undefined} className={`flex-1 rounded-full py-1.5 text-center ${tab === t.id ? 'bg-surface-2 font-medium text-ink' : 'text-ink-3'}`} data-health-tab={t.id}>
+            <a key={t.id} href={t.id === 'checkup' ? hrefFor('health') : hrefFor('health', t.id)} aria-current={tab === t.id ? 'page' : undefined} className={`flex-1 rounded-xl py-1.5 text-center leading-tight ${tab === t.id ? 'bg-surface-2 font-medium text-ink' : 'text-ink-3'}`} data-health-tab={t.id}>
               {t.label}
+              <span className={`block truncate px-1 text-[10px] font-normal ${status?.[t.id].warn ? 'text-warn' : 'text-ink-3'}`} data-health-tab-status={t.id}>
+                {status?.[t.id].text ?? '\u00a0'}
+              </span>
             </a>
           ))}
         </nav>
@@ -80,3 +85,18 @@ export default function HealthPage() {
     </div>
   )
 }
+
+/** 14Z: status singkat di tiap tab — hanya fakta yang sudah ada (tanggal, jumlah), tanpa skor atau penilaian. */
+function tabStatus(d: Awaited<ReturnType<typeof load>>, today: string): Record<Tab, { text: string; warn: boolean }> {
+  const c = checkupDue(d.checkups, today)
+  const months = c.days !== null ? Math.round(c.days / 30.4) : null
+  const checkup =
+    c.status === 'none' ? { text: 'belum ada', warn: false } : c.status === 'overdue' ? { text: `lewat ${-c.days!} hari`, warn: true } : c.status === 'soon' ? { text: c.days === 0 ? 'hari ini' : `${c.days} hari lagi`, warn: true } : { text: `${months} bln lagi`, warn: false }
+  const p = parqDue(d.parq, today)
+  const yes = p.last ? p.last.answers.filter(Boolean).length : 0
+  const parq = !p.last ? { text: 'belum diisi', warn: false } : p.status === 'overdue' ? { text: 'perlu isi ulang', warn: true } : parqHasYes(p.last) ? { text: `${yes} jawaban Ya`, warn: true } : { text: 'semua Tidak', warn: false }
+  const act = d.injuries.filter(isActive).length
+  const injury = act ? { text: `${act} aktif`, warn: true } : { text: d.injuries.length ? 'tidak ada yang aktif' : 'belum ada', warn: false }
+  return { checkup, parq, injury }
+}
+

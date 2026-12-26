@@ -9,6 +9,7 @@ import { CoachSettingsCard } from '../features/coach/CoachSettingsCard'
 import { useCoach } from '../features/coach/store'
 import { DiagnosticsCard } from '../features/diagnostics/DiagnosticsCard'
 import { DataStatusCard } from '../features/settings/DataStatusCard'
+import { setHealthOrigin } from '../features/health/origin'
 import { ProfileCard } from '../features/settings/ProfileCard'
 import { SettingFold, SettingGroup, SettingLink } from '../features/settings/SettingFold'
 import { AppLockCard } from '../features/lock/AppLockCard'
@@ -86,7 +87,7 @@ export default function SettingsPage() {
         <SettingFold id="theme" icon={<Palette size={14} aria-hidden />} title="Tampilan" value={THEME_LABEL[pref]}>
           <ThemeCard />
         </SettingFold>
-        <SettingLink href={hrefFor('health')} icon={<Stethoscope size={14} aria-hidden />} title="Kesehatan" sub="Medical checkup, PAR-Q+ & riwayat cedera — tidak dikirim ke Tanya AI" data-settings-health />
+        <SettingLink href={hrefFor('health')} onClick={() => setHealthOrigin('settings')} icon={<Stethoscope size={14} aria-hidden />} title="Kesehatan" sub="Medical checkup, PAR-Q+ & riwayat cedera — tidak dikirim ke Tanya AI" data-settings-health />
       </SettingGroup>
 
       <SettingGroup title="AI">

@@ -67,6 +67,22 @@ export function CheckupEditor({ editing, prev, today }: { editing: Checkup | nul
   const [newLabel, setNewLabel] = useState('')
   const [newUnit, setNewUnit] = useState('')
   const [newKind, setNewKind] = useState<ItemKind>('num')
+  // 14Z: hanya Tanda vital & Antropometri terbuka di awal (juga saat Ubah); lainnya dibuka sendiri / lewat Cari item
+  const [openG, setOpenG] = useState<ReadonlySet<string>>(() => new Set(['vital', 'anthro']))
+  const [query, setQuery] = useState('')
+  const toggleG = (g: string, open: boolean) => setOpenG((s) => (s.has(g) === open ? s : open ? new Set([...s, g]) : new Set([...s].filter((x) => x !== g))))
+  const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const q = norm(query.trim())
+  const matches = q.length >= 2 ? drafts.filter((d) => norm(d.label).includes(q) || norm(GROUP_LABEL[d.group] ?? '').includes(q)).slice(0, 8) : []
+  const jump = (d: Draft) => {
+    toggleG(d.group, true)
+    setQuery('')
+    setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-item="${CSS.escape(d.key)}"]`)
+      el?.scrollIntoView({ block: 'center' })
+      el?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
+    }, 60)
+  }
 
   const set = (key: string, patch: Partial<Draft>) => setDrafts((ds) => ds.map((d) => (d.key === key ? { ...d, ...patch } : d)))
   const groups = useMemo(() => [...CATALOG.map((g) => g.key), OTHER_GROUP.key], [])
@@ -96,6 +112,7 @@ export function CheckupEditor({ editing, prev, today }: { editing: Checkup | nul
       const value = d.kind === 'num' ? parseNum(d.value) : null
       const lo = parseNum(d.lo)
       const hi = parseNum(d.hi)
+      if (Number.isNaN(value) || Number.isNaN(parseNum(d.lo)) || Number.isNaN(parseNum(d.hi))) toggleG(d.group, true)
       if (Number.isNaN(value)) return setError(`${d.label}: hasil harus angka (koma/titik desimal boleh).`)
       if (Number.isNaN(lo) || Number.isNaN(hi)) return setError(`${d.label}: rujukan harus angka.`)
       items.push({
@@ -144,15 +161,35 @@ export function CheckupEditor({ editing, prev, today }: { editing: Checkup | nul
         </p>
       </Card>
 
+      <div className="space-y-1.5" data-checkup-search-box>
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder='Cari item — mis. "kolesterol", "HbA1c"' aria-label="Cari item checkup" className={cn(input, 'w-full')} data-checkup-search />
+        {q.length >= 2 && (
+          <ul className="overflow-hidden rounded-xl border border-line bg-surface" data-search-results={matches.length}>
+            {matches.length === 0 ? (
+              <li className="px-3 py-2 text-xs text-ink-3">Tidak ada item "{query.trim()}". Tambahkan di Item tambahan.</li>
+            ) : (
+              matches.map((d) => (
+                <li key={d.key} className="border-t border-line first:border-t-0">
+                  <button type="button" onClick={() => jump(d)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-ink" data-search-result={d.key}>
+                    <span className="min-w-0 truncate">{d.label}</span>
+                    <span className="shrink-0 text-[11px] text-ink-3">{GROUP_LABEL[d.group]}{filled(d) ? ' · terisi' : ''}</span>
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+        )}
+      </div>
+
       {groups.map((g) => {
         const ds = drafts.filter((d) => d.group === g)
         if (!ds.length && g !== OTHER_GROUP.key) return null
         const n = ds.filter(filled).length
         return (
-          <details key={g} open={n > 0 || g === 'vital'} className="group rounded-2xl border border-line bg-surface p-3" data-group={g}>
+          <details key={g} open={openG.has(g)} onToggle={(e) => toggleG(g, e.currentTarget.open)} className="group rounded-2xl border border-line bg-surface p-3" data-group={g}>
             <summary className="flex cursor-pointer list-none items-center justify-between text-[12px] font-medium uppercase tracking-wide text-ink-2">
               {GROUP_LABEL[g]}
-              <span className="text-[11px] normal-case tracking-normal text-ink-3" data-group-count>
+              <span className={cn('text-[11px] normal-case tracking-normal', n ? 'text-ok' : 'text-ink-3')} data-group-count>
                 {n}/{ds.length} terisi
               </span>
             </summary>
