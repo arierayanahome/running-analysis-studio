@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Metric } from '../biomechanics/types'
 import { newId, StudioDB } from '../storage/db'
 import type { Session } from '../storage/types'
-import { angleGroups, buildSeries, chartableKeys, chronological, comparability, compareMetric, compareSessions, loadSessionsWithMetrics, sortChrono } from '.'
+import { angleGroups, buildSeries, chartableKeys, chronological, latestVsPrevious, comparability, compareMetric, compareSessions, loadSessionsWithMetrics, sortChrono } from '.'
 
 const sess = (o: Partial<Session> = {}): Session => ({
   id: newId(),
@@ -146,5 +146,36 @@ describe('query sesi + metrik', () => {
     expect(r.map((x) => x.session.id)).toEqual([c.id])
     expect(r[0]!.metrics[0]!.value).toBe(172)
     expect((await loadSessionsWithMetrics(db, { angle: 'frontal' })).map((x) => x.session.id)).toEqual([b.id])
+  })
+})
+
+describe('14X: sesi terakhir vs sebelumnya (sudut sama)', () => {
+  const sw = (date: string, angle: Session['cameraAngle'], cad: number, o: Partial<Metric> = {}) => ({ session: sess({ date, cameraAngle: angle }), metrics: [met('cadence', cad, o)] })
+  it('pembanding = sesi sebelumnya dengan sisi kamera sama; sesi depan dilewati', () => {
+    const a = sw('2026-12-01', 'side-right', 166)
+    const b = sw('2026-12-09', 'side-right', 174)
+    const c = sw('2026-12-10', 'front', 170)
+    const d = sw('2026-12-11', 'side-right', 178)
+    const r = latestVsPrevious([a, c, b, d])!
+    expect(r.latest).toBe(d)
+    expect(r.prev).toBe(b)
+    expect(r.result!.metrics[0]).toMatchObject({ status: 'changed', delta: 4 })
+  })
+  it('tanpa sesi sebelumnya bersudut sama → prev null (tanpa angka karangan)', () => {
+    const r = latestVsPrevious([sw('2026-12-01', 'side-right', 166), sw('2026-12-12', 'front', 176)])!
+    expect(r.latest.session.cameraAngle).toBe('front')
+    expect(r.prev).toBeNull()
+    expect(r.result).toBeNull()
+  })
+  it('sisi lain dipakai bila sisi sama tidak ada; selisih kecil = tidak berubah; Low tidak dibandingkan', () => {
+    const r = latestVsPrevious([sw('2026-12-01', 'side-left', 170), sw('2026-12-05', 'side-right', 172)])!
+    expect(r.prev!.session.cameraAngle).toBe('side-left')
+    expect(r.result!.comparability.level).toBe('partial')
+    expect(r.result!.metrics[0]!.status).toBe('no-change')
+    const low = latestVsPrevious([sw('2026-12-01', 'side-right', 150, { confidence: 'low' }), sw('2026-12-05', 'side-right', 172)])!
+    expect(low.result!.metrics[0]!.status).toBe('not-compared')
+  })
+  it('tanpa sesi bermetrik → null', () => {
+    expect(latestVsPrevious([{ session: sess(), metrics: [] }])).toBeNull()
   })
 })

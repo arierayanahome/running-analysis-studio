@@ -1253,3 +1253,13 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - **Metronom**: `FoldCard` `data-metro-fold="sound|run"`, hint dari setelan tersimpan.
 - Uji: `scripts/latihan14w-test.mjs` (18 cek).
 
+## Halaman Video lebih rapi (Phase 14X)
+
+- **`latestVsPrevious(list)`** (`modules/progress/compare.ts`): sesi terakhir bermetrik vs sesi sebelumnya dengan sisi kamera sama (cadangan: sudut pandang sama). Memakai `compareSessions` → delta hanya bila melebihi variasi gabungan & resolusi minimum; Low/Insufficient tidak dibandingkan. Tanpa pembanding → `prev: null`.
+- **`LatestCompare`** (`features/progress/LatestCompare.tsx`, `data-latest-compare="prev|none"`, `data-delta`) menggantikan `home/VideoCards` (LatestBiomechanics/TechniqueTrend, dihapus).
+- **`StartSteps`** (`features/progress/StartSteps.tsx`, `data-start-steps`): tampil bila belum ada sesi; langkah pasang model memakai `aiStore`, hilang bila sudah terpasang.
+- **`SessionHistory`**: urutan HistoryNav → tombol → AiInlineOffer → LatestCompare → filter (`data-session-filters`, satu baris) → daftar (baris tanpa ikon/nama file).
+- **`SessionReport`**: `Section` tanpa nomor (atribut `data-section` tetap); Ringkasan = tiles → `NextFocus` (`data-next-focus`) → tautan `#training/form` (`data-report-runform`) → `FoldCard` `data-report-fold="detail|quality|notes"`; `beforeprint` membuka semua lipatan.
+- **`capsSummary`** (`modules/video/capabilities.ts`) untuk satu baris di `VideoPicker`; detail `capsText` di `<details data-picker-caps>`.
+- Uji: `scripts/video14x-test.mjs` (18 cek), unit `progress.test.ts` (+4), `loader.test.ts` (+1).
+

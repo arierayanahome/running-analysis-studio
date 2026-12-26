@@ -1,5 +1,5 @@
 import { appDate } from '../../lib/tz'
-import { CheckSquare, GitCompareArrows, History, Plus, Square, Video, X } from 'lucide-react'
+import { CheckSquare, ChevronRight, GitCompareArrows, History, Plus, Square, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { hrefFor, navigate } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -13,11 +13,13 @@ import { chronological, loadSessionsWithMetrics, type SessionFilter, type Sessio
 import { getDb, useLiveQuery } from '../../modules/storage'
 import { HistoryNav, KEY_METRICS, MetricChip, viewOfAngle } from './shared'
 import { AiInlineOffer } from '../ai/AiInlineOffer'
-import { LatestBiomechanics, TechniqueTrend } from '../home/VideoCards'
+import { LatestCompare } from './LatestCompare'
+import { StartSteps } from './StartSteps'
 
 type AngleFilter = 'all' | 'side' | 'frontal'
 type RangeFilter = 'all' | '30' | '90' | '365'
 
+const CHIP_SHORT: Record<string, string> = { Simetri: 'Sim', 'Condong samping': 'Condong' }
 const STATUS_TONE: Record<string, Tone> = { draft: 'none', processing: 'warn', 'pose-ready': 'volt', completed: 'ok', cancelled: 'none', failed: 'bad' }
 
 // Filter bertahan selama aplikasi terbuka (kembali dari laporan tidak mereset).
@@ -47,9 +49,12 @@ export function SessionHistory() {
   const filter: SessionFilter = useMemo(() => ({ angle: angle === 'all' ? null : angle, from: fromDate(range) }), [angle, range])
   const q = useLiveQuery(() => loadSessionsWithMetrics(getDb(), filter), [filter])
   const list = q.status === 'ready' ? q.data : []
-  const filtered = angle !== 'all' || range !== 'all'
-  const tq = useLiveQuery(() => getDb().sessions.count(), [])
-  const total = tq.status === 'ready' ? tq.data : 0
+  const tq = useLiveQuery(() => getDb().sessions.toArray(), [])
+  const total = tq.status === 'ready' ? tq.data.length : 0
+  const counts = useMemo(() => {
+    const all = tq.status === 'ready' ? tq.data : []
+    return { side: all.filter((x) => viewOfAngle(x.cameraAngle) === 'side').length, frontal: all.filter((x) => viewOfAngle(x.cameraAngle) === 'frontal').length }
+  }, [tq])
 
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 2 ? [p[1]!, id] : [...p, id]))
   const compare = () => {
@@ -62,7 +67,6 @@ export function SessionHistory() {
   return (
     <div className="space-y-3">
       <PageHeader
-        eyebrow="Video"
         title="Analisa video"
         action={
           list.length >= 2 ? (
@@ -80,32 +84,35 @@ export function SessionHistory() {
           ) : undefined
         }
       />
-      {/* 11C: satu halaman — tombol utama, tawaran model AI, lalu (bila sudah ada sesi) Sesi/Progres + filter */}
-      <a href={hrefFor('analysis')} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-volt font-semibold text-volt-ink" data-new-analysis>
-        <Plus size={18} aria-hidden /> Analisa video baru
-      </a>
-      <AiInlineOffer />
+      {/* 14X: tab Sesi | Progres di atas; pengguna baru → kartu 3 langkah + satu tombol */}
       {total > 0 && <HistoryNav active="sessions" />}
-      {total > 0 && <LatestBiomechanics />}
-      {total > 0 && <TechniqueTrend />}
+      {tq.status === 'ready' && total === 0 && <StartSteps />}
+      {tq.status === 'ready' && (
+        <a href={hrefFor('analysis')} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-volt font-semibold text-volt-ink" data-new-analysis>
+          <Plus size={18} aria-hidden /> {total === 0 ? 'Pilih video lari' : 'Analisa video baru'}
+        </a>
+      )}
+      {total > 0 && <AiInlineOffer />}
+      {total > 0 && <LatestCompare />}
 
       {total > 1 && (
-        <div data-no-swipe className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter" data-session-filters>
+        <div data-no-swipe className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1" role="group" aria-label="Filter" data-session-filters>
           {(
             [
-              ['all', 'Semua sudut'],
-              ['side', 'Samping'],
-              ['frontal', 'Depan/belakang'],
+              ['all', 'Semua', total],
+              ['side', 'Samping', counts.side],
+              ['frontal', 'Depan/belakang', counts.frontal],
             ] as const
-          ).map(([k, label]) => (
+          ).map(([k, label, n]) => (
             <button
               key={k}
               type="button"
               aria-pressed={angle === k}
               onClick={() => setAngle(k)}
-              className={cn('h-9 rounded-full border px-3.5 text-sm', angle === k ? 'border-volt/50 bg-volt/10 text-volt' : 'border-line text-ink-2')}
+              className={cn('h-8 shrink-0 rounded-full border px-3 text-xs', angle === k ? 'border-volt bg-volt font-semibold text-volt-ink' : 'border-line text-ink-2')}
             >
               {label}
+              {k !== 'all' && <span className="opacity-70"> · {n}</span>}
             </button>
           ))}
           <label className="sr-only" htmlFor="range-filter">
@@ -115,12 +122,12 @@ export function SessionHistory() {
             id="range-filter"
             value={range}
             onChange={(e) => setRange(e.target.value as RangeFilter)}
-            className="h-9 rounded-full border border-line bg-surface px-3 text-sm text-ink-2"
+            className="h-8 shrink-0 rounded-full border border-line bg-surface px-2.5 text-xs text-ink-2"
           >
             <option value="all">Semua waktu</option>
-            <option value="30">30 hari terakhir</option>
-            <option value="90">90 hari terakhir</option>
-            <option value="365">1 tahun terakhir</option>
+            <option value="30">30 hari</option>
+            <option value="90">90 hari</option>
+            <option value="365">1 tahun</option>
           </select>
         </div>
       )}
@@ -129,6 +136,7 @@ export function SessionHistory() {
         <p className="rounded-xl bg-volt/10 p-3 text-sm text-volt">Pilih 2 sesi untuk dibandingkan ({picked.length}/2).</p>
       )}
 
+      {(total > 0 || q.status !== 'ready') && (
       <Card>
         {q.status === 'loading' && <p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}
         {q.status === 'error' && (
@@ -144,20 +152,10 @@ export function SessionHistory() {
               ))}
             </ul>
           ) : (
-            <EmptyState
-              icon={<History size={22} />}
-              title={filtered ? 'Tidak ada sesi untuk filter ini' : 'Belum ada sesi'}
-              description={filtered ? 'Ubah sudut kamera atau rentang tanggal.' : 'Rekam lari dari samping atau depan/belakang, lalu analisa tekniknya di HP ini. Hasil tersimpan lokal di perangkat.'}
-              action={
-                filtered ? undefined : (
-                  <a href={hrefFor('analysis')} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line px-4 text-sm font-medium text-ink" data-empty-new-analysis>
-                    <Plus size={16} aria-hidden /> Analisa video pertama
-                  </a>
-                )
-              }
-            />
+            <EmptyState icon={<History size={22} />} title="Tidak ada sesi untuk filter ini" description="Ubah sudut kamera atau rentang tanggal." />
           ))}
       </Card>
+      )}
 
       {selecting && picked.length === 2 && (
         <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md px-4">
@@ -176,9 +174,9 @@ function SessionRow({ s, selecting, picked, onToggle }: { s: SessionWithMetrics;
   const keys = view ? KEY_METRICS[view] : []
   const body = (
     <>
-      <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-2">
-        {selecting ? picked ? <CheckSquare size={18} className="text-volt" aria-hidden /> : <Square size={18} aria-hidden /> : <Video size={18} aria-hidden />}
-      </div>
+      {selecting && (
+        <div className="grid size-8 shrink-0 place-items-center text-ink-2">{picked ? <CheckSquare size={18} className="text-volt" aria-hidden /> : <Square size={18} aria-hidden />}</div>
+      )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-sm font-medium text-ink">
@@ -186,13 +184,15 @@ function SessionRow({ s, selecting, picked, onToggle }: { s: SessionWithMetrics;
           </p>
           {session.analysisStatus !== 'completed' && <StatusBadge tone={STATUS_TONE[session.analysisStatus] ?? 'none'}>{ANALYSIS_STATUS_LABEL[session.analysisStatus]}</StatusBadge>}
         </div>
-        <p className="truncate text-xs text-ink-3">{session.videoName}</p>
-        {metrics.length > 0 && (
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {/* 14X: satu baris chip (nama file ada di laporan) */}
+        {metrics.length > 0 ? (
+          <div className="no-scrollbar mt-1 flex gap-1 overflow-hidden">
             {keys.map((k) => (
-              <MetricChip key={k.key} short={k.short} m={metrics.find((m) => m.key === k.key)} />
+              <MetricChip key={k.key} short={CHIP_SHORT[k.short] ?? k.short} m={metrics.find((m) => m.key === k.key)} />
             ))}
           </div>
+        ) : (
+          <p className="truncate text-xs text-ink-3">{session.videoName}</p>
         )}
       </div>
     </>
@@ -204,8 +204,9 @@ function SessionRow({ s, selecting, picked, onToggle }: { s: SessionWithMetrics;
           {body}
         </button>
       ) : (
-        <a href={hrefFor('history', session.id)} data-session={session.id} className="flex items-center gap-3 px-1 py-3">
+        <a href={hrefFor('history', session.id)} data-session={session.id} className="flex items-center gap-3 px-1 py-2.5">
           {body}
+          <ChevronRight size={16} className="shrink-0 text-ink-3" aria-hidden />
         </a>
       )}
     </li>

@@ -20,7 +20,6 @@ export default function NewAnalysisPage() {
   return (
     <div className="space-y-3">
       <PageHeader
-        eyebrow="Video"
         title="Analisa video baru"
         action={
           <a href={hrefFor('history')} className="text-sm text-ink-2" data-analysis-back>

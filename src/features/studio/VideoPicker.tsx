@@ -1,20 +1,20 @@
 import { FileVideo, FolderOpen, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
-import { capsText, probeCodecCaps } from '../../modules/video/capabilities'
+import { capsSummary, capsText, probeCodecCaps, type CodecCaps } from '../../modules/video/capabilities'
 import { studio } from './studioStore'
 
 export function VideoPicker() {
   const input = useRef<HTMLInputElement>(null)
   const docInput = useRef<HTMLInputElement>(null)
   const [drag, setDrag] = useState(false)
-  const [caps, setCaps] = useState<string | null>(null)
+  const [caps, setCaps] = useState<CodecCaps | null>(null)
 
   useEffect(() => {
     let alive = true
     probeCodecCaps()
       .then((c) => {
-        if (alive) setCaps(capsText(c))
+        if (alive) setCaps(c)
       })
       .catch(() => undefined)
     return () => {
@@ -59,11 +59,17 @@ export function VideoPicker() {
         </button>
         <p className="mx-auto mt-1 max-w-xs text-xs text-ink-3">Gunakan bila video dari galeri gagal dibuka. Biasanya di folder DCIM/Camera atau Download.</p>
       </div>
-      <p className="mx-auto mt-4 max-w-xs text-xs text-ink-3" data-picker-caps>
-        Kemampuan HP ini: {caps ?? '…'}
-        <br />
-        Paling aman: rekam H.264, Video HDR/10-bit mati.
-      </p>
+      {/* 14X: ringkas di depan, detail codec (HEVC 8/10-bit) dibuka bila perlu */}
+      <details className="mx-auto mt-4 max-w-xs text-xs text-ink-3" data-picker-caps>
+        <summary className="cursor-pointer list-none" data-picker-caps-summary>
+          {caps ? capsSummary(caps) : 'Memeriksa kemampuan HP…'} ▸
+        </summary>
+        <p className="mt-1">
+          Kemampuan HP ini: {caps ? capsText(caps) : '…'}
+          <br />
+          Paling aman: rekam H.264, Video HDR/10-bit mati.
+        </p>
+      </details>
       <input
         ref={docInput}
         type="file"

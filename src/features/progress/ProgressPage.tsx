@@ -58,7 +58,7 @@ export function ProgressPage() {
 
   return (
     <div className="space-y-3">
-      <PageHeader eyebrow="Video" title="Analisa video" />
+      <PageHeader title="Analisa video" />
       <HistoryNav active="progress" />
 
       {q.status === 'loading' && <p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}

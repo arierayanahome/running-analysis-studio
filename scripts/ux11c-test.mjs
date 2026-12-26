@@ -46,10 +46,10 @@ const sheet = () => page.getByRole('dialog')
 
 // 1) Video: satu halaman, kosong → ajakan analisa pertama + tawaran model AI, tanpa filter & sub-menu
 await page.goto(`${BASE}/#history`)
-await page.locator('[data-empty-new-analysis]').waitFor()
-check('Video kosong: tombol "Analisa video baru" + ajakan analisa pertama', (await page.locator('[data-new-analysis]').count()) === 1 && /Analisa video pertama/.test(await page.locator('[data-empty-new-analysis]').innerText()))
-const offer = page.locator('[data-ai-offer]')
-check('tawaran pasang model AI di tempat (±MB)', (await offer.count()) === 1 && /Pasang \(±\d+/.test(await offer.locator('[data-ai-install]').innerText()), await offer.innerText().catch(() => ''))
+await page.locator('[data-start-steps]').waitFor()
+check('Video kosong (14X): satu tombol "Pilih video lari" + kartu 3 langkah', (await page.locator('[data-new-analysis]').count()) === 1 && /Pilih video lari/.test(await page.locator('[data-new-analysis]').innerText()) && (await page.locator('[data-empty-new-analysis]').count()) === 0)
+const offer = page.locator('[data-start-step="1"]')
+check('langkah 1: pasang model AI di tempat (±MB)', /Pasang model AI/.test(await offer.innerText()) && /±\d+/.test(await offer.innerText()) && (await offer.locator('[data-ai-install]').count()) === 1, await offer.innerText().catch(() => ''))
 check('tanpa filter, sub-menu, & kartu kesiapan saat belum ada sesi', (await page.locator('[data-session-filters], [data-video-nav], [data-offline-compact]').count()) === 0)
 await page.screenshot({ path: `${outDir}/video-kosong.png`, fullPage: true })
 

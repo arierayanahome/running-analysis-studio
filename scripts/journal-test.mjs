@@ -113,6 +113,8 @@ await page.screenshot({ path: `${outDir}/journal.png`, fullPage: true })
 
 // Laporan menampilkan jurnal terkait
 await page.goto(`${BASE}/#history/${sid}`)
+await page.locator('[data-report-fold="notes"]').waitFor()
+await page.evaluate(() => (document.querySelector('[data-report-fold="notes"]').open = true)) // 14X: terlipat
 await page.locator('[data-linked-journal]').waitFor()
 check('laporan menampilkan jurnal terkait', (await page.locator('[data-linked-journal]').innerText()).includes('5:30 /km'))
 
@@ -157,7 +159,7 @@ check('file asing ditolak dengan pesan jelas', await page.getByText(/Bukan file 
 
 await page.goto(`${BASE}/#history/${sid}`)
 await page.getByRole('heading', { name: 'Laporan sesi' }).waitFor()
-check('laporan kembali setelah import', (await page.locator('[data-linked-journal]').innerText()).includes('5:30'))
+check('laporan kembali setelah import', ((await page.locator('[data-linked-journal]').textContent()) ?? '').includes('5:30'))
 
 // ---- Offline ----
 await context.setOffline(true)

@@ -27,8 +27,8 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 page.on('request', (r) => requests.push(r.url()))
 
 await page.goto(`${BASE}/#history`)
-await page.locator('[data-empty-new-analysis]').waitFor()
-check('tab Video kosong (11C): ajakan analisa pertama + tawaran model AI, tanpa filter/kartu kosong/tren karangan', (await page.locator('[data-new-analysis]').count()) === 1 && (await page.locator('[data-ai-offer]').count()) === 1 && (await page.locator('[data-session-filters], [data-home-video-empty], [data-offline-compact], [data-dashboard-trend]').count()) === 0)
+await page.locator('[data-start-steps]').waitFor()
+check('tab Video kosong (14X): kartu 3 langkah + satu tombol, tanpa filter/kartu kosong/tren karangan', (await page.locator('[data-new-analysis]').count()) === 1 && (await page.locator('[data-start-step]').count()) === 3 && (await page.locator('[data-session-filters], [data-home-video-empty], [data-offline-compact], [data-latest-compare], [data-session]').count()) === 0)
 check('Recharts tidak dimuat di tab Video (daftar)', !requests.some((u) => /ProgressPage/i.test(u)))
 
 // ---- Seed: 4 sesi samping kanan (100 fps), 1 sesi samping kanan 25 fps + Low, 1 sesi depan ----
@@ -85,7 +85,7 @@ await page.reload()
 await page.locator('[data-dashboard-latest]').waitFor()
 check('tab Video: biomekanika sesi terakhir (depan)', (await page.locator('[data-dashboard-latest]').innerText()).includes('176'))
 // Sesi terakhir = depan: tren hanya punya 1 sesi depan → belum cukup
-check('tab Video: tren tidak mencampur sudut kamera (belum cukup → disembunyikan)', (await page.locator('[data-dashboard-trend]').count()) === 0)
+check('14X: sesi terakhir depan tanpa pembanding depan → tanpa angka selisih', (await page.locator('[data-latest-compare="none"]').count()) === 1 && (await page.locator('[data-delta]').count()) === 0 && /belum ada sesi depan\/belakang sebelumnya/.test(await page.locator('[data-latest-sub]').innerText()))
 await page.screenshot({ path: `${outDir}/dashboard.png`, fullPage: true })
 
 // ---- Riwayat: kartu, filter ----
@@ -93,10 +93,10 @@ await page.goto(`${BASE}/#history`)
 await page.locator('[data-session]').first().waitFor()
 check('riwayat: 6 kartu sesi', (await page.locator('[data-session]').count()) === 6)
 check('kartu menampilkan metrik kunci', (await page.locator('[data-chip="cadence"]').count()) === 6)
-await page.getByRole('button', { name: 'Depan/belakang' }).click()
+await page.getByRole('button', { name: /^Depan\/belakang/ }).click()
 await page.waitForTimeout(300)
 check('filter depan/belakang', (await page.locator('[data-session]').count()) === 1)
-await page.getByRole('button', { name: 'Samping', exact: true }).click()
+await page.getByRole('button', { name: /^Samping/ }).click()
 await page.waitForTimeout(300)
 check('filter samping', (await page.locator('[data-session]').count()) === 5)
 await page.screenshot({ path: `${outDir}/history.png`, fullPage: true })
@@ -154,13 +154,14 @@ await page.getByRole('button', { name: 'Hapus sesi ini' }).click()
 await page.getByRole('dialog').getByRole('button', { name: 'Hapus' }).click()
 await page.waitForURL(/#history$/)
 await page.locator('[data-session]').first().waitFor()
-await page.getByRole('button', { name: 'Semua sudut' }).click()
+await page.getByRole('button', { name: 'Semua', exact: true }).click()
 await page.waitForTimeout(300)
 const left = await page.locator('[data-session]').count()
 check('hapus sesi → kembali ke Riwayat, sesi hilang', left === 5 && (await page.locator(`[data-session="${seed[5]}"]`).count()) === 0, `${left} sesi`)
 await page.goto(`${BASE}/#history`)
-await page.locator('[data-dashboard-trend]').waitFor({ timeout: 5000 }).catch(() => {})
-check('tab Video: tren samping kanan (4 sesi High/Medium)', (await page.locator('[data-dashboard-trend]').innerText().catch(() => '')).includes('4 sesi'))
+await page.locator('[data-latest-compare="prev"]').waitFor({ timeout: 5000 }).catch(() => {})
+// 14X: 11 Des (178) vs 9 Des (174, Medium): selisih 4 > ambang 3 spm → naik; condong 7 vs 6 → dalam variasi
+check('tab Video: sesi samping terakhir vs sebelumnya (cadence ▲ +4, condong dalam variasi)', /9 Des/.test(await page.locator('[data-latest-sub]').innerText()) && (await page.locator('[data-latest-metric="cadence"] [data-delta]').innerText()) === '▲ +4 spm' && (await page.locator('[data-latest-metric="trunk-lean"] [data-delta]').innerText()) === 'dalam variasi')
 await page.screenshot({ path: `${outDir}/dashboard-trend.png`, fullPage: true })
 
 // ---- Offline ----

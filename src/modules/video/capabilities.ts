@@ -97,3 +97,10 @@ const MARK: Record<Cap, string> = { yes: '✓', no: '✗', unknown: '?' }
 export function capsText(c: CodecCaps): string {
   return `H.264 ${MARK[c.h264]} · HEVC 8-bit ${MARK[c.hevc8]} · HEVC 10-bit ${MARK[c.hevc10]}`
 }
+
+/** 14X: satu baris ramah untuk layar pilih video; detail codec tetap lewat capsText. */
+export function capsSummary(c: CodecCaps): string {
+  const h = c.h264 === 'yes' ? 'HP ini bisa memutar H.264 ✓' : c.h264 === 'no' ? 'HP ini tidak bisa memutar H.264 ✗' : 'Dukungan H.264 belum pasti'
+  const hevc = c.hevc8 === 'yes' ? 'HEVC ✓' : c.hevc8 === 'no' ? 'HEVC belum didukung' : 'HEVC belum pasti'
+  return `${h} · ${hevc}`
+}

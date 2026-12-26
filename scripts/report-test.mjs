@@ -49,6 +49,8 @@ const sessions = () =>
 const poseCard = () => page.locator('section', { hasText: 'Analisa AI · pose' }).filter({ visible: true })
 const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click()
 const section = (n) => page.locator(`[data-section="${n}"]`)
+// 14X: Detail sesi, Kualitas & confidence, Catatan terlipat di tab Ringkasan
+const openFolds = () => page.evaluate(() => document.querySelectorAll('[data-report-fold]').forEach((d) => (d.open = true)))
 
 await page.goto(`${BASE}/#settings`)
 await page.waitForFunction(() => navigator.serviceWorker?.controller !== null, null, { timeout: 15000 })
@@ -77,6 +79,7 @@ check('tidak ada video/Blob di sesi', !JSON.stringify(s).includes('blob:') && !O
 await open.click()
 await page.getByRole('heading', { name: 'Laporan sesi' }).waitFor()
 check('laporan terbuka dari Studio', page.url().includes(`#history/${s.id}`))
+await openFolds()
 for (const n of [1, 2, 8]) check(`bagian ${n} tampil (tab Ringkasan)`, await section(n).isVisible())
 await page.screenshot({ path: `${outDir}/report-ringkasan.png`, fullPage: true })
 
@@ -106,6 +109,7 @@ await page.screenshot({ path: `${outDir}/report-temuan.png`, fullPage: true })
 
 // Catatan pribadi
 await tab('Ringkasan')
+await openFolds()
 await page.getByLabel('Catatan pribadi').fill('Uji catatan: sepatu harian')
 await page.getByRole('button', { name: 'Simpan catatan' }).click()
 await page.getByText('Tersimpan').waitFor()
@@ -119,6 +123,7 @@ await context.setOffline(true)
 await page.reload()
 await page.getByRole('heading', { name: 'Laporan sesi' }).waitFor({ timeout: 15000 })
 check('laporan terbuka kembali setelah reload offline', true)
+await openFolds()
 check('catatan pribadi tersimpan', (await page.getByLabel('Catatan pribadi').inputValue()) === 'Uji catatan: sepatu harian')
 await context.setOffline(false)
 
