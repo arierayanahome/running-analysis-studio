@@ -43,12 +43,24 @@ async function loadCalendar(): Promise<CalendarRace[]> {
 const saveCalendar = (list: CalendarRace[]) => setSetting(getDb(), RACE_CALENDAR_KEY, list)
 
 /** Pintasan di Latihan › Jadwal: jumlah lomba & yang terdekat. */
-export function RaceCalendarShortcut() {
+export function RaceCalendarShortcut({ chip = false }: { chip?: boolean }) {
   const today = useToday()
   const q = useLiveQuery(loadCalendar, [])
   if (q.status !== 'ready') return null
   const { upcoming } = splitCalendar(q.data, today)
   const next = upcoming[0]
+  if (chip)
+    return (
+      <a href={hrefFor('training', 'plan', 'races')} className="flex min-w-0 items-center gap-2 rounded-2xl border border-line bg-surface px-2.5 py-2" data-race-calendar-shortcut={upcoming.length} data-shortcut-chip title={next ? `${upcoming.length} lomba · terdekat ${next.name} ${daysUntil(next.date, today)} hari lagi` : 'Belum ada lomba'}>
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-volt">
+          <Flag size={15} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-medium text-ink">Jadwal lomba</span>
+          <span className="block truncate text-[11px] text-ink-2">{next ? `${upcoming.length} lomba · H-${daysUntil(next.date, today)} ${next.name}` : 'Belum ada lomba'}</span>
+        </span>
+      </a>
+    )
   return (
     <a href={hrefFor('training', 'plan', 'races')} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2.5" data-race-calendar-shortcut={upcoming.length}>
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-volt">

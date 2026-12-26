@@ -1223,3 +1223,11 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - **Pengingat widget.** `WidgetNudge.tsx` dihapus dari Beranda (permintaan pengguna). `runsSinceSent`/`WIDGET_SENT_KEY` tetap (dipakai saat kirim dari hasil import & kartu Widget Android).
 - Uji: `layout.test.ts` (migrasi Paket S), `scripts/beranda14s-test.mjs`.
 
+## Jadwal lebih ringkas + AI Consult di header (Phase 14T / Paket T)
+
+- **Urutan `PlanView`:** `ProgramProgress part="alerts"` (paket minggu lomba ≤ 7 hari & review Senin; tidak dirender bila tidak relevan) → peringatan volume ditahan → kartu **minggu ini** → `ProgramProgress part="progress"` → `NextRaceMapCard` → kartu Program (lomba) → Semua minggu → `<details data-plan-rules>` Cara program disusun (dilipat bawaan) → tombol Buat program baru / Hapus.
+- **`ProgramProgress` (progress):** satu kartu "Progres & disiplin" — skor disiplin minggu ini, minggu X/N, tujuan, sesi selesai, alasan & tawaran coach (tidak berubah), lalu `WeekBoxes`: per minggu `tercatat/rencana km` (tercatat "—" bila belum ada; > 110% rencana diwarnai peringatan). ≤ 6 minggu berbagi lebar, lebih panjang jadi deret geser dengan minggu ini digulir ke tengah. Minggu lalu, total program, tren, rincian komponen & teks cara hitung di `<details data-discipline-details>`. Atribut data lama (`data-discipline-*`, `data-progress-*`) dipertahankan.
+- **Chip atas:** `HealthShortcut chip` & `RaceCalendarShortcut chip` (setengah lebar, `grid-cols-2`). Teks lengkap ada di `title`; teks tampil disingkat (mis. "2 lomba · H-1 …").
+- **AI Consult:** `AiConsultButton` (ikon `Sparkles` bulat 44 px) di `data-header-icons` sebelah tombol menu, di header semua halaman. Tab tegak 10S di Beranda dihapus. `ICONS_W` header jadi `pr-[6.5rem]` supaya sapaan tidak tertimpa. Privasi Tanya AI tidak berubah.
+- Uji: `scripts/jadwal14t-test.mjs`.
+

@@ -118,7 +118,7 @@ check('tap kartu → halaman lomba (13C), tombol kembali ke Jadwal lomba', /#tra
 await page.goto(`${BASE}/#training/plan`)
 const sc = page.locator('[data-race-calendar-shortcut]')
 await sc.waitFor()
-check('pintasan di Latihan › Jadwal: jumlah & terdekat', /2 lomba · terdekat Lari Pagi 10K 1 hari lagi/.test(await sc.innerText()), await sc.innerText())
+check('pintasan (chip 14T) di Latihan › Jadwal: jumlah & terdekat', /2 lomba · H-1 Lari Pagi 10K/.test(await sc.innerText()) && /2 lomba · terdekat Lari Pagi 10K 1 hari lagi/.test(await sc.getAttribute('title')), await sc.innerText())
 
 // setelah lewat → masuk "Sudah lewat", Beranda pindah ke half
 await page.clock.setFixedTime(new Date('2026-12-28T07:00:00+07:00'))
