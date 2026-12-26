@@ -6,6 +6,7 @@
  */
 import type { Activity, ActivityStream, PlanWorkout, RunType } from '../storage/types'
 import { clock } from '../../lib/format'
+import { memoCache, streamSig } from './analyze'
 
 export const RUN_TYPES: RunType[] = ['recovery', 'easy', 'moderate', 'long', 'progression', 'tempo', 'fartlek', 'interval', 'run-walk', 'race', 'other']
 
@@ -174,7 +175,14 @@ function spearman(ys: number[]): number {
   return 1 - (6 * d2) / (n * (n * n - 1))
 }
 
+const classifyMemo = memoCache<RunClassification>()
+
+/** Jenis lari dari rekaman (di-cache per isi rekaman + acuan pace: dipanggil berkali-kali oleh Beranda, widget, prediksi, dll.). */
 export function classifyRun(s: ActivityStream, ref: PaceRef | null): RunClassification {
+  return classifyMemo(`${streamSig(s)}#${ref ? JSON.stringify(ref) : ''}`, () => classifyRunRaw(s, ref))
+}
+
+function classifyRunRaw(s: ActivityStream, ref: PaceRef | null): RunClassification {
   const bs = streamBins(s)
   const movingSec = bs.reduce((t, b) => t + b.dt, 0)
   const distM = bs.reduce((t, b) => t + b.dm, 0)

@@ -1,7 +1,7 @@
 import { Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { useToday } from '../../lib/today'
-import { getDb, setSetting, useLiveQuery } from '../../modules/storage'
+import { getDb, setSetting, useSharedLiveQuery } from '../../modules/storage'
 import { encodeWidget, shareText, WIDGET_SENT_KEY, type TextShareOutcome, type WidgetSummary } from '../../modules/widget'
 import { loadWidgetSummary } from './load'
 
@@ -17,8 +17,8 @@ const MSG: Record<TextShareOutcome, string> = {
 /** Ringkasan + baris RAS1 yang siap dikirim. Dihitung SEBELUM tombol ditekan: menu Bagikan harus dibuka langsung dari tap. */
 export function useWidgetLine(): { s: WidgetSummary | null; line: string | null } {
   const today = useToday()
-  const q = useLiveQuery(() => loadWidgetSummary(today), [today])
-  const s = q.status === 'ready' ? q.data : null
+  // Dibagi & disimpan: header (dipasang ulang tiap pindah menu), Beranda dan Lari › Progres memakai satu hasil yang sama
+  const s = useSharedLiveQuery('widget-summary', today, () => loadWidgetSummary(today))
   return { s, line: s ? encodeWidget(s) : null }
 }
 
