@@ -10,7 +10,7 @@
 import { effortsFor, type EffortLevel } from '../insights/predict'
 import type { Activity, ActivityStream, Checkin, RunType } from '../storage/types'
 import { checkManualZones, effectiveRestHr, estimateMaxHr, estimateRestHr, type MaxHrEstimate } from './baseHr'
-import type { BestEffort, StreamAnalysis } from '../streams/analyze'
+import { memoCache, streamSig, type BestEffort, type StreamAnalysis } from '../streams/analyze'
 import type { Insight } from '../insights/home'
 import { formatPace, parsePace } from '../journal/validate'
 import { DAY_MS as DAY, addDays as addD, dayMs as dms } from '../../lib/dates'
@@ -453,7 +453,14 @@ export interface ZoneTime {
   highSec: number
 }
 
+const zoneMemo = memoCache<ZoneTime | null>()
+
+/** Waktu per zona (di-cache per isi rekaman + batas zona + HR maks: dipakai kalender, beban, fisiologi). */
 export function timeInZones(s: ActivityStream, z: Zones, maxHr: number | null): ZoneTime | null {
+  return zoneMemo(`${streamSig(s)}#${z.bounds.join(',')}#${maxHr ?? ''}`, () => timeInZonesRaw(s, z, maxHr))
+}
+
+function timeInZonesRaw(s: ActivityStream, z: Zones, maxHr: number | null): ZoneTime | null {
   if (!s.hr) return null
   const sec: ZoneTime['sec'] = [0, 0, 0, 0, 0]
   let counted = 0

@@ -1,6 +1,7 @@
 /**
  * Uji kecepatan pindah menu (Pixel 7, CPU diperlambat 2×, data SINTETIS: 3 GPX contoh digandakan jadi 400 lari, 300 berekaman GPS, 2 tahun check-in).
  * Dulu header dipasang ulang tiap pindah menu dan menghitung ulang ringkasan widget dari semua rekaman → layar macet ±1 dtk per tap.
+ * 15D: saat dibuka, cek tanggal lari tidak lagi membaca tiap lari satu per satu sambil mengunci tabel.
  * Cek: setelah putaran pertama, pindah menu tidak memicu long task besar; Lari & Progres tidak menganalisis ulang semua rekaman.
  * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/perf15c-test.mjs [outDir]
@@ -28,6 +29,10 @@ const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'A
 const page = await context.newPage()
 const errors = []; page.on('pageerror', (e) => errors.push(String(e)))
 await page.addInitScript(() => {
+  // 15D: hitung baca satu-per-satu ke tabel lari (dulu cek tanggal saat dibuka membaca tiap lari sendiri-sendiri sambil mengunci tabel)
+  window.__gets = 0
+  const og = IDBObjectStore.prototype.get
+  IDBObjectStore.prototype.get = function (...x) { if (this.name === 'activities') window.__gets++; return og.apply(this, x) }
   window.__lt = []
   new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__lt.push({ s: e.startTime, d: e.duration }))).observe({ type: 'longtask', buffered: true })
 })
@@ -80,6 +85,7 @@ const settle = async (label, go) => {
 settle.n = -1
 const rows = []
 rows.push(await settle('cold:beranda', () => page.goto(`${BASE}/`)))
+const coldGets = await page.evaluate(() => window.__gets)
 for (const round of [1, 2]) for (const h of ['runs', 'runs/progress', 'training', 'analysis', 'settings', 'health', 'coach', 'dashboard']) rows.push(await settle(`${round}:${h}`, () => page.evaluate((h) => (location.hash = '#' + h), h)))
 writeFileSync(`${OUT}/rows.json`, JSON.stringify(rows, null, 1))
 const r2 = (h) => rows.find((r) => r.label === `2:${h}`)
@@ -87,6 +93,7 @@ const light = ['training', 'analysis', 'settings', 'health', 'coach']
 check('putaran 2: pindah ke Latihan/Video/Setelan/Kesehatan/Tanya AI tanpa macet (long task < 250 ms)', light.every((h) => r2(h).max < 250), light.map((h) => `${h} ${r2(h).max}`).join(', '))
 check('putaran 2: Lari & Lari › Progres tidak menganalisis ulang (long task < 400 ms)', ['runs', 'runs/progress'].every((h) => r2(h).max < 400), ['runs', 'runs/progress'].map((h) => `${h} ${r2(h).max}`).join(', '))
 check('putaran 2: balik ke Beranda < 400 ms', r2('dashboard').max < 400, String(r2('dashboard').max))
+check('buka aplikasi: tidak membaca lari satu per satu (< 20 baca)', coldGets < 20, String(coldGets))
 check('tanpa error halaman', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()
 const passed = results.filter(Boolean).length

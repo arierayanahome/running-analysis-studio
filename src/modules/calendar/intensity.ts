@@ -107,8 +107,10 @@ export function dayIntensities(input: IntensityInput): Map<string, DayIntensity>
   }
   for (const [date, d] of byDay) {
     if (date > input.today || !d.measured || d.load <= 0) continue
-    const from = dms(date) - BASELINE_DAYS * DAY
-    const prev = [...byDay].filter(([k]) => dms(k) >= from && k < date).map(([, v]) => v.load)
+    // tanggal "yyyy-mm-dd" bisa dibandingkan sebagai teks (dulu Date.parse untuk tiap pasangan hari → lambat bila lari banyak)
+    const from = new Date(dms(date) - BASELINE_DAYS * DAY).toISOString().slice(0, 10)
+    const prev: number[] = []
+    for (const [k, v] of byDay) if (k >= from && k < date) prev.push(v.load)
     if (prev.length < BASELINE_MIN_RUN_DAYS) continue
     const avg = prev.reduce((s, v) => s + v, 0) / prev.length
     if (avg > 0 && d.load >= BIG_LOAD_RATIO * avg) push(date, { kind: 'load', load: Math.round(d.load), avg: Math.round(avg), ratio: Math.round((d.load / avg) * 10) / 10, confidence: 'medium' })
