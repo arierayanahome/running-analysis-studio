@@ -1,4 +1,4 @@
-import { ArrowRight, Bandage, BarChart3, Flag, Gauge, Rocket, TrendingUp } from 'lucide-react'
+import { ArrowRight, Bandage, BarChart3, Flag, Rocket, TrendingUp } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { hrefFor, type RouteName } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -192,34 +192,6 @@ export function InsightList({ insights, hasRuns }: { insights: Insight[]; hasRun
   )
 }
 
-export function FitnessCard({ s }: { s: FitnessSummary }) {
-  const weeks = [...s.weeks.slice(-11), s.thisWeek]
-  const max = Math.max(1, ...weeks.map((w) => w.km))
-  return (
-    <Card title="Kondisi lari" icon={<Gauge size={14} aria-hidden />} action={more(['runs', 'progress'])}>
-      <div data-home-fitness>
-        <div className="grid grid-cols-2 gap-2">
-          <Mini label="Rata-rata / minggu" value={s.avg4Km !== null ? `${n1(s.avg4Km)} km` : '—'} />
-          <Mini label="Lari / minggu" value={s.runsPerWeek4 !== null ? `${n1(s.runsPerWeek4)}×` : '—'} />
-          <Mini label="Terjauh" value={s.longest8 ? `${n1(s.longest8.km)} km` : '—'} />
-          <Mini label="Pace tipikal" value={s.typicalPaceSec !== null ? `${formatPace(s.typicalPaceSec)} /km` : '—'} />
-        </div>
-        <div className="mt-3 flex h-14 items-end gap-1" aria-label="Volume 12 minggu terakhir" data-home-volume>
-          {weeks.map((w, i) => (
-            <span key={w.start} className="flex h-full flex-1 flex-col items-center justify-end" title={`${dd(w.start)}: ${n1(w.km)} km`}>
-              <span className={`w-full rounded-t ${i === weeks.length - 1 ? 'bg-volt/50' : 'bg-line-strong'}`} style={{ height: `${Math.max(2, (w.km / max) * 100)}%` }} />
-            </span>
-          ))}
-        </div>
-        <p className="mt-1 flex justify-between text-[10px] text-ink-3">
-          <span>{dd(weeks[0]!.start)}</span>
-          <span>12 minggu · minggu ini berjalan</span>
-        </p>
-      </div>
-    </Card>
-  )
-}
-
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const mon = (ym: string) => MON[Number(ym.slice(5, 7)) - 1]!
 
@@ -410,6 +382,34 @@ function WeekView({ home, fitness, hasPlan, weeks }: { home: HomeReport; fitness
   )
 }
 
+/** Paket S: angka "Kondisi lari" (4 minggu / 8 minggu terakhir) sebagai satu baris di bawah grafik Volume — kartunya sendiri dilepas. */
+function FitnessStrip({ s }: { s: FitnessSummary }) {
+  const cells: [string, string][] = [
+    ['Km/minggu', s.avg4Km !== null ? `${n1(s.avg4Km)} km` : '—'],
+    ['Lari/minggu', s.runsPerWeek4 !== null ? `${n1(s.runsPerWeek4)}×` : '—'],
+    ['Terjauh', s.longest8 ? `${n1(s.longest8.km)} km` : '—'],
+    ['Pace tipikal', s.typicalPaceSec !== null ? formatPace(s.typicalPaceSec) : '—'],
+  ]
+  return (
+    <div className="border-t border-line pt-2.5" data-home-fitness>
+      <div className="grid grid-cols-4 gap-1.5">
+        {cells.map(([l, v]) => (
+          <div key={l} className="min-w-0" data-fitness-cell={l}>
+            <p className="truncate text-[10px] text-ink-3">{l}</p>
+            <p className="truncate text-[13px] font-semibold tabular-nums text-ink">{v}</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[10px] text-ink-3">
+        Rata-rata 4 minggu · terjauh 8 minggu ·{' '}
+        <a href={hrefFor('runs', 'progress')} className="font-medium text-volt" data-fitness-detail>
+          Detail kondisi →
+        </a>
+      </p>
+    </div>
+  )
+}
+
 function MonthView({ v }: { v: MonthlyVolume }) {
   const diff = r1d(v.current.km - v.lastSameDay.km)
   return (
@@ -496,6 +496,10 @@ export function VolumeCard(p: { home: HomeReport; fitness: FitnessSummary; hasPl
         {view === 'week' && <WeekView home={p.home} fitness={p.fitness} hasPlan={p.hasPlan} weeks={p.weeks} />}
         {view === 'month' && <MonthView v={p.monthly} />}
         {view === 'year' && <YearView y={p.yearly} today={p.today} />}
+      </div>
+      {/* Paket S: sama di ketiga tab (kondisi 4/8 minggu terakhir), jadi tinggi kartu tetap */}
+      <div className="mt-3">
+        <FitnessStrip s={p.fitness} />
       </div>
     </Card>
   )

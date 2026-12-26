@@ -164,7 +164,7 @@ const todayBottom = await page.evaluate(() => document.querySelector('[data-toda
 check('setelah header mengecil: kartu Latihan hari ini muat utuh di atas navigasi', todayBottom < fit.nav && weekTop !== undefined, `today bottom ${Math.round(todayBottom)} / week top ${Math.round(weekTop)} / nav ${Math.round(fit.nav)}`)
 await page.evaluate(() => window.scrollTo(0, 0))
 await page.screenshot({ path: `${outDir}/beranda-9a.png` })
-check('grafik progres tetap ada di bawah', (await page.locator('[data-home-card="volume"] [data-volume-bar]').count()) === 12 && (await page.locator('[data-home-volume] > span').count()) === 12)
+check('grafik progres tetap ada di bawah', (await page.locator('[data-home-card="volume"] [data-volume-bar]').count()) === 12 && (await page.locator('[data-home-card="volume"] [data-home-fitness]').count()) === 1)
 await page.screenshot({ path: `${outDir}/beranda-9a-full.png`, fullPage: true })
 
 // 10) Catat badminton lewat aksi cepat ＋ (10I: form tidak lagi di popup hari), lalu ketuk hari → detail

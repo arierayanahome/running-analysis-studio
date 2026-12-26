@@ -69,21 +69,14 @@ const sent1 = await sentSetting(page)
 check('waktu terkirim dicatat di HP', sent1?.at === Date.parse('2026-12-19T07:00:00+07:00'), JSON.stringify(sent1))
 
 await home()
-check('Beranda: tanpa pengingat setelah terkirim', (await page.locator('[data-widget-nudge]').count()) === 0)
+check('Beranda: tanpa pengingat widget (14S: dilepas dari Beranda)', (await page.locator('[data-widget-nudge]').count()) === 0)
 
-// 2) Import lari berikutnya tanpa mengirim → pengingat di Beranda
+// 2) Import lari berikutnya tanpa mengirim → Beranda tetap tanpa pengingat (14S)
 await page.clock.setFixedTime(new Date('2026-12-19T09:00:00+07:00'))
 await importGpx('zepp-long-run.gpx')
 await home()
-const nudge = page.locator('[data-widget-nudge]')
-await nudge.waitFor()
-check('Beranda: pengingat "belum memuat 1 lari terbaru"', (await nudge.getAttribute('data-widget-nudge')) === '1' && /1 lari/.test(await nudge.innerText()), await nudge.innerText())
-await nudge.screenshot({ path: `${outDir}/pengingat-beranda.png` })
-await page.waitForFunction(() => !document.querySelector('[data-widget-nudge] [data-widget-send]')?.disabled)
-await nudge.locator('[data-widget-send]').click()
-await page.waitForTimeout(400)
-check('kirim dari pengingat → menu Bagikan', (await page.evaluate(() => window.__shared.length)) === 2)
-check('pengingat hilang setelah terkirim', (await page.locator('[data-widget-nudge]').count()) === 0)
+await page.waitForTimeout(500)
+check('Beranda: tetap tanpa pengingat walau ada lari baru', (await page.locator('[data-widget-nudge]').count()) === 0)
 
 // 3) Kartu Widget Android di Lari › Progres tetap jalan
 await page.goto(`${BASE}/#runs/progress/widget`)

@@ -1211,3 +1211,15 @@ Peta bulatan 12 minggu (terinspirasi format "12 minggu, N hari lari"): baris = m
 - `TodayCard`: `after` = sesi pada tanggal latihan berikutnya, selalu dihitung; baris `data-today-after` / `data-today-next` ("Besok, …" atau "Berikutnya <hari>, …") tampil setelah sesi hari ini atau lari di luar jadwal. `SuggestBox` dipakai bersama untuk saran hari ini & besok.
 - `upcomingRecoveryAdjust(w, recovery, daysAhead)` (`modules/plan/adjust.ts`): quality/long yang belum diputuskan dan H+n pada tanggal sesi ≤ masa pemulihan → saran easy 60% (sama dengan hari-H, `source: 'recovery'`). Keputusan disimpan dengan `setAdjustment` seperti biasa; tidak ada sesi yang dipindah tanggal.
 - Header Beranda: baris rencana (`data-home-next`) dihapus; selalu total lari (`data-home-totals`).
+
+## Beranda lebih ringkas (Phase 14S / Paket S)
+
+Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu pengingat dilepas.
+
+- **Kondisi lari → Volume lari.** `HomeCards.tsx`: kartu `FitnessCard` Beranda dihapus (grafik 12 minggunya sama dengan grafik Volume). `FitnessStrip` menampilkan 4 angka `FitnessSummary` (rata-rata & lari/minggu 4 minggu, terjauh 8 minggu, pace tipikal; nilai tak diketahui "—") sebagai satu baris di bawah `VolumeCard`, **di luar** tampilan tab, supaya tinggi kartu tetap sama di Mingguan/Bulanan/Tahunan. Tautan *Detail kondisi* → `#runs/progress` (kartu "Kebiasaan lari" di Progres tidak berubah).
+- **Tata letak.** `homeLayout.ts`: `fitness` keluar dari `HOME_CARDS` dan masuk `LEGACY` (`fitness → volume`). `migrateLayout` kini menghitung kartu gabungan sendiri sebagai salah satu asal: Volume tersembunyi hanya bila Volume **dan** semua kartu asalnya tersembunyi; posisi = kemunculan pertama (Kondisi lari di atas Volume → Volume naik). Bawaan 8 kartu.
+- **Zona HR tanpa zona.** `ZonesCard.tsx`: bila `stats === null` (HR maks belum diketahui) kartu diganti satu baris `data-home-zones="none"` + tautan **Isi HR maks** → `#runs/progress/physio`. Tab periode tidak tampil karena tanpa zona tidak ada isinya. Keadaan lain (ada zona tapi periode tanpa rekaman HR) tetap memakai kartu penuh.
+- **Keluarga.** `FamilyHomeCard`: tanpa anggota → baris ringkas (`data-family-row`) dengan tautan Kelola dan `FamilyShareButton pill` (tombol garis "Kirim"; isian nama panggilan muncul di bawah baris bila belum ada nama). Dengan anggota → kartu daftar anggota seperti sebelumnya, tombolnya juga versi garis. `ImportFamilySend` tetap memakai tombol penuh.
+- **Pengingat widget.** `WidgetNudge.tsx` dihapus dari Beranda (permintaan pengguna). `runsSinceSent`/`WIDGET_SENT_KEY` tetap (dipakai saat kirim dari hasil import & kartu Widget Android).
+- Uji: `layout.test.ts` (migrasi Paket S), `scripts/beranda14s-test.mjs`.
+

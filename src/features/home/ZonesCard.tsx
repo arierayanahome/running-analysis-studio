@@ -42,6 +42,26 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
   const d = p?.cur ?? null
   const easyPrev = p ? easyPrevPct(p) : null
   const max = d ? Math.max(1, ...d.pct) : 1
+  // Paket S: HR maks belum diketahui → satu baris + tombol (tab periode tidak berarti tanpa zona)
+  if (!stats)
+    return (
+      <section className="snap-start rounded-2xl border border-line bg-surface p-3" data-home-zones="none" data-zones-none="no-zones">
+        <div className="flex items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-2" aria-hidden>
+            <Activity size={17} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-medium text-ink">
+              Zona HR <span className="text-ink-3">—</span>
+            </p>
+            <p className="text-xs text-ink-3">Isi HR maks atau import lari ber-HR</p>
+          </div>
+          <a href={hrefFor('runs', 'progress', 'physio')} className="inline-flex h-9 shrink-0 items-center rounded-full border border-volt/60 px-3.5 text-[13px] font-semibold text-volt" data-zones-setup>
+            Isi HR maks
+          </a>
+        </div>
+      </section>
+    )
   return (
     <Card
       title="Zona HR"
@@ -60,11 +80,7 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
         ))}
       </div>
       <div data-home-zones={view} data-zones-confidence={p?.confidence ?? 'none'}>
-        {!stats ? (
-          <p className="py-3 text-sm text-ink-2" data-zones-none="no-zones">
-            Zona HR: — · HR maks belum diketahui. Isi HR maks/LTHR di Lari › Progres › Fisiologi, atau import lari yang punya rekaman HR.
-          </p>
-        ) : !d ? (
+        {!d ? (
           <p className="py-3 text-sm text-ink-2" data-zones-none="no-hr" data-avg-hr-only={p?.avgHrOnly ?? 0}>
             {p && p.avgHrOnly > 0
               ? `— · ${p.avgHrOnly} dari ${p.runsInPeriod} lari dalam ${SPAN[view]} hanya punya HR rata-rata (ringkasan activities.csv Strava). Zona butuh rekaman HR per detik: impor ulang ZIP arsip Strava (rekaman per lari ikut dibaca) atau file GPX/FIT dari Zepp.`
@@ -117,15 +133,13 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
             </div>
           </>
         )}
-        {stats && (
-          <p className="mt-2 flex items-center gap-1.5 text-[10px] text-ink-3" data-zones-method={stats.zones.method}>
+        <p className="mt-2 flex items-center gap-1.5 text-[10px] text-ink-3" data-zones-method={stats.zones.method}>
             <span className="min-w-0 flex-1">
               Batas zona {zoneMethodText(stats.zones)}
               {stats.reliable ? '' : ' · masih perkiraan (isi HR maks/LTHR agar akurat)'}
             </span>
             {p && <ConfPill c={p.confidence} />}
           </p>
-        )}
       </div>
     </Card>
   )

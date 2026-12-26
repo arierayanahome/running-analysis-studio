@@ -6,7 +6,7 @@ import { HomeInlineEditor } from '../features/home/HomeInlineEditor'
 import { HomeLayoutEditor } from '../features/home/HomeLayoutEditor'
 import type { HomeCardAvailability, HomeCardId } from '../modules/layout'
 import { BadmintonSheet, DaySheet } from '../features/home/DaySheet'
-import { FitnessCard, InjuryChip, MonthCard, StartCard, VolumeCard } from '../features/home/HomeCards'
+import { InjuryChip, MonthCard, StartCard, VolumeCard } from '../features/home/HomeCards'
 import { RaceStatusCard } from '../features/home/RaceStatusCard'
 import { DotCalendarCard, RaceTilesCard } from '../features/home/HomeTop'
 import { WEEKLY_DISMISSED_KEY } from '../features/home/homeData'
@@ -17,7 +17,6 @@ import { WeeklyCard } from '../features/home/WeeklySummary'
 import { ZonesCard } from '../features/home/ZonesCard'
 import { TodayCard } from '../features/plan/TodayCard'
 import { AiConsultTab } from '../features/coach/AiConsultTab'
-import { WidgetNudge } from '../features/widget/WidgetNudge'
 import { RekapChip } from '../features/rekap/RekapChip'
 import { ChallengeCard, ChallengeStrip } from '../features/tantangan/ChallengeHome'
 import { FullStatsLink, NoRaceHint, RaceChipsRow, WeekStripCard, WeekTiles } from '../features/home/RingkasView'
@@ -51,7 +50,6 @@ export default function DashboardPage() {
     volume: d.hasRuns || d.hasPlan,
     zones: d.hasRuns,
     weekly: !!d.weekly,
-    fitness: d.hasRuns,
     month: d.runMonths.length > 0,
   }
   // Isi tiap kartu yang bisa diatur; dipakai di Beranda biasa & mode atur langsung (10G, #dashboard/edit)
@@ -63,7 +61,6 @@ export default function DashboardPage() {
     volume: <VolumeCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} monthly={d.monthly} weeks={d.weeks} yearly={d.yearly} today={today} />,
     zones: <ZonesCard stats={d.zoneStats} />,
     weekly: d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />,
-    fitness: <FitnessCard s={d.fitness} />,
     month: <MonthCard months={d.runMonths} report={d.monthReport} today={today} />,
   }
 
@@ -103,7 +100,6 @@ export default function DashboardPage() {
           {d.activeInjuries.length > 0 && <InjuryChip injuries={d.activeInjuries} />}
           {/* 10V: widget Android ketinggalan dari lari yang baru di-import */}
           {d.rekapChip && <RekapChip year={d.rekapChip} />}
-          {d.hasRuns && <WidgetNudge />}
           {/* Paket A: Ringkas | Lengkap — data & perhitungan sama, hanya tampilan */}
           {d.homeView === 'compact' ? (
             <div className="space-y-2.5" data-home-view="compact">
