@@ -1,4 +1,6 @@
 import { appDate } from '../../lib/tz'
+import { addDays } from '../../lib/dates'
+import { useToday } from '../../lib/today'
 import { HeartPulse, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { hrefFor, navigate } from '../../app/router'
@@ -48,6 +50,11 @@ export function JournalPanel({ runId }: { runId?: string }) {
     return existing ? { id: existing.id, form: toForm(existing) } : { id: null, form: { ...emptyForm(run.date), activityId: run.id } }
   }, [runId, q.status, runById, entries])
   const sheet = editing ?? fromRun
+  const now = useToday()
+  const todo = useMemo(() => {
+    const from = addDays(now, -7)
+    return runs.find((a) => a.date >= from && a.date <= now && !entries.some((e) => e.activityId === a.id)) ?? null
+  }, [runs, entries, now])
   const newForm = (): JournalForm => {
     // bawaan: lari terbaru hari ini yang belum dicatat; tidak ada → catatan tanpa file
     const t = today()
@@ -57,23 +64,23 @@ export function JournalPanel({ runId }: { runId?: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-ink-2">Rasa badan per lari: RPE, kondisi tubuh, catatan.</p>
-        <button
-          type="button"
-          onClick={() => setEditing({ id: null, form: newForm() })}
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-volt px-3 text-sm font-medium text-volt-ink"
-          data-journal-new
-        >
-          <Plus size={16} aria-hidden /> Catat
-        </button>
-      </div>
-
       <CheckinHistory />
 
       {q.status === 'ready' && entries.length >= 2 && <Trends entries={entries} />}
 
-      <Card title="Catatan latihan" icon={<HeartPulse size={14} aria-hidden />}>
+      <Card title="Catatan per lari" icon={<HeartPulse size={14} aria-hidden />}>
+        {/* 14W: lari terbaru (7 hari) yang belum dicatat langsung ditawarkan — isian sama dengan "Isi sekarang" di detail lari */}
+        {todo && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-sm" data-journal-todo={todo.id}>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-ink">{runDisplayName(todo)}</span>
+              <span className="block text-xs text-ink-2">{formatDate(todo.date)} · belum dicatat</span>
+            </span>
+            <button type="button" onClick={() => setEditing({ id: null, form: { ...emptyForm(todo.date), activityId: todo.id } })} className="shrink-0 rounded-full bg-volt px-3 py-1.5 text-xs font-semibold text-volt-ink" data-journal-todo-fill>
+              Isi
+            </button>
+          </div>
+        )}
         {q.status === 'loading' && <p className="py-6 text-center text-sm text-ink-3">Memuat…</p>}
         {q.status === 'error' && (
           <p role="alert" className="text-sm text-bad">
@@ -94,6 +101,9 @@ export function JournalPanel({ runId }: { runId?: string }) {
               description="Habis lari, catat seberapa berat rasanya (RPE 1–10), kondisi badan, dan catatan singkat. Angka lari diambil otomatis dari file yang di-import."
             />
           ))}
+        <button type="button" onClick={() => setEditing({ id: null, form: newForm() })} className="mt-2 inline-flex items-center gap-1 py-1 text-xs font-medium text-ink-2" data-journal-new>
+          <Plus size={14} aria-hidden /> Catatan lari lain / tanpa file
+        </button>
       </Card>
 
       <p className="px-1 text-xs text-ink-3">

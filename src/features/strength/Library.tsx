@@ -3,7 +3,7 @@
  * Filter alat (diingat) & level, cari nama/otot, favorit ⭐ (diingat, ikut backup), "terakhir dikerjakan",
  * tanda "Di template" hanya untuk template yang pernah dipakai. Animasi hanya jalan di kartu yang terlihat.
  */
-import { BookOpenText, ChevronLeft, Dumbbell, Search, ShieldCheck, Star } from 'lucide-react'
+import { BookOpenText, ChevronLeft, ChevronRight, Dumbbell, Search, ShieldCheck, Star } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
@@ -147,6 +147,7 @@ export function Library({ history, onOpen, onOpenTemplate }: { history: readonly
   // 14O: kata kunci juga mencari program/template (mis. "lutut" → Lutut pelari)
   const tpls = useMemo(() => searchTemplates([...PREVENTION_TEMPLATES, ...TEMPLATES], term), [term])
 
+  const [browse, setBrowse] = useState(false)
   const openCat = (g: ExerciseGroup | null) => {
     setCat(g)
     topRef.current?.scrollIntoView({ block: 'nearest' })
@@ -215,6 +216,16 @@ export function Library({ history, onOpen, onOpenTemplate }: { history: readonly
             </ul>
           </>
         )}
+        {!browse ? (
+          // 14W: Library = referensi → kategori bergambar dibuka bila perlu; cari & filter tetap terlihat
+          <button type="button" onClick={() => setBrowse(true)} className="flex w-full items-center justify-between rounded-xl bg-surface-2 px-3 py-2.5 text-left text-sm text-ink" data-lib-browse>
+            <span>
+              Telusuri per kategori <span className="text-ink-3">· {GROUPS.length} kategori</span>
+            </span>
+            <ChevronRight size={15} className="text-ink-3" aria-hidden />
+          </button>
+        ) : (
+          <>
         {section('Kategori', 0)}
         <ul className="grid grid-cols-2 gap-2">
           {GROUPS.map((g) => {
@@ -232,6 +243,8 @@ export function Library({ history, onOpen, onOpenTemplate }: { history: readonly
             )
           })}
         </ul>
+          </>
+        )}
       </div>
     )
   }
