@@ -38,10 +38,11 @@ export type ProgressSection = (typeof PROGRESS_SECTIONS)[number]
 
 /** Paket D: 4 kelompok menu Progres */
 const GROUPS: { title: string; ids: ProgressSection[] }[] = [
-  { title: 'Bagikan & target', ids: ['rekap', 'tantangan', 'rapor', 'widget'] },
-  { title: 'Volume & kebiasaan', ids: ['peta', 'volume', 'habit', 'weekly', 'monthly'] },
-  { title: 'Fisiologi & beban', ids: ['load', 'physio', 'intensity', 'target'] },
-  { title: 'Performa', ids: ['prediction', 'trend', 'best'] },
+  // 14U: tab Progres dibuka dengan performa; berbagi & tantangan di paling bawah
+  { title: 'Performa', ids: ['prediction', 'trend', 'best', 'target'] },
+  { title: 'Fisiologi & beban', ids: ['load', 'physio', 'intensity'] },
+  { title: 'Volume & kebiasaan', ids: ['volume', 'habit', 'peta', 'weekly', 'monthly'] },
+  { title: 'Bagikan & target', ids: ['rapor', 'rekap', 'tantangan', 'widget'] },
 ]
 
 interface SectionItem {
@@ -63,17 +64,17 @@ export function ProgressView({ summary, hasStreams, section }: { summary: Fitnes
   const items: SectionItem[] = [
     { id: 'rekap', label: 'Rekap tahunan', short: 'Story tahunan', icon: ic(CalendarRange), body: <RekapCard /> },
     { id: 'tantangan', label: 'Tantangan bulanan', short: 'Target pribadi', icon: ic(Target), body: <ChallengeManager /> },
-    { id: 'rapor', label: 'Rapor bulanan', short: 'Satu bulan, bisa dibagikan', icon: ic(FileText), body: <RaporCard /> },
-    { id: 'widget', label: 'Widget Android', short: 'Progres & lomba ke layar utama', icon: ic(Smartphone), body: (
+    { id: 'rapor', label: 'Rapor bulanan', short: 'Bisa dibagikan', icon: ic(FileText), body: <RaporCard /> },
+    { id: 'widget', label: 'Widget Android', short: 'Progres & lomba', icon: ic(Smartphone), body: (
         <div className="space-y-3">
           <WidgetCard />
           <RaceWidgetCard />
         </div>
       ) },
-    { id: 'peta', label: 'Peta latihan', short: '12 minggu, bulatan per hari', icon: ic(MapIcon), body: <TrainingMapSection /> },
+    { id: 'peta', label: 'Peta latihan', short: '12 minggu', icon: ic(MapIcon), body: <TrainingMapSection /> },
     { id: 'volume', label: 'Volume mingguan', short: 'Km per minggu', icon: ic(ChartColumn), body: <VolumeCard s={summary} /> },
-    { id: 'habit', label: 'Kebiasaan lari', short: 'Lari/minggu, pace tipikal', icon: ic(Repeat), body: <FitnessCard s={summary} /> },
-    { id: 'weekly', label: 'Ringkasan per minggu', short: 'Minggu yang lewat', icon: ic(CalendarDays), body: <WeeklyPanel /> },
+    { id: 'habit', label: 'Kebiasaan lari', short: 'Lari & pace tipikal', icon: ic(Repeat), body: <FitnessCard s={summary} /> },
+    { id: 'weekly', label: 'Ringkasan per minggu', short: 'Minggu lalu', icon: ic(CalendarDays), body: <WeeklyPanel /> },
     { id: 'monthly', label: 'Laporan bulanan', short: 'Km, HR, catatan', icon: ic(ChartLine), body: <MonthlyCard /> },
     { id: 'load', label: 'Beban latihan', short: 'Akut vs kronis', icon: ic(Scale), body: <LoadPanel /> },
     { id: 'physio', label: 'Profil fisiologis', short: 'VO2max, ambang, zona', icon: ic(HeartPulse), body: <PhysioPanel /> },
@@ -96,9 +97,11 @@ export function ProgressView({ summary, hasStreams, section }: { summary: Fitnes
       ),
     },
     // Paket L: "Lari tercepat per jarak (12 minggu)" diganti Rekor pribadi sepanjang waktu
-    { id: 'best', label: 'Rekor pribadi', short: '1K · 2K · 5K · 7K · 10K', icon: ic(Trophy), body: <RecordsCard /> },
+    { id: 'best', label: 'Rekor pribadi', short: '1K–10K', icon: ic(Trophy), body: <RecordsCard /> },
   ]
-  const shown = items.filter((i) => i.show !== false)
+  // ‹ › mengikuti urutan menu (14U)
+  const order = GROUPS.flatMap((g) => g.ids)
+  const shown = items.filter((i) => i.show !== false).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
   const cur = shown.find((i) => i.id === section) ?? null
   useEffect(() => {
     if (cur) window.scrollTo({ top: 0 })

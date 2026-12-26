@@ -7,7 +7,8 @@ import { backupJsonFile, backupToFile, BackupError, buildBackup, canShareFiles, 
 import { formatBytes } from '../../lib/format'
 import { AI_TOTAL_APPROX_BYTES } from '../../modules/pose/assets'
 import { ai } from '../ai/aiStore'
-import { getDb, getSetting, setSetting } from '../../modules/storage'
+import { getDb, getSetting, setSetting, useLiveQuery } from '../../modules/storage'
+import { clearActivities } from '../../modules/activities'
 import { LAST_BACKUP_KEY } from '../../modules/backup'
 
 async function readLast() {
@@ -240,12 +241,44 @@ export function DataCard() {
       )}
 
       <div className="mt-4 border-t border-line pt-3">
+        <ClearRuns onDone={(t) => setMsg({ tone: 'ok', text: t })} />
         <button type="button" onClick={() => setClearOpen(true)} className="inline-flex items-center gap-1.5 text-sm text-bad">
           <Trash2 size={15} aria-hidden /> Hapus semua data lokal
         </button>
       </div>
       {clearOpen && <ClearSheet onClose={closeClear} onDone={(t) => setMsg({ tone: 'ok', text: t })} />}
     </Card>
+  )
+}
+
+/** 14U: dulu tombol "Hapus semua" di bawah daftar Riwayat lari — kini di sini, jauh dari daftar. */
+function ClearRuns({ onDone }: { onDone: (text: string) => void }) {
+  const q = useLiveQuery(() => getDb().activities.count(), [])
+  const n = q.status === 'ready' ? q.data : 0
+  const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
+  if (n === 0) return null
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="mb-2 flex items-center gap-1.5 text-sm text-ink-2" data-clear-runs>
+        <Trash2 size={15} aria-hidden /> Hapus riwayat lari saja ({n})
+      </button>
+      <BottomSheet open={open} title="Hapus semua riwayat lari?" onClose={close}>
+        <p className="text-sm text-ink-2">Semua lari hasil import (termasuk rekaman detail) dihapus dari HP ini. Jurnal, sesi analisa video, dan file asli tidak tersentuh. Bisa import ulang kapan saja.</p>
+        <button
+          type="button"
+          onClick={() =>
+            void clearActivities(getDb()).then(() => {
+              close()
+              onDone(`${n} lari dihapus.`)
+            })
+          }
+          className="mt-4 w-full rounded-lg bg-bad px-3 py-2.5 text-sm font-semibold text-white"
+        >
+          Hapus {n} lari
+        </button>
+      </BottomSheet>
+    </>
   )
 }
 

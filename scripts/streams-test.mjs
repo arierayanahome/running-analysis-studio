@@ -12,6 +12,7 @@ const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
 const outDir = process.argv[2] ?? 'test-results/streams'
 mkdirSync(outDir, { recursive: true })
 const results = []
+const openFolds = () => page.evaluate(() => document.querySelectorAll('[data-run-detail] details').forEach((d) => (d.open = true))) // 14U: Pola usaha, Kualitas data & alasan jenis terlipat
 const check = (name, ok, detail = '') => {
   results.push(ok)
   console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`)
@@ -86,6 +87,7 @@ check('ringkasan: jarak ±10 km, HR, cadence ×2, elevasi', /(10|10[,.]0\d?|9[,.
 check('berhenti terdeteksi', /berhenti 1:0\d/.test(sum))
 check('split per km: 10 baris', (await page.locator('[data-splits] tbody tr').count()) === 10)
 check('negative split', (await page.locator('[data-halves]').getAttribute('data-halves')) === 'negative')
+await openFolds()
 const best = await page.locator('[data-best-efforts]').innerText()
 check('usaha terbaik 1/5/10 km', /1 km/.test(best) && /5 km/.test(best) && /10 km/.test(best))
 check('saran jenis: progresif (6:00 → 5:30)', (await page.locator('[data-run-type]').getAttribute('data-run-type')) === 'progression')
@@ -96,11 +98,13 @@ await page.locator('[data-change-run-type]').click()
 await page.locator('[data-pick="long"]').click()
 await page.locator('[data-run-type-confirmed="true"][data-run-type="long"]').waitFor()
 check('ganti jenis → Long run dikonfirmasi', ((await table('activities')).find((a) => a.name === 'Long run Zepp')?.runType?.type) === 'long')
+await openFolds()
 check('decoupling dihitung setelah dikonfirmasi lari rata (HR naik)', /Decoupling[\s\S]*%/.test(await page.locator('[data-decoupling]').innerText()) && (await page.locator('[data-decoupling-skipped]').count()) === 0)
 await page.locator('[data-run-chart]').waitFor()
 check('grafik pace tampil', (await page.locator('[data-run-chart="pace"] .recharts-line').count()) === 1)
 await page.getByRole('group', { name: 'Pilih grafik' }).getByRole('button', { name: 'HR' }).click()
 check('grafik HR', (await page.locator('[data-run-chart="hr"]').count()) === 1)
+await openFolds()
 check('kualitas data & catatan cadence', /per kaki/.test(await page.locator('[data-quality-notes]').innerText()))
 await page.screenshot({ path: `${outDir}/01-detail.png`, fullPage: true })
 
@@ -110,6 +114,7 @@ await page.locator('[data-activity][data-has-stream]').filter({ hasText: 'Fartle
 await page.locator('[data-run-type]').waitFor()
 check('saran jenis: fartlek', (await page.locator('[data-run-type]').getAttribute('data-run-type')) === 'fartlek')
 check('6 dorongan terdeteksi', (await page.locator('[data-surges] tbody tr').count()) === 6)
+await openFolds()
 check('alasan saran ditampilkan', /dorongan cepat/.test(await page.locator('[data-run-type-reasons]').innerText()))
 await page.locator('[data-confirm-run-type]').click()
 await page.locator('[data-run-type-confirmed="true"]').waitFor()

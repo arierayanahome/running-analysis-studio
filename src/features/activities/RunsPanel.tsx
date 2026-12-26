@@ -1,15 +1,14 @@
 import { useScrollFade } from '../../lib/useScrollFade'
 import { ImportWidgetSend } from '../widget/SendToWidget'
 import { ImportFamilySend } from '../family/FamilyShare'
-import { ChevronRight, FileUp, Plus, X } from 'lucide-react'
+import { ChevronRight, FileUp, Plus, Search, X } from 'lucide-react'
 import { useToday } from '../../lib/today'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { StickySubNav, subNavCls, subNavItemCls } from '../../components/ui/SubNav'
 import { Card } from '../../components/ui/Card'
-import { activityPace, clearActivities, importActivityFiles, listActivities, runDisplayName, type ImportReport } from '../../modules/activities'
-import { formatPace } from '../../modules/journal'
+import { activityPace, importActivityFiles, matchRun, runMeta, listActivities, runDisplayName, type ImportReport } from '../../modules/activities'
 import { DAY_SHORT, dayOfWeek } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Activity, RunType } from '../../modules/storage/types'
@@ -24,7 +23,7 @@ const BattlePanel = lazy(() => import('../battle/BattlePanel'))
 
 export type RunsView = 'summary' | 'history' | 'progress' | 'battle'
 const VIEWS: { id: RunsView; label: string; param: string | null }[] = [
-  { id: 'summary', label: 'Ringkas', param: null },
+  { id: 'summary', label: 'Ringkasan', param: null },
   { id: 'history', label: 'Riwayat', param: 'history' },
   { id: 'progress', label: 'Progres', param: 'progress' },
   { id: 'battle', label: 'Battle', param: 'battle' },
@@ -77,8 +76,9 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
               </a>
             ))}
           </nav>
-          <button type="button" onClick={() => setSheet(true)} aria-label="Import" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-volt px-3 py-1.5 text-sm font-semibold text-volt-ink max-[380px]:px-2" data-import-open>
-            <Plus size={15} aria-hidden /> <span className="max-[380px]:hidden">Import</span>
+          {/* 14U: ikon saja supaya tab "Ringkasan" muat satu baris */}
+          <button type="button" onClick={() => setSheet(true)} aria-label="Import" title="Import lari" className="grid size-9 shrink-0 place-items-center rounded-full bg-volt text-volt-ink" data-import-open>
+            <Plus size={18} strokeWidth={2.5} aria-hidden />
           </button>
         </StickySubNav>
       )}
@@ -251,6 +251,7 @@ function ImportResult({ r, onClose }: { r: ImportReport; onClose: () => void }) 
 
 function RunRow({ a, stream, dateStyle }: { a: Activity; stream: boolean; dateStyle: 'short' | 'day' }) {
   const pace = activityPace(a)
+  const name = runDisplayName(a)
   return (
     <li data-activity data-has-stream={stream || undefined}>
       <a href={hrefFor('runs', a.id)} className="flex items-center gap-3 px-1 py-2.5">
@@ -259,10 +260,9 @@ function RunRow({ a, stream, dateStyle }: { a: Activity; stream: boolean; dateSt
           <span className="block text-base font-semibold tabular-nums text-ink">{Number(a.date.slice(8, 10))}</span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm text-ink">{runDisplayName(a)}</span>
-          <span className="block truncate text-xs tabular-nums text-ink-2">
-            {km(a.distanceKm, 2)} · {pace ? `${formatPace(pace)} /km` : '—'}
-            {a.avgHr !== null ? ` · HR ${a.avgHr}` : ''}
+          <span className="block truncate text-sm text-ink">{name}</span>
+          <span className="block truncate text-xs tabular-nums text-ink-2" data-run-meta>
+            {runMeta(a, name, pace)}
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-0.5">
@@ -285,12 +285,13 @@ function RunRow({ a, stream, dateStyle }: { a: Activity; stream: boolean; dateSt
 
 // ---------- riwayat ----------
 
+
 function History({ list, streams, filter }: { list: Activity[]; streams: Set<string>; filter: string }) {
-  const [clearing, setClearing] = useState(false)
-  const close = useCallback(() => setClearing(false), [])
+  const [query, setQuery] = useState('')
   const pending = list.filter((a) => streams.has(a.id) && !a.runType)
   const typesPresent = RUN_TYPES.filter((t) => list.some((a) => a.runType?.type === t))
-  const shown = filter === 'pending' ? pending : (RUN_TYPES as string[]).includes(filter) ? list.filter((a) => a.runType?.type === (filter as RunType)) : list
+  const byFilter = filter === 'pending' ? pending : (RUN_TYPES as string[]).includes(filter) ? list.filter((a) => a.runType?.type === (filter as RunType)) : list
+  const shown = useMemo(() => (query.trim() ? byFilter.filter((a) => matchRun(a, query)) : byFilter), [byFilter, query])
   const months = useMemo(() => {
     const m = new Map<string, Activity[]>()
     for (const a of shown) m.set(a.date.slice(0, 7), [...(m.get(a.date.slice(0, 7)) ?? []), a])
@@ -309,6 +310,18 @@ function History({ list, streams, filter }: { list: Activity[]; streams: Set<str
   return (
     <>
       <HistoryChart list={shown} today={today} filterLabel={filterLabel} />
+      <label className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
+        <Search size={15} className="shrink-0 text-ink-3" aria-hidden />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Cari nama atau tanggal (mis. 13 Des)"
+          aria-label="Cari lari"
+          className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-ink-3 focus:outline-none"
+          data-history-search
+        />
+      </label>
       <div ref={fade} className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1" data-history-filters>
         {chip('all', `Semua ${list.length}`)}
         {pending.length > 0 && chip('pending', `Perlu konfirmasi ${pending.length}`)}
@@ -316,12 +329,12 @@ function History({ list, streams, filter }: { list: Activity[]; streams: Set<str
       </div>
       {shown.length === 0 ? (
         <Card>
-          <p className="text-sm text-ink-2">Tidak ada lari untuk filter ini.</p>
+          <p className="text-sm text-ink-2" data-history-empty>{query.trim() ? `Tidak ada lari yang cocok dengan "${query.trim()}".` : 'Tidak ada lari untuk filter ini.'}</p>
         </Card>
       ) : (
         <div className="space-y-2" data-history>
           {months.map(([ym, runs], i) => (
-            <details key={`${filter}-${ym}`} open={i === 0 || filter !== 'all'} className="rounded-2xl border border-line bg-surface px-3 py-2" data-month={ym}>
+            <details key={`${filter}-${query.trim() ? 'q' : ''}-${ym}`} open={i === 0 || filter !== 'all' || !!query.trim()} className="rounded-2xl border border-line bg-surface px-3 py-2" data-month={ym}>
               <summary className="flex cursor-pointer list-none items-center justify-between py-1">
                 <span className="text-sm font-medium text-ink">
                   {MONTHS[Number(ym.slice(5, 7)) - 1]} {ym.slice(0, 4)}
@@ -339,15 +352,13 @@ function History({ list, streams, filter }: { list: Activity[]; streams: Set<str
           ))}
         </div>
       )}
-      <button type="button" onClick={() => setClearing(true)} className="w-full py-2 text-xs text-ink-3">
-        Hapus semua
-      </button>
-      <BottomSheet open={clearing} title="Hapus semua riwayat lari?" onClose={close}>
-        <p className="text-sm text-ink-2">Semua lari hasil import (termasuk rekaman detail) dihapus dari HP ini. Jurnal, sesi analisa video, dan file asli tidak tersentuh. Bisa import ulang kapan saja.</p>
-        <button type="button" onClick={() => void clearActivities(getDb()).then(close)} className="mt-4 w-full rounded-lg bg-bad px-3 py-2.5 text-sm font-semibold text-white">
-          Hapus {list.length} lari
-        </button>
-      </BottomSheet>
+      {/* 14U: "Hapus semua" pindah ke Setelan › Cadangan (jauh dari daftar, tidak tersentuh tak sengaja) */}
+      <p className="text-center text-[11px] text-ink-3">
+        Hapus riwayat lari ada di{' '}
+        <a href={hrefFor('settings', 'backup')} className="underline" data-history-clear-link>
+          Setelan › Cadangan
+        </a>
+      </p>
     </>
   )
 }

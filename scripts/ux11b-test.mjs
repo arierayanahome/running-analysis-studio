@@ -52,7 +52,7 @@ check('Progres: 4 angka utama (VO2max, ambang, prediksi, volume)', JSON.stringif
 check('angka volume terisi', /km/.test(await page.locator('[data-key-number="volume"]').innerText()), await page.locator('[data-key-number="volume"]').innerText())
 // Paket D: lipatan diganti menu ubin per kelompok → halaman detail sendiri
 const tilesMenu = await page.locator('[data-progress-tile]').evaluateAll((els) => els.map((e) => e.getAttribute('data-progress-tile')))
-check('menu ubin: ≥ 14 bagian, Rekap pertama', tilesMenu.length >= 14 && tilesMenu[0] === 'rekap', tilesMenu.join(' '))
+check('menu ubin: ≥ 14 bagian, Prediksi pertama (14U: Performa di atas)', tilesMenu.length >= 14 && tilesMenu[0] === 'prediction', tilesMenu.join(' '))
 check('kartu detail tidak dirender di menu', (await page.locator('[data-physio-panel]').count()) === 0 && (await page.locator('[data-widget-card]').count()) === 0)
 const short = await page.evaluate(() => document.documentElement.scrollHeight)
 check('halaman Progres jauh lebih pendek (≤ 2,5 layar)', short <= 915 * 2.5, `${short} px`)
