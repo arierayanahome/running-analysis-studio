@@ -85,6 +85,8 @@ await card.screenshot({ path: `${outDir}/kartu-rapor.png` })
 
 await card.locator('[data-rapor-prev]').click()
 await page.waitForFunction(() => document.querySelector('[data-rapor]')?.getAttribute('data-rapor') === '2026-11')
+// data bulan baru dibaca async → tunggu labelnya ikut berganti (sebelumnya kadang flaky)
+await page.waitForFunction(() => /November/.test(document.querySelector('[data-rapor-label]')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {})
 await card.locator('[data-rapor-row="km"]').waitFor()
 check('bulan sebelumnya: November 2026 (12 km), tombol sebelumnya mati di bulan pertama', /November 2026/.test(await card.locator('[data-rapor-label]').innerText()) && (await val('km')) === '12 km' && (await card.locator('[data-rapor-prev]').isDisabled()))
 await card.locator('[data-rapor-next]').click()
