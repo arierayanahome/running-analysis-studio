@@ -156,6 +156,8 @@ await page.getByTestId('activity-input').setInputFiles([shifted('zepp-fartlek', 
 const race = page.locator('[data-race-review-sheet="c5"]')
 await race.waitFor()
 check('tanggal lomba → popup lomba, bukan Cek lari baru', (await page.locator('[data-run-check]').count()) === 0)
+// daftar sepatu dimuat terpisah setelah popup muncul: tunggu dulu sebelum menghitung (dulu kadang terhitung 0)
+await race.locator('[data-shoe-choices]').waitFor({ timeout: 5000 }).catch(() => {})
 check('popup lomba punya pilihan sepatu', (await race.locator('[data-shoe-choices]').count()) === 1)
 await race.locator('[data-shoe-choice="shoeB"]').click()
 await race.locator('[data-answer="rpe:9"]').click()
