@@ -1235,3 +1235,12 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 
 `clock(sec)` di `src/lib/format.ts` membulatkan total detik lebih dulu lalu memecah ke menit:detik (359,6 → "6:00"). Sembilan salinan lokal `fmtPace`/`mmss`/`clock` yang membulatkan detik terpisah (bisa menghasilkan "5:60") kini memakai fungsi ini. Uji: `format.test.ts` (clock) & `streams-test.mjs` (alasan lari progresif tanpa ":60").
 
+## Halaman Lari lebih rapi (Phase 14V)
+
+- **Detail lari** (`RunDetail.tsx`): urutan header → `RunTypeCard` → `Summary` → `RunFeelCard` → rencana → grafik → zona → split → Pola usaha → Kualitas data. `RunTypeCard` tanpa konfirmasi tapi dengan saran = banner (`data-run-type-banner`; Konfirmasi/Ganti terlihat, alasan & dorongan cepat di `<details data-run-type-more>`). Split: semua baris tetap di DOM, baris ke-6 dst `hidden` sampai `data-splits-more`. `FoldCard` (`<details data-fold>`) untuk Pola usaha (hint negative/positive split) & Kualitas data (hint lencana keyakinan).
+- **Label keyakinan**: `ConfidenceBadge lang="id"` → Tinggi/Sedang/Rendah/Kurang data (`CONFIDENCE_ID`), dipakai untuk data lari. Analisa video tetap memakai label spesifikasi High/Medium/Low.
+- **Riwayat** (`RunsPanel.tsx`): `matchRun()` & `runMeta()` di `modules/activities/runList.ts` (cari semua kata di nama tampilan/asli, tanggal ISO, "13 Des", bulan, jenis; subjudul tanpa km bila nama sudah memuat jarak). Hapus riwayat lari: `ClearRuns` di `DataCard` (Setelan › Cadangan); `#settings/backup` menggulir ke bagian itu.
+- **Progres** (`ProgressView.tsx`): `GROUPS` Performa → Fisiologi & beban → Volume & kebiasaan → Bagikan & target; ‹ › detail mengikuti urutan menu.
+- **Ringkasan**: tab "Ringkasan"; `RecapCard compact` menampilkan strip 3 angka (`data-recap-strip`) sampai "Lihat detail".
+- Uji: `scripts/lari14u-test.mjs` (30 cek), `runList.test.ts`.
+

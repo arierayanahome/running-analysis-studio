@@ -1,7 +1,7 @@
 {
   "name": "running-analysis-studio",
   "private": true,
-  "version": "0.10.81",
+  "version": "0.10.82",
   "type": "module",
   "description": "Running Analysis Studio — Road To 40 Edition. Laboratorium biomekanika lari pribadi (Android PWA, offline-first).",
   "scripts": {

@@ -119,6 +119,42 @@ function RecapBody({ r, compact, more, onToggle }: { r: Recap; compact: boolean;
         {r.headline}
       </p>
 
+      {compact && !more ? (
+        // 14U: tab Ringkasan cukup 3 angka; volume detail, porsi intensitas & rencana vs aktual ada di "Lihat detail"
+        <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface-2 px-3 py-2.5" data-recap-strip>
+          <div>
+            <p className="text-lg font-semibold tabular-nums text-ink" data-recap-km>
+              {r.actualKm.toLocaleString('id-ID')} km
+            </p>
+            <p className="text-xs text-ink-2">{r.plannedKm !== null ? `rencana ${r.plannedKm.toLocaleString('id-ID')} km` : 'volume'}</p>
+          </div>
+          {r.counts.planned > 0 ? (
+            <div>
+              <p className="text-lg font-semibold tabular-nums text-ink">
+                {r.counts.done}/{r.counts.planned}
+              </p>
+              <p className="text-xs text-ink-2">sesi program</p>
+            </div>
+          ) : (
+            <div>
+              <p className="text-lg font-semibold tabular-nums text-ink">{r.runs.length}</p>
+              <p className="text-xs text-ink-2">lari</p>
+            </div>
+          )}
+          {r.counts.planned > 0 ? (
+            <div>
+              <p className="text-lg font-semibold tabular-nums text-ink">+{r.extras.length}</p>
+              <p className="text-xs text-ink-2">lari tambahan</p>
+            </div>
+          ) : (
+            <div>
+              <p className="text-lg font-semibold tabular-nums text-ink">{r.mix.easyPct !== null ? `${r.mix.easyPct}%` : '—'}</p>
+              <p className="text-xs text-ink-2">porsi santai</p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-xl bg-surface-2 p-3">
           <p className="text-xs text-ink-3">Volume</p>
@@ -166,6 +202,9 @@ function RecapBody({ r, compact, more, onToggle }: { r: Recap; compact: boolean;
           </p>
           {more && <p className="mt-0.5 text-[11px] text-ink-3">Santai = easy/recovery/long/lari-jalan · Sedang = moderate/progresif · Keras = tempo/fartlek/interval/lomba. Dihitung dari jenis lari, bukan zona HR.</p>}
         </div>
+      )}
+
+        </>
       )}
 
       {compact && (

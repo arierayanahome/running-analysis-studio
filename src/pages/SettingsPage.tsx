@@ -1,4 +1,4 @@
-import { hrefFor } from '../app/router'
+import { hrefFor, useRoute } from '../app/router'
 import { ChevronDown, ChevronRight, Database, Info, RefreshCw, ShieldAlert, Stethoscope, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { OfflineReadinessCard } from '../components/OfflineReadinessCard'
@@ -33,6 +33,14 @@ export default function SettingsPage() {
   const [persistResult, setPersistResult] = useState<'granted' | 'denied' | null>(null)
 
   const loadStorage = useCallback(async () => setStorage(await getStorageStatus()), [])
+  // 14U: #settings/backup → langsung ke Cadangan & penyimpanan (mis. dari tautan "Hapus riwayat lari" di Riwayat)
+  const { params } = useRoute()
+  const section = params[0]
+  useEffect(() => {
+    if (section !== 'backup') return
+    const t = setTimeout(() => document.getElementById('settings-backup')?.scrollIntoView({ block: 'start' }), 150)
+    return () => clearTimeout(t)
+  }, [section])
 
   useEffect(() => {
     let alive = true

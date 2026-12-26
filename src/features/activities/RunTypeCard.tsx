@@ -11,7 +11,6 @@ import { clock } from '../../lib/format'
 
 const nowMs = () => Date.now()
 
-
 /**
  * Jenis lari: saran dari data (bila ada rekaman) → pengguna konfirmasi atau ganti.
  * Tanpa rekaman: pilih manual saja.
@@ -72,8 +71,42 @@ export function RunTypeCard({ activity, cls, planned }: { activity: Activity; cl
       </section>
     )
 
+  // 14U: belum dikonfirmasi tapi ada saran → banner 1 baris (Ringkasan lari tetap di atas lipatan); alasan & jadwal di lipatan
+  if (!confirmed && cls && !picking)
+    return (
+      <section className="snap-start rounded-2xl border border-warn/40 bg-warn/10 px-3 py-2" data-run-type={cls.type} data-run-type-confirmed="false" data-run-type-banner>
+        <div className="flex items-center gap-2">
+          <Shapes size={14} className="shrink-0 text-ink-3" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm text-ink">
+            <span className="text-ink-3">Saran jenis: </span>
+            <b className="font-semibold">{RUN_TYPE_LABEL[cls.type]}</b> <ConfidenceBadge level={cls.confidence} lang="id" />
+          </p>
+          <button type="button" disabled={busy} onClick={() => save(cls.type)} className="shrink-0 rounded-full bg-volt px-3 py-1.5 text-xs font-semibold text-volt-ink" data-confirm-run-type>
+            Konfirmasi
+          </button>
+          <button type="button" disabled={busy} onClick={() => setPicking(true)} className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs text-ink" data-change-run-type>
+            Ganti
+          </button>
+        </div>
+        {plannedRun && verdict && (
+          <p className="mt-1 text-xs text-ink-2" data-plan-verdict={verdict}>
+            Jadwal: <b className="text-ink">{plannedRun.title}</b> → <span className={verdict === 'match' ? 'text-ok' : 'text-warn'}>{VERDICT_LABEL[verdict]}</span> (saran, bukan penilaian)
+          </p>
+        )}
+        <details className="mt-1 text-xs text-ink-2" data-run-type-more>
+          <summary className="cursor-pointer text-ink-3">Kenapa {RUN_TYPE_LABEL[cls.type].toLowerCase()}?</summary>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5" data-run-type-reasons>
+            {cls.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+          {cls.surges.length > 0 && <SurgeTable cls={cls} />}
+        </details>
+      </section>
+    )
+
   return (
-    <Card title="Jenis lari" icon={<Shapes size={14} aria-hidden />} action={!confirmed && cls ? <ConfidenceBadge level={cls.confidence} /> : undefined}>
+    <Card title="Jenis lari" icon={<Shapes size={14} aria-hidden />} action={!confirmed && cls ? <ConfidenceBadge level={cls.confidence} lang="id" /> : undefined}>
       <div data-run-type={effective ?? ''} data-run-type-confirmed={confirmed ? 'true' : 'false'}>
         {confirmed ? (
           <p className="flex items-center gap-2 text-base font-semibold text-ink">

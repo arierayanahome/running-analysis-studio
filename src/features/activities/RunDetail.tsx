@@ -1,9 +1,9 @@
-import { ArrowLeft, Gauge, HeartPulse, ListOrdered, Mountain, Timer, TriangleAlert } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowLeft, ChevronRight, Gauge, HeartPulse, ListOrdered, Mountain, Timer, TriangleAlert } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
-import { CONFIDENCE, ConfidenceBadge } from '../../components/ui/ConfidenceBadge'
+import { ConfidenceBadge } from '../../components/ui/ConfidenceBadge'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { formatDate } from '../../lib/format'
 import { runDisplayName } from '../../modules/activities'
@@ -81,8 +81,10 @@ export default function RunDetail({ id, from }: { id: string; from?: string }) {
       </div>
 
       {activity.merged && <MergedParts activity={activity} />}
-      {activity && <RunTypeCard activity={activity} cls={cls} planned={planned} />}
-      {activity && <RunFeelCard activity={activity} guess={cls?.type ?? null} />}
+      {/* 14U: jenis lari jadi banner 1 baris; Ringkasan (jarak, pace, waktu, HR) langsung di bawahnya */}
+      <RunTypeCard activity={activity} cls={cls} planned={planned} />
+      {an && <Summary an={an} />}
+      <RunFeelCard activity={activity} guess={cls?.type ?? null} />
       {!an ? (
         <Card>
           <EmptyState
@@ -93,7 +95,6 @@ export default function RunDetail({ id, from }: { id: string; from?: string }) {
         </Card>
       ) : (
         <>
-          <Summary an={an} />
           {planned.length > 0 && (
             <Card title="Rencana hari itu">
               <ul className="space-y-1 text-sm" data-planned>
@@ -143,7 +144,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 
 function Summary({ an }: { an: StreamAnalysis }) {
   return (
-    <Card title="Ringkasan" icon={<Gauge size={14} aria-hidden />} action={<ConfidenceBadge level={an.confidence} />}>
+    <Card title="Ringkasan" icon={<Gauge size={14} aria-hidden />} action={<ConfidenceBadge level={an.confidence} lang="id" />}>
       <div className="grid grid-cols-2 gap-2" data-run-summary>
         <Stat label="Jarak" value={km(an.distanceM)} />
         <Stat label="Pace rata-rata" value={an.avgPaceSec ? `${formatPace(an.avgPaceSec)} /km` : '—'} hint="dari waktu bergerak" />
@@ -215,8 +216,12 @@ function Charts({ an }: { an: StreamAnalysis }) {
   )
 }
 
+const SPLITS_SHOWN = 5
+
 function Splits({ an }: { an: StreamAnalysis }) {
+  const [all, setAll] = useState(false)
   if (!an.splits.length) return null
+  const more = an.splits.length - SPLITS_SHOWN
   const paces = an.splits.filter((s) => s.paceSec !== null && s.distM >= 999).map((s) => s.paceSec!)
   const fastest = paces.length > 1 ? Math.min(...paces) : null
   return (
@@ -232,8 +237,8 @@ function Splits({ an }: { an: StreamAnalysis }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-line text-ink-2">
-          {an.splits.map((s) => (
-            <tr key={s.index}>
+          {an.splits.map((s, i) => (
+            <tr key={s.index} className={!all && i >= SPLITS_SHOWN ? 'hidden' : undefined}>
               <td className="py-1.5">{s.distM >= 999 ? s.index : `${s.index - 1}+${Math.round(s.distM)} m`}</td>
               <td className={`text-right ${s.paceSec === fastest ? 'font-semibold text-volt' : 'text-ink'}`}>{s.paceSec ? formatPace(s.paceSec) : '—'}</td>
               <td className="text-right">{s.hr ?? '—'}</td>
@@ -243,8 +248,30 @@ function Splits({ an }: { an: StreamAnalysis }) {
           ))}
         </tbody>
       </table>
+      {more > 0 && (
+        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-1 py-1 text-xs font-medium text-volt" data-splits-more>
+          {all ? 'Tampilkan 5 km pertama' : `Lihat ${more} km lainnya`}
+        </button>
+      )}
       {an.paceCvPct !== null && <p className="mt-2 text-xs text-ink-3">Variasi pace antar km: {an.paceCvPct.toLocaleString('id-ID')}% (makin kecil makin rata; interval/fartlek wajar tinggi).</p>}
     </Card>
+  )
+}
+
+/** 14U: kartu terlipat — judul + ringkasan 1 baris di kanan; isi dibuka bila perlu. */
+function FoldCard({ title, icon, hint, children, ...rest }: { title: string; icon: ReactNode; hint?: ReactNode; children: ReactNode; [k: `data-${string}`]: string | boolean | undefined }) {
+  return (
+    <details className="group snap-start rounded-2xl border border-line bg-surface px-3 py-2.5" {...rest}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2 text-[12px] font-medium uppercase tracking-wide text-ink-2">
+          {icon}
+          {title}
+        </span>
+        <span className="ml-auto truncate text-xs text-ink-3">{hint}</span>
+        <ChevronRight size={15} className="shrink-0 text-ink-3 transition-transform group-open:rotate-90" aria-hidden />
+      </summary>
+      <div className="mt-2">{children}</div>
+    </details>
   )
 }
 
@@ -252,8 +279,9 @@ const HALF_LABEL = { negative: 'Negative split (paruh akhir lebih cepat)', even:
 
 function BestAndHalves({ an, type }: { an: StreamAnalysis; type: RunType | null }) {
   const steady = type === null || STEADY_TYPES.has(type)
+  const hint = an.halves.type ? `${an.halves.type === 'negative' ? 'negative split' : an.halves.type === 'positive' ? 'positive split' : 'pace rata'} ${an.halves.diffPct! > 0 ? '+' : ''}${an.halves.diffPct!.toLocaleString('id-ID')}%` : undefined
   return (
-    <Card title="Pola usaha" icon={<HeartPulse size={14} aria-hidden />}>
+    <FoldCard title="Pola usaha" icon={<HeartPulse size={14} aria-hidden />} hint={hint} data-fold="effort">
       {an.best.length > 0 && (
         <>
           <p className="text-xs font-medium text-ink-3">Segmen tercepat di lari ini (waktu bergerak)</p>
@@ -297,22 +325,20 @@ function BestAndHalves({ an, type }: { an: StreamAnalysis; type: RunType | null 
           <p className="mt-0.5 text-ink-2">Tidak dihitung: {an.decouplingReason}</p>
         )}
       </div>
-    </Card>
+    </FoldCard>
   )
 }
 
 function Quality({ an }: { an: StreamAnalysis }) {
   return (
-    <Card title="Kualitas data" icon={<Mountain size={14} aria-hidden />}>
-      <p className="text-sm text-ink-2">
-        <ConfidenceBadge level={an.confidence} /> <span className="ml-1">{CONFIDENCE[an.confidence].label === 'High' ? 'Rekaman rapat & bersih.' : 'Gunakan angka dengan hati-hati.'}</span>
-      </p>
+    <FoldCard title="Kualitas data" icon={<Mountain size={14} aria-hidden />} hint={<ConfidenceBadge level={an.confidence} lang="id" />} data-fold="quality">
+      <p className="text-sm text-ink-2">{an.confidence === 'high' ? 'Rekaman rapat & bersih.' : 'Gunakan angka dengan hati-hati.'}</p>
       <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-ink-2" data-quality-notes>
         {an.confidenceNotes.map((n) => (
           <li key={n}>{n}</li>
         ))}
       </ul>
       <p className="mt-2 text-xs text-ink-3">Rute/koordinat GPS tidak disimpan — hanya waktu, jarak, elevasi, HR, dan cadence.</p>
-    </Card>
+    </FoldCard>
   )
 }
