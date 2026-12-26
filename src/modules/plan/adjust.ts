@@ -22,6 +22,8 @@ export interface AdjustSuggestion {
   text: string
   /** saran tambahan (mis. kapan ke tenaga medis) */
   note: string | null
+  /** asal saran: masa pemulihan lomba (tanpa check-in) atau check-in hari ini */
+  source?: 'recovery' | 'checkin'
 }
 
 const RUN_KINDS = new Set<PlanWorkout['kind']>(['easy', 'long', 'quality', 'strides'])
@@ -32,6 +34,31 @@ export interface RecoveryContext {
   raceName: string
   day: number
   windowDays: number
+}
+
+/** Masa pemulihan: sesi berat jadi easy pendek (60%). `day` = H+n pada tanggal sesi. */
+function recoveryAdjust(w: PlanWorkout, recovery: RecoveryContext, day: number): AdjustSuggestion {
+  const km = Math.max(3, round05((w.distanceKm ?? 6) * 0.6))
+  return {
+    to: 'easy',
+    km,
+    title: `Easy run · ${fmt(km)} km`,
+    reason: `Pemulihan ${recovery.raceName} (H+${day} dari ±${recovery.windowDays} hari)`,
+    text: `Ganti ${w.title.toLowerCase()} dengan easy run santai. Sesi berat kembali setelah masa pemulihan dan tanpa nyeri.`,
+    note: null,
+    source: 'recovery',
+  }
+}
+
+/**
+ * Paket R: sesi berat yang AKAN datang (mis. besok) tapi masih di dalam masa pemulihan — saran sama dengan hari-H,
+ * supaya Beranda tidak menampilkan "Besok: long run" yang bertentangan dengan kartu pemulihan. `daysAhead` ≥ 1.
+ */
+export function upcomingRecoveryAdjust(w: PlanWorkout, recovery: RecoveryContext | null, daysAhead: number): AdjustSuggestion | null {
+  if (!recovery || daysAhead < 1 || w.status !== 'planned' || w.adjustment || w.edit) return null
+  if (w.kind !== 'quality' && w.kind !== 'long') return null
+  const day = recovery.day + daysAhead
+  return day <= recovery.windowDays ? recoveryAdjust(w, recovery, day) : null
 }
 
 export function suggestAdjustment(w: PlanWorkout, checkins: readonly Checkin[], today: string, recovery?: RecoveryContext | null): AdjustSuggestion | null {
@@ -53,17 +80,7 @@ export function suggestAdjustment(w: PlanWorkout, checkins: readonly Checkin[], 
     }
   }
 
-  if (inRecovery) {
-    const km = Math.max(3, round05((w.distanceKm ?? 6) * 0.6))
-    return {
-      to: 'easy',
-      km,
-      title: `Easy run · ${fmt(km)} km`,
-      reason: `Pemulihan ${recovery.raceName} (H+${recovery.day} dari ±${recovery.windowDays} hari)`,
-      text: `Ganti ${w.title.toLowerCase()} dengan easy run santai. Sesi berat kembali setelah masa pemulihan dan tanpa nyeri.`,
-      note: null,
-    }
-  }
+  if (inRecovery) return recoveryAdjust(w, recovery, recovery.day)
   if (!c) return null
 
   const tired: string[] = []

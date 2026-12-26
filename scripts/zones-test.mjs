@@ -113,9 +113,9 @@ check('kartu lomba: badge "sub-30" + "6:00/km", tanpa baris "Target"', (await ba
 check('kartu lomba: baris kiri "BTN 5K · 5 km" & "29 hari lagi"', /BTN 5K · 5 km/.test(raceText) && /29 hari lagi/.test(raceText))
 const rh = await rect('[data-home-race]')
 check('kartu lomba ringkas (≤ 60 px)', rh.height <= 60, `${Math.round(rh.height)} px`)
-await page.evaluate(() => document.querySelector('[data-home-card="race"]').scrollIntoView({ block: 'center' }))
+await page.evaluate(() => document.querySelector('[data-home-top="race"]').scrollIntoView({ block: 'center' }))
 await page.waitForTimeout(300)
-await page.locator('[data-home-card="race"]').screenshot({ path: `${outDir}/kartu-lomba.png` })
+await page.locator('[data-home-top="race"]').screenshot({ path: `${outDir}/kartu-lomba.png` })
 
 // 4) Volume lari: tinggi sama di ketiga tab
 const vol = page.locator('[data-home-card="volume"]')

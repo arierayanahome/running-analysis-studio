@@ -37,7 +37,7 @@ export function vsTargetText(sec: number): string {
   return `${sec < 0 ? '−' : '+'}${formatRaceTime(Math.abs(sec))} dari target`
 }
 
-export function RaceDoneChip({ race }: { race: RaceDone }) {
+export function RaceDoneChip({ race, flat = false }: { race: RaceDone; flat?: boolean }) {
   // 13C: review otomatis — waktu & selisih target bila lari lomba ketemu
   const line = !race.found
     ? 'Belum ada lari yang cocok — import untuk melihat hasil'
@@ -46,7 +46,7 @@ export function RaceDoneChip({ race }: { race: RaceDone }) {
       : 'Lihat hasil & rencana vs aktual per km'
   const tone = race.found && race.vsTargetSec != null && !race.fun ? (race.vsTargetSec <= 0 ? 'text-ok' : 'text-ink-2') : 'text-ink-2'
   return (
-    <a href={hrefFor('training', 'plan', 'race', race.id)} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2" data-home-race-done={race.source ?? 'plan'} data-race-found={race.found ? '1' : '0'}>
+    <a href={hrefFor('training', 'plan', 'race', race.id)} className={flat ? 'flex items-center gap-3 py-2' : 'flex items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2'} data-home-race-done={race.source ?? 'plan'} data-race-found={race.found ? '1' : '0'}>
       <Flag size={18} className="shrink-0 text-ok" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">{race.name} selesai</p>
@@ -59,14 +59,14 @@ export function RaceDoneChip({ race }: { race: RaceDone }) {
   )
 }
 
-export function RaceChip({ race }: { race: HomeRace }) {
+export function RaceChip({ race, flat = false }: { race: HomeRace; flat?: boolean }) {
   // 10J: dua baris di kiri (nama · jarak, hari lagi · tanggal) + badge target di kanan ("sub-30" & pace)
   const pace = race.targetSec ? race.targetSec / race.distanceKm : null
   const fun = race.goal === 'fun'
   return (
     <a
       href={race.daysLeft <= 14 ? hrefFor('training', 'plan', 'race', race.id) : race.source === 'calendar' ? hrefFor('training', 'plan', 'races') : hrefFor('training', 'plan')}
-      className="flex items-center gap-3 rounded-2xl border border-volt/30 bg-volt/10 py-2 pl-3 pr-2"
+      className={flat ? 'flex items-center gap-3 py-2' : 'flex items-center gap-3 rounded-2xl border border-volt/30 bg-volt/10 py-2 pl-3 pr-2'}
       data-home-race
       data-race-source={race.source}
     >

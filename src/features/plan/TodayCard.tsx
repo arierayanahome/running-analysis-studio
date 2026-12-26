@@ -25,12 +25,13 @@ import {
   matchWorkouts,
   setAdjustment,
   suggestAdjustment,
+  upcomingRecoveryAdjust,
   type AdjustSuggestion,
   type DayActual,
 } from '../../modules/plan'
 import { formatPace } from '../../modules/journal'
 import { ZONE_LABEL, zoneOf, type Zones } from '../../modules/physio'
-import { currentRecovery } from '../../modules/recovery'
+import { currentRecovery, daysBetween } from '../../modules/recovery'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { PlanWorkout } from '../../modules/storage/types'
 import { listStrength, summaryLine, templateById, templateSummary, withPlanSets } from '../../modules/strength'
@@ -52,14 +53,21 @@ async function load(today: string) {
   const [activities, strength, checkins] = await Promise.all([listActivities(db), listStrength(db), listCheckins(db, since)])
   const matches = matchWorkouts(active.workouts, activities, strength)
   const todays = active.workouts.filter((w) => w.date === today)
-  const next = todays.length ? [] : active.workouts.filter((w) => w.date > today).slice(0, 1)
-  const nextDay = next[0] ? active.workouts.filter((w) => w.date === next[0]!.date) : []
+  // Paket R: hari latihan berikutnya selalu dihitung (baris "Berikutnya" di kartu Hari ini)
+  const first = active.workouts.filter((w) => w.date > today).sort((a, b) => a.date.localeCompare(b.date))[0]
+  const after = first ? active.workouts.filter((w) => w.date === first.date) : []
+  const nextDay = todays.length ? [] : after
   const checkedIn = checkins.some((c) => c.date === today)
   const suggestions = new Map<string, AdjustSuggestion>()
   const rec = currentRecovery(active.plan.races, today)
   const recovery = rec && !rec.fun ? { raceName: rec.race.name, day: rec.day, windowDays: rec.windowDays } : null
   for (const w of todays) {
     const s = suggestAdjustment(w, checkins, today, recovery)
+    if (s) suggestions.set(w.id, s)
+  }
+  // Paket R: sesi berat berikutnya yang masih di masa pemulihan → saran yang sama dengan hari-H (tidak bertentangan dengan kartu pemulihan)
+  for (const w of after) {
+    const s = upcomingRecoveryAdjust(w, recovery, daysBetween(today, w.date))
     if (s) suggestions.set(w.id, s)
   }
   const actual = dayActual(activities, today)
@@ -79,7 +87,33 @@ async function load(today: string) {
   const program = prog
     ? { line: progressLine(prog.progress), score: prog.discipline.current?.score ?? null, review: dayOfWeek(today) === 0 && prog.discipline.last?.score != null ? { score: prog.discipline.last.score, label: prog.discipline.last.label } : null }
     : null
-  return { todays, nextDay, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits: splits?.length ? splits : null, race: raceInfo, program }
+  return { todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits: splits?.length ? splits : null, race: raceInfo, program }
+}
+
+/** Kotak saran penyesuaian (check-in hari ini atau masa pemulihan). Saran, bukan keharusan. */
+function SuggestBox({ w, sug }: { w: PlanWorkout; sug: AdjustSuggestion }) {
+  return (
+    <div className="mt-2 rounded-xl border border-warn/40 bg-warn/10 p-2.5" data-adjust-suggestion={sug.to}>
+      <p className="text-xs font-medium text-warn">{sug.source === 'recovery' ? sug.reason : `Saran dari check-in: ${sug.reason}`}</p>
+      <p className="mt-1 text-sm font-medium text-ink">{sug.title}</p>
+      <p className="mt-0.5 text-xs text-ink-2">{sug.text}</p>
+      {sug.note && <p className="mt-1 text-xs text-ink-2">{sug.note}</p>}
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => save(w, sug, 'applied')} className="h-9 rounded-lg bg-volt text-xs font-semibold text-volt-ink" data-adjust-apply>
+          Pakai saran
+        </button>
+        <button type="button" onClick={() => save(w, sug, 'kept')} className="h-9 rounded-lg border border-line text-xs text-ink-2" data-adjust-keep>
+          {sug.source === 'recovery' ? `Tetap ${w.title.toLowerCase()}` : 'Tetap sesuai rencana'}
+        </button>
+      </div>
+      <p className="mt-1.5 text-[11px] text-ink-3">Saran, bukan keharusan — kamu yang paling tahu kondisi badan.</p>
+    </div>
+  )
+}
+
+/** Paket R: "Besok" bila sesi berikutnya besok, selain itu nama hari + tanggal. */
+function nextLabel(date: string, today: string): string {
+  return daysBetween(today, date) === 1 ? `Besok, ${formatDate(date)}` : `Berikutnya ${DAY_LONG[dayOfWeek(date)]}, ${formatDate(date)}`
 }
 
 /** 10M: durasi rekomendasi — jarak × rentang target pace, atau durasi sesi bila program memakai menit */
@@ -97,7 +131,7 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
   // 12C: lembar sesi strength (daftar gerakan + Mulai sesi)
   const [sheet, setSheet] = useState<PlanWorkout | null>(null)
   if (q.status !== 'ready' || !q.data) return null
-  const { todays, nextDay, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race, program } = q.data
+  const { todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race, program } = q.data
   const list = todays.length ? todays : nextDay
   const runPlan = todays.find((w) => w.kind !== 'strength' && w.adjustment?.decision !== 'applied' && !w.edit?.rest) ?? null
   const status = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), todays.length ? today : w.date)
@@ -122,7 +156,7 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
     : null
   return (
     <Card
-      className="relative overflow-hidden"
+      className="relative overflow-hidden border-volt/45!"
       title={todays.length ? 'Latihan hari ini' : actual ? 'Lari hari ini' : 'Latihan berikutnya'}
       icon={<CalendarDays size={14} aria-hidden />}
       action={
@@ -143,11 +177,6 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
       <div data-today-card>
         {!todays.length && actual && <ActualCompact actual={actual} plan={null} zones={zones} hrStream={hrStream} cad={cad} title="Lari di luar jadwal" />}
         {!list.length && !actual && <p className="text-sm text-ink-2">{todays.length === 0 && !nextDay.length ? 'Tidak ada latihan terjadwal lagi.' : 'Hari ini istirahat.'}</p>}
-        {!todays.length && list.length > 0 && actual && (
-          <p className="mt-3 text-xs text-ink-3" data-today-next>
-            Berikutnya {DAY_LONG[dayOfWeek(list[0]!.date)]}, {formatDate(list[0]!.date)}: <span className="text-ink-2">{list.map((w) => (w.kind === 'strength' ? 'Strength' : `${w.title}${w.distanceKm !== null ? ` ${w.distanceKm.toLocaleString('id-ID')} km` : ''}`)).join(' + ')}</span>
-          </p>
-        )}
         {!todays.length && list.length > 0 && !actual && <p className="mb-2 text-xs text-ink-3">Hari ini istirahat. Berikutnya {DAY_LONG[dayOfWeek(list[0]!.date)]}, {formatDate(list[0]!.date)}:</p>}
         <ul className="space-y-2">
           {(todays.length || !actual ? list : []).map((w) => {
@@ -206,23 +235,7 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
                     </div>
                   )}
                 </div>}
-                {sug && (
-                  <div className="mt-2 rounded-xl border border-warn/40 bg-warn/10 p-2.5" data-adjust-suggestion={sug.to}>
-                    <p className="text-xs font-medium text-warn">Saran dari check-in: {sug.reason}</p>
-                    <p className="mt-1 text-sm font-medium text-ink">{sug.title}</p>
-                    <p className="mt-0.5 text-xs text-ink-2">{sug.text}</p>
-                    {sug.note && <p className="mt-1 text-xs text-ink-2">{sug.note}</p>}
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      <button type="button" onClick={() => save(w, sug, 'applied')} className="h-9 rounded-lg bg-volt text-xs font-semibold text-volt-ink" data-adjust-apply>
-                        Pakai saran
-                      </button>
-                      <button type="button" onClick={() => save(w, sug, 'kept')} className="h-9 rounded-lg border border-line text-xs text-ink-2" data-adjust-keep>
-                        Tetap sesuai rencana
-                      </button>
-                    </div>
-                    <p className="mt-1.5 text-[11px] text-ink-3">Saran, bukan keharusan — kamu yang paling tahu kondisi badan.</p>
-                  </div>
-                )}
+                {sug && <SuggestBox w={w} sug={sug} />}
 
                 {adj && (
                   <p className="mt-1.5 flex items-center justify-between gap-2 text-xs text-ink-3" data-adjust-decision={adj.decision}>
@@ -243,6 +256,27 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
           })}
         </ul>
         {todays.length > 0 && actual && !runPlan && <ActualCompact actual={actual} plan={null} zones={zones} hrStream={hrStream} cad={cad} title="Lari di luar jadwal" />}
+        {/* Paket R: hari latihan berikutnya selalu tampil (setelah sesi hari ini / lari di luar jadwal) + saran masa pemulihan */}
+        {(todays.length > 0 || actual) && after.length > 0 && (
+          <div className="mt-3 border-t border-line pt-2" data-today-after>
+            <p className="text-xs text-ink-3" data-today-next>
+              {nextLabel(after[0]!.date, today)}: <span className="font-medium text-ink-2">{after.map((w) => (w.adjustment?.decision === 'applied' ? adjustedLabel(w.adjustment) : w.kind === 'strength' ? 'Strength' : `${w.title}${w.distanceKm !== null ? ` ${w.distanceKm.toLocaleString('id-ID')} km` : ''}`)).join(' + ')}</span>
+            </p>
+            {after.map((w) => {
+              const sug = suggestions.get(w.id)
+              if (sug) return <SuggestBox key={w.id} w={w} sug={sug} />
+              const adj = w.adjustment
+              return adj?.reason.startsWith('Pemulihan') ? (
+                <p key={w.id} className="mt-1 flex items-center justify-between gap-2 text-[11px] text-ink-3" data-adjust-decision={adj.decision}>
+                  <span>{adj.decision === 'applied' ? `Disesuaikan: ${adj.reason}` : `Tetap sesuai rencana (${adj.reason})`}</span>
+                  <button type="button" onClick={() => void setAdjustment(getDb(), w.id, null)} className="inline-flex shrink-0 items-center gap-1 text-ink-2" data-adjust-undo>
+                    <Undo2 size={12} aria-hidden /> {adj.decision === 'applied' ? 'Kembali ke rencana' : 'Lihat saran'}
+                  </button>
+                </p>
+              ) : null
+            })}
+          </div>
+        )}
       </div>
       {program && (
         <a href={hrefFor('training', 'plan')} className="mt-3 block border-t border-line pt-2 text-xs text-ink-2" data-home-program>

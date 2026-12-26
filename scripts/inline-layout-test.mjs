@@ -27,7 +27,7 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 
 const homeOrder = () => page.locator('[data-home-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-home-card')))
 const editOrder = () => page.locator('[data-edit-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-edit-card')))
-const DEFAULT = ['race', 'tiles', 'calendar', 'today', 'family', 'challenge', 'volume', 'zones', 'weekly', 'fitness', 'month'] // Paket H: tanpa Progres lari; Progres bulanan tersembunyi bawaan · 11E: + Keluarga · 14C: + Tantangan
+const DEFAULT = ['tiles', 'calendar', 'family', 'challenge', 'volume', 'zones', 'weekly', 'fitness', 'month'] // Paket H: tanpa Progres lari; Progres bulanan tersembunyi bawaan · 11E: + Keluarga · 14C: + Tantangan · 14R: Hari ini & Status lomba tetap di atas (tidak diatur)
 
 await page.goto(`${BASE}/#runs/import`)
 await page.getByTestId('activity-input').setInputFiles([resolve('tests/fixtures/strava/monthly-6m.csv')])
@@ -40,10 +40,10 @@ check('Beranda: tombol "Atur Beranda" + "Daftar"', (await page.locator('[data-ho
 await page.locator('[data-home-edit-open]').click()
 await page.locator('[data-home-inline-editor]').waitFor()
 await page.waitForTimeout(300)
-check('mode atur: #dashboard/edit, 11 kartu urutan bawaan', page.url().endsWith('#dashboard/edit') && (await editOrder()).join() === DEFAULT.join(), (await editOrder()).join(','))
-check('tiap kartu punya pegangan ⠿, ▲▼, mata', (await page.locator('[data-edit-handle]').count()) === 11 && (await page.locator('[data-edit-up]').count()) === 11 && (await page.locator('[data-edit-eye]').count()) === 11)
+check('mode atur: #dashboard/edit, 9 kartu urutan bawaan', page.url().endsWith('#dashboard/edit') && (await editOrder()).join() === DEFAULT.join(), (await editOrder()).join(','))
+check('tiap kartu punya pegangan ⠿, ▲▼, mata', (await page.locator('[data-edit-handle]').count()) === 9 && (await page.locator('[data-edit-up]').count()) === 9 && (await page.locator('[data-edit-eye]').count()) === 9)
 check('isi kartu tampil sebagai pratinjau (tak bisa diketuk, maks 200 px)', await page.locator('[data-edit-preview]').first().evaluate((e) => e.inert && e.getBoundingClientRect().height <= 201))
-check('kartu tanpa data tetap bisa diatur (keterangan "belum ada isinya")', /belum ada isinya/.test(await page.locator('[data-edit-card="race"]').innerText()))
+// 14R: di data uji ini semua kartu yang bisa diatur punya isi (dulu hanya "Lomba berikutnya" yang kosong); penomoran kartu kosong dites unit (shownNumbers)
 check('satu h1 saja', (await page.locator('h1').count()) === 1)
 check('Simpan nonaktif sebelum ada perubahan', await page.locator('[data-edit-save]').isDisabled())
 
@@ -80,9 +80,9 @@ check('seret mouse: Bulan ini dipindah ke atas Kalender', o.indexOf('month') ===
 check('setelah dilepas: tidak ada kartu nyangkut', (await page.locator('[data-edit-card][data-dragging]').count()) === 0 && (await page.locator('[data-edit-card="month"]').evaluate((e) => e.style.transform || 'none')) === 'none')
 
 // 3) ▲▼ & mata
-await page.locator('[data-edit-down="race"]').click()
+await page.locator('[data-edit-down="tiles"]').click()
 o = await editOrder()
-check('▼: Lomba berikutnya turun satu', o.indexOf('race') === 1, o.join(','))
+check('▼: Prediksi waktu lomba turun satu', o.indexOf('tiles') === 1, o.join(','))
 await page.locator('[data-edit-eye="fitness"]').click()
 check('mata: Kondisi lari disembunyikan (dicoret, isi diganti keterangan)', /Disembunyikan dari Beranda/.test(await page.locator('[data-edit-card="fitness"]').innerText()) && (await page.locator('[data-edit-card="fitness"] [data-edit-preview]').count()) === 0)
 await page.locator('[data-edit-card="month"]').scrollIntoViewIfNeeded()
@@ -101,7 +101,7 @@ var cdp = await context.newCDPSession(page)
 await page.locator('[data-edit-handle="month"]').scrollIntoViewIfNeeded()
 const hb = await page.locator('[data-edit-handle="month"]').boundingBox()
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: hb.x + hb.width / 2, y: hb.y + hb.height / 2 }] })
-await dragTo('month', 'race', 'above', true)
+await dragTo('month', 'tiles', 'above', true)
 o = await editOrder()
 check('seret jari: Bulan ini ke paling atas (gulir otomatis)', o[0] === 'month', o.join(','))
 check('setelah jari dilepas: tidak ada kartu nyangkut', (await page.locator('[data-edit-card][data-dragging]').count()) === 0)
@@ -125,7 +125,7 @@ await page.locator('[data-layout-row]').first().waitFor()
 const numbered = await page.locator('[data-layout-row]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-layout-row'), e.querySelector('[data-layout-num]').textContent.trim()]))
 const listShown = numbered.filter(([, n]) => n !== '–')
 check('daftar: nomor 1..N sama persis dengan urutan kartu di Beranda', listShown.map(([id]) => id).join() === shownHome.join() && listShown.every(([, n], i) => n === `${i + 1}.`), numbered.map((x) => x.join(' ')).join(', ') + ' | home ' + shownHome.join(','))
-check('daftar: Lomba berikutnya (belum ada lomba) tanpa nomor + keterangan', numbered.find(([id]) => id === 'race')[1] === '–' && (await page.locator('[data-layout-row="race"] [data-layout-unavailable]').count()) === 1)
+check('daftar: tanpa Latihan hari ini & Lomba berikutnya (tetap di atas, Paket R)', (await page.locator('[data-layout-row="race"], [data-layout-row="today"]').count()) === 0)
 check('nama di daftar = judul kartu (Progres bulanan, Prediksi waktu lomba)', /Progres bulanan/.test(await page.locator('[data-layout-row="month"]').innerText()) && /Prediksi waktu lomba/.test(await page.locator('[data-layout-row="tiles"]').innerText()))
 await page.screenshot({ path: `${outDir}/daftar-nomor.png` })
 

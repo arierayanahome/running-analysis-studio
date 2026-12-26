@@ -9,7 +9,6 @@ import { formatDate } from '../../lib/format'
 import { monthCalendar, shiftMonth, type CalendarInput, type DayMark, type DotKind } from '../../modules/calendar'
 import { formatSleep } from '../../modules/checkin'
 import { formatRaceTime, type Insight, type RaceTile } from '../../modules/insights'
-import type { NextUp } from '../../modules/plan'
 import type { ReadinessMetric, ReadinessSummary } from '../../modules/readiness'
 import { CONFIDENCE_LABEL, type Confidence } from '../../modules/streams'
 import { InsightList } from './HomeCards'
@@ -31,7 +30,6 @@ export function HomeHeader({
   initials,
   dateLabel,
   totals,
-  nextUp,
   online,
   checkedIn,
   readiness,
@@ -46,8 +44,6 @@ export function HomeHeader({
   initials: string | null
   dateLabel: string
   totals: { days: number; km: number; since: string | null }
-  /** 11N: latihan berikutnya dari program; null = tanpa program → total lari */
-  nextUp?: NextUp | null
   online: boolean
   checkedIn: boolean
   readiness: ReadinessSummary
@@ -131,23 +127,7 @@ export function HomeHeader({
         <div className="mt-3">
           <div>
             <p className="text-[13px] leading-snug text-ink-2" data-home-totals>
-              {nextUp ? (
-                <a href={hrefFor('training', 'plan')} data-home-next={nextUp.today}>
-                  {nextUp.today === 'done' && <>Hari ini selesai ✓{nextUp.day ? ' · ' : ''}</>}
-                  {nextUp.today === 'rest' && nextUp.day && <>Hari ini istirahat · </>}
-                  {nextUp.day ? (
-                    <>
-                      {nextUp.day}:{' '}
-                      <b className="font-semibold text-volt" data-next-first>
-                        {nextUp.items[0]}
-                      </b>
-                      {nextUp.items.length > 1 ? ` · ${nextUp.items.slice(1).join(' · ')}` : ''}
-                    </>
-                  ) : nextUp.today === 'rest' ? (
-                    'Program selesai — buat program baru di Latihan'
-                  ) : null}
-                </a>
-              ) : totals.since ? (
+              {totals.since ? (
                 <>
                   <b className="font-semibold text-volt" data-total-days>
                     {totals.days.toLocaleString('id-ID')}

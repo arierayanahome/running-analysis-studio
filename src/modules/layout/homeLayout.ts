@@ -7,10 +7,8 @@ export const HOME_LAYOUT_KEY = 'homeLayout'
 
 export const HOME_CARDS = [
   // Nama = judul yang tampil di kartunya (10H), supaya daftar mudah dicocokkan dengan Beranda
-  { id: 'race', label: 'Lomba berikutnya' },
   { id: 'tiles', label: 'Prediksi waktu lomba' },
   { id: 'calendar', label: 'Kalender latihan' },
-  { id: 'today', label: 'Latihan hari ini' },
   { id: 'family', label: 'Keluarga' },
   { id: 'challenge', label: 'Tantangan bulan ini' },
   { id: 'volume', label: 'Volume lari' },
@@ -33,8 +31,11 @@ export const HOME_CARD_LABEL = Object.fromEntries(HOME_CARDS.map((c) => [c.id, c
 /** Kartu baru yang menggantikan kartu lama: saat kartu baru pertama kali ditambahkan ke tata letak, kartu lamanya disembunyikan (masih bisa dinyalakan). */
 const SUPERSEDES: Partial<Record<HomeCardId, HomeCardId[]>> = {}
 
-/** Paket H: kartu yang keluar dari Beranda (dibuka dari menu header). Id-nya dibuang dari tata letak tersimpan, urutan kartu lain tetap. */
-const RETIRED: readonly string[] = ['dash']
+/**
+ * Paket H: kartu yang keluar dari Beranda (dibuka dari menu header). Id-nya dibuang dari tata letak tersimpan, urutan kartu lain tetap.
+ * Paket R: "Latihan hari ini" & "Lomba berikutnya" kini tetap di paling atas (kartu Hari ini + Status lomba), tidak lagi diatur.
+ */
+const RETIRED: readonly string[] = ['dash', 'race', 'today']
 
 export const DEFAULT_LAYOUT: HomeLayout = { order: HOME_CARDS.map((c) => c.id), hidden: ['month'] }
 
