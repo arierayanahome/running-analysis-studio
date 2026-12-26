@@ -68,7 +68,7 @@ check('insight: data terakhir > 7 hari → ajakan import', ids.includes('stale:i
 check('insight peringatan punya saran', (await page.locator('[data-insight="month-load"] [data-advice]').count()) === 1)
 check('tidak ada insight keyakinan rendah', (await page.locator('[data-insight][data-confidence="low"]').count()) === 0)
 await page.keyboard.press('Escape')
-check('kartu minggu ini & kondisi lari', (await page.locator('[data-home-week]').count()) === 1 && /km/.test(await page.locator('[data-home-fitness]').innerText()) && (await page.locator('[data-home-volume] > span').count()) === 12)
+check('kartu minggu ini + baris kondisi lari di dalam Volume lari (14S)', (await page.locator('[data-home-week]').count()) === 1 && /km/.test(await page.locator('[data-home-card="volume"] [data-home-fitness]').innerText()) && (await page.locator('[data-home-card="volume"] [data-volume-bar]').count()) === 12)
 check('kartu progres November: naik tajam', /November 2026/i.test(await page.locator('[data-home-month]').locator('xpath=ancestor::section').innerText()) && /Naik tajam/.test(await page.locator('[data-home-month]').innerText()))
 const order = await page.evaluate(() => ['[data-calendar]', '[data-home-week]', '[data-home-fitness]', '[data-home-month]'].map((q) => { const el = document.querySelector(q); return el ? el.getBoundingClientRect().top + window.scrollY : -1 }))
 // 10I: Volume lari — Bulanan & Tahunan dalam satu kartu

@@ -14,7 +14,6 @@ export const HOME_CARDS = [
   { id: 'volume', label: 'Volume lari' },
   { id: 'zones', label: 'Zona HR' },
   { id: 'weekly', label: 'Minggu lalu' },
-  { id: 'fitness', label: 'Kondisi lari' },
   { id: 'month', label: 'Progres bulanan' },
 ] as const
 
@@ -39,8 +38,11 @@ const RETIRED: readonly string[] = ['dash', 'race', 'today']
 
 export const DEFAULT_LAYOUT: HomeLayout = { order: HOME_CARDS.map((c) => c.id), hidden: ['month'] }
 
-/** Id lama (≤ 0.10.8) → id sekarang. 10I: "Minggu ini" & "Mileage bulanan" digabung jadi "Volume lari". */
-const LEGACY: Record<string, HomeCardId> = { week: 'volume', monthly: 'volume' }
+/**
+ * Id lama → id sekarang. 10I: "Minggu ini" & "Mileage bulanan" digabung jadi "Volume lari".
+ * Paket S: "Kondisi lari" (grafik 12 minggu yang sama) masuk ke Volume lari sebagai satu baris angka.
+ */
+const LEGACY: Record<string, HomeCardId> = { week: 'volume', monthly: 'volume', fitness: 'volume' }
 
 /**
  * Ubah tata letak versi lama ke id sekarang: id lama diganti (kartu gabungan menempati posisi pertama yang muncul),
@@ -57,8 +59,11 @@ export function migrateLayout(v: unknown): unknown {
   const order = [...new Set(o.order.filter((x) => !gone(x)).map(map))]
   const hidden = new Set(o.hidden.filter((x) => !(typeof x === 'string' && x in LEGACY) && !gone(x)))
   for (const now of new Set(Object.values(LEGACY))) {
-    const sources = Object.keys(LEGACY).filter((k) => LEGACY[k] === now && o.order.includes(k))
-    if (sources.length && sources.every((k) => o.hidden.includes(k))) hidden.add(now)
+    // kartu gabungan ikut dihitung sebagai asal bila sudah ada: tersembunyi hanya bila SEMUA asalnya tersembunyi
+    const sources = [...Object.keys(LEGACY).filter((k) => LEGACY[k] === now), now].filter((k) => o.order.includes(k))
+    if (!sources.length) continue
+    if (sources.every((k) => o.hidden.includes(k))) hidden.add(now)
+    else hidden.delete(now)
   }
   return { order, hidden: [...hidden] }
 }

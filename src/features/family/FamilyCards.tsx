@@ -84,6 +84,27 @@ export function FamilyHomeCard() {
   const fam = useFamily()
   const mine = useMyFamilyCard()
   if (!fam) return null
+  // Paket S: belum ada anggota → satu baris ringkas + tombol garis "Kirim" (bukan tombol kuning besar)
+  if (fam.members.length === 0)
+    return (
+      <section className="snap-start rounded-2xl border border-line bg-surface p-3" data-family-card data-family-row>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-2" aria-hidden>
+            <Users size={17} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-medium text-ink">
+              Keluarga{' '}
+              <a href={hrefFor('dashboard', 'family')} className="ml-1 text-xs font-medium text-volt" data-family-manage>
+                Kelola
+              </a>
+            </p>
+            <p className="text-xs text-ink-3">Kirim progres umum via WhatsApp · tanpa GPS</p>
+          </div>
+          <FamilyShareButton pill />
+        </div>
+      </section>
+    )
   return (
     <Card
       title="Keluarga"
@@ -95,17 +116,15 @@ export function FamilyHomeCard() {
       }
     >
       <div className="space-y-2" data-family-card>
-        {fam.members.length === 0 ? (
-          <p className="text-[13px] text-ink-2">Kirim progres umum ke pasangan atau keluarga lewat WhatsApp: km, lari minggu ini, VO2max & prediksi 5K. Tanpa rute GPS & detail.</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {mine && <MemberRow c={mine} me />}
-            {fam.members.map((m) => (
-              <MemberRow key={m.card.id} c={m.card} />
-            ))}
-          </ul>
-        )}
-        <FamilyShareButton compact />
+        <ul className="divide-y divide-line">
+          {mine && <MemberRow c={mine} me />}
+          {fam.members.map((m) => (
+            <MemberRow key={m.card.id} c={m.card} />
+          ))}
+        </ul>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <FamilyShareButton pill />
+        </div>
       </div>
     </Card>
   )

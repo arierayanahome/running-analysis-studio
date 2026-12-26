@@ -155,7 +155,7 @@ await s14.waitFor({ state: 'detached' })
 await page.goto(`${BASE}/#dashboard/layout`)
 await page.locator('[data-layout-row]').first().waitFor()
 const rowsL = await page.locator('[data-layout-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layout-row')))
-check('Atur Beranda: 9 kartu (+ Zona HR 10J, + Keluarga 11E, + Tantangan 14C; Progres lari pindah ke menu 14H; Hari ini & Status lomba tetap di atas 14R), "Volume lari" menggantikan dua kartu lama', rowsL.length === 9 && !rowsL.includes('dash') && !rowsL.includes('race') && !rowsL.includes('today') && rowsL.includes('volume') && /Volume lari/.test(await page.locator('[data-layout-row="volume"]').innerText()), rowsL.join(','))
+check('Atur Beranda: 8 kartu (Kondisi lari masuk Volume lari 14S, + Zona HR 10J, + Keluarga 11E, + Tantangan 14C; Progres lari pindah ke menu 14H; Hari ini & Status lomba tetap di atas 14R), "Volume lari" menggantikan dua kartu lama', rowsL.length === 8 && !rowsL.includes('dash') && !rowsL.includes('race') && !rowsL.includes('today') && rowsL.includes('volume') && /Volume lari/.test(await page.locator('[data-layout-row="volume"]').innerText()), rowsL.join(','))
 
 // 9) 360 px + Terang: popup hari
 await page.setViewportSize({ width: 360, height: 780 })

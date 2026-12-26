@@ -41,7 +41,8 @@ const MSG: Record<TextShareOutcome, string> = {
  * "Kirim progres saya" (11E). Pertama kali: minta nama panggilan (bawaan: kata pertama nama di Setelan).
  * Menu Bagikan dibuka langsung dari tap (butuh aktivasi pengguna), baru setelah itu setelan disimpan.
  */
-export function FamilyShareButton({ compact = false, label = 'Kirim progres saya' }: { compact?: boolean; label?: string }) {
+/** `pill` (Paket S): tombol garis kecil untuk baris Keluarga di Beranda — aksi sesekali, bukan tombol kuning besar. */
+export function FamilyShareButton({ compact = false, label = 'Kirim progres saya', pill = false }: { compact?: boolean; label?: string; pill?: boolean }) {
   const fam = useFamily()
   const { s } = useWidgetLine()
   const { q } = useHomeData()
@@ -75,7 +76,7 @@ export function FamilyShareButton({ compact = false, label = 'Kirim progres saya
     const v = cleanFamilyName(name ?? '')
     return (
       <form
-        className="space-y-1.5"
+        className={pill ? 'basis-full space-y-1.5' : 'space-y-1.5'}
         onSubmit={(e) => {
           e.preventDefault()
           if (v) {
@@ -105,6 +106,19 @@ export function FamilyShareButton({ compact = false, label = 'Kirim progres saya
       </form>
     )
   }
+  if (pill)
+    return (
+      <>
+        <button type="button" disabled={!ready} onClick={onClick} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-[13px] font-semibold text-ink disabled:opacity-50" data-family-send data-family-pill>
+          <Send size={13} aria-hidden /> Kirim
+        </button>
+        {out && (
+          <p className={`basis-full text-xs ${out === 'failed' ? 'text-warn' : 'text-ink-2'}`} data-family-msg={out}>
+            {MSG[out]}
+          </p>
+        )}
+      </>
+    )
   return (
     <div className="space-y-1.5">
       <button type="button" disabled={!ready} onClick={onClick} className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-volt font-semibold text-volt-ink disabled:opacity-50 ${h}`} data-family-send>

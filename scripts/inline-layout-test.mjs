@@ -27,7 +27,7 @@ page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FI
 
 const homeOrder = () => page.locator('[data-home-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-home-card')))
 const editOrder = () => page.locator('[data-edit-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-edit-card')))
-const DEFAULT = ['tiles', 'calendar', 'family', 'challenge', 'volume', 'zones', 'weekly', 'fitness', 'month'] // Paket H: tanpa Progres lari; Progres bulanan tersembunyi bawaan · 11E: + Keluarga · 14C: + Tantangan · 14R: Hari ini & Status lomba tetap di atas (tidak diatur)
+const DEFAULT = ['tiles', 'calendar', 'family', 'challenge', 'volume', 'zones', 'weekly', 'month'] // Paket S: Kondisi lari masuk Volume lari · Paket H: tanpa Progres lari; Progres bulanan tersembunyi bawaan · 11E: + Keluarga · 14C: + Tantangan · 14R: Hari ini & Status lomba tetap di atas (tidak diatur)
 
 await page.goto(`${BASE}/#runs/import`)
 await page.getByTestId('activity-input').setInputFiles([resolve('tests/fixtures/strava/monthly-6m.csv')])
@@ -40,8 +40,8 @@ check('Beranda: tombol "Atur Beranda" + "Daftar"', (await page.locator('[data-ho
 await page.locator('[data-home-edit-open]').click()
 await page.locator('[data-home-inline-editor]').waitFor()
 await page.waitForTimeout(300)
-check('mode atur: #dashboard/edit, 9 kartu urutan bawaan', page.url().endsWith('#dashboard/edit') && (await editOrder()).join() === DEFAULT.join(), (await editOrder()).join(','))
-check('tiap kartu punya pegangan ⠿, ▲▼, mata', (await page.locator('[data-edit-handle]').count()) === 9 && (await page.locator('[data-edit-up]').count()) === 9 && (await page.locator('[data-edit-eye]').count()) === 9)
+check('mode atur: #dashboard/edit, 8 kartu urutan bawaan', page.url().endsWith('#dashboard/edit') && (await editOrder()).join() === DEFAULT.join(), (await editOrder()).join(','))
+check('tiap kartu punya pegangan ⠿, ▲▼, mata', (await page.locator('[data-edit-handle]').count()) === 8 && (await page.locator('[data-edit-up]').count()) === 8 && (await page.locator('[data-edit-eye]').count()) === 8)
 check('isi kartu tampil sebagai pratinjau (tak bisa diketuk, maks 200 px)', await page.locator('[data-edit-preview]').first().evaluate((e) => e.inert && e.getBoundingClientRect().height <= 201))
 // 14R: di data uji ini semua kartu yang bisa diatur punya isi (dulu hanya "Lomba berikutnya" yang kosong); penomoran kartu kosong dites unit (shownNumbers)
 check('satu h1 saja', (await page.locator('h1').count()) === 1)
@@ -83,15 +83,15 @@ check('setelah dilepas: tidak ada kartu nyangkut', (await page.locator('[data-ed
 await page.locator('[data-edit-down="tiles"]').click()
 o = await editOrder()
 check('▼: Prediksi waktu lomba turun satu', o.indexOf('tiles') === 1, o.join(','))
-await page.locator('[data-edit-eye="fitness"]').click()
-check('mata: Kondisi lari disembunyikan (dicoret, isi diganti keterangan)', /Disembunyikan dari Beranda/.test(await page.locator('[data-edit-card="fitness"]').innerText()) && (await page.locator('[data-edit-card="fitness"] [data-edit-preview]').count()) === 0)
+await page.locator('[data-edit-eye="weekly"]').click()
+check('mata: Minggu lalu disembunyikan (dicoret, isi diganti keterangan)', /Disembunyikan dari Beranda/.test(await page.locator('[data-edit-card="weekly"]').innerText()) && (await page.locator('[data-edit-card="weekly"] [data-edit-preview]').count()) === 0)
 await page.locator('[data-edit-card="month"]').scrollIntoViewIfNeeded()
 await page.screenshot({ path: `${outDir}/atur-langsung.png` })
 
 // 4) Batal tidak menyimpan
 await page.locator('[data-edit-cancel]').click()
 await page.locator('[data-home-card="calendar"]').waitFor()
-check('Batal: urutan Beranda tetap', (await homeOrder())[0] === 'tiles' && (await homeOrder()).at(-1) === 'fitness')
+check('Batal: urutan Beranda tetap', (await homeOrder())[0] === 'tiles' && (await homeOrder()).at(-1) === 'weekly')
 
 // 5) seret dengan jari (CDP touch) lalu simpan
 await page.goto(`${BASE}/#dashboard/edit`)
