@@ -83,6 +83,7 @@ await page.keyboard.press('Escape')
 
 // ---------- 2) pratinjau Tanya AI ----------
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-coach-toggle]').click()
 check('persetujuan: angka fisiologis tercantum dikirim, umur tidak', /Angka fisiologis: VDOT/.test(await page.locator('[data-coach-consent]').innerText()) && /Umur, tanggal lahir & jenis kelamin/.test(await page.locator('[data-coach-consent]').innerText()))
 await page.locator('[data-coach-consent]').getByText('Lihat data yang akan dikirim').click()

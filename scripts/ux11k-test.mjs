@@ -98,13 +98,16 @@ const baseline = (page) =>
 
   // C. Umur minimal 7 tahun (anak 9 tahun)
   await page.goto(`${BASE}/#settings`)
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   const body = page.locator('[data-body-form]')
   await body.waitFor()
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   await body.locator('[data-body-birth]').fill('2017-05-01')
   await body.locator('label:has([data-body-sex="P"])').click()
   await page.locator('[data-profile-save]').click()
   await page.locator('[data-profile-msg]').waitFor()
   check('profil anak 9 tahun bisa disimpan', (await page.locator('[data-profile-msg]').getAttribute('data-profile-msg')) === 'ok', await page.locator('[data-profile-msg]').innerText())
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   await body.locator('[data-body-birth]').fill('2020-01-01')
   await page.locator('[data-profile-save]').click()
   await page.waitForTimeout(200)

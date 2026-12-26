@@ -1263,3 +1263,13 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - **`capsSummary`** (`modules/video/capabilities.ts`) untuk satu baris di `VideoPicker`; detail `capsText` di `<details data-picker-caps>`.
 - Uji: `scripts/video14x-test.mjs` (18 cek), unit `progress.test.ts` (+4), `loader.test.ts` (+1).
 
+## Setelan lebih rapi (Phase 14Y)
+
+- **`CardBare`** (`components/ui/Card.tsx`): context; bila `true`, `Card` hanya merender isinya (tanpa bingkai & judul). Dipakai agar kartu lama (Profil, Kunci, Zona waktu, Tema, Model AI, Tanya AI, Data & cadangan, Cek kesehatan data) bisa ditaruh di dalam baris tanpa ditulis ulang.
+- **`SettingFold` / `SettingLink` / `SettingGroup`** (`features/settings/SettingFold.tsx`): baris `<details data-setting-fold={id}>` dengan nilai di kanan (`data-setting-value`).
+- **`DataStatusCard`** (`features/settings/DataStatusCard.tsx`, `#settings-backup`, `data-settings-status` = jumlah tindakan | `ok`): DataCard (bare) + baris persisten (`data-persist-request`) + DataHealthCard (bare) + terpakai. Jumlah tindakan = cadangan (ada lari & belum/ >14 hari) + persisten tidak aktif + temuan `warn` Cek data (selain `backup`). `loadDataHealth` diekspor dari DataHealthCard.
+- **`DataDangerZone`** (`features/backup/DataCard.tsx`, `data-danger-zone`): ClearRuns + Hapus semua (sheet konfirmasi sama), di lipatan `data-setting-fold="hapus"`.
+- **SettingsPage**: `#settings/<id>` membuka `<details>` dengan id itu lalu menggulir; `backup` → Status data. AttentionBanner dihapus (dilebur ke Status data).
+- **RaporCard**: rapor hanya dipakai bila `rapor.ym === ym` (sebelumnya label bulan lama sempat tampil saat bulan baru dibaca).
+- Uji: `scripts/settings14y-test.mjs` (21 cek).
+

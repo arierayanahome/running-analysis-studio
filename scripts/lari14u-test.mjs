@@ -148,12 +148,12 @@ check('tanpa hasil → pesan jelas', /Tidak ada lari yang cocok dengan "zzz"/.te
 await page.locator('[data-history-search]').fill('')
 await page.screenshot({ path: `${outDir}/02-riwayat.png` })
 await page.locator('[data-history-clear-link]').click()
-await page.waitForFunction(() => location.hash === '#settings/backup')
+await page.waitForFunction(() => location.hash === '#settings/hapus')
 await page.locator('[data-clear-runs]').waitFor()
-check('tautan → Setelan › Cadangan, tombol "Hapus riwayat lari saja (N)"', /Hapus riwayat lari saja \(\d+\)/.test(await page.locator('[data-clear-runs]').innerText()))
+check('tautan → Setelan › Hapus data, tombol "Hapus riwayat lari saja (N)"', /Hapus riwayat lari saja \(\d+\)/.test(await page.locator('[data-clear-runs]').innerText()))
 await page.waitForTimeout(400)
-const inView = await page.locator('#settings-backup').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 })
-check('#settings/backup langsung menggulir ke Cadangan', inView)
+const inView = await page.locator('[data-setting-fold="hapus"]').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 })
+check('#settings/hapus langsung menggulir ke Hapus data', inView)
 
 // 3) Progres
 await page.goto(`${BASE}/#runs/progress`)

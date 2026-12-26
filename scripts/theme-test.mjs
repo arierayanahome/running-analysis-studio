@@ -52,11 +52,14 @@ await page.locator('[data-import-report]').waitFor()
 
 // 1) bawaan gelap
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-theme-picker]').waitFor()
 let s = await state()
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 check('bawaan: Gelap, bar status #0a0d12', s.theme === 'dark' && s.meta === '#0a0d12' && (await page.locator('[data-theme-option="dark"]').getAttribute('aria-checked')) === 'true', JSON.stringify(s))
 
 // 2) Terang → langsung berlaku + tersimpan
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-theme-option="light"]').click()
 s = await state()
 check('Terang: data-theme light, bar status #f2f4f7, latar terang', s.theme === 'light' && s.meta === '#f2f4f7' && s.html === 'rgb(242, 244, 247)', JSON.stringify(s))
@@ -66,6 +69,7 @@ check('dibuka ulang: tetap Terang sejak awal (tanpa kedip gelap)', (await early)
 check('pilihan tidak masuk IndexedDB/cadangan', await page.evaluate(() => localStorage.getItem('rt40-theme') === 'light'))
 
 // 3) Ikuti sistem
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-theme-option="system"]').click()
 check('Ikuti sistem + HP gelap → gelap', (await state()).theme === 'dark' && (await page.locator('[data-theme-active]').getAttribute('data-theme-active')) === 'dark')
 await page.emulateMedia({ colorScheme: 'light' })
@@ -74,6 +78,7 @@ check('HP berubah ke terang → ikut terang tanpa reload', (await state()).theme
 await page.emulateMedia({ colorScheme: 'dark' })
 await page.waitForTimeout(100)
 check('HP kembali gelap → gelap', (await state()).theme === 'dark')
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-theme-option="light"]').click()
 await page.emulateMedia({ colorScheme: 'dark' })
 check('pilihan Terang manual tidak terpengaruh mode HP', (await state()).theme === 'light')
@@ -149,6 +154,7 @@ await page.keyboard.press('Escape')
 
 // 5) Kembali Gelap: kontras juga dicek
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-theme-option="dark"]').click()
 check('kembali ke Gelap', (await state()).theme === 'dark' && (await state()).meta === '#0a0d12')
 await page.goto(`${BASE}/#dashboard`)

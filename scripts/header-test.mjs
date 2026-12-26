@@ -187,8 +187,8 @@ check('pindah 5 menu: header tidak berkedip/memuat ulang', !flicker)
 
 // 9) Nomor versi di Setelan › Tentang
 await page.goto(`${BASE}/#settings`)
-await page.getByText('Versi', { exact: true }).waitFor()
-const ver = await page.getByText('Versi', { exact: true }).locator('xpath=..').innerText()
+await page.locator('[data-about-version]').waitFor() // 14Y: versi kini satu baris di bawah Setelan
+const ver = await page.locator('[data-about-version]').innerText()
 check(`Setelan: versi ${VERSION} · build`, /^0\.\d+\.\d+$/.test(VERSION) && new RegExp(`${VERSION.replace(/\./g, '\\.')} · build \\S+`).test(ver), ver.replace(/\n/g, ' '))
 
 // 10) 360 px + mode Terang: tanpa overflow, kontras teks header

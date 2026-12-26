@@ -352,11 +352,11 @@ function History({ list, streams, filter }: { list: Activity[]; streams: Set<str
           ))}
         </div>
       )}
-      {/* 14U: "Hapus semua" pindah ke Setelan › Cadangan (jauh dari daftar, tidak tersentuh tak sengaja) */}
+      {/* 14U/14Y: "Hapus semua" ada di Setelan › Hapus data (jauh dari daftar, tidak tersentuh tak sengaja) */}
       <p className="text-center text-[11px] text-ink-3">
         Hapus riwayat lari ada di{' '}
-        <a href={hrefFor('settings', 'backup')} className="underline" data-history-clear-link>
-          Setelan › Cadangan
+        <a href={hrefFor('settings', 'hapus')} className="underline" data-history-clear-link>
+          Setelan › Hapus data
         </a>
       </p>
     </>

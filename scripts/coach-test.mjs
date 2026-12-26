@@ -55,6 +55,7 @@ await context.route('https://api.anthropic.com/**', async (route) => {
 
 // ---------- data sintetis ----------
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-coach-toggle]').waitFor()
 await page.evaluate(() => new Promise((res) => {
   const r = indexedDB.open('running-analysis-studio')
@@ -70,10 +71,11 @@ await page.evaluate(() => new Promise((res) => {
   }
 }))
 await page.reload()
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-coach-toggle]').waitFor()
 
 // 1) bawaan mati
-const card = page.locator('section').filter({ has: page.locator('[data-coach-toggle]') })
+const card = page.locator('[data-setting-fold="coach"]') // 14Y: Tanya AI kini baris lipat; status di nilai baris
 check('Setelan › Tanya AI: bawaan mati', (await page.locator('[data-coach-toggle]').getAttribute('data-coach-toggle')) === 'off' && /Mati/.test(await card.innerText()))
 await page.locator('[data-quick-actions]').click()
 check('aksi cepat tanpa "Tanya AI" (5 aksi)', (await page.locator('[data-quick-action]').count()) === 5)
@@ -85,6 +87,7 @@ check('#coach saat mati → arahan ke Setelan', /belum aktif/i.test(await page.l
 // 2) persetujuan
 await page.goto(`${BASE}/#settings`)
 await page.reload()
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-coach-toggle]').click()
 await page.locator('[data-coach-consent]').waitFor()
 const consentText = await page.locator('[data-coach-consent]').innerText()
@@ -104,11 +107,16 @@ await page.locator('[data-coach-agree]').click()
 check('setuju → aktif, badge "Perlu kunci"', (await page.locator('[data-coach-toggle]').getAttribute('data-coach-toggle')) === 'on' && /Perlu kunci/.test(await card.innerText()))
 
 // 3) kunci
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-coach-key-input]').fill('kunci-salah')
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-coach-key-save]').click()
 check('bentuk kunci salah → pesan', /sk-ant-/.test(await page.locator('[data-coach-key-error]').innerText()))
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-coach-key-input]').fill(`  ${FAKE_KEY} `)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-coach-key-save]').click()
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-coach-key-mask]').waitFor()
 const mask = await page.locator('[data-coach-key-mask]').innerText()
 check('kunci tersimpan & disamarkan', mask === 'sk-ant-…WXYZ' && (await page.evaluate(() => localStorage.getItem('rt40-coach-key'))) === FAKE_KEY && /Aktif/.test(await card.innerText()))
@@ -201,6 +209,7 @@ await page.locator('[data-coach-input]').fill('')
 
 // 12) model Haiku → tanpa fallback
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-coach-model="claude-haiku-5-5"]').click()
 await page.goto(`${BASE}/#coach`)
 await page.locator('[data-coach-input]').waitFor()
@@ -228,6 +237,7 @@ await page.screenshot({ path: `${outDir}/coach-360.png` })
 
 // 15) hapus semua data → kunci & chat ikut terhapus
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.getByRole('button', { name: 'Hapus semua data lokal' }).click()
 await page.locator('#confirm-clear').fill('HAPUS')
 await page.getByRole('button', { name: 'Hapus semua', exact: true }).click()

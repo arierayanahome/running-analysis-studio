@@ -25,9 +25,7 @@ export function DataCard() {
   const [busy, setBusy] = useState<'export' | 'import' | 'share' | null>(null)
   const [msg, setMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null)
   const [report, setReport] = useState<ImportReport | null>(null)
-  const [clearOpen, setClearOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
-  const closeClear = useCallback(() => setClearOpen(false), [])
 
   const [canShare] = useState(() => canShareFiles(typeof navigator === 'undefined' ? undefined : navigator))
   /** file siap dibagikan ulang (izin ketukan kedaluwarsa saat file besar dibuat) */
@@ -145,21 +143,14 @@ export function DataCard() {
 
   return (
     <Card title="Data & cadangan" icon={<HardDriveDownload size={14} aria-hidden />}>
-      <p className="text-sm text-ink-2">
-        Cadangkan sesi, metrik, jurnal, riwayat lari (termasuk rekaman detail GPX), sesi strength, program latihan, check-in, dan badminton ke file JSON. Video tidak pernah ikut. File berisi data latihan pribadi; simpan di tempat aman.
-      </p>
-      {last && (
-        <p data-last-backup={last.at ? (validBackupVia(last.via) ? last.via : 'unknown') : 'never'} className="mt-2 text-xs text-ink-3">
-          {lastBackupText(last.at, last.via, last.now)}
-        </p>
-      )}
-      <label className="mt-3 flex items-start gap-2 text-sm text-ink-2">
-        <input type="checkbox" checked={landmarks} onChange={(e) => setLandmarks(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-volt)]" />
+      <p className="flex items-start gap-2 text-sm text-ink">
+        <Dot warn={!last?.at || (last ? last.now - last.at > 14 * 86_400_000 : false)} />
         <span>
-          Sertakan landmark per frame <span className="text-ink-3">(file jauh lebih besar; tidak perlu untuk laporan & grafik)</span>
+          <span data-last-backup={last ? (last.at ? (validBackupVia(last.via) ? last.via : 'unknown') : 'never') : 'loading'}>{last ? lastBackupText(last.at, last.via, last.now) : 'Memeriksa cadangan…'}</span>
+          <span className="block text-[11px] text-ink-3">Sesi, metrik, jurnal, riwayat lari (termasuk rekaman detail GPX), strength, program, check-in & badminton → 1 file JSON. Video tidak pernah ikut. Simpan file di tempat aman.</span>
         </span>
-      </label>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      </p>
+      <div className="mt-2.5 grid grid-cols-2 gap-2">
         {canShare && (
           <button
             type="button"
@@ -200,6 +191,18 @@ export function DataCard() {
           onChange={(e) => void onImport(e.target.files?.[0])}
         />
       </div>
+      <details className="group mt-2 rounded-xl border border-line px-3 py-2" data-export-options>
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-xs text-ink-2 [&::-webkit-details-marker]:hidden">
+          <span className="transition-transform group-open:rotate-90">▸</span> Opsi export
+          <span className="ml-auto text-ink-3">{landmarks ? 'dengan landmark per frame' : 'tanpa landmark per frame'}</span>
+        </summary>
+        <label className="mt-2 flex items-start gap-2 text-sm text-ink-2">
+          <input type="checkbox" checked={landmarks} onChange={(e) => setLandmarks(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-volt)]" data-export-landmarks />
+          <span>
+            Sertakan landmark per frame <span className="text-ink-3">(file jauh lebih besar; tidak perlu untuk laporan & grafik)</span>
+          </span>
+        </label>
+      </details>
       <p data-restore-hint className="mt-2 text-xs text-ink-3">
         {canShare ? 'Pulihkan: Import JSON → di pemilih file, buka Drive lalu pilih file cadangan.' : 'Menu share file tidak tersedia di browser ini — pakai Export JSON lalu unggah file ke Drive secara manual.'}
       </p>
@@ -239,15 +242,33 @@ export function DataCard() {
           )}
         </div>
       )}
-
-      <div className="mt-4 border-t border-line pt-3">
-        <ClearRuns onDone={(t) => setMsg({ tone: 'ok', text: t })} />
-        <button type="button" onClick={() => setClearOpen(true)} className="inline-flex items-center gap-1.5 text-sm text-bad">
-          <Trash2 size={15} aria-hidden /> Hapus semua data lokal
-        </button>
-      </div>
-      {clearOpen && <ClearSheet onClose={closeClear} onDone={(t) => setMsg({ tone: 'ok', text: t })} />}
     </Card>
+  )
+}
+
+function Dot({ warn }: { warn: boolean }) {
+  return <span className={`mt-1.5 size-2 shrink-0 rounded-full ${warn ? 'bg-warn' : 'bg-ok'}`} aria-hidden />
+}
+
+/** 14Y: hapus data — dipisah dari tombol Export, dilipat di bawah Setelan. Konfirmasi tetap sama. */
+export function DataDangerZone() {
+  const [msg, setMsg] = useState<string | null>(null)
+  const [clearOpen, setClearOpen] = useState(false)
+  const closeClear = useCallback(() => setClearOpen(false), [])
+  return (
+    <div data-danger-zone>
+      <ClearRuns onDone={setMsg} />
+      <button type="button" onClick={() => setClearOpen(true)} className="inline-flex items-center gap-1.5 text-sm text-bad">
+        <Trash2 size={15} aria-hidden /> Hapus semua data lokal
+      </button>
+      <p className="mt-1.5 text-[11px] text-ink-3">Export dulu bila ingin menyimpan cadangan. Model AI bisa ikut dihapus atau tetap terpasang.</p>
+      {msg && (
+        <p role="status" className="mt-3 rounded-lg bg-ok/10 p-3 text-xs text-ok">
+          {msg}
+        </p>
+      )}
+      {clearOpen && <ClearSheet onClose={closeClear} onDone={setMsg} />}
+    </div>
   )
 }
 

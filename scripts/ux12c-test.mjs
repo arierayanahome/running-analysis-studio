@@ -136,6 +136,7 @@ check('skor disiplin minggu lalu 0–100', last >= 0 && last <= 100, String(last
 await p3.screenshot({ path: `${outDir}/04-progres.png`, fullPage: true })
 // konteks Tanya AI memuat program
 await p3.goto(`${BASE}/#settings`)
+await p3.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await p3.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await p3.locator('[data-coach-toggle]').click()
 await p3.locator('[data-coach-consent]').getByText('Lihat data yang akan dikirim').click()
 await p3.locator('[data-coach-preview]').filter({ hasNotText: 'Menyiapkan' }).waitFor()

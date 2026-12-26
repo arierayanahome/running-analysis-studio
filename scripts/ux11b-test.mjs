@@ -85,22 +85,18 @@ await page.locator('[data-run-type-compact]').screenshot({ path: `${outDir}/jeni
 await page.locator('[data-run-type-compact] [data-change-run-type]').click()
 check('"Ganti" membuka pilihan jenis', (await page.locator('[data-run-type-picker]').count()) === 1)
 
-// 4) Setelan: banner perhatian di atas, urutan baru, Lanjutan terlipat
+// 4) Setelan (14Y): Status data di atas menggantikan banner, urutan baru, Lanjutan terlipat
 await page.goto(`${BASE}/#settings`)
-await page.locator('[data-settings-attention]').waitFor()
-check('banner: data belum pernah dicadangkan', /belum pernah dicadangkan/.test(await page.locator('[data-attention="backup"]').innerText()))
+await page.locator('[data-last-backup="never"]').waitFor()
+check('Status data: data belum pernah dicadangkan', /Belum pernah dicadangkan/.test(await page.locator('[data-last-backup]').innerText()))
 const order = await page.evaluate(() => {
   const y = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? -1
-  return [y('[data-settings-attention]'), y('[data-profile-form]'), y('[data-settings-health]'), y('#settings-backup'), y('[data-settings-advanced]')]
+  return [y('#settings-backup'), y('[data-setting-fold="profile"]'), y('[data-settings-health]'), y('[data-settings-advanced]'), y('[data-setting-fold="hapus"]')]
 })
-check('urutan: banner → Profil → Kesehatan → Cadangan → Lanjutan', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), JSON.stringify(order.map(Math.round)))
+check('urutan: Status data → Profil → Kesehatan → Lanjutan → Hapus data', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), JSON.stringify(order.map(Math.round)))
 check('Lanjutan terlipat (diagnostik tersembunyi)', (await page.locator('[data-settings-advanced]').getAttribute('open')) === null && !(await page.getByText('Batasan analisa', { exact: true }).isVisible()))
 await page.locator('[data-settings-advanced] > summary').click()
 check('buka Lanjutan → batasan analisa tampil', await page.getByText('Batasan analisa', { exact: true }).isVisible())
-await page.locator('[data-attention="backup"] button').click()
-await page.waitForTimeout(700)
-const bt = await page.locator('#settings-backup').evaluate((e) => e.getBoundingClientRect().top)
-check('"Cadangkan sekarang" menggulir ke kartu cadangan', bt >= 0 && bt < 250, `top ${Math.round(bt)}`)
 await page.screenshot({ path: `${outDir}/setelan.png`, fullPage: true })
 
 // 5) Latihan: pintasan Kesehatan

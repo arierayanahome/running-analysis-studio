@@ -42,11 +42,13 @@ async function run(label, { breakControlling }) {
   await page.goto(`${BASE}/#settings`)
   await page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 30_000 })
   // aktifkan kunci PIN supaya terlihat apakah pembaruan memicu layar PIN lagi
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   await page.locator('[data-applock-enable]').click()
   for (const pin of ['271828', '271828']) {
     for (const d of pin) await page.locator(`[data-applock-card] [data-pin-key="${d}"]`).click()
     await page.waitForTimeout(400)
   }
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   await page.locator('[data-applock-card="on"]').waitFor()
   const navs = []
   page.on('framenavigated', (f) => f === page.mainFrame() && navs.push(f.url()))
