@@ -4,6 +4,7 @@
  * Profil tubuh (umur, tanggal lahir, jenis kelamin) tidak dibaca, jadi kategori VO2max per umur tidak ikut.
  */
 import { paceAt, ZONE_LABEL, ZONE_METHOD_LABEL, type HrMax, type HrVo2Estimate, type LthrEstimate, type RestHr, type VdotEstimate, type ZeppLt, type Zones } from '../physio'
+import { clock } from '../../lib/format'
 
 export interface PhysioFacts {
   vdot: VdotEstimate | null
@@ -19,7 +20,7 @@ export interface PhysioFacts {
 
 const CONF: Record<string, string> = { high: 'tinggi', medium: 'sedang', low: 'rendah' }
 const r1 = (v: number) => Math.round(v * 10) / 10
-const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+
 const band = (fast: number, slow: number) => `${clock(fast)}–${clock(slow)}/km`
 
 /** Fraksi kecepatan VDOT (rumus Daniels, perkiraan): [cepat, lambat]. */

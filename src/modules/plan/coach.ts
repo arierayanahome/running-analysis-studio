@@ -9,6 +9,7 @@ import type { GoalKind, PlanGoal, PlanSettings, PlanStart } from '../storage/typ
 import { formatDuration } from './defaults'
 import { weekStart } from '../training/fitness'
 import { addDays, daysBetween } from './generate'
+import { clock } from '../../lib/format'
 
 /** Data yang dibaca otomatis dari riwayat (null = belum ada). */
 export interface CoachFacts {
@@ -186,7 +187,7 @@ export function coachReview({ today, goal, settings, endDate, facts }: ReviewInp
   return { weeks, notes, suggestedRunDays: suggested, pace }
 }
 
-const fmtPace = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+const fmtPace = clock // m:ss — total detik dibulatkan dulu (tidak lagi "5:60")
 
 /** Pace target dari VDOT (dipakai sebagai saran awal di form): pace setara lomba di jarak km. */
 export const racePaceFromVdot = (vdot: number, km: number) => paceForVdot(vdot, km)

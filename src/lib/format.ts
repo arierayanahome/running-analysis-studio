@@ -24,3 +24,13 @@ export function formatBytes(bytes: number | null | undefined): string {
 export function orUnknown<T>(value: T | null | undefined, fmt: (v: T) => string = String): string {
   return value === null || value === undefined ? 'Tidak diketahui' : fmt(value)
 }
+
+/**
+ * Detik → "m:ss" (pace atau durasi pendek). Total detik dibulatkan DULU, baru dibagi ke menit:
+ * 359,6 dtk → "6:00" (bukan "5:60").
+ */
+export function clock(sec: number): string {
+  const r = Math.round(sec)
+  return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`
+}
+

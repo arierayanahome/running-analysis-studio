@@ -7,9 +7,10 @@ import { setRunType } from '../../modules/activities'
 import { getDb } from '../../modules/storage'
 import type { Activity, PlanWorkout, RunType } from '../../modules/storage/types'
 import { comparePlan, RUN_TYPE_HINT, RUN_TYPE_LABEL, RUN_TYPES, VERDICT_LABEL, type RunClassification } from '../../modules/streams'
+import { clock } from '../../lib/format'
 
 const nowMs = () => Date.now()
-const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+
 
 /**
  * Jenis lari: saran dari data (bila ada rekaman) → pengguna konfirmasi atau ganti.

@@ -1,7 +1,7 @@
 import { CalendarPlus, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Card } from '../../components/ui/Card'
-import { formatDate } from '../../lib/format'
+import { clock, formatDate } from '../../lib/format'
 import {
   assessPlan,
   coachReview,
@@ -61,7 +61,7 @@ async function savePlan(input: PlanInput, existing: TrainingPlan | null, old: 'a
 }
 
 const NO_FACTS: Pick<CoachFacts, 'age' | 'injuries' | 'parqYes' | 'zoneBounds'> = { age: null, injuries: [], parqYes: null, zoneBounds: null }
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+const mmss = clock // m:ss — total detik dibulatkan dulu (tidak lagi "5:60")
 /** "5:45" → 345 detik/km (2:30–15:00); selain itu null. */
 const parsePace = (t: string) => {
   const m = /^(\d{1,2}):([0-5]\d)$/.exec(t.trim())

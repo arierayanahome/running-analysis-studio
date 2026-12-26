@@ -1,6 +1,7 @@
 import type { FitnessSummary } from '../training/fitness'
 import type { PlanSettings, PlanStart } from '../storage/types'
 import { riegel } from './generate'
+import { clock } from '../../lib/format'
 
 export const DEFAULT_SETTINGS: PlanSettings = { runDays: [1, 3, 5, 6], longRunDay: 6, strengthPerWeek: 2, recoveryEvery: 4, strengthTemplates: ['barbell', 'hip-leg', 'calf-foot'] }
 
@@ -41,7 +42,7 @@ export function formatDuration(sec: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${m}:${String(ss).padStart(2, '0')}`
 }
 
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+const mmss = clock // m:ss — total detik dibulatkan dulu (tidak lagi "5:60")
 /** [cepat, lambat] → "5:40–6:10 /km" */
 export const formatPaceRange = (p: [number, number]) => (p[0] === p[1] ? `${mmss(p[0])} /km` : `${mmss(Math.min(...p))}–${mmss(Math.max(...p))} /km`)
 

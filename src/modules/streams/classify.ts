@@ -5,6 +5,7 @@
  * Hasilnya SARAN — pengguna mengonfirmasi atau mengganti. Bukan penilaian benar/salah.
  */
 import type { Activity, ActivityStream, PlanWorkout, RunType } from '../storage/types'
+import { clock } from '../../lib/format'
 
 export const RUN_TYPES: RunType[] = ['recovery', 'easy', 'moderate', 'long', 'progression', 'tempo', 'fartlek', 'interval', 'run-walk', 'race', 'other']
 
@@ -162,7 +163,7 @@ const cv = (xs: number[]) => {
   return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length) / m
 }
 const pace = (mps: number) => Math.round(1000 / mps)
-const fmtPace = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+const fmtPace = clock // m:ss — total detik dibulatkan dulu (tidak lagi "5:60")
 const fmtMin = (sec: number) => `${Math.round(sec / 60)} mnt`
 
 /** Korelasi peringkat Spearman (tanpa penanganan ties — cukup untuk pace per km). */
