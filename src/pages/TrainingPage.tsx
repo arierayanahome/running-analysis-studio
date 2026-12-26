@@ -33,9 +33,10 @@ export default function TrainingPage() {
       </StickySubNav>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'plan' && !params[1] && (
-          <div className="mb-3 space-y-2">
-            <HealthShortcut />
-            <RaceCalendarShortcut />
+          // Paket T: dua chip sebaris (jarang diubah) supaya sesi minggu ini naik ke layar pertama
+          <div className="mb-3 grid grid-cols-2 gap-2" data-plan-shortcuts>
+            <HealthShortcut chip />
+            <RaceCalendarShortcut chip />
           </div>
         )}
         {tab === 'plan' && (params[1] === 'race' && params[2] ? <RacePlanView raceId={params[2]} /> : params[1] === 'season' ? <SeasonView /> : params[1] === 'races' ? <RaceCalendarView /> : <PlanPanel />)}

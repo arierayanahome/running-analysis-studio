@@ -179,16 +179,14 @@ check('lari dari ringkasan (tanpa rekaman): Cadence "— spm", bukan angka tebak
 check('HR tanpa rekaman per detik: label Z1–Z5, status "154 bpm · Z4 Ambang" tanpa keterangan tambahan', (await bar('hr').getAttribute('data-hr-labels')) === 'zone' && /^HR rata-rata 154 bpm · Z4 Ambang Z1 Z2 Z3 Z4 Z5$/.test(await txt(bar('hr'))), await txt(bar('hr')))
 await section.screenshot({ path: `${outDir}/today-compact-noref.png` })
 
-// 10S: tab "AI Consult" vertikal di tepi kanan tengah, hanya di Beranda
-const ai = page.locator('[data-ai-consult]')
+// 14T: AI Consult = ikon bulat di header (sebelah menu), di semua halaman — tidak lagi tab di tepi kanan
+const ai = page.locator('[data-header-icons] [data-ai-consult]')
 const ab = await ai.boundingBox()
-const vp = page.viewportSize()
-check('tab AI Consult: vertikal, menempel tepi kanan, tengah layar', /AI Consult/i.test(await ai.innerText()) && ab.height > ab.width * 3 && Math.abs(ab.x + ab.width - vp.width) <= 1 && Math.abs(ab.y + ab.height / 2 - vp.height / 2) <= 4, JSON.stringify(ab))
+check('AI Consult: ikon bulat di header, tanpa tab di tepi kanan', /AI Consult/.test(await ai.getAttribute('aria-label')) && Math.abs(ab.width - ab.height) <= 1 && ab.y < 80 && (await page.locator('[data-ai-consult]').count()) === 1, JSON.stringify(ab))
 await page.screenshot({ path: `${outDir}/beranda-ai-consult.png` })
 await ai.click()
 await page.waitForFunction(() => /coach/.test(location.hash))
-await page.locator('[data-ai-consult]').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {})
-check('tap AI Consult → halaman Tanya AI; tab tidak tampil di luar Beranda', (await page.locator('[data-ai-consult]').count()) === 0)
+check('tap AI Consult → halaman Tanya AI; ikon tetap ada di header', (await page.locator('[data-header-icons] [data-ai-consult]').count()) === 1)
 check('tanpa error halaman', errors.length === 0, errors.join(' | '))
 await browser.close()
 const ok = results.filter(Boolean).length

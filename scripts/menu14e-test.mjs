@@ -56,7 +56,7 @@ const isOpen = async () => (await panel.isVisible())
 
 // 1) Tertutup bawaan: header ringkas, 1 tombol, badge gabungan
 check('menu tertutup bawaan', !(await isOpen()) && (await menuBtn.getAttribute('aria-expanded')) === 'false')
-check('hanya 1 tombol di area ikon header', (await page.locator('[data-header-icons] button, [data-header-icons] a').count()) === 1)
+check('area ikon header: AI Consult + menu (14T)', (await page.locator('[data-header-icons] button, [data-header-icons] a').count()) === 2 && (await page.locator('[data-header-icons] [data-ai-consult]').count()) === 1)
 const nIns = Number(await page.locator('[data-insight-icon]').getAttribute('data-insight-icon'))
 const badge = (await menuBtn.innerText()).trim()
 check('badge tombol = jumlah insight', nIns > 0 ? badge === String(nIns) : badge === '', `${badge} vs ${nIns}`)

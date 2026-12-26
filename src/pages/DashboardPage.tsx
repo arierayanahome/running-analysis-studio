@@ -16,7 +16,6 @@ import { FamilyPage } from '../features/family/FamilyPage'
 import { WeeklyCard } from '../features/home/WeeklySummary'
 import { ZonesCard } from '../features/home/ZonesCard'
 import { TodayCard } from '../features/plan/TodayCard'
-import { AiConsultTab } from '../features/coach/AiConsultTab'
 import { RekapChip } from '../features/rekap/RekapChip'
 import { ChallengeCard, ChallengeStrip } from '../features/tantangan/ChallengeHome'
 import { FullStatsLink, NoRaceHint, RaceChipsRow, WeekStripCard, WeekTiles } from '../features/home/RingkasView'
@@ -29,7 +28,7 @@ export default function DashboardPage() {
   const { q, today } = useHomeData()
   const d = q.status === 'ready' ? q.data : null
   // #dashboard/badminton membuka sheet "Catat badminton" (aksi cepat ＋, 10I); #dashboard/checkin ditangani header global
-  const { name: routeName, params } = useRoute()
+  const { params } = useRoute()
   const [day, setDay] = useState<string | null>(null)
   const setView = useCallback((v: ViewMode) => {
     void setSetting(getDb(), HOME_VIEW_KEY, v)
@@ -143,7 +142,6 @@ export default function DashboardPage() {
 
       {d && <DaySheet date={day} data={d.calendar} today={today} onClose={closeDay} onNavigate={setDay} />}
       <BadmintonSheet open={params[0] === 'badminton'} today={today} onClose={closeBadminton} />
-      {routeName === 'dashboard' && <AiConsultTab />}
     </div>
   )
 }

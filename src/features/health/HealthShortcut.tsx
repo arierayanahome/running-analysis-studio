@@ -10,7 +10,8 @@ import { getDb, useLiveQuery } from '../../modules/storage'
  * Pintasan Kesehatan di Latihan › Jadwal (11B). Dulu halaman Kesehatan hanya bisa dibuka dari Setelan/menu ＋.
  * Satu baris: status checkup tahunan + jumlah cedera aktif.
  */
-export function HealthShortcut() {
+/** `chip` (Paket T): versi setengah lebar untuk baris dua chip di Jadwal. */
+export function HealthShortcut({ chip = false }: { chip?: boolean }) {
   const today = useToday()
   const q = useLiveQuery(async () => {
     const db = getDb()
@@ -28,6 +29,18 @@ export function HealthShortcut() {
           ? `Checkup ${due.days} hari lagi`
           : `Checkup berikutnya ${formatDate(due.due!)}`
   const warn = active > 0 || due.status === 'overdue'
+  if (chip)
+    return (
+      <a href={hrefFor('health')} className={cn('flex min-w-0 items-center gap-2 rounded-2xl border px-2.5 py-2', warn ? 'border-warn/40 bg-warn/10' : 'border-line bg-surface')} data-health-shortcut={warn ? 'warn' : 'ok'} data-shortcut-chip title={`${checkup}${active > 0 ? ` · ${active} cedera aktif` : ' · tanpa cedera aktif'}`}>
+        <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', warn ? 'bg-warn/15 text-warn' : 'bg-surface-2 text-volt')}>
+          <Stethoscope size={15} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-medium text-ink">Kesehatan</span>
+          <span className="block truncate text-[11px] text-ink-2">{active > 0 ? `${active} cedera aktif` : checkup.replace('Checkup: ', 'Checkup ')}</span>
+        </span>
+      </a>
+    )
   return (
     <a
       href={hrefFor('health')}

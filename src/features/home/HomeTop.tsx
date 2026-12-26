@@ -12,13 +12,14 @@ import { formatRaceTime, type Insight, type RaceTile } from '../../modules/insig
 import type { ReadinessMetric, ReadinessSummary } from '../../modules/readiness'
 import { CONFIDENCE_LABEL, type Confidence } from '../../modules/streams'
 import { InsightList } from './HomeCards'
+import { AiConsultButton } from '../coach/AiConsultTab'
 import { HeaderMenu } from './HeaderMenu'
 
 const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 const MONTH = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 
 /** Paket E: ruang kosong di kanan baris yang berbagi tempat dengan tombol menu (44 px + jarak). */
-const ICONS_W = 'pr-14'
+const ICONS_W = 'pr-[6.5rem]'
 
 /**
  * Isi header global. 10J (model A): besar di posisi paling atas, lalu mengecil jadi satu baris saat discroll (tombol menu
@@ -66,7 +67,8 @@ export function HomeHeader({
     </span>
   )
   const icons = (
-    <div className={cn('absolute right-0 will-change-transform', compact ? 'top-2' : 'top-[17px]')} data-header-icons>
+    <div className={cn('absolute right-0 flex items-center gap-2 will-change-transform', compact ? 'top-2' : 'top-[17px]')} data-header-icons>
+      <AiConsultButton />
       <HeaderMenu
         readiness={readiness}
         checkedIn={checkedIn}
