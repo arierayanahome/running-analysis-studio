@@ -134,8 +134,11 @@ export function seriesAt(s: ActivityStream, bin: number): SeriesPoint[] {
  */
 export function streamSig(s: ActivityStream): string {
   const n = s.t.length
-  const m = n >> 1
-  return `${s.activityId}|${s.startTime}|${n}|${s.t[n - 1]}|${s.d[n - 1]}|${s.d[m]}|${s.hr?.[m] ?? ''}|${s.cad?.[m] ?? ''}|${s.hr ? 1 : 0}${s.cad ? 1 : 0}${s.ele ? 1 : 0}`
+  // contoh ±32 titik (jarak, HR, cadence, bergerak) dirangkum jadi satu angka: murah, dan beda isi → beda tanda
+  let h = 0
+  const step = Math.max(1, Math.floor(n / 32))
+  for (let i = 0; i < n; i += step) h = (h * 31 + Math.round(s.d[i]! * 10) + (s.hr?.[i] ?? -1) * 7 + (s.cad?.[i] ?? -1) * 13 + (s.moving[i] ? 1 : 0)) % 2147483647
+  return `${s.activityId}|${s.startTime}|${n}|${s.t[n - 1]}|${s.d[n - 1]}|${h}|${s.hr ? 1 : 0}${s.cad ? 1 : 0}${s.ele ? 1 : 0}`
 }
 
 /** Cache kecil berbatas (FIFO): banyak kartu menganalisis rekaman yang sama berulang kali; hasil diperlakukan read-only. */

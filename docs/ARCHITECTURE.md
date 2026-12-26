@@ -1305,3 +1305,11 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - **Cache per rekaman**: `analyzeStream` dan `classifyRun` di-memo dengan `streamSig(s)` (aktivitas, mulai, jumlah titik, nilai akhir & tengah) — `memoCache` FIFO 3000 entri. Beranda, widget, prediksi, fisiologi dll. tidak lagi menganalisis rekaman yang sama masing-masing. Hasil diperlakukan read-only.
 - Uji: `scripts/perf15c-test.mjs` (400 lari sintetis, CPU 2×; gagal di kode lama, lulus di kode baru).
 
+## Buka aplikasi lebih cepat (Phase 15D)
+
+- **`realignActivityDates`** (dipanggil di `main.tsx` saat dibuka): dulu `toCollection().modify()` dalam transaksi rw — Dexie membaca semua lari per kunci (`getMany` → ratusan `get`) sambil mengunci tabel `activities`, sehingga semua live query Beranda menunggu. Kini `toArray()` sekali (tanpa kunci), lalu transaksi rw hanya untuk lari yang tanggalnya memang salah (biasanya tidak ada).
+- **`dayIntensities`**: baseline 14 hari membandingkan tanggal "yyyy-mm-dd" sebagai teks, bukan `Date.parse` untuk tiap pasangan hari.
+- **`timeInZones`** di-memo per `streamSig` + batas zona + HR maks.
+- **`streamSig`** kini merangkum ±32 titik contoh (jarak, HR, cadence, bergerak) jadi satu angka, bukan satu titik tengah — rekaman dengan panjang & nilai akhir sama tapi isi berbeda tidak lagi berbagi cache.
+- Uji: `perf15c-test.mjs` menambah cek "buka aplikasi tidak membaca lari satu per satu" (kode lama 403 baca, kini 0).
+

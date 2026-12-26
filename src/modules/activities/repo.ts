@@ -196,16 +196,20 @@ export function listActivities(db: StudioDB): Promise<Activity[]> {
  * Hanya mengubah `date`; mengembalikan jumlah lari yang dipindah.
  */
 export async function realignActivityDates(db: StudioDB): Promise<number> {
+  // 15D: cek dulu tanpa mengunci tabel (satu baca sekaligus, bukan modify per baris yang menahan semua kartu saat aplikasi dibuka);
+  // tulis hanya lari yang tanggalnya memang salah.
+  const wrong = (await db.activities.toArray()).filter((a) => Number.isFinite(a.startTime) && localDate(a.startTime) !== a.date)
+  if (!wrong.length) return 0
   let moved = 0
   await db.transaction('rw', db.activities, async () => {
-    await db.activities.toCollection().modify((a) => {
-      if (!Number.isFinite(a.startTime)) return
+    for (const w of wrong) {
+      const a = await db.activities.get(w.id)
+      if (!a || !Number.isFinite(a.startTime)) continue
       const d = localDate(a.startTime)
-      if (d !== a.date) {
-        a.date = d
-        moved++
-      }
-    })
+      if (d === a.date) continue
+      await db.activities.put({ ...a, date: d })
+      moved++
+    }
   })
   return moved
 }
