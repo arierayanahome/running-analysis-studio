@@ -385,8 +385,8 @@ function WeekView({ home, fitness, hasPlan, weeks }: { home: HomeReport; fitness
 /** Paket S: angka "Kondisi lari" (4 minggu / 8 minggu terakhir) sebagai satu baris di bawah grafik Volume — kartunya sendiri dilepas. */
 function FitnessStrip({ s }: { s: FitnessSummary }) {
   const cells: [string, string][] = [
-    ['Rata-rata/mg', s.avg4Km !== null ? `${n1(s.avg4Km)} km` : '—'],
-    ['Lari/mg', s.runsPerWeek4 !== null ? `${n1(s.runsPerWeek4)}×` : '—'],
+    ['Km/minggu', s.avg4Km !== null ? `${n1(s.avg4Km)} km` : '—'],
+    ['Lari/minggu', s.runsPerWeek4 !== null ? `${n1(s.runsPerWeek4)}×` : '—'],
     ['Terjauh', s.longest8 ? `${n1(s.longest8.km)} km` : '—'],
     ['Pace tipikal', s.typicalPaceSec !== null ? formatPace(s.typicalPaceSec) : '—'],
   ]
@@ -401,7 +401,7 @@ function FitnessStrip({ s }: { s: FitnessSummary }) {
         ))}
       </div>
       <p className="mt-1.5 text-[10px] text-ink-3">
-        Rata-rata & lari/mg: 4 minggu · terjauh: 8 minggu ·{' '}
+        Rata-rata 4 minggu · terjauh 8 minggu ·{' '}
         <a href={hrefFor('runs', 'progress')} className="font-medium text-volt" data-fitness-detail>
           Detail kondisi →
         </a>
