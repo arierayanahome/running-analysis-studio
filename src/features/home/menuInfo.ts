@@ -1,6 +1,6 @@
 import { buildTrainingMap } from '../../modules/trainingmap'
 import type { ReadinessSummary } from '../../modules/readiness'
-import type { Insight } from '../../modules/insights'
+import { groupInsights, type Insight } from '../../modules/insights'
 import type { Activity } from '../../modules/storage/types'
 import type { WidgetSummary } from '../../modules/widget'
 
@@ -25,10 +25,16 @@ export function readinessLine(r: ReadinessSummary): string | null {
 }
 
 /** "1 perlu perhatian"; tanpa peringatan → null (angka di badge sudah cukup). */
-export function insightLine(insights: readonly Insight[]): string | null {
-  const k = insights.filter((i) => i.tone === 'warn').length
-  return k > 0 ? `${k} perlu perhatian` : null
+/** 15A: baris menu — judul yang perlu perhatian; selain itu jumlah info; tanpa lari: kapan muncul. */
+export function insightLine(insights: readonly Insight[], hasRuns: boolean): string | null {
+  const g = groupInsights(insights)
+  if (g.attention.length) return g.attention.map((i) => i.title).join(' · ')
+  if (g.info.length) return `${g.info.length} info`
+  if (!hasRuns) return NEEDS_RUNS
+  return null
 }
+
+export const NEEDS_RUNS = 'Muncul setelah import lari'
 
 /** "Des 84 km · +12% vs Nov" — pembanding: bulan lalu s.d. tanggal yang sama. */
 export function progressLine(s: WidgetSummary | null): string | null {

@@ -73,6 +73,7 @@ export function HomeHeader({
         readiness={readiness}
         checkedIn={checkedIn}
         insights={insights}
+        hasRuns={hasRuns}
         viewSwitch={viewSwitch}
         onReadiness={() => (checkedIn ? setReady(true) : onCheckin())}
         onInsights={() => setOpen(true)}
@@ -90,7 +91,7 @@ export function HomeHeader({
           }}
         />
       </BottomSheet>
-      <BottomSheet open={open} title={`Insight utama${insights.length ? ` (${insights.length})` : ''}`} onClose={() => setOpen(false)}>
+      <BottomSheet open={open} title="Insight" onClose={() => setOpen(false)}>
         <div data-insight-sheet>
           <InsightList insights={insights} hasRuns={hasRuns} />
         </div>

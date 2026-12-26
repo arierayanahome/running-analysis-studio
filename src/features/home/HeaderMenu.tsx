@@ -1,9 +1,9 @@
-import { ChartNoAxesColumn, CircleCheck, Grip, HeartPulse, LayoutGrid, Lightbulb, Map as MapIcon, Settings, TriangleAlert, X } from 'lucide-react'
+import { ChartNoAxesColumn, CircleCheck, HeartPulse, LayoutGrid, Lightbulb, Map as MapIcon, Menu, Settings, TriangleAlert, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { hrefFor } from '../../app/router'
 import { cn } from '../../lib/cn'
-import type { Insight } from '../../modules/insights'
+import { groupInsights, type Insight } from '../../modules/insights'
 import type { ReadinessSummary } from '../../modules/readiness'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { useToday } from '../../lib/today'
@@ -11,7 +11,7 @@ import { useWidgetLine } from '../widget/SendToWidget'
 import { useActivities } from '../trainingmap/MapCards'
 import { RUN_COLOR } from '../trainingmap/MapGrid'
 import { TrainingMapSection } from '../trainingmap/TrainingMapSection'
-import { insightLine, petaLine, progressLine, readinessLine, type PetaLine } from './menuInfo'
+import { insightLine, NEEDS_RUNS, petaLine, progressLine, readinessLine, type PetaLine } from './menuInfo'
 import { readinessState, type ReadinessState } from './HomeTop'
 import { ProgressSheet } from './ProgressSheet'
 
@@ -29,12 +29,12 @@ const rowCls = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 py-1.5
 const subCls = 'mt-0.5 block text-[11.5px] leading-tight text-ink-3'
 const groupCls = 'px-2.5 pb-0.5 pt-2 text-[10.5px] font-medium uppercase tracking-wider text-ink-3'
 
-function Label({ title, sub, name }: { title: string; sub: string | null; name: string }) {
+function Label({ title, sub, name, clamp }: { title: string; sub: string | null; name: string; clamp?: boolean }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="block">{title}</span>
       {sub && (
-        <span className={subCls} data-menu-sub={name}>
+        <span className={cn(subCls, clamp && 'line-clamp-2')} data-menu-sub={name}>
           {sub}
         </span>
       )}
@@ -42,10 +42,15 @@ function Label({ title, sub, name }: { title: string; sub: string | null; name: 
   )
 }
 
-function PetaLabel({ p }: { p: PetaLine | null }) {
+function PetaLabel({ p, hasRuns }: { p: PetaLine | null; hasRuns: boolean }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="block">Peta latihan</span>
+      {!p && !hasRuns && (
+        <span className={subCls} data-menu-sub="peta">
+          {NEEDS_RUNS}
+        </span>
+      )}
       {p && (
         <>
           <span className={subCls} data-menu-sub="peta">
@@ -79,6 +84,7 @@ export function HeaderMenu({
   readiness,
   checkedIn,
   insights,
+  hasRuns,
   viewSwitch,
   onReadiness,
   onInsights,
@@ -86,6 +92,7 @@ export function HeaderMenu({
   readiness: ReadinessSummary
   checkedIn: boolean
   insights: Insight[]
+  hasRuns: boolean
   /** pill Ringkas | Lengkap — hanya di Beranda utama */
   viewSwitch: ReactNode
   onReadiness: () => void
@@ -96,8 +103,8 @@ export function HeaderMenu({
   const btn = useRef<HTMLButtonElement>(null)
   const pushed = useRef(false)
   const st = readinessState(readiness)
-  const n = insights.length
-  const warn = insights.some((i) => i.tone === 'warn')
+  // 15A: badge = hanya yang perlu perhatian (bukan info, bukan pengingat setup)
+  const n = groupInsights(insights).attention.length
   const [petaOpen, setPetaOpen] = useState(false)
   const [progressOpen, setProgressOpen] = useState(false)
   const today = useToday()
@@ -142,9 +149,8 @@ export function HeaderMenu({
     fn()
   }
 
-  const dot = !checkedIn || st === 'warn'
   const RIcon = st === 'ok' ? CircleCheck : st === 'warn' ? TriangleAlert : HeartPulse
-  const label = `Menu — kesiapan pagi: ${STATE_LABEL[st]}${checkedIn ? '' : ' (isi check-in)'} · ${n} insight`
+  const label = `Menu — kesiapan pagi: ${STATE_LABEL[st]}${checkedIn ? '' : ' (isi check-in)'} · ${n} perlu perhatian`
 
   return (
     <>
@@ -159,9 +165,12 @@ export function HeaderMenu({
         data-header-menu={open ? 'open' : 'closed'}
         data-home-readiness={readiness.hasMorning ? 'done' : 'todo'}
       >
-        <Grip size={21} aria-hidden />
-        {n > 0 && <span className={cn(badgeCls, warn ? 'bg-warn text-bg' : 'bg-line-strong text-ink')}>{n}</span>}
-        {dot && <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-bg bg-warn" data-header-menu-dot />}
+        <Menu size={21} aria-hidden />
+        {n > 0 && (
+          <span className={cn(badgeCls, 'bg-warn text-bg')} data-header-menu-badge={n}>
+            {n}
+          </span>
+        )}
       </button>
       {createPortal(
         <div className="fixed inset-0 z-40" hidden={!open} data-header-menu-layer>
@@ -200,11 +209,11 @@ export function HeaderMenu({
               <Label title={checkedIn ? 'Kesiapan pagi' : 'Check-in pagi'} sub={readinessLine(readiness)} name="readiness" />
               <span className={cn('text-xs', st === 'ok' ? 'text-ok' : st === 'warn' || st === 'todo' ? 'text-warn' : 'text-ink-3')}>{STATE_SHORT[st]}</span>
             </button>
-            <button type="button" onClick={pick(onInsights)} aria-label={`Insight (${n})`} className={rowCls} data-insight-icon={String(n)}>
-              <Lightbulb size={19} className="shrink-0 text-ink-2" aria-hidden />
-              <Label title="Insight" sub={insightLine(insights)} name="insight" />
+            <button type="button" onClick={pick(onInsights)} aria-label={n ? `Perlu perhatian (${n})` : 'Insight'} className={rowCls} data-insight-icon={String(n)}>
+              <Lightbulb size={19} className={cn('shrink-0', n ? 'text-warn' : 'text-ink-2')} aria-hidden />
+              <Label title={n ? 'Perlu perhatian' : 'Insight'} sub={insightLine(insights, hasRuns)} name="insight" clamp />
               {n > 0 && (
-                <span className={cn('rounded-full px-2 py-0.5 text-xs font-bold', warn ? 'bg-warn text-bg' : 'bg-line-strong text-ink')} data-insight-count>
+                <span className="rounded-full bg-warn px-2 py-0.5 text-xs font-bold text-bg" data-insight-count>
                   {n}
                 </span>
               )}
@@ -214,11 +223,11 @@ export function HeaderMenu({
             </p>
             <button type="button" onClick={pick(() => setPetaOpen(true))} className={rowCls} data-header-menu-peta>
               <MapIcon size={19} className="shrink-0" style={{ color: RUN_COLOR }} aria-hidden />
-              <PetaLabel p={peta} />
+              <PetaLabel p={peta} hasRuns={hasRuns} />
             </button>
             <button type="button" onClick={pick(() => setProgressOpen(true))} className={rowCls} data-header-menu-progress>
               <ChartNoAxesColumn size={19} className="shrink-0 text-ink-2" aria-hidden />
-              <Label title="Progres lari" sub={progressLine(ws)} name="progress" />
+              <Label title="Progres lari" sub={progressLine(ws) ?? (hasRuns ? null : NEEDS_RUNS)} name="progress" />
             </button>
             <div className="mx-[-6px] my-1 border-t border-line-strong" aria-hidden data-menu-group="app" />
             {viewSwitch && (
@@ -236,9 +245,7 @@ export function HeaderMenu({
               <Settings size={19} className="shrink-0 text-ink-2" aria-hidden />
               <span className="flex-1">Setelan</span>
             </a>
-            <p className="px-2.5 pb-1 pt-2.5 text-xs text-ink-3" data-header-menu-version>
-              Versi {__APP_VERSION__} · build {__BUILD_ID__}
-            </p>
+            {/* 15A: versi hanya di Setelan */}
           </div>
         </div>,
         document.body,

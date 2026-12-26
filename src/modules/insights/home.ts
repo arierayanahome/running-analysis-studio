@@ -257,3 +257,31 @@ export function buildHome(input: HomeInput): HomeReport {
   const tiles = raceTiles({ activities: runs, types: plainTypes, segments: input.segments ?? new Map(), asOf: today }, nextPb)
   return { race, week, lastMonth, prediction, target, predRaceName: nextPb?.name ?? null, tiles, insights: sortInsights(out), lastRunDate, daysSinceRun }
 }
+
+/** 15A: pengingat setup/administratif — tampil di grup "Pengingat", tidak dihitung di badge menu. */
+export const REMINDER_IDS: ReadonlySet<string> = new Set(['checkup-none', 'parq-none', 'backup'])
+
+export interface InsightGroups {
+  /** tone warn, bukan pengingat — satu-satunya yang dihitung di badge */
+  attention: Insight[]
+  info: Insight[]
+  reminders: Insight[]
+}
+
+export function groupInsights(insights: readonly Insight[]): InsightGroups {
+  const g: InsightGroups = { attention: [], info: [], reminders: [] }
+  for (const i of insights) (REMINDER_IDS.has(i.id) ? g.reminders : i.tone === 'warn' ? g.attention : g.info).push(i)
+  return g
+}
+
+/** Label pendek satu baris untuk grup Pengingat. */
+export function reminderLabel(i: Pick<Insight, 'id' | 'title'>): string {
+  if (i.id === 'checkup-none') return 'Medical checkup'
+  if (i.id === 'parq-none') return 'PAR-Q+'
+  if (i.id === 'backup') {
+    const m = /(\d+) hari lalu/.exec(i.title)
+    return m ? `Cadangan data · ${m[1]} hari lalu` : 'Cadangan data'
+  }
+  return i.title
+}
+
