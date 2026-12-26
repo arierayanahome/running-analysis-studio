@@ -87,6 +87,8 @@ await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', t
 await page.locator('[data-coach-toggle]').click()
 check('persetujuan: angka fisiologis tercantum dikirim, umur tidak', /Angka fisiologis: VDOT/.test(await page.locator('[data-coach-consent]').innerText()) && /Umur, tanggal lahir & jenis kelamin/.test(await page.locator('[data-coach-consent]').innerText()))
 await page.locator('[data-coach-consent]').getByText('Lihat data yang akan dikirim').click()
+await page.locator('[data-coach-raw]').waitFor()
+await page.evaluate(() => document.querySelectorAll('[data-coach-raw]').forEach((d) => (d.open = true))) // 15B: JSON mentah terlipat
 await page.locator('[data-coach-preview]').filter({ hasNotText: 'Menyiapkan' }).waitFor()
 const preview = await page.locator('[data-coach-preview]').innerText()
 const js = JSON.parse(preview.slice(preview.indexOf('{'), preview.lastIndexOf('}') + 1))
