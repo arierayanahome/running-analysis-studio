@@ -95,7 +95,8 @@ check('Ayah membuka tautan Bunda → ditambahkan', (await open(A, linkB)) === 'a
 
 // 4) Ayah import GPX baru → tombol "Kirim update ke keluarga" di hasil import → Bunda dapat data baru
 await importRuns(A, [gpx('zepp-long-run')])
-check('setelah import: tawaran kirim update ke keluarga', (await A.locator('[data-import-family]').count()) === 1)
+// data keluarga dibaca async → tunggu dulu (sebelumnya kadang flaky)
+check('setelah import: tawaran kirim update ke keluarga', await A.locator('[data-import-family]').waitFor({ timeout: 5000 }).then(() => true, () => false))
 await A.locator('[data-import-family] button[data-family-send]').click()
 const linkA2 = linkOf(await shared(A))
 check('tautan update: id sama, km bulan ini bertambah', payload(linkA2)[1] === pA[1] && payload(linkA2)[4].at(-1) > pA[4].at(-1), `${pA[4].at(-1)} → ${payload(linkA2)[4].at(-1)} km`)
