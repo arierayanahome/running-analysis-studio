@@ -56,6 +56,7 @@ check('kosong: ikon kesiapan "belum diisi" (hati + titik)', (await page.locator(
 
 // 2) Nama di Setelan
 await tapMenu(page, '[data-settings-link]')
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-profile-name]').fill('  Budi   Santoso ')
 await page.locator('[data-profile-save]').click()
 await page.locator('[data-profile-saved]').waitFor()

@@ -55,7 +55,7 @@ export function checkDataHealth(i: HealthInput): HealthFinding[] {
   const add = (f: HealthFinding) => out.push(f)
 
   const future = acts.filter((a) => a.date > i.today)
-  if (future.length) add({ id: 'future', level: 'warn', title: `${future.length} lari bertanggal di masa depan`, detail: 'Biasanya zona waktu salah saat import. Lari ini ikut terhitung di total & grafik. Cek kartu Zona waktu di Setelan, lalu hapus & impor ulang lari itu.', items: future.map(runItem) })
+  if (future.length) add({ id: 'future', level: 'warn', title: `${future.length} lari bertanggal di masa depan`, detail: 'Biasanya zona waktu salah saat import. Lari ini ikut terhitung di total & grafik. Cek Zona waktu di Setelan, lalu hapus & impor ulang lari itu.', items: future.map(runItem) })
 
   const noPace = acts.filter((a) => !(a.distanceKm && a.distanceKm > 0) || !((a.movingSec ?? a.elapsedSec ?? 0) > 0))
   if (noPace.length) add({ id: 'no-pace', level: 'info', title: `${noPace.length} lari tanpa jarak atau waktu`, detail: 'Tidak bisa dihitung pacenya; tidak dipakai untuk VDOT, prediksi & rata-rata pace.', items: noPace.map(runItem) })
@@ -103,10 +103,10 @@ export function checkDataHealth(i: HealthInput): HealthFinding[] {
   const obs = estimateMaxHr(i.activities, i.today)
   if (i.manualMaxHr !== null && obs && obs.value > i.manualMaxHr + 3) add({ id: 'maxhr', level: 'warn', title: 'HR maks isian lebih rendah dari yang tercatat', detail: `Isian ${i.manualMaxHr} bpm, tercatat ${obs.value} bpm (${dd(obs.basis.date)}, lonjakan sensor sudah dibuang). Zona HR jadi terlalu rendah.`, items: [], fix: ['runs', 'progress', 'physio'] })
 
-  if (!i.hasBody) add({ id: 'body', level: 'info', title: 'Tanggal lahir & jenis kelamin belum diisi', detail: 'Kategori VO2max dan kelas age-grade tidak tampil. Isi di kartu Profil (paling atas Setelan).', items: [] })
+  if (!i.hasBody) add({ id: 'body', level: 'info', title: 'Tanggal lahir & jenis kelamin belum diisi', detail: 'Kategori VO2max dan kelas age-grade tidak tampil. Isi di Setelan › Profil.', items: [] })
 
   if (i.activities.length && (i.lastBackupAt === null || i.now - i.lastBackupAt > BACKUP_STALE_DAYS * DAY))
-    add({ id: 'backup', level: i.lastBackupAt === null ? 'warn' : 'info', title: i.lastBackupAt === null ? 'Belum pernah backup' : `Backup terakhir lebih dari ${BACKUP_STALE_DAYS} hari lalu`, detail: 'Data hanya ada di HP ini. Kalau HP hilang atau data browser terhapus, semuanya hilang. Pakai kartu Cadangan di atas.', items: [] })
+    add({ id: 'backup', level: i.lastBackupAt === null ? 'warn' : 'info', title: i.lastBackupAt === null ? 'Belum pernah backup' : `Backup terakhir lebih dari ${BACKUP_STALE_DAYS} hari lalu`, detail: 'Data hanya ada di HP ini. Kalau HP hilang atau data browser terhapus, semuanya hilang. Pakai Export JSON di kartu Status data.', items: [] })
 
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'warn' ? -1 : 1))
 }

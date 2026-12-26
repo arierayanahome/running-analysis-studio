@@ -74,7 +74,9 @@ check('bawaan: tanpa layar kunci', !(await locked()))
 
 // 1) aktifkan PIN di Setelan
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-card="off"]').waitFor()
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-enable]').click()
 await pin('123456')
 check('PIN lemah (berurutan) ditolak', /terlalu mudah/.test(await page.locator('[data-applock-card] [data-pin-error]').innerText()))
@@ -85,6 +87,7 @@ check('ulang PIN beda → mulai lagi', /tidak sama/.test(await page.locator('[da
 await pin('271828')
 await page.getByText('Ulangi PIN').waitFor()
 await pin('271828')
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-card="on"]').waitFor()
 check('kunci aktif', /Kunci aktif/.test(await page.locator('[data-applock-msg]').innerText()))
 const stored = await page.evaluate(() => new Promise((ok) => {
@@ -97,7 +100,9 @@ const stored = await page.evaluate(() => new Promise((ok) => {
 check('PIN tidak tersimpan apa adanya (hanya hash bergaram)', !stored.includes('271828') && /"hash"/.test(stored) && /"salt"/.test(stored))
 
 // 2) sidik jari
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-bio-on]').click()
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-bio-off]').waitFor()
 check('sidik jari didaftarkan', /Sidik jari aktif/.test(await page.locator('[data-applock-msg]').innerText()))
 
@@ -135,6 +140,7 @@ check('setelah dibuka, tarik-untuk-refresh / muat ulang → tetap terbuka (11H)'
 
 // 4) kunci otomatis setelah 1 menit di latar belakang; isi tetap terpasang
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-card="on"]').waitFor()
 await background(30_000)
 check('ditinggal 30 detik → tidak terkunci', !(await locked()))
@@ -153,6 +159,7 @@ check('sidik jari benar → terbuka otomatis, isi (form Setelan) tetap terpasang
 // 5) Kunci sekarang + jeda setelah 5× salah
 await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false })
 await cdp.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId, enabled: false })
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-now]').click()
 check('Kunci sekarang → terkunci', await locked())
 check('isi aplikasi tetap terpasang tapi inert di bawah layar kunci', (await page.locator('[inert] main').count()) === 1)
@@ -186,6 +193,7 @@ check('setelah buka kunci: tautan diproses', (await page.locator('[data-family-o
 
 // 7) ganti PIN, matikan kunci
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-change]').click()
 await pin('999999')
 check('ganti PIN: PIN lama salah ditolak', /PIN salah/.test(await page.locator('[data-applock-card] [data-pin-error]').innerText()))
@@ -194,20 +202,25 @@ await page.getByText('PIN baru (6 angka)').waitFor()
 await pin('314159')
 await page.getByText('Ulangi PIN').waitFor()
 await pin('314159')
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-msg]').waitFor()
 check('PIN diganti', /PIN diganti/.test(await page.locator('[data-applock-msg]').innerText()))
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-off]').click()
 await pin('314159')
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-card="off"]').waitFor()
 await page.reload()
 await page.locator('main').waitFor()
 check('kunci dimatikan → buka tanpa PIN', !(await locked()))
 
 // 8) lupa PIN → hapus semua data
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-enable]').click()
 await pin('271828')
 await page.getByText('Ulangi PIN').waitFor()
 await pin('271828')
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-card="on"]').waitFor()
 await coldOpen()
 await page.locator('[data-lock-screen]').waitFor()
@@ -220,10 +233,12 @@ await page.locator('main').waitFor()
 check('lupa PIN → data dihapus, kunci hilang, aplikasi terbuka', !(await locked()))
 await page.setViewportSize({ width: 360, height: 640 })
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-enable]').click()
 await pin('271828')
 await page.getByText('Ulangi PIN').waitFor()
 await pin('271828')
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-applock-card="on"]').waitFor()
 await coldOpen()
 await page.locator('[data-lock-screen]').waitFor()

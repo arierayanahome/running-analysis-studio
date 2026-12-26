@@ -88,15 +88,19 @@ await page.locator('[data-home-readiness]').waitFor()
 
 // 1) Setelan: isian tanggal lahir & jenis kelamin
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 const body = page.locator('[data-body-form]')
 await body.waitFor()
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await body.locator('[data-body-birth]').fill('1990-06-10')
 await page.locator('[data-profile-save]').click()
 check('validasi: tanpa jenis kelamin ditolak', /jenis kelamin/i.test(await page.locator('[data-profile-msg]').innerText()), await page.locator('[data-profile-msg]').innerText())
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await body.locator('[data-body-birth]').fill('2024-01-01')
 await body.locator('label:has([data-body-sex="L"])').click()
 await page.locator('[data-profile-save]').click()
 check('validasi: umur di luar 7–100 tahun ditolak', /7–100/.test(await page.locator('[data-profile-msg]').innerText()), await page.locator('[data-profile-msg]').innerText())
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await body.locator('[data-body-birth]').fill('1990-06-10')
 await page.locator('[data-profile-save]').click()
 await page.waitForTimeout(200)
@@ -141,6 +145,7 @@ check('menu Bagikan gagal → teks disalin ke papan klip', /disalin/.test(await 
 
 // 3) Tanpa profil tubuh: petunjuk ke Setelan + VDOT tanpa kelas
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.locator('[data-body-clear]').click()
 await page.locator('[data-profile-save]').click()
 check('Kosongkan + Simpan → data dihapus', /dihapus/.test(await page.locator('[data-profile-msg]').innerText()))

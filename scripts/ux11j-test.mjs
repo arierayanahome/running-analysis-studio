@@ -91,20 +91,27 @@ const open = async (timezoneId) => {
 
   await page.goto(`${BASE}/#settings`)
   const tz = page.locator('[data-tz-picker]')
+  await page.goto(`${BASE}/#settings/tz`) // 14Y: buka baris Zona waktu
   await tz.waitFor()
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   check('Setelan: Zona waktu Otomatis, dipakai WIB, HP melapor UTC + peringatan', (await page.locator('[data-tz-option="auto"]').getAttribute('aria-checked')) === 'true' && (await page.locator('[data-tz-used]').getAttribute('data-tz-used')) === 'wib' && (await page.locator('[data-tz-device]').getAttribute('data-tz-device')) === 'UTC' && (await page.locator('[data-tz-warning]').count()) === 1)
   await tz.locator('xpath=ancestor::section[1]').screenshot({ path: `${outDir}/settings-tz.png` })
 
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   await page.locator('[data-tz-option="device"]').click()
   await page.waitForFunction(() => document.querySelector('[data-tz-used]')?.getAttribute('data-tz-used') === 'device')
   await page.waitForTimeout(400)
   check('Ikuti HP (UTC): tanggal lari dihitung ulang → 19 Des', JSON.stringify(await activityDates(page)) === '["2026-12-19"]', JSON.stringify(await activityDates(page)))
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   await page.locator('[data-tz-option="wit"]').click()
   await page.waitForTimeout(400)
   check('WIT: kembali 20 Des, jam tampil sesuai WIT', JSON.stringify(await activityDates(page)) === '["2026-12-20"]' && /11\.0\d/.test(await txt(page.locator('[data-tz-used]'))), await txt(page.locator('[data-tz-used]')))
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   await page.locator('[data-tz-option="auto"]').click()
   await page.reload()
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   await page.locator('[data-tz-picker]').waitFor()
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   check('pilihan tersimpan setelah muat ulang', (await page.locator('[data-tz-option="auto"]').getAttribute('aria-checked')) === 'true')
   await context.close()
 }
@@ -126,6 +133,7 @@ const open = async (timezoneId) => {
 {
   const { context, page } = await open('Asia/Jakarta')
   await page.goto(`${BASE}/#settings`)
+  await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
   await page.locator('[data-tz-picker]').waitFor()
   check('HP WIB: dipakai WIB, tanpa peringatan', (await page.locator('[data-tz-used]').getAttribute('data-tz-used')) === 'wib' && (await page.locator('[data-tz-warning]').count()) === 0)
   await context.close()

@@ -16,7 +16,7 @@ const SHOW = 5
 // lari dibuka dengan penanda supaya kembali/hapus pulang ke kartu ini
 const link = (r: string[]) => hrefFor(r[0] as RouteName, ...r.slice(1), ...(r[0] === 'runs' && r.length === 2 ? [FROM_HEALTH] : []))
 
-async function load(today: string) {
+export async function loadDataHealth(today: string) {
   const db = getDb()
   const [activities, plans, workouts, cal, physio, body, lastBackupAt] = await Promise.all([
     db.activities.toArray(),
@@ -45,7 +45,7 @@ async function load(today: string) {
 /** Paket J: Setelan › Cek kesehatan data — hanya membaca, tiap temuan menunjuk tempat memperbaikinya. */
 export function DataHealthCard() {
   const today = useToday()
-  const q = useLiveQuery(() => load(today), [today])
+  const q = useLiveQuery(() => loadDataHealth(today), [today])
   const [back] = useState(takeOpenHealth)
   const [open, setOpen] = useState(back)
   const ref = useRef<HTMLDivElement>(null)

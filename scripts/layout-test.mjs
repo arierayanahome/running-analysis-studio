@@ -140,6 +140,7 @@ check('tersimpan: Beranda kembali ke urutan bawaan', (await homeOrder()).join() 
 
 // 10) pulihkan dari cadangan setelah hapus semua → tata letak kembali
 await page.goto(`${BASE}/#settings`)
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.getByRole('button', { name: 'Hapus semua data lokal' }).click()
 await page.locator('#confirm-clear').fill('HAPUS')
 await page.getByRole('button', { name: 'Hapus semua', exact: true }).click()

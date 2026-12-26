@@ -17,7 +17,8 @@ export function RaporCard() {
   const [sheet, setSheet] = useState(false)
   const q = useLiveQuery(() => loadRapor(ym, today), [ym, today])
   const data = q.status === 'ready' ? q.data : null
-  const r = data?.rapor ?? null
+  // 14Y: data bulan sebelumnya masih ada selama bulan baru dibaca → jangan tampilkan label/angka bulan lama
+  const r = data?.rapor && data.rapor.ym === ym ? data.rapor : null
   const thisMonth = today.slice(0, 7)
   const canPrev = data?.firstYm ? ym > data.firstYm : false
 

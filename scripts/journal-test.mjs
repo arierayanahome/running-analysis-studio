@@ -129,6 +129,7 @@ const json = JSON.parse(readFileSync(file, 'utf8'))
 check('nama file cadangan', /^road-to-40-backup-\d{4}-\d{2}-\d{2}\.json$/.test(download.suggestedFilename()))
 check('isi: 1 sesi, 1 metrik, 2 jurnal, tanpa landmark', json.counts.sessions === 1 && json.counts.analysisResults === 1 && json.counts.performanceJournal === 2 && !json.data.landmarks, JSON.stringify(json.counts))
 check('tanpa video / blob / setelan', !/blob:|"video"|pose\.view/.test(JSON.stringify(json)))
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.getByLabel(/Sertakan landmark/).check()
 const dl2 = page.waitForEvent('download')
 await page.getByRole('button', { name: 'Export JSON' }).click()
@@ -136,6 +137,7 @@ const json2 = JSON.parse(readFileSync(await (await dl2).path(), 'utf8'))
 check('export dengan landmark', json2.counts.landmarks === 1 && json2.data.landmarks[0].landmarkData.length === 165)
 
 // ---- Hapus semua ----
+await page.locator('[data-setting-fold="hapus"]').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}); await page.evaluate(() => document.querySelectorAll('[data-setting-fold], [data-export-options]').forEach((d) => (d.open = true))) // 14Y: baris Setelan terlipat
 await page.getByRole('button', { name: 'Hapus semua data lokal' }).click()
 const hapus = sheet().getByRole('button', { name: 'Hapus semua' })
 check('tombol hapus terkunci sebelum mengetik HAPUS', await hapus.isDisabled())
