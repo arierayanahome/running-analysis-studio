@@ -7,13 +7,14 @@ export const CHALLENGES_KEY = 'challenges'
 export const MAX_ACTIVE = 3
 export const RAMP_WARN = 0.1
 
-export type ChallengeKind = 'km' | 'runs' | 'days' | 'long' | 'weeks' | 'strength' | 'streak'
-export const CHALLENGE_KINDS: ChallengeKind[] = ['km', 'runs', 'days', 'long', 'weeks', 'strength', 'streak']
+export type ChallengeKind = 'km' | 'runs' | 'days' | 'long' | 'quality' | 'weeks' | 'strength' | 'streak'
+export const CHALLENGE_KINDS: ChallengeKind[] = ['km', 'runs', 'days', 'long', 'quality', 'weeks', 'strength', 'streak']
 export const KIND_TITLE: Record<ChallengeKind, string> = {
   km: 'Jarak sebulan',
   runs: 'Jumlah lari',
   days: 'Hari aktif',
   long: 'Lari panjang',
+  quality: 'Sesi interval/tempo',
   weeks: 'Minggu konsisten',
   strength: 'Sesi strength',
   streak: 'Hari beruntun',
@@ -70,10 +71,21 @@ export const monthMondays = (ym: string) => {
 }
 const r1 = (v: number) => Math.round(v * 10) / 10
 
+/**
+ * 15J: quality = lari berjenis interval/tempo/fartlek (dikonfirmasi) atau dicocokkan ke sesi kualitas Jadwal;
+ * typed = lari punya jenis (dikonfirmasi) atau cocok ke sesi Jadwal — lari tanpa keduanya tidak bisa dihitung sebagai kualitas.
+ */
+export interface ChallengeRun {
+  date: string
+  distanceKm: number | null
+  quality?: boolean
+  typed?: boolean
+}
+
 export interface ProgressInput {
   ym: string
   today: string
-  runs: readonly { date: string; distanceKm: number | null }[]
+  runs: readonly ChallengeRun[]
   strength: readonly { date: string; finished: boolean }[]
 }
 
@@ -104,6 +116,8 @@ function valueOf(c: Challenge, ym: string, runs: ProgressInput['runs'], strength
       return new Set(runs.map((r) => r.date)).size
     case 'long':
       return runs.filter((r) => km(r) >= (c.minKm ?? 0)).length
+    case 'quality':
+      return runs.filter((r) => r.quality).length
     case 'strength':
       return strength.filter((s) => s.finished).length
     case 'streak': {
@@ -163,12 +177,13 @@ export function challengeTitle(c: Challenge): string {
     case 'runs': return `${c.target}× lari`
     case 'days': return `${c.target} hari aktif`
     case 'long': return `${c.target}× lari ≥ ${fmt(c.minKm ?? 0)} km`
+    case 'quality': return `${c.target}× interval/tempo`
     case 'weeks': return `${c.target} minggu ≥ ${c.perWeek} lari`
     case 'strength': return `${c.target} sesi strength`
     case 'streak': return `${c.target} hari beruntun`
   }
 }
-const UNIT: Record<ChallengeKind, string> = { km: 'km', runs: 'lari', days: 'hari', long: 'lari', weeks: 'minggu', strength: 'sesi', streak: 'hari' }
+const UNIT: Record<ChallengeKind, string> = { km: 'km', runs: 'lari', days: 'hari', long: 'lari', quality: 'sesi', weeks: 'minggu', strength: 'sesi', streak: 'hari' }
 
 /** Baris progres faktual, mis. "62/100 km · 7 hari lagi · rata-rata perlu 5,4 km/hari". */
 export function progressLine(c: Challenge, p: ChallengeProgress): string {
@@ -183,7 +198,7 @@ export function progressLine(c: Challenge, p: ChallengeProgress): string {
 // ---------- usulan & peringatan ----------
 export interface HistoryInput {
   today: string
-  runs: readonly { date: string; distanceKm: number | null }[]
+  runs: readonly ChallengeRun[]
   strength: readonly { date: string; finished: boolean }[]
 }
 
@@ -220,6 +235,11 @@ export function suggest(kind: ChallengeKind, h: HistoryInput, ym: string): Sugge
       const perWeek = Math.min(6, Math.max(2, Math.round(b.months.reduce((s, m) => s + inM(m).length, 0) / weeks)))
       return { perWeek, target: monthMondays(ym).length }
     }
+    case 'quality': {
+      // tanpa riwayat sesi kualitas yang tercatat → tidak ada usulan (bukan angka karangan)
+      const v = per((m) => inM(m).filter((r) => r.quality).length)
+      return v > 0 ? { target: Math.max(1, Math.round(v)) } : null
+    }
     case 'strength': {
       const v = per((m) => h.strength.filter((s) => s.finished && s.date.startsWith(m)).length)
       return v > 0 ? { target: Math.round(v) + 1 } : null
@@ -240,6 +260,11 @@ export function rampWarning(targetKm: number, ym: string, h: HistoryInput): { pc
   const targetWeekly = targetKm / (daysInMonth(ym) / 7)
   const pct = targetWeekly / base - 1
   return pct > RAMP_WARN ? { pct: Math.round(pct * 100), baseWeekly: r1(base), targetWeekly: r1(targetWeekly) } : null
+}
+
+/** 15J: lari bulan ini (s.d. hari ini) yang belum punya jenis & tidak cocok ke Jadwal — tidak ikut dihitung "interval/tempo". */
+export function untypedInMonth(runs: readonly ChallengeRun[], ym: string, today: string): number {
+  return runs.filter((r) => r.date.startsWith(ym) && r.date <= today && km(r) > 0 && !r.typed).length
 }
 
 /** Id unik di antara `taken` (dua tantangan dibuat pada milidetik yang sama tetap beda). */

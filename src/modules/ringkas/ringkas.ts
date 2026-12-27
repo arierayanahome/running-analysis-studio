@@ -76,6 +76,9 @@ export interface RingkasWeek {
   runs: number
   sessionsDone: number | null
   sessionsPlanned: number | null
+  /** 15J: rencana yang seharusnya sudah dijalani (sesi lari sebelum hari ini, tidak dilewati/diistirahatkan) */
+  dueKm: number | null
+  dueSessions: number | null
 }
 
 export interface RingkasInput {
@@ -106,7 +109,7 @@ export function ringkasWeek(x: RingkasInput): RingkasWeek {
   const days = dates.map((date) => ({ date, status: dayStatus(date, x), today: date === x.today }))
   const weekRuns = x.activities.filter((a) => a.date >= mon && a.date <= x.today && a.date <= dates[6]!)
   const km = r1(weekRuns.reduce((s, a) => s + (a.distanceKm ?? 0), 0))
-  if (!x.workouts) return { header: null, days, km, plannedKm: null, runs: weekRuns.length, sessionsDone: null, sessionsPlanned: null }
+  if (!x.workouts) return { header: null, days, km, plannedKm: null, runs: weekRuns.length, sessionsDone: null, sessionsPlanned: null, dueKm: null, dueSessions: null }
   const weeks = [...new Set(x.workouts.map((w) => w.week))].sort()
   const current = weeks.indexOf(mon)
   const thisWeek = x.workouts.filter((w) => w.week === mon && isRunWorkout(w))
@@ -114,6 +117,7 @@ export function ringkasWeek(x: RingkasInput): RingkasWeek {
   const up = x.planRaces.filter((r) => r.date >= x.today).sort((a, b) => a.date.localeCompare(b.date))
   const main = up.find((r) => r.goal !== 'fun') ?? up[0] ?? null
   const sessionsDone = thisWeek.filter((w) => effectiveStatus(w, x.matches.get(w.id), x.today) === 'done').length
+  const due = thisWeek.filter((w) => w.date < x.today && ['done', 'missed'].includes(effectiveStatus(w, x.matches.get(w.id), x.today)))
   return {
     header: {
       weekNo: current >= 0 ? current + 1 : weeks.filter((w) => w < mon).length,
@@ -129,6 +133,8 @@ export function ringkasWeek(x: RingkasInput): RingkasWeek {
     runs: weekRuns.length,
     sessionsDone,
     sessionsPlanned: thisWeek.length,
+    dueKm: runKm(due),
+    dueSessions: due.length,
   }
 }
 
@@ -150,3 +156,20 @@ export function rowBadge(w: PlanWorkout, match: WorkoutMatch | undefined, today:
   if (w.edit) return { badge: { kind: 'edited', label: 'Diubah' }, note }
   return { badge: { kind: 'planned', label: '' }, note }
 }
+
+// ---------- 15J: warna cincin Ringkas ----------
+export type RingTone = 'ok' | 'warn' | 'bad' | 'idle'
+
+/**
+ * Hijau ≥ 100% · kuning 50–99% · di bawah 50%: merah hanya bila tertinggal dari rencana s.d. kemarin
+ * (v < due), selain itu abu-abu (awal minggu belum telat).
+ */
+export function ringTone(v: number, max: number, due: number): RingTone {
+  if (max <= 0) return 'idle'
+  if (v >= max) return 'ok'
+  if (v >= max * 0.5) return 'warn'
+  return v + 0.05 < due ? 'bad' : 'idle'
+}
+
+/** Skor disiplin: ≥ 80 hijau · 50–79 kuning · < 50 merah · belum ada skor abu-abu. */
+export const disciplineTone = (score: number | null): RingTone => (score === null ? 'idle' : score >= 80 ? 'ok' : score >= 50 ? 'warn' : 'bad')

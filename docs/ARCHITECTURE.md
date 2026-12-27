@@ -1393,3 +1393,21 @@ Uji: `scripts/beranda15h-test.mjs` (16 cek). `ringkas14a`, `beranda14r`, `menu14
   "2"/"!", ukuran, cara ketuk). Petunjuk "Ketuk bulatan" pindah ke panel ini.
 
 Uji: `scripts/ringkas15i-test.mjs` (18 cek). Disesuaikan: `beranda15h`, `ringkas14a`, `beranda14r`, `menu14e`, `peta15e`, `peta15f`.
+
+
+## Ringkas v3: tantangan interval/tempo, cincin berwarna, lingkaran hari (Phase 15J)
+
+- `modules/tantangan`: jenis `quality` ("Sesi interval/tempo"). `ChallengeRun` membawa `quality` & `typed`; nilai = jumlah lari
+  `quality` di bulan itu. Usulan target hanya dari riwayat sesi kualitas yang tercatat (tanpa riwayat → tanpa usulan).
+  `untypedInMonth()` menghitung lari yang belum bisa dinilai.
+- `features/tantangan/load.ts` `challengeRuns()`: `quality` = `runType` interval/tempo/fartlek (dikonfirmasi pengguna; saran GPX
+  tidak dipakai) **atau** `activityId` hasil `matchWorkouts` pada sesi `kind: 'quality'` (termasuk cocok lintas hari 15G);
+  `typed` = punya `runType` atau cocok ke sesi Jadwal. Dipakai `homeData` (Beranda) & `loadChallenges` (halaman Tantangan).
+- `ChallengeStrip` tanpa baris `perDay`; `ChallengeManager` menampilkan `data-challenge-untyped` bila ada tantangan `quality`.
+- `ringkasWeek` menambah `dueKm` & `dueSessions` (sesi lari sebelum hari ini berstatus done/missed). `ringTone(v, max, due)`:
+  ≥ 100% ok · ≥ 50% warn · selain itu bad bila `v < due`, idle bila belum tertinggal. `disciplineTone(score)` 80/50.
+  `WeekTiles` memberi `data-tone` & kelas `stroke-ok|warn|bad|ink-3`; angka 16 px, cincin 5 px.
+- `WeekStripCard`: legenda dihapus; `CIRCLE` per status dibedakan bentuk & warna, terlewat diberi tanda ✕
+  (`data-ringkas-missed-mark`). Arti tiap hari tetap di `aria-label`.
+
+Uji: `scripts/ringkas15j-test.mjs` (16 cek); unit `tantangan.test.ts` (+3) & `ringkas.test.ts` (+2).
