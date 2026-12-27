@@ -1332,3 +1332,29 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - `DaySheet`: sesi terlewat tampil sebagai `data-day-item="missed"` dengan arahan Selesai/Lewati di Jadwal.
 - Uji: `map.test.ts` (kategori, paling berat, % santai, terlewat), e2e `scripts/peta15f-test.mjs` (22 cek); `peta-test` memeriksa ikon api lomba.
 
+
+
+## Pencocokan lintas hari & isi jenis lari sekaligus (Phase 15G)
+
+**Pencocokan (`modules/plan/track.ts` · `matchWorkouts`)** — tahap 1 tetap sama tanggal. Tahap 2 (baru): lari di tanggal yang
+tidak punya rencana lari sendiri (sesi non-strength yang tidak dilewati) dicocokkan ke sesi lari ±1 hari yang belum punya
+pasangan dan masih terbuka (`status: 'planned'`, bukan lomba/strength, bukan istirahat dari mode minggu/penyesuaian, tanpa
+`noAutoMatch`). Lari diproses urut tanggal; tiap lari dipakai untuk satu sesi saja. Bila ada 2 kandidat, jenis lari yang
+dikonfirmasi dan cocok dengan jenis sesi didahulukan (easy/recovery ↔ easy/strides, long ↔ long, tempo/interval/fartlek ↔
+quality), lalu sesi yang lebih dulu. `WorkoutMatch` mendapat `runDate` + `activityId`.
+
+Semua pemakai `matchWorkouts` (Jadwal, TodayCard, status program, Beranda, Rapor, ringkas) otomatis ikut. Peta latihan
+(`trainingmap/map.ts`) kini memakai `matchWorkouts` untuk menentukan "terlewat", dan `DaySheet` juga (item `moved` /
+`moved-in`). Data lama tidak dimigrasi: minggu yang sudah lewat dihitung ulang dengan aturan baru saat dibuka.
+
+**Batalkan pencocokan** — `PlanWorkout.noAutoMatch?: true` (`setNoAutoMatch`), ikut backup/validasi. Hanya mematikan
+pencocokan lintas hari untuk sesi itu; pencocokan sama tanggal dan Selesai/Lewati manual tidak terpengaruh.
+
+**Isi jenis sekaligus (`features/activities/UntypedRuns.tsx`)** — "belum diketahui" = belum dikonfirmasi dan tidak punya saran
+dari rekaman (`calendar.types` kosong; sama dengan abu-abu di peta). `UntypedRunsLink` tampil di ketiga kartu peta dan di Lari ›
+Ringkasan; hilang bila tidak ada. Daftar dibekukan saat dibuka (id per rentang) supaya baris tidak pindah/hilang saat diisi;
+pilihan langsung disimpan lewat `setRunType` (sama dengan popup hari). Tidak ada tebakan: lari tanpa rekaman tidak punya data
+yang cukup untuk menyarankan jenis.
+
+Uji: `crossday.test.ts` (6), `scripts/cocok15g-test.mjs` (25 cek). `peta15f-test.mjs` diberi rencana di hari lari agar
+skenario "terlewat"-nya tetap valid di bawah aturan baru.

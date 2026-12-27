@@ -12,7 +12,7 @@ import { analyzeStream } from '../../modules/streams'
 import type { Activity, CrossSession, PlanWorkout, RunType, StrengthSession } from '../../modules/storage/types'
 import { dataStatus, dataStatusText, deleteActivity, overlappingIds, runWindow, setRunType, type StreamChannels } from '../../modules/activities'
 import { appTime } from '../../lib/tz'
-import { effectiveStatus } from '../../modules/plan/track'
+import { effectiveStatus, matchWorkouts } from '../../modules/plan/track'
 import type { TypeSource } from '../../modules/streams'
 import { DOT_COLOR, MARK_LABEL } from './HomeTop'
 import type { DayIntensity, IntensityReason } from '../../modules/calendar'
@@ -142,9 +142,14 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
   const cross = data.cross.filter((c) => c.date === date)
   const str = data.strength.filter((s) => s.date === date && s.finishedAt !== null)
   const plan = date >= today ? data.workouts.filter((w) => w.date === date && w.status !== 'skipped') : []
-  // 15F: sesi lari yang terlewat (aturan Jadwal: tanpa lari di tanggal itu, tidak dilewati / diistirahatkan)
-  const missed = date < today && !runs.length ? data.workouts.filter((w) => w.date === date && w.kind !== 'strength' && w.kind !== 'race' && effectiveStatus(w, undefined, today) === 'missed') : []
-  const empty = !runs.length && !cross.length && !str.length && !plan.length && !missed.length
+  // 15G: pencocokan sama dengan Jadwal (termasuk lari ±1 hari di hari tanpa rencana)
+  const matches = useMemo(() => matchWorkouts(data.workouts, data.activities.filter((a) => a.date <= today), data.strength), [data.workouts, data.activities, data.strength, today])
+  // 15F: sesi lari yang terlewat (aturan Jadwal: tanpa lari yang cocok, tidak dilewati / diistirahatkan)
+  const missed = date < today ? data.workouts.filter((w) => w.date === date && w.kind !== 'strength' && w.kind !== 'race' && effectiveStatus(w, matches.get(w.id), today) === 'missed') : []
+  // 15G: sesi hari ini yang dijalani di hari lain, dan lari hari ini yang dipakai untuk sesi hari lain
+  const movedOut = data.workouts.filter((w) => w.date === date && matches.get(w.id)?.runDate)
+  const movedIn = data.workouts.filter((w) => w.date !== date && matches.get(w.id)?.runDate === date)
+  const empty = !runs.length && !cross.length && !str.length && !plan.length && !missed.length && !movedOut.length
   const mark = runs.length ? (data.intensity?.get(date) ?? null) : null
   const names = new Map(runs.map((a) => [a.id, a.name]))
   // 15E: lari yang jamnya tumpang tindih → kemungkinan dobel (mis. Zepp & Strava untuk lari yang sama)
@@ -218,6 +223,35 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
             </a>
           </li>
         ))}
+        {movedIn.map((w) => (
+          <li key={`in-${w.id}`} className="rounded-xl border border-volt/40 bg-volt/5 px-3 py-2 text-xs text-ink-2" data-day-item="moved-in">
+            Lari ini dipakai untuk rencana{' '}
+            <b className="font-medium text-ink">
+              {WEEKDAY[new Date(`${w.date}T00:00:00Z`).getUTCDay()]}, {formatDate(w.date)}: {w.title}
+              {w.distanceKm !== null ? ` · ${n1(w.distanceKm)} km` : ''}
+            </b>
+            .
+          </li>
+        ))}
+        {movedOut.map((w) => {
+          const rd = matches.get(w.id)!.runDate!
+          return (
+            <li key={`out-${w.id}`} className="rounded-xl border border-volt/40 bg-volt/5 px-3 py-2" data-day-item="moved">
+              <p className="text-sm font-medium text-ink">
+                Rencana: {w.title}
+                {w.distanceKm !== null ? ` · ${n1(w.distanceKm)} km` : ''}
+                <span className="ml-1.5 rounded-md bg-volt/15 px-1.5 py-0.5 align-middle text-[10px] font-medium text-volt">Selesai</span>
+              </p>
+              <p className="mt-0.5 text-xs text-ink-2">
+                Dijalani {WEEKDAY[new Date(`${rd}T00:00:00Z`).getUTCDay()]}, {formatDate(rd)}. Salah cocok? Batalkan di{' '}
+                <a href={hrefFor('training', 'plan')} className="text-volt">
+                  Jadwal
+                </a>
+                .
+              </p>
+            </li>
+          )
+        })}
         {missed.map((w) => (
           <li key={w.id} className="rounded-xl border-[1.5px] border-dashed border-ink-3 px-3 py-2" data-day-item="missed">
             <p className="text-sm font-medium text-ink">
@@ -227,7 +261,7 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
             </p>
             <p className="mt-0.5 text-xs text-ink-2">Tidak ada lari tercatat di tanggal ini.</p>
             <p className="mt-1 text-[11px] text-ink-3">
-              Sudah lari tapi belum masuk? Impor file larinya. Lari di hari lain atau sengaja istirahat? Tandai <b className="font-medium text-ink-2">Selesai</b> atau <b className="font-medium text-ink-2">Lewati</b> di{' '}
+              Sudah lari tapi belum masuk? Impor file larinya. Lari sehari sebelum/sesudahnya dicocokkan otomatis; lari di hari lain atau sengaja istirahat? Tandai <b className="font-medium text-ink-2">Selesai</b> atau <b className="font-medium text-ink-2">Lewati</b> di{' '}
               <a href={hrefFor('training', 'plan')} className="text-volt">
                 Jadwal
               </a>

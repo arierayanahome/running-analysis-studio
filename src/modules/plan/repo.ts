@@ -83,6 +83,15 @@ export async function setWorkoutStatus(db: StudioDB, id: string, status: PlanWor
   await db.planWorkouts.put({ ...rest, status })
 }
 
+/** 15G: batalkan / izinkan lagi pencocokan otomatis sesi ini dengan lari di hari lain. */
+export async function setNoAutoMatch(db: StudioDB, id: string, off: boolean): Promise<void> {
+  const w = await db.planWorkouts.get(id)
+  if (!w) return
+  const { noAutoMatch: _old, ...rest } = w
+  void _old
+  await db.planWorkouts.put(off ? { ...rest, noAutoMatch: true } : rest)
+}
+
 /** Tandai sesi dilewati beserta alasannya. */
 export async function skipWorkout(db: StudioDB, id: string, skip: WorkoutSkip): Promise<void> {
   const w = await db.planWorkouts.get(id)

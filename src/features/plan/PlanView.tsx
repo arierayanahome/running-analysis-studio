@@ -31,6 +31,7 @@ import {
   setStrengthPlace,
   PHASE_LABEL,
   racePace,
+  setNoAutoMatch,
   setWorkoutStatus,
   weekSummaries,
   type EffectiveStatus,
@@ -513,8 +514,22 @@ function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; matc
         </p>
       )}
       {match && (
-        <p className="mt-1.5 text-xs text-ok" data-match>
+        <p className="mt-1.5 text-xs text-ok" data-match={match.runDate ? 'moved' : 'same'}>
           ✓ {match.by === 'activity' ? `Strava: ${match.label}${match.km !== null ? ` · ${km(match.km)}` : ''}` : `Sesi strength: ${match.label}`}
+          {match.runDate && <span className="text-volt"> · dipindah ke {DAY_LONG[dayOfWeek(match.runDate)]}, {formatDate(match.runDate)}</span>}
+        </p>
+      )}
+      {match?.runDate && (
+        <button type="button" onClick={() => void setNoAutoMatch(getDb(), w.id, true)} className="mt-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink-2" data-match-undo>
+          Batalkan pencocokan
+        </button>
+      )}
+      {w.noAutoMatch && !match && w.status === 'planned' && (
+        <p className="mt-1.5 text-[11px] text-ink-3" data-match-off>
+          Tidak dicocokkan otomatis dengan lari di hari lain.{' '}
+          <button type="button" onClick={() => void setNoAutoMatch(getDb(), w.id, false)} className="text-volt underline" data-match-redo>
+            Cocokkan lagi
+          </button>
         </p>
       )}
       {w.kind === 'strength' && goal?.equipment.gym && w.strengthTemplateId && st !== 'done' && w.date >= today && (
@@ -609,7 +624,7 @@ function CompactRow({ w, match, today, showDate, onOpen }: { w: PlanWorkout; mat
   const isToday = w.date === today
   const tpl = w.strengthTemplateId ? templateById(w.strengthTemplateId) : undefined
   const title = rest ? 'Istirahat' : w.kind === 'strength' ? `Strength: ${tpl?.name ?? 'latihan kekuatan'}` : `${w.title}${w.distanceKm !== null ? ` · ${km(w.distanceKm)}` : ''}`
-  const sub = match ? (match.by === 'activity' ? `Aktual ${match.km !== null ? km(match.km) : match.label}` : `Sesi: ${match.label}`) : rest ? 'pemulihan' : w.kind === 'strength' ? (tpl ? `±${tpl.minutes} menit · ${tpl.items.length} gerakan` : 'latihan kekuatan') : w.paceSec ? formatPaceRange(w.paceSec) : w.effort
+  const sub = match ? (match.by === 'activity' ? `Aktual ${match.km !== null ? km(match.km) : match.label}${match.runDate ? ` · dijalani ${DAY_LONG[dayOfWeek(match.runDate)]}` : ''}` : `Sesi: ${match.label}`) : rest ? 'pemulihan' : w.kind === 'strength' ? (tpl ? `±${tpl.minutes} menit · ${tpl.items.length} gerakan` : 'latihan kekuatan') : w.paceSec ? formatPaceRange(w.paceSec) : w.effort
   return (
     <li>
       <button

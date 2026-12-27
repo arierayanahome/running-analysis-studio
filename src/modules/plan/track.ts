@@ -10,13 +10,33 @@ export interface WorkoutMatch {
   by: 'activity' | 'strength'
   km: number | null
   label: string
+  /** 15G: lari dari hari lain (±1 hari) yang dipakai untuk sesi ini */
+  runDate?: string
+  activityId?: string
 }
+
+/** Cukup untuk pencocokan (peta latihan memakai bentuk ringkas). */
+export type MatchRun = Pick<Activity, 'date' | 'distanceKm'> & Partial<Pick<Activity, 'id' | 'name' | 'runType'>>
+
+const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000)
+const RUN_CAT: Partial<Record<string, string>> = { easy: 'easy', recovery: 'easy', long: 'long', tempo: 'quality', interval: 'quality', fartlek: 'quality' }
+const KIND_CAT: Partial<Record<PlanWorkout['kind'], string>> = { easy: 'easy', strides: 'easy', long: 'long', quality: 'quality' }
+/** Sesi lari yang masih bisa dicocokkan dengan lari di hari lain. */
+const openRunSession = (w: PlanWorkout) =>
+  w.kind !== 'strength' && w.kind !== 'race' && w.status === 'planned' && !w.noAutoMatch && !w.edit?.rest && !(w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest')
+/** Hari yang punya rencana lari sendiri (lari di hari itu milik sesi itu). */
+const runPlanDay = (w: PlanWorkout) => w.kind !== 'strength' && w.status !== 'skipped'
 
 export type EffectiveStatus = 'done' | 'skipped' | 'adjusted' | 'missed' | 'planned'
 
-/** Workout ↔ aktivitas di tanggal yang sama (lari ↔ lari, strength ↔ sesi strength selesai). */
-export function matchWorkouts(workouts: readonly PlanWorkout[], activities: readonly Activity[], strength: readonly StrengthSession[]): Map<string, WorkoutMatch> {
-  const runsByDate = new Map<string, Activity[]>()
+/**
+ * Workout ↔ aktivitas di tanggal yang sama (lari ↔ lari, strength ↔ sesi strength selesai).
+ * 15G: lalu lintas hari — lari di hari TANPA rencana lari sendiri dipakai untuk sesi lari ±1 hari yang belum ada larinya
+ * (satu lari = satu sesi; jenis yang cocok didahulukan, lalu sesi yang lebih dulu). Bukan lomba/strength,
+ * bukan sesi Lewati/istirahat, bukan sesi yang pencocokannya dibatalkan pengguna.
+ */
+export function matchWorkouts(workouts: readonly PlanWorkout[], activities: readonly MatchRun[], strength: readonly StrengthSession[]): Map<string, WorkoutMatch> {
+  const runsByDate = new Map<string, MatchRun[]>()
   for (const a of activities) runsByDate.set(a.date, [...(runsByDate.get(a.date) ?? []), a])
   const strByDate = new Map<string, StrengthSession[]>()
   for (const s of strength) if (s.finishedAt !== null) strByDate.set(s.date, [...(strByDate.get(s.date) ?? []), s])
@@ -32,6 +52,17 @@ export function matchWorkouts(workouts: readonly PlanWorkout[], activities: read
         out.set(w.id, { by: 'activity', km: Math.round(km * 10) / 10, label: rs.length > 1 ? `${rs.length} lari` : rs[0]!.name || 'Lari' })
       }
     }
+  }
+  // 15G: lintas hari
+  const planned = new Set(workouts.filter(runPlanDay).map((w) => w.date))
+  const free = activities.filter((a) => !planned.has(a.date) && (a.distanceKm ?? 0) > 0).sort((a, b) => a.date.localeCompare(b.date))
+  for (const a of free) {
+    const cands = workouts.filter((w) => !out.has(w.id) && openRunSession(w) && Math.abs(dayDiff(a.date, w.date)) === 1)
+    if (!cands.length) continue
+    const cat = a.runType ? RUN_CAT[a.runType.type] : undefined
+    cands.sort((x, y) => Number(cat !== undefined && KIND_CAT[y.kind] === cat) - Number(cat !== undefined && KIND_CAT[x.kind] === cat) || x.date.localeCompare(y.date))
+    const w = cands[0]!
+    out.set(w.id, { by: 'activity', km: a.distanceKm !== null ? Math.round(a.distanceKm * 10) / 10 : null, label: a.name || 'Lari', runDate: a.date, ...(a.id ? { activityId: a.id } : {}) })
   }
   return out
 }

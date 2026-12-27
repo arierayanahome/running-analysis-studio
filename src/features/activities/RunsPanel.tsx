@@ -1,4 +1,5 @@
 import { useScrollFade } from '../../lib/useScrollFade'
+import { UntypedRunsLink } from './UntypedRuns'
 import { ImportWidgetSend } from '../widget/SendToWidget'
 import { ImportFamilySend } from '../family/FamilyShare'
 import { ChevronRight, FileUp, Plus, Search, X } from 'lucide-react'
@@ -99,6 +100,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
               <ChevronRight size={16} className="text-ink-3" aria-hidden />
             </a>
           )}
+          <UntypedRunsLink className="rounded-2xl px-4 py-3 text-sm" />
           {/* 11B: satu kartu periode (minggu/bulan, bisa mundur). Prediksi, kebiasaan & ringkasan minggu lalu pindah ke Progres. */}
           <RecapCard compact />
           <Card title="Lari terakhir" action={<a href={viewHref('history')} className="text-xs font-medium text-ink-2">Lihat semua ({list.length}) →</a>}>
