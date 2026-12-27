@@ -49,6 +49,15 @@ const all = (store) =>
     store,
   )
 const poseCard = () => page.locator('section', { hasText: 'Analisa AI · pose' }).filter({ visible: true })
+/** v0.10.97: cek cepat (12 frame) bisa menahan analisa → lanjutkan, karena uji ini menguji analisa penuh. */
+const passQuick = async () => {
+  const go = page.locator('[data-quick-continue]')
+  for (let i = 0; i < 150; i++) {
+    if (await go.isVisible().catch(() => false)) return go.click()
+    if (await page.getByText(/^Frame \d+ \/ \d+|Analisa AI selesai|Menyimpan hasil/).first().isVisible().catch(() => false)) return
+    await page.waitForTimeout(200)
+  }
+}
 const bioCard = () => page.locator('section').filter({ has: page.getByRole('heading', { name: 'Hasil biomekanika' }) })
 const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click()
 const sheet = () => page.getByRole('dialog')
@@ -64,6 +73,7 @@ await page.getByText(/^(Ready|Warning|Insufficient Quality)$/).filter({ visible:
 await page.screenshot({ path: `${outDir}/setup-steps.png`, fullPage: true })
 await page.getByRole('radio', { name: /Samping kanan/ }).click()
 await poseCard().getByRole('button', { name: 'Mulai analisa AI' }).click()
+await passQuick()
 await bioCard().getByText(/metrik terhitung/).waitFor({ timeout: 240000 })
 
 /** Kumpulkan metrik dari semua chip kategori. */

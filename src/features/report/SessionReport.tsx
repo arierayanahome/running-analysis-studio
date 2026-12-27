@@ -22,6 +22,7 @@ import { DetailSheet, GROUPS, parts, Row, SUMMARY, SummaryTile, toItems } from '
 import { Card } from '../../components/ui/Card'
 import { FoldCard } from '../../components/ui/FoldCard'
 import { CONFIDENCE, ConfidenceBadge } from '../../components/ui/ConfidenceBadge'
+import { LinkedRun } from './LinkedRun'
 import { QualityBadge } from '../../components/ui/QualityBadge'
 import { TabPanel, Tabs } from '../../components/ui/Tabs'
 import { cn } from '../../lib/cn'
@@ -291,6 +292,11 @@ export function SessionReport({ id }: { id: string }) {
         </Section>
 
         <NextFocus findings={findings} onAll={() => setTab('temuan')} />
+
+        <LinkedRun session={session} videoCadence={(() => {
+          const c = metrics.find((m) => m.key === 'cadence')
+          return c && c.value !== null && (c.confidence === 'high' || c.confidence === 'medium') ? c.value : null
+        })()} />
 
         {/* 14X: sambungan ke Latihan › Alat › Teknik lari */}
         <a href={hrefFor('training', 'form')} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 print:hidden" data-report-runform>

@@ -14,6 +14,7 @@ import { getDb, useLiveQuery } from '../../modules/storage'
 import { HistoryNav, KEY_METRICS, MetricChip, viewOfAngle } from './shared'
 import { AiInlineOffer } from '../ai/AiInlineOffer'
 import { LatestCompare } from './LatestCompare'
+import { RerecordCard } from './RerecordCard'
 import { StartSteps } from './StartSteps'
 
 type AngleFilter = 'all' | 'side' | 'frontal'
@@ -93,6 +94,7 @@ export function SessionHistory() {
         </a>
       )}
       {total > 0 && <AiInlineOffer />}
+      {total > 0 && <RerecordCard />}
       {total > 0 && <LatestCompare />}
 
       {total > 1 && (

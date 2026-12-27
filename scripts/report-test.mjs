@@ -48,6 +48,15 @@ const sessions = () =>
       }),
   )
 const poseCard = () => page.locator('section', { hasText: 'Analisa AI · pose' }).filter({ visible: true })
+/** v0.10.97: cek cepat (12 frame) bisa menahan analisa → lanjutkan, karena uji ini menguji analisa penuh. */
+const passQuick = async () => {
+  const go = page.locator('[data-quick-continue]')
+  for (let i = 0; i < 150; i++) {
+    if (await go.isVisible().catch(() => false)) return go.click()
+    if (await page.getByText(/^Frame \d+ \/ \d+|Analisa AI selesai|Menyimpan hasil/).first().isVisible().catch(() => false)) return
+    await page.waitForTimeout(200)
+  }
+}
 const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click()
 const section = (n) => page.locator(`[data-section="${n}"]`)
 // 14X: Detail sesi, Kualitas & confidence, Catatan terlipat di tab Ringkasan
@@ -62,6 +71,7 @@ await page.getByTestId('video-input').setInputFiles(runner)
 await page.getByText(/^(Ready|Warning|Insufficient Quality)$/).filter({ visible: true }).first().waitFor({ timeout: 60000 })
 await page.getByRole('radio', { name: /Samping kanan/ }).click()
 await poseCard().getByRole('button', { name: 'Mulai analisa AI' }).click()
+await passQuick()
 const open = page.getByTestId('open-report')
 await open.waitFor({ timeout: 240000 })
 check('tombol "Lihat laporan" muncul setelah analisa', true)

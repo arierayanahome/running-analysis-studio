@@ -49,6 +49,24 @@ export interface Session {
   bioSummary?: SessionBioSummary | null
   /** Catatan pribadi pengguna untuk sesi ini. */
   notes?: string
+  /** v0.10.97: jam mulai segmen menurut jam video (epoch ms, dari metadata MP4). null/tidak ada = tidak diketahui. */
+  recordedAt?: number | null
+  /** v0.10.97: lari tercatat saat video direkam (dipilih pengguna). Angka disalin saat disambung. */
+  run?: SessionRun | null
+}
+
+export interface SessionRun {
+  activityId: string
+  /** 'minute' = dari rekaman per detik di sekitar menit video; 'average' = rata-rata seluruh lari. */
+  basis: 'minute' | 'average'
+  /** detik sejak awal lari (menit rekaman), null bila basis 'average'. */
+  atSec: number | null
+  /** detik/km */
+  paceSec: number | null
+  hr: number | null
+  /** langkah/menit dari jam */
+  cad: number | null
+  linkedAt: number
 }
 
 export type QualityCheckStatus = 'ok' | 'warn' | 'bad' | 'pending'

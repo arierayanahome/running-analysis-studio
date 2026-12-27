@@ -2,3 +2,5 @@ export { comparability, compareMetric, compareSessions, chronological, latestVsP
 export { angleGroups, buildSeries, chartableKeys, sortChrono, type AngleGroup } from './series'
 export type * from './types'
 export { loadSessionsWithMetrics, loadSessionWithMetrics, type SessionFilter } from './repo'
+export { cadenceCheck, minuteStats, PACE_GAP_MAX, paceGap, runCandidates, runSnapshot, type RunCandidate } from './videoRun'
+export { focusOf, focusProgress, RERECORD_DAYS, rerecordReminder, type FocusProgress, type FocusStatus, type RerecordReminder } from './focus'
