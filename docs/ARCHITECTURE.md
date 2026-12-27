@@ -1411,3 +1411,24 @@ Uji: `scripts/ringkas15i-test.mjs` (18 cek). Disesuaikan: `beranda15h`, `ringkas
   (`data-ringkas-missed-mark`). Arti tiap hari tetap di `aria-label`.
 
 Uji: `scripts/ringkas15j-test.mjs` (16 cek); unit `tantangan.test.ts` (+3) & `ringkas.test.ts` (+2).
+
+
+## Analisa video: cek cepat, sambung ke lari, rekam ulang (Phase 15K)
+
+- `modules/pose/quickCheck.ts`: `runQuickCheck()` seek 12 titik tersebar di segmen (`quickTimes`) dengan elemen `<video>`
+  tersendiri, pose mode gambar (`detect(..., independent=true)`), frame tidak disimpan. `evaluateQuick()` (murni):
+  pose ≥ 80% ok / ≥ 50% warn / bad; pergelangan kaki hilang > 30% bad, > 10% warn; kepala hilang > 10% warn; tinggi pelari
+  < 30% frame warn; rasio bahu/batang tubuh vs sudut pilihan (`SIDE_MAX_RATIO`, `FRONTAL_MIN_RATIO`, sama dengan mesin
+  biomekanika) → bad bila tidak cocok; segmen < 3 dtk warn. `studio.startPose({ skipQuick })`: overall 'bad' → sesi tidak
+  dibuat, `quick.result` ditampilkan (`QuickCheckList`, `data-quick-blocked`); cek gagal teknis → analisa penuh tetap jalan.
+- `Session.recordedAt` (jam video dari `mvhd` + awal segmen) & `Session.run: SessionRun` (salinan angka saat disambung).
+  `modules/progress/videoRun.ts`: `runCandidates`, `minuteStats` (±30 dtk, hanya titik bergerak), `runSnapshot`
+  ('minute' | 'average'), `paceGap`, `cadenceCheck` (≤ 5%). UI `features/report/LinkedRun.tsx`.
+- `latestVsPrevious` melewati sesi bersudut sama dengan `paceGap > PACE_GAP_MAX (20)`; `skippedPace` hanya sesi yang lebih
+  baru dari pembanding terpilih. Pace tidak diketahui → perilaku lama.
+- `modules/progress/focus.ts`: `focusOf` (= improvements[0] bila data memadai), `rerecordReminder` (≥ 28 hari, belum ada sesi
+  baru bersudut sama, tidak ditutup — setelan `video.rerecordDismissed`), `focusProgress` (resolved / still / unknown).
+  UI `RerecordCard` (halaman Video) & `FocusBlock` di `LatestCompare`.
+
+Uji: `scripts/video15k-test.mjs` (21 cek, termasuk cek cepat nyata pada fixture tanpa orang); unit `progress/video-plus.test.ts` (16).
+Skrip video klip (pose/bio/report/qa) diberi `passQuick()` agar tetap menguji analisa penuh.

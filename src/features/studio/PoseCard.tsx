@@ -8,6 +8,7 @@ import { MAX_SEGMENT_SEC, planFrames } from '../../modules/pose/analyzer'
 import type { ConfidenceLevel } from '../../modules/storage/types'
 import { AiModelCard } from '../ai/AiModelCard'
 import { useAi } from '../ai/aiStore'
+import { QuickCheckList } from './QuickCheckList'
 import { studio, type StudioState } from './studioStore'
 
 const fmt = (v: number, d = 0) =>
@@ -107,7 +108,28 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
           )}
           {p.status === 'error' && <p className="text-bad">Analisa gagal: {p.error}</p>}
           {blocker && <p className="text-xs text-warn">{blocker}</p>}
-          {startButton(p.status === 'error' ? 'Coba lagi' : 'Mulai analisa AI', <Play size={18} aria-hidden />)}
+          {s.quick.status === 'done' && s.quick.result?.overall === 'bad' ? (
+            <div className="space-y-2" data-quick-blocked>
+              <QuickCheckList r={s.quick.result} full />
+              <button type="button" onClick={() => studio.clear()} className="h-11 w-full rounded-xl border border-line text-sm font-medium text-ink-2" data-quick-other>
+                Pilih video lain
+              </button>
+              <button
+                type="button"
+                onClick={() => void studio.startPose({ skipQuick: true })}
+                className="h-11 w-full rounded-xl bg-volt text-sm font-semibold text-volt-ink"
+                data-quick-continue
+              >
+                Tetap analisa
+              </button>
+              <p className="text-[11px] text-ink-3">Atau ubah segmen / sudut kamera di atas, lalu mulai lagi.</p>
+            </div>
+          ) : (
+            startButton(p.status === 'error' ? 'Coba lagi' : 'Mulai analisa AI', <Play size={18} aria-hidden />)
+          )}
+          {!(s.quick.status === 'done' && s.quick.result) && !blocker && (
+            <p className="text-[11px] text-ink-3">Diawali cek cepat ±3 dtk (12 frame): sudut kamera, badan utuh, ukuran pelari, panjang segmen.</p>
+          )}
         </div>
       )}
 
@@ -122,8 +144,15 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
               <>
                 <p className="flex items-center gap-2 text-sm text-ink">
                   <Loader2 size={16} className="animate-spin" aria-hidden />
-                  {p.status === 'saving' ? 'Menyimpan hasil…' : !st || st.delegate === null ? 'Memuat model AI…' : `Frame ${fmt(done)} / ${fmt(total)}`}
+                  {p.status === 'saving'
+                    ? 'Menyimpan hasil…'
+                    : s.quick.status === 'running'
+                      ? 'Cek cepat video (12 frame)…'
+                      : !st || st.delegate === null
+                        ? 'Memuat model AI…'
+                        : `Frame ${fmt(done)} / ${fmt(total)}`}
                 </p>
+                {s.quick.status === 'done' && s.quick.result && s.quick.result.overall !== 'ready' && <QuickCheckList r={s.quick.result} />}
                 <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
                   <div className="h-full bg-volt transition-[width]" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
                 </div>
@@ -152,6 +181,7 @@ export function PoseCard({ s, bare = false }: { s: StudioState; bare?: boolean }
       {p.status === 'done' && p.summary && p.stats && (
         <div className="space-y-4 text-sm">
           {stale && <p className="text-xs text-warn">Hasil ini untuk segmen sebelumnya. Analisa ulang agar sesuai segmen sekarang.</p>}
+          {s.quick.status === 'done' && s.quick.result && <QuickCheckList r={s.quick.result} full />}
           <dl className="grid grid-cols-2 gap-2">
             {[
               {

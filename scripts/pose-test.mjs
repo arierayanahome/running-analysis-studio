@@ -35,6 +35,15 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
 
 const poseCard = () => page.locator('section', { hasText: 'Analisa AI · pose' }).filter({ visible: true })
+/** v0.10.97: cek cepat (12 frame) bisa menahan analisa → lanjutkan, karena uji ini menguji analisa penuh. */
+const passQuick = async () => {
+  const go = page.locator('[data-quick-continue]')
+  for (let i = 0; i < 150; i++) {
+    if (await go.isVisible().catch(() => false)) return go.click()
+    if (await page.getByText(/^Frame \d+ \/ \d+|Analisa AI selesai|Menyimpan hasil/).first().isVisible().catch(() => false)) return
+    await page.waitForTimeout(200)
+  }
+}
 const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click()
 /** Tunggu analisa selesai (tab Hasil), lalu buka tab Kualitas tempat kartu AI pose lengkap. */
 const waitDone = async (timeout) => {
@@ -101,6 +110,7 @@ await page.evaluate(() => {
 })
 const t0 = Date.now()
 await poseCard().getByRole('button', { name: 'Mulai analisa AI' }).click()
+await passQuick()
 // UI tetap responsif: ganti tab & kembali saat analisa berjalan.
 await page.waitForTimeout(1500)
 const clickT = Date.now()

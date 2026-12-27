@@ -13,6 +13,7 @@ import { evaluateQuality, isCameraMoving, type FrameSamples, type QualityReport 
 import { analyzeBiomechanics, type BiomechanicsResult } from '../../modules/biomechanics'
 import { sampleFrames } from '../../modules/video/quality/sampler'
 import { analyzeSegment, MAX_SEGMENT_SEC, type AnalysisStats, type PoseFrame } from '../../modules/pose/analyzer'
+import { runQuickCheck, type QuickResult } from '../../modules/pose/quickCheck'
 import { PoseClient } from '../../modules/pose/poseClient'
 import { smoothSequence } from '../../modules/pose/smoothing'
 import { summarizePose, type PoseSummary } from '../../modules/pose/summary'
@@ -70,6 +71,13 @@ export interface PoseView {
 
 export type StudioTab = 'hasil' | 'kualitas' | 'sesi'
 
+/** Cek cepat sebelum analisa penuh (±12 frame). 'done' + overall 'bad' = analisa ditahan sampai pengguna memilih. */
+export interface QuickRun {
+  status: 'idle' | 'running' | 'done'
+  result: QuickResult | null
+}
+const idleQuick: QuickRun = { status: 'idle', result: null }
+
 export interface StudioState {
   phase: 'empty' | 'loading' | 'ready' | 'error'
   video: LoadedVideo | null
@@ -90,6 +98,7 @@ export interface StudioState {
   dateSource: DateSource
   quality: QualityRun
   pose: PoseRun
+  quick: QuickRun
   poseView: PoseView
   /** Tab Studio yang aktif. */
   tab: StudioTab
@@ -146,6 +155,7 @@ const initial = (): StudioState => ({
   dateSource: 'today',
   quality: idleQuality,
   pose: idlePose,
+  quick: idleQuick,
   poseView,
   tab: 'hasil',
   seekRequest: null,
@@ -426,10 +436,10 @@ export const studio = {
   },
 
   setSegment(segment: Segment) {
-    set({ segment })
+    set({ segment, quick: idleQuick })
   },
   setCameraAngle(cameraAngle: CameraAngle) {
-    set({ cameraAngle })
+    set({ cameraAngle, quick: idleQuick })
     void computeBio()
   },
   setSessionDate(sessionDate: string) {
@@ -500,7 +510,7 @@ export const studio = {
    * Jalankan deteksi pose pada segmen terpilih. Hasil disimpan ke IndexedDB (sesi +
    * landmark). Analisa ulang menggantikan hasil sebelumnya dari sesi studio ini.
    */
-  async startPose() {
+  async startPose(opts: { skipQuick?: boolean } = {}) {
     const { video, segment, element, cameraAngle } = state
     const fps = video?.info?.video?.timing?.nominalFps ?? null
     if (!video || !segment || !element || !cameraAngle || !fps || state.pose.status === 'running') return
@@ -522,8 +532,31 @@ export const studio = {
 
     const db = getDb()
     let sessionId: string | null = null
-    const probe = startProbe()
     const forceCpu = await getSetting(db, FORCE_CPU_KEY, false).catch(() => false)
+
+    // Cek cepat (±12 frame): masalah berat → analisa ditahan, pengguna memilih lanjut atau ganti video.
+    if (!opts.skipQuick) {
+      set({ quick: { status: 'running', result: null } })
+      try {
+        poseClient ??= new PoseClient(document.baseURI, !forceCpu)
+        const result = await runQuickCheck({ url: video.url, start: seg.start, end: seg.end, width: element.width, height: element.height, angle: cameraAngle, client: poseClient, signal: ctrl.signal })
+        if (poseAbort !== ctrl) return
+        set({ quick: { status: 'done', result } })
+        if (result.overall === 'bad') {
+          poseAbort = null
+          poseClient?.dispose()
+          poseClient = null
+          set({ pose: previous ? { ...previous } : { ...idlePose, stride } })
+          poseBeforeRun = null
+          return
+        }
+      } catch {
+        if (ctrl.signal.aborted || poseAbort !== ctrl) return
+        // Cek cepat gagal (mis. seek tidak didukung) → lanjut analisa penuh seperti biasa.
+        set({ quick: idleQuick })
+      }
+    } else if (state.quick.result) set({ quick: { ...state.quick, status: 'done' } })
+    const probe = startProbe()
     let lastStats: AnalysisStats | null = null
     let outcome: DiagEntry['outcome'] = 'cancelled'
     let errorText: string | null = null
@@ -539,6 +572,7 @@ export const studio = {
         analysisStatus: 'processing',
         segmentStart: seg.start,
         segmentEnd: seg.end,
+        recordedAt: video.info?.creationTime ? video.info.creationTime.getTime() + seg.start * 1000 : null,
       })
       sessionId = session.id
       // Dibatalkan saat sesi dibuat: jangan pakai/buat worker untuk run yang sudah batal.
@@ -658,6 +692,7 @@ export const studio = {
     poseClient = null
     set({
       pose: poseBeforeRun ? { ...poseBeforeRun } : { ...idlePose, stride: state.pose.stride },
+      quick: state.quick.status === 'running' ? idleQuick : state.quick,
     })
     poseBeforeRun = null
   },

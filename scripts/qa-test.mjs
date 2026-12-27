@@ -121,6 +121,15 @@ const all = (store) =>
   )
 const diag = async () => (await all('settings')).find((s) => s.key === 'diag.log')?.value ?? []
 const poseCard = () => page.locator('section', { hasText: 'Analisa AI · pose' }).filter({ visible: true })
+/** v0.10.97: cek cepat (12 frame) bisa menahan analisa → lanjutkan, karena uji ini menguji analisa penuh. */
+const passQuick = async () => {
+  const go = page.locator('[data-quick-continue]')
+  for (let i = 0; i < 150; i++) {
+    if (await go.isVisible().catch(() => false)) return go.click()
+    if (await page.getByText(/^Frame \d+ \/ \d+|Analisa AI selesai|Menyimpan hasil/).first().isVisible().catch(() => false)) return
+    await page.waitForTimeout(200)
+  }
+}
 const closeSession = async () => {
   const close = page.getByRole('button', { name: 'Tutup sesi ini' })
   if (await close.count()) await close.first().click()
@@ -140,6 +149,7 @@ const toQuality = async () => {
 const analyze = async (timeout = 240000) => {
   await toQuality()
   await startBtn().click()
+  await passQuick()
   await page.getByText('Analisa AI selesai').waitFor({ timeout })
   await page.waitForTimeout(500)
 }
@@ -215,6 +225,7 @@ try {
       // Video panjang: segmen analisa wajib dibatasi (≤ 60 s); batalkan setelah mulai.
       await toQuality()
       await startBtn().click()
+      await passQuick()
       await poseCard().getByText(/^Frame \d+ \/ \d+/).waitFor({ timeout: 60000 })
       await page.waitForTimeout(1500)
       await poseCard().getByRole('button', { name: 'Batalkan analisa' }).click()

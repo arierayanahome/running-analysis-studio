@@ -9,6 +9,7 @@
 import type { Metric } from '../biomechanics/types'
 import type { CameraAngle, Session } from '../storage/types'
 import type { ComparabilityResult, MetricComparison, SessionWithMetrics } from './types'
+import { PACE_GAP_MAX, paceGap } from './videoRun'
 
 /** Resolusi minimum per satuan: selisih lebih kecil dari ini tidak dianggap perubahan. */
 export const MIN_DELTA: Record<string, number> = {
@@ -96,14 +97,22 @@ export function latestVsPrevious(list: readonly SessionWithMetrics[]): {
   latest: SessionWithMetrics
   prev: SessionWithMetrics | null
   result: ReturnType<typeof compareSessions> | null
+  /** v0.10.97: sesi sudut sama yang dilewati karena pace selisih > PACE_GAP_MAX dtk/km */
+  skippedPace: SessionWithMetrics[]
 } | null {
   const withM = list.filter((s) => s.metrics.length > 0)
   if (!withM.length) return null
   const sorted = [...withM].sort((x, y) => (chronological(x, y)[0] === x ? 1 : -1))
   const latest = sorted[0]!
   const view = viewOf(latest.session.cameraAngle)
-  if (view === 'unknown') return { latest, prev: null, result: null }
-  const older = sorted.slice(1)
-  const prev = older.find((s) => s.session.cameraAngle === latest.session.cameraAngle) ?? older.find((s) => viewOf(s.session.cameraAngle) === view) ?? null
-  return { latest, prev, result: prev ? compareSessions(prev, latest) : null }
+  if (view === 'unknown') return { latest, prev: null, result: null, skippedPace: [] }
+  const sameView = sorted.slice(1).filter((s) => viewOf(s.session.cameraAngle) === view)
+  // bentuk lari berubah di pace berbeda: lewati sesi yang pace-nya diketahui & selisih > 20 dtk/km
+  const far = (s: SessionWithMetrics) => (paceGap(s.session.run, latest.session.run) ?? 0) > PACE_GAP_MAX
+  const older = sameView.filter((s) => !far(s))
+  const prev = older.find((s) => s.session.cameraAngle === latest.session.cameraAngle) ?? older[0] ?? null
+  // hanya sesi yang lebih baru dari pembanding terpilih (yang "seharusnya" dipakai) yang disebut
+  const cut = prev ? sameView.indexOf(prev) : sameView.length
+  const skippedPace = sameView.slice(0, cut).filter(far)
+  return { latest, prev, result: prev ? compareSessions(prev, latest) : null, skippedPace }
 }
