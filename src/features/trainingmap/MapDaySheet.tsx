@@ -1,4 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { Activity } from '../../modules/storage/types'
+import type { BuildMapInput } from '../../modules/trainingmap'
 import { DaySheet } from '../home/DaySheet'
 import { useHomeData } from '../home/useHomeData'
 
@@ -39,4 +41,26 @@ export function useMapDaySheet(): { open: (date: string) => void; sheet: ReactNo
       </p>
     ) : null,
   }
+}
+
+/**
+ * 15F: jenis lari untuk warna bulatan — konfirmasi pengguna, lalu jenis yang sudah ditetapkan aplikasi,
+ * lalu tebakan rekaman bila keyakinannya bukan rendah. Selain itu null → abu-abu (tidak ditebak-tebak).
+ */
+export function useRunTypeOf(): BuildMapInput['typeOf'] {
+  const { q } = useHomeData()
+  const cal = q.status === 'ready' ? q.data.calendar : null
+  return useMemo(() => {
+    if (!cal) return undefined
+    return (a) => {
+      const id = a.id
+      if (!id) return null
+      const own = (a as Partial<Activity>).runType?.type
+      if (own) return own
+      const t = cal.types?.get(id)?.type
+      if (t) return t
+      const h = cal.typeHints?.get(id)
+      return h && h.confidence !== 'low' ? h.type : null
+    }
+  }, [cal])
 }

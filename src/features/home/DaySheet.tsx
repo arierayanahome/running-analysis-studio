@@ -12,6 +12,7 @@ import { analyzeStream } from '../../modules/streams'
 import type { Activity, CrossSession, PlanWorkout, RunType, StrengthSession } from '../../modules/storage/types'
 import { dataStatus, dataStatusText, deleteActivity, overlappingIds, runWindow, setRunType, type StreamChannels } from '../../modules/activities'
 import { appTime } from '../../lib/tz'
+import { effectiveStatus } from '../../modules/plan/track'
 import type { TypeSource } from '../../modules/streams'
 import { DOT_COLOR, MARK_LABEL } from './HomeTop'
 import type { DayIntensity, IntensityReason } from '../../modules/calendar'
@@ -141,7 +142,9 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
   const cross = data.cross.filter((c) => c.date === date)
   const str = data.strength.filter((s) => s.date === date && s.finishedAt !== null)
   const plan = date >= today ? data.workouts.filter((w) => w.date === date && w.status !== 'skipped') : []
-  const empty = !runs.length && !cross.length && !str.length && !plan.length
+  // 15F: sesi lari yang terlewat (aturan Jadwal: tanpa lari di tanggal itu, tidak dilewati / diistirahatkan)
+  const missed = date < today && !runs.length ? data.workouts.filter((w) => w.date === date && w.kind !== 'strength' && w.kind !== 'race' && effectiveStatus(w, undefined, today) === 'missed') : []
+  const empty = !runs.length && !cross.length && !str.length && !plan.length && !missed.length
   const mark = runs.length ? (data.intensity?.get(date) ?? null) : null
   const names = new Map(runs.map((a) => [a.id, a.name]))
   // 15E: lari yang jamnya tumpang tindih → kemungkinan dobel (mis. Zepp & Strava untuk lari yang sama)
@@ -213,6 +216,23 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
               <Dot c={DOT_COLOR.strength} />
               <span className="min-w-0 flex-1 text-sm font-medium text-ink">Strength · {s.name}</span>
             </a>
+          </li>
+        ))}
+        {missed.map((w) => (
+          <li key={w.id} className="rounded-xl border-[1.5px] border-dashed border-ink-3 px-3 py-2" data-day-item="missed">
+            <p className="text-sm font-medium text-ink">
+              Rencana: {w.title}
+              {w.distanceKm !== null ? ` · ${n1(w.distanceKm)} km` : ''}
+              <span className="ml-1.5 rounded-md bg-line px-1.5 py-0.5 align-middle text-[10px] font-normal text-ink-2">Terlewat</span>
+            </p>
+            <p className="mt-0.5 text-xs text-ink-2">Tidak ada lari tercatat di tanggal ini.</p>
+            <p className="mt-1 text-[11px] text-ink-3">
+              Sudah lari tapi belum masuk? Impor file larinya. Lari di hari lain atau sengaja istirahat? Tandai <b className="font-medium text-ink-2">Selesai</b> atau <b className="font-medium text-ink-2">Lewati</b> di{' '}
+              <a href={hrefFor('training', 'plan')} className="text-volt">
+                Jadwal
+              </a>
+              .
+            </p>
           </li>
         ))}
         {plan.map((w) => (
