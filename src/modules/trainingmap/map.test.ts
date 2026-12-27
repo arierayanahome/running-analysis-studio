@@ -70,3 +70,22 @@ describe('helper', () => {
     expect(plannedRunKm(pw('2026-12-20', 0))).toBeNull()
   })
 })
+
+describe('15E: jumlah lari & kemungkinan dobel per hari', () => {
+  const t = (hhmm: string) => Date.parse(`2026-12-11T${hhmm}:00+07:00`)
+  it('2 lari tumpang tindih → dupe; pagi & sore → runs 2 tanpa dupe', () => {
+    const m = buildTrainingMap({
+      today: '2026-12-13',
+      activities: [
+        { id: 'z', date: '2026-12-11', distanceKm: 5, startTime: t('06:03'), elapsedSec: 1800, movingSec: 1800 },
+        { id: 's', date: '2026-12-11', distanceKm: 5, startTime: t('06:05'), elapsedSec: 1800, movingSec: 1800 },
+        { id: 'p', date: '2026-12-12', distanceKm: 5, startTime: t('06:00') + 86_400_000, elapsedSec: 1800, movingSec: 1800 },
+        { id: 'q', date: '2026-12-12', distanceKm: 3, startTime: t('17:00') + 86_400_000, elapsedSec: 1200, movingSec: 1200 },
+      ],
+    })
+    const day = (d: string) => m.weeks.flatMap((w) => w.days).find((x) => x.date === d)!
+    expect(day('2026-12-11')).toMatchObject({ km: 10, runs: 2, dupe: true })
+    expect(day('2026-12-12')).toMatchObject({ km: 8, runs: 2, dupe: false })
+    expect(day('2026-12-13')).toMatchObject({ km: null, runs: 0, dupe: false })
+  })
+})

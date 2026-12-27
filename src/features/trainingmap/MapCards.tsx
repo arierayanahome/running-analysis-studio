@@ -10,9 +10,14 @@ import type { Activity, PlanRace, PlanWorkout } from '../../modules/storage/type
 import { buildTrainingMap, mapTitle, MAP_WEEKS, weekOfToday, type TrainingMap } from '../../modules/trainingmap'
 import { MapGrid, MapLegend } from './MapGrid'
 import { MapShareSheet } from './MapShareSheet'
+import { useMapDaySheet } from './MapDaySheet'
 
 const n0 = (v: number) => Math.round(v).toLocaleString('id-ID')
 const SUB = 'Makin besar bulatannya, makin jauh larinya hari itu.'
+
+/** Ada hari dengan ≥2 lari di peta → legenda tanda "2"/"!" ikut tampil (15E). */
+const hasMulti = (m: TrainingMap) => m.weeks.some((w) => w.days.some((d) => d.runs > 1))
+const TAP_HINT = 'Ketuk bulatan untuk melihat lari hari itu.'
 
 export function useActivities(): Activity[] | null {
   const q = useLiveQuery(() => listActivities(getDb()), [])
@@ -63,6 +68,7 @@ function Empty({ children }: { children: ReactNode }) {
 export function RaceJourneyCard({ race, today }: { race: PlanRace; today: string }) {
   const acts = useActivities()
   const map = useMemo(() => (acts ? buildTrainingMap({ activities: acts, today, race: { date: race.date, distanceKm: race.distanceKm, name: race.name } }) : null), [acts, today, race.date, race.distanceKm, race.name])
+  const day = useMapDaySheet()
   if (!map) return null
   return (
     <div className="space-y-0 border-t border-line pt-3" data-race-journey>
@@ -80,11 +86,14 @@ export function RaceJourneyCard({ race, today }: { race: PlanRace; today: string
             {mapTitle(map)}
           </p>
           <p className="text-[11.5px] text-ink-3">{SUB}</p>
-          <MapGrid map={map} />
+          <MapGrid map={map} onDay={day.open} />
+          {hasMulti(map) && <MapLegend plan={false} dupes />}
+          {day.notice}
           <MapStats map={map} />
           <ShareButton map={map} />
         </>
       )}
+      {day.sheet}
     </div>
   )
 }
@@ -96,6 +105,11 @@ export function NextRaceMapCard({ race, workouts, today, onWeek }: { race: PlanR
   if (!map) return null
   const wk = weekOfToday(map, today)
   const left = daysBetween(today, race.date)
+  return <NextRaceMapBody race={race} map={map} wk={wk} left={left} onWeek={onWeek} />
+}
+
+function NextRaceMapBody({ race, map, wk, left, onWeek }: { race: PlanRace; map: TrainingMap; wk: number | null; left: number; onWeek?: (start: string) => void }) {
+  const day = useMapDaySheet()
   return (
     <Card title={`Menuju ${race.name}`} icon={<MapIcon size={14} aria-hidden />} action={<span className="text-[11px] font-semibold text-ink-2">{left === 0 ? 'Hari ini' : `H-${left}`}</span>}>
       <div data-next-race-map={race.id}>
@@ -105,10 +119,12 @@ export function NextRaceMapCard({ race, workouts, today, onWeek }: { race: PlanR
         <p className="text-[11.5px] text-ink-3" data-map-sub>
           Sudah {map.runDays} hari lari · rencana {map.plannedDays} lagi
         </p>
-        <MapGrid map={map} onWeek={onWeek} />
-        <MapLegend plan />
-        <p className="mt-1.5 text-[10.5px] text-ink-3">Kolom kanan: km sudah dijalani / total minggu itu bila ada rencana.{onWeek ? ' Ketuk satu baris untuk membuka minggu itu.' : ''}</p>
+        <MapGrid map={map} onWeek={onWeek} onDay={day.open} />
+        <MapLegend plan dupes={hasMulti(map)} />
+        {day.notice}
+        <p className="mt-1.5 text-[10.5px] text-ink-3">Kolom kanan: km sudah dijalani / total minggu itu bila ada rencana. Ketuk bulatan = lari hari itu{onWeek ? ' · ketuk angka km (›) = buka minggu itu' : ''}.</p>
       </div>
+      {day.sheet}
     </Card>
   )
 }
@@ -130,6 +146,7 @@ export interface MapRaceOption {
 /** Paket P · tempat 4: Lari › Progres › Peta latihan. */
 export function TrainingMapPanel({ today, next, past, workouts, bare = false }: { today: string; next: MapRaceOption | null; past: MapRaceOption[]; workouts: readonly PlanWorkout[]; bare?: boolean }) {
   const acts = useActivities()
+  const day = useMapDaySheet()
   const [mode, setMode] = useState<Mode>('recent')
   const [raceId, setRaceId] = useState<string | null>(past[0]?.id ?? null)
   const picked = past.find((r) => r.id === raceId) ?? past[0] ?? null
@@ -168,13 +185,18 @@ export function TrainingMapPanel({ today, next, past, workouts, bare = false }: 
             <p className="text-[11.5px] text-ink-3" data-map-sub>
               {mode === 'next' ? `${mapTitle(map)} · rencana ${map.plannedDays} lagi` : `${formatDate(map.from)} – ${formatDate(mode === 'race' && map.race ? map.race.date : map.to)} · ${n0(map.totalKm)} km`}
             </p>
-            <MapGrid map={map} />
-            <MapLegend plan={mode === 'next'} />
+            <MapGrid map={map} onDay={day.open} />
+            <MapLegend plan={mode === 'next'} dupes={hasMulti(map)} />
+            {day.notice}
+            <p className="mt-1 text-[10.5px] text-ink-3" data-map-tap-hint>
+              {TAP_HINT}
+            </p>
             {mode !== 'next' && <MapStats map={map} />}
             <ShareButton map={map} />
             <p className="mt-2 text-[10.5px] text-ink-3">Badminton & strength tidak dihitung. Hari tanpa lari tercatat = titik kecil.</p>
           </>
         )}
+        {day.sheet}
       </div>
   )
   return bare ? body : (

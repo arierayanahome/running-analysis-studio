@@ -1,5 +1,6 @@
 import { addDays, mondayOf } from '../../lib/dates'
 import type { Activity, PlanWorkout } from '../storage/types'
+import { overlappingIds, type RunWindowFields } from '../activities/duplicates'
 
 /** Paket P (Peta latihan): N minggu Senin–Minggu, satu bulatan per hari = jarak lari hari itu. */
 export const MAP_WEEKS = 12
@@ -22,6 +23,10 @@ export interface MapDay {
   today: boolean
   /** setelah hari ini (atau setelah lomba di peta lomba): tidak ada data lari */
   future: boolean
+  /** 15E: jumlah lari tercatat di hari itu */
+  runs: number
+  /** 15E: ada lari yang jamnya tumpang tindih → kemungkinan dobel */
+  dupe: boolean
 }
 
 export interface MapWeek {
@@ -67,7 +72,8 @@ export function plannedRunKm(w: PlanWorkout): number | null {
 const round1 = (v: number) => Math.round(v * 10) / 10
 
 export interface BuildMapInput {
-  activities: readonly Pick<Activity, 'date' | 'distanceKm'>[]
+  /** id/startTime/durasi opsional: bila ada, dipakai untuk menandai lari yang kemungkinan dobel (15E) */
+  activities: readonly (Pick<Activity, 'date' | 'distanceKm'> & Partial<RunWindowFields>)[]
   today: string
   /** hari terakhir peta (minggunya jadi baris terakhir); default hari ini atau tanggal lomba */
   end?: string
@@ -84,10 +90,20 @@ export function buildTrainingMap({ activities, today, end, weeks = MAP_WEEKS, ra
   // lari tercatat hanya s.d. hari ini, dan s.d. hari lomba bila peta lomba
   const actualUntil = race && race.date < today ? race.date : today
   const byDay = new Map<string, number>()
+  const runsOf = new Map<string, BuildMapInput['activities'][number][]>()
   for (const a of activities) {
     if (a.date < firstMon || a.date > to || a.date > actualUntil) continue
     const km = a.distanceKm ?? 0
-    if (km > 0) byDay.set(a.date, (byDay.get(a.date) ?? 0) + km)
+    if (km > 0) {
+      byDay.set(a.date, (byDay.get(a.date) ?? 0) + km)
+      runsOf.set(a.date, [...(runsOf.get(a.date) ?? []), a])
+    }
+  }
+  const dupeDays = new Set<string>()
+  for (const [date, rs] of runsOf) {
+    if (rs.length < 2) continue
+    const full = rs.filter((r): r is typeof r & RunWindowFields => r.id !== undefined && r.startTime !== undefined)
+    if (full.length >= 2 && overlappingIds(full).size > 0) dupeDays.add(date)
   }
   const planDay = new Map<string, number>()
   for (const w of plan) {
@@ -126,7 +142,7 @@ export function buildTrainingMap({ activities, today, end, weeks = MAP_WEEKS, ra
         pl += planKm
         maxKm = Math.max(maxKm, planKm)
       }
-      days.push({ date, km, planKm: isRace ? null : planKm, race: isRace, today: date === today, future: date > actualUntil })
+      days.push({ date, km, planKm: isRace ? null : planKm, race: isRace, today: date === today, future: date > actualUntil, runs: runsOf.get(date)?.length ?? 0, dupe: dupeDays.has(date) })
     }
     total += done
     out.push({ start, days, doneKm: round1(done), planKm: round1(pl), race: days.some((x) => x.race) })
