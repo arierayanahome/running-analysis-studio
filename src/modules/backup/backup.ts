@@ -347,7 +347,8 @@ export function validPlanWorkout(v: unknown): v is PlanWorkout {
       (isObj(v.skip) &&
         oneOf(v.skip.reason, ['sick', 'injury', 'family', 'work', 'travel', 'weather', 'tired', 'other'] as const) &&
         (v.skip.note === undefined || typeof v.skip.note === 'string') &&
-        typeof v.skip.at === 'number'))
+        typeof v.skip.at === 'number')) &&
+    (v.noAutoMatch === undefined || v.noAutoMatch === true)
   )
 }
 const nums = (v: unknown, n: number, nullable: boolean) =>

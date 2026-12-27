@@ -412,6 +412,8 @@ export interface PlanWorkout {
   edit?: WorkoutEdit
   /** Alasan saat sesi ditandai "Lewati" (wajib di UI sejak v0.10.43; data lama tanpa alasan tetap valid) */
   skip?: WorkoutSkip
+  /** 15G: pengguna membatalkan pencocokan lintas hari — sesi ini tidak lagi dicocokkan otomatis ke lari di hari lain */
+  noAutoMatch?: true
 }
 
 export type SkipReason = 'sick' | 'injury' | 'family' | 'work' | 'travel' | 'weather' | 'tired' | 'other'

@@ -9,6 +9,7 @@ import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Activity, PlanRace, PlanWorkout } from '../../modules/storage/types'
 import { buildTrainingMap, mapTitle, MAP_WEEKS, weekOfToday, type TrainingMap } from '../../modules/trainingmap'
 import { MapGrid, MapLegend } from './MapGrid'
+import { UntypedRunsLink } from '../activities/UntypedRuns'
 import { MapShareSheet } from './MapShareSheet'
 import { useMapDaySheet, useRunTypeOf } from './MapDaySheet'
 
@@ -89,6 +90,7 @@ export function RaceJourneyCard({ race, today }: { race: PlanRace; today: string
           <p className="text-[11.5px] text-ink-3">{SUB}</p>
           <MapGrid map={map} onDay={day.open} />
           <MapLegend plan={false} dupes={hasMulti(map)} />
+          <UntypedRunsLink className="mt-2" />
           {day.notice}
           <MapStats map={map} />
           <ShareButton map={map} />
@@ -123,6 +125,7 @@ function NextRaceMapBody({ race, map, wk, left, onWeek }: { race: PlanRace; map:
         </p>
         <MapGrid map={map} onWeek={onWeek} onDay={day.open} />
         <MapLegend plan dupes={hasMulti(map)} />
+        <UntypedRunsLink className="mt-2" />
         {day.notice}
         <p className="mt-1.5 text-[10.5px] text-ink-3">Kolom kanan: km sudah dijalani / total minggu itu bila ada rencana. Ketuk bulatan = lari hari itu{onWeek ? ' · ketuk angka km (›) = buka minggu itu' : ''}.</p>
       </div>
@@ -190,6 +193,7 @@ export function TrainingMapPanel({ today, next, past, workouts, bare = false }: 
             </p>
             <MapGrid map={map} onDay={day.open} />
             <MapLegend plan={mode === 'next'} dupes={hasMulti(map)} />
+            <UntypedRunsLink className="mt-2" />
             {day.notice}
             <p className="mt-1 text-[10.5px] text-ink-3" data-map-tap-hint>
               {TAP_HINT}

@@ -31,6 +31,8 @@ const runs = [
   ['r1', '2026-12-07', '06:00', 10, 'race'], // lomba (jenis) → api
 ]
 const workouts = [
+  ['w-0', '2026-12-14', 'easy', 6], // 15G: hari lari punya rencana sendiri → lari tidak dipindah ke 15 Des
+  ['w-i', '2026-12-16', 'quality', 7],
   ['w-a', '2026-12-15', 'easy', 5], // tanpa lari → terlewat
   ['w-b', '2026-12-18', 'quality', 6, 'skipped'], // dilewati → bukan terlewat
   ['w-c', '2026-12-20', 'long', 14],

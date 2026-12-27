@@ -1,6 +1,6 @@
 import { addDays, mondayOf } from '../../lib/dates'
 import type { Activity, PlanWorkout, RunType } from '../storage/types'
-import { effectiveStatus } from '../plan/track'
+import { effectiveStatus, matchWorkouts } from '../plan/track'
 import { overlappingIds, type RunWindowFields } from '../activities/duplicates'
 
 /** Paket P (Peta latihan): N minggu Senin–Minggu, satu bulatan per hari = jarak lari hari itu. */
@@ -155,12 +155,14 @@ export function buildTrainingMap({ activities, today, end, weeks = MAP_WEEKS, ra
   const planDay = new Map<string, number>()
   const planCatOf = new Map<string, RunCat>()
   const missedDay = new Map<string, number>()
+  // 15G: pencocokan sama dengan Jadwal (termasuk lari ±1 hari di hari tanpa rencana)
+  const matches = plan.length ? matchWorkouts(plan, activities.filter((a) => a.date <= actualUntil), []) : new Map()
   for (const w of plan) {
     if (w.date < firstMon || w.date > to) continue
     if (w.date < today) {
       // terlewat: aturan Jadwal (effectiveStatus) — tanpa lari di tanggal itu, tidak dilewati / diistirahatkan
       const km = w.kind === 'race' ? null : plannedRunKm(w)
-      if (km !== null && !byDay.has(w.date) && effectiveStatus(w, undefined, today) === 'missed') missedDay.set(w.date, (missedDay.get(w.date) ?? 0) + km)
+      if (km !== null && effectiveStatus(w, matches.get(w.id), today) === 'missed') missedDay.set(w.date, (missedDay.get(w.date) ?? 0) + km)
       continue
     }
     if (race && w.date > race.date) continue
