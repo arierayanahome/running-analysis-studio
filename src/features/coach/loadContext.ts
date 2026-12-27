@@ -51,7 +51,7 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
   const races = (active?.plan.races ?? []).filter((r) => r.date >= today)
   const predictions = races.map((r) => ({ raceId: r.id, p: predict({ activities: runs, types: plainTypes, segments, asOf: today, distanceKm: r.distanceKm, maxHr: physio.maxHr }) }))
   const nextPb = [...races].sort((a, b) => a.date.localeCompare(b.date)).find((r) => r.goal !== 'fun') ?? null
-  const tiles = raceTiles({ activities: runs, types: plainTypes, segments, asOf: today }, nextPb)
+  const tiles = raceTiles({ activities: runs, types: plainTypes, segments, asOf: today, maxHr: physio.maxHr }, nextPb)
   // split per km hanya untuk rekaman lari terbaru (lihat SPLIT_RUNS)
   const recentIds = runs
     .filter((a) => streamById.has(a.id))
@@ -68,7 +68,7 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
   })
   // v0.10.55: angka fisiologis seperti kartu Profil fisiologis. Profil tubuh (umur/jenis kelamin) sengaja tidak dibaca (10U).
   const physioSet = { ...EMPTY_PHYSIO, ...physio }
-  const vdot = estimateVdot({ activities: runs, types: plainTypes, segments, asOf: today })
+  const vdot = estimateVdot({ activities: runs, types: plainTypes, segments, asOf: today, maxHr: physio.maxHr })
   const hrFrom = new Date(Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000).toISOString().slice(0, 10)
   const hrRuns = runs.flatMap((a) => {
     const s = streamById.get(a.id)

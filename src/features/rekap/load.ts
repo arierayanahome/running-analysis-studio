@@ -2,7 +2,7 @@
 import { listCheckins } from '../../modules/checkin'
 import { listCross } from '../../modules/cross'
 import { predict } from '../../modules/insights'
-import { estimateVdot } from '../../modules/physio'
+import { EMPTY_PHYSIO, estimateVdot, PHYSIO_KEY, type PhysioSettings } from '../../modules/physio'
 import { RACE_CALENDAR_KEY, validCalendar } from '../../modules/race'
 import { raceRun } from '../../modules/rapor'
 import { buildRekap, rekapYears, type Rekap, type RekapRaceIn, type RekapSegment } from '../../modules/rekap'
@@ -23,7 +23,7 @@ export interface RekapData {
 
 export async function loadRekap(year: string, today: string): Promise<RekapData> {
   const db = getDb()
-  const [all, streams, plans, active, strength, cross, shoes, checkins, cal] = await Promise.all([
+  const [all, streams, plans, active, strength, cross, shoes, checkins, cal, physio] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     db.trainingPlans.toArray(),
@@ -33,6 +33,7 @@ export async function loadRekap(year: string, today: string): Promise<RekapData>
     listShoes(db),
     listCheckins(db, `${year}-01-01`),
     getSetting<unknown>(db, RACE_CALENDAR_KEY, []),
+    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
   ])
   const activities = all.filter((a) => a.date <= today)
   const runs = activities.filter((a) => (a.distanceKm ?? 0) > 0)
@@ -58,7 +59,7 @@ export async function loadRekap(year: string, today: string): Promise<RekapData>
   const { types } = runTypes(activities, streams, active, Date.now())
   const plainTypes = new Map([...types].map(([k, v]) => [k, v.type]))
   const seg = new Map([...best].map(([id, bs]) => [id, bs.filter((b) => b.distM >= 3000)] as const).filter(([, bs]) => bs.length))
-  const pin = { activities, types: plainTypes, segments: seg }
+  const pin = { activities, types: plainTypes, segments: seg, maxHr: physio.maxHr ?? null }
   const startAt = `${year}-01-31` < until ? `${year}-01-31` : until
   const vS = estimateVdot({ ...pin, asOf: startAt })
   const vE = estimateVdot({ ...pin, asOf: until })

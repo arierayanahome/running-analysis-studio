@@ -35,3 +35,13 @@ export function overlappingIds(runs: readonly RunWindowFields[]): Set<string> {
       }
   return out
 }
+
+/**
+ * Audit 15L: tanggal (terbaru dulu) yang punya lari kemungkinan dobel, di rentang [from, to].
+ * Km lari dobel ikut terhitung 2× di semua kartu volume, jadi kartu Volume menyebut tanggalnya.
+ */
+export function dupeDates(acts: readonly (RunWindowFields & Pick<Activity, 'date'>)[], from: string, to: string): string[] {
+  const byDay = new Map<string, RunWindowFields[]>()
+  for (const a of acts) if (a.date >= from && a.date <= to) byDay.set(a.date, [...(byDay.get(a.date) ?? []), a])
+  return [...byDay].filter(([, rs]) => rs.length > 1 && overlappingIds(rs).size > 0).map(([d]) => d).sort().reverse()
+}

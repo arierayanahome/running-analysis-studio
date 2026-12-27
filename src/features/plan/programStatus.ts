@@ -29,7 +29,7 @@ export async function loadProgramStatus(today: string, withVdot = false): Promis
     try {
       const base = await loadPhysioBase(today)
       const runs = base.activities.filter((a) => a.date <= today)
-      const v = estimateVdot({ activities: runs, types: base.types, segments: bestSegments(base.streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000), asOf: today })
+      const v = estimateVdot({ activities: runs, types: base.types, segments: bestSegments(base.streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000), asOf: today, maxHr: base.settings.maxHr })
       vdotNow = v && v.confidence !== 'low' ? Math.round(v.value * 10) / 10 : null
     } catch {
       vdotNow = null

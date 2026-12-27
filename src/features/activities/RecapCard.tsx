@@ -32,7 +32,8 @@ function range(mode: Mode, offset: number, today: string): { from: string; to: s
 async function load(from: string, to: string, today: string): Promise<Recap> {
   const db = getDb()
   const [all, plan] = await Promise.all([db.activities.toArray(), getActivePlan(db)])
-  const inRange = all.filter((a) => a.date >= from && a.date < to)
+  // audit 15L: sampai hari ini saja, sama dengan kartu lain (lari bertanggal ke depan tidak ikut)
+  const inRange = all.filter((a) => a.date >= from && a.date < to && a.date <= today)
   const streams = await db.activityStreams.bulkGet(inRange.map((a) => a.id))
   const ref = paceReference(plan ? pacesFrom(plan.plan.start.ref) : null, all, Date.now())
   const types = new Map<string, { type: RunType; source: TypeSource }>()
@@ -137,7 +138,7 @@ function RecapBody({ r, compact, more, onToggle }: { r: Recap; compact: boolean;
             </div>
           ) : (
             <div>
-              <p className="text-lg font-semibold tabular-nums text-ink">{r.runs.length}</p>
+              <p className="text-lg font-semibold tabular-nums text-ink">{r.runs.filter((x) => x.km > 0).length}</p>
               <p className="text-xs text-ink-2">lari</p>
             </div>
           )}
@@ -161,7 +162,7 @@ function RecapBody({ r, compact, more, onToggle }: { r: Recap; compact: boolean;
           <p className="text-lg font-semibold tabular-nums text-ink" data-recap-km>
             {r.actualKm.toLocaleString('id-ID')} km
           </p>
-          <p className="text-xs text-ink-2">{r.plannedKm !== null ? `rencana ${r.plannedKm.toLocaleString('id-ID')} km` : `${r.runs.length} lari`}</p>
+          <p className="text-xs text-ink-2">{r.plannedKm !== null ? `rencana ${r.plannedKm.toLocaleString('id-ID')} km` : `${r.runs.filter((x) => x.km > 0).length} lari`}</p>
         </div>
         <div className="rounded-xl bg-surface-2 p-3">
           <p className="text-xs text-ink-3">Porsi santai</p>

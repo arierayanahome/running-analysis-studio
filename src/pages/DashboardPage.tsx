@@ -53,7 +53,7 @@ export default function DashboardPage() {
     tiles: <RaceTilesCard tiles={d.home.tiles} />,
     calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
     challenge: <ChallengeCard items={d.challenges.items} rest={d.challenges.rest} />,
-    volume: <VolumeCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} monthly={d.monthly} weeks={d.weeks} yearly={d.yearly} today={today} />,
+    volume: <VolumeCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} monthly={d.monthly} weeks={d.weeks} yearly={d.yearly} dupes={d.dupes} today={today} />,
     zones: <ZonesCard stats={d.zoneStats} />,
     weekly: d.weekly && <WeeklyCard r={d.weekly} mix={d.weeklyMix} load={d.weeklyLoad} onDismiss={() => void setSetting(getDb(), WEEKLY_DISMISSED_KEY, d.weekly!.week)} />,
     month: <MonthCard months={d.runMonths} report={d.monthReport} today={today} />,

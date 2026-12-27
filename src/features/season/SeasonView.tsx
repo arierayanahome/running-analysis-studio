@@ -44,7 +44,7 @@ async function load(today: string) {
   const races = seasonRaces(plan.races, base.activities, plans, today)
   const first = [plan.startDate, ...plan.races.map((r) => r.date)].sort()[0]!
   const segments = bestSegments(base.streams, Date.parse(`${first.slice(0, 7)}-01T00:00:00Z`) - 42 * DAY)
-  const pIn = { activities: base.activities, types: base.types, segments }
+  const pIn = { activities: base.activities, types: base.types, segments, maxHr: base.settings.maxHr }
   const pb: PbRow[] = races
     .filter((r) => !r.fun)
     .map((sr) => {

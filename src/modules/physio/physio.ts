@@ -195,6 +195,8 @@ export interface PhysioInput {
   types: ReadonlyMap<string, RunType>
   segments: ReadonlyMap<string, readonly BestEffort[]>
   asOf: string
+  /** HR maks dari Setelan (null = perkiraan dari data). Semua halaman harus mengisi ini sama → tingkat usaha & keyakinan seragam. */
+  maxHr?: number | null
 }
 
 const ORDER: EffortLevel[] = ['hard', 'moderate', 'easy']

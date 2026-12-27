@@ -18,7 +18,7 @@ export async function loadCoachFacts(today: string, start: PlanStart): Promise<C
   const todayMs = Date.parse(`${today}T00:00:00Z`)
   const runs = base.activities.filter((a) => a.date <= today)
   const segments = bestSegments(base.streams, todayMs - 42 * DAY)
-  const v = estimateVdot({ activities: runs, types: base.types, segments, asOf: today })
+  const v = estimateVdot({ activities: runs, types: base.types, segments, asOf: today, maxHr: base.settings.maxHr })
   const from = new Date(todayMs - 28 * DAY).toISOString().slice(0, 10)
   const recent = new Set(runs.filter((a) => a.date >= from).map((a) => a.id))
   const cads = base.streams.filter((s) => recent.has(s.activityId)).map(streamCadence).filter((c): c is number => c !== null)

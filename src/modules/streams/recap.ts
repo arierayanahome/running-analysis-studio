@@ -95,8 +95,10 @@ function mixOf(runs: readonly { km: number; type: RunType | null }[]): RecapMix 
   const known = m.easyKm + m.moderateKm + m.hardKm
   const total = known + m.unknownKm
   const enough = known > 0 && known / total >= MIX_MIN_KNOWN
-  const typedRuns = runs.filter((r) => r.type && INTENSITY_OF[r.type]).length
-  return { easyKm: r1(m.easyKm), moderateKm: r1(m.moderateKm), hardKm: r1(m.hardKm), unknownKm: r1(m.unknownKm), easyPct: enough ? Math.round((m.easyKm / known) * 100) : null, typedRuns, totalRuns: runs.length }
+  // audit 15L: porsi dihitung per km; lari tanpa jarak tidak ikut jumlah "x/y lari"
+  const withKm = runs.filter((r) => r.km > 0)
+  const typedRuns = withKm.filter((r) => r.type && INTENSITY_OF[r.type]).length
+  return { easyKm: r1(m.easyKm), moderateKm: r1(m.moderateKm), hardKm: r1(m.hardKm), unknownKm: r1(m.unknownKm), easyPct: enough ? Math.round((m.easyKm / known) * 100) : null, typedRuns, totalRuns: withKm.length }
 }
 
 /** Jenis yang direncanakan → intensitas (untuk porsi rencana). */
@@ -171,7 +173,7 @@ export function buildRecap(input: {
     if (c.different) parts.push(`${c.different} beda jenis`)
     if (c.missed) parts.push(`${c.missed} terlewat`)
     if (c.adjusted) parts.push(`${c.adjusted} diistirahatkan (kondisi badan)`)
-  } else parts.push(`${runs.length} lari`)
+  } else parts.push(`${runs.filter((r) => r.km > 0).length} lari`)
   if (extras.length) parts.push(`${extras.length} lari tambahan`)
   if (mix.easyPct !== null) parts.push(`porsi santai ${mix.easyPct}%${pk > 0 ? ` (rencana ${Math.round((pEasy / pk) * 100)}%)` : ''}`)
 
