@@ -10,10 +10,10 @@ import type { Activity, PlanRace, PlanWorkout } from '../../modules/storage/type
 import { buildTrainingMap, mapTitle, MAP_WEEKS, weekOfToday, type TrainingMap } from '../../modules/trainingmap'
 import { MapGrid, MapLegend } from './MapGrid'
 import { MapShareSheet } from './MapShareSheet'
-import { useMapDaySheet } from './MapDaySheet'
+import { useMapDaySheet, useRunTypeOf } from './MapDaySheet'
 
 const n0 = (v: number) => Math.round(v).toLocaleString('id-ID')
-const SUB = 'Makin besar bulatannya, makin jauh larinya hari itu.'
+const SUB = 'Warna = jenis lari · makin besar bulatannya, makin jauh larinya.'
 
 /** Ada hari dengan ≥2 lari di peta → legenda tanda "2"/"!" ikut tampil (15E). */
 const hasMulti = (m: TrainingMap) => m.weeks.some((w) => w.days.some((d) => d.runs > 1))
@@ -67,7 +67,8 @@ function Empty({ children }: { children: ReactNode }) {
 /** Paket P · tempat 1: "Perjalanan ke lomba" di kartu Hasil lomba — 12 minggu sebelum hari lomba. */
 export function RaceJourneyCard({ race, today }: { race: PlanRace; today: string }) {
   const acts = useActivities()
-  const map = useMemo(() => (acts ? buildTrainingMap({ activities: acts, today, race: { date: race.date, distanceKm: race.distanceKm, name: race.name } }) : null), [acts, today, race.date, race.distanceKm, race.name])
+  const typeOf = useRunTypeOf()
+  const map = useMemo(() => (acts ? buildTrainingMap({ activities: acts, today, race: { date: race.date, distanceKm: race.distanceKm, name: race.name }, typeOf }) : null), [acts, today, race.date, race.distanceKm, race.name, typeOf])
   const day = useMapDaySheet()
   if (!map) return null
   return (
@@ -87,7 +88,7 @@ export function RaceJourneyCard({ race, today }: { race: PlanRace; today: string
           </p>
           <p className="text-[11.5px] text-ink-3">{SUB}</p>
           <MapGrid map={map} onDay={day.open} />
-          {hasMulti(map) && <MapLegend plan={false} dupes />}
+          <MapLegend plan={false} dupes={hasMulti(map)} />
           {day.notice}
           <MapStats map={map} />
           <ShareButton map={map} />
@@ -101,7 +102,8 @@ export function RaceJourneyCard({ race, today }: { race: PlanRace; today: string
 /** Paket P · tempat 3: Jadwal — 12 minggu menuju lomba berikutnya (penuh = sudah lari, garis = rencana). */
 export function NextRaceMapCard({ race, workouts, today, onWeek }: { race: PlanRace; workouts: readonly PlanWorkout[]; today: string; onWeek?: (start: string) => void }) {
   const acts = useActivities()
-  const map = useMemo(() => (acts ? buildTrainingMap({ activities: acts, today, race: { date: race.date, distanceKm: race.distanceKm, name: race.name }, plan: workouts }) : null), [acts, today, race.date, race.distanceKm, race.name, workouts])
+  const typeOf = useRunTypeOf()
+  const map = useMemo(() => (acts ? buildTrainingMap({ activities: acts, today, race: { date: race.date, distanceKm: race.distanceKm, name: race.name }, plan: workouts, typeOf }) : null), [acts, today, race.date, race.distanceKm, race.name, workouts, typeOf])
   if (!map) return null
   const wk = weekOfToday(map, today)
   const left = daysBetween(today, race.date)
@@ -147,15 +149,16 @@ export interface MapRaceOption {
 export function TrainingMapPanel({ today, next, past, workouts, bare = false }: { today: string; next: MapRaceOption | null; past: MapRaceOption[]; workouts: readonly PlanWorkout[]; bare?: boolean }) {
   const acts = useActivities()
   const day = useMapDaySheet()
+  const typeOf = useRunTypeOf()
   const [mode, setMode] = useState<Mode>('recent')
   const [raceId, setRaceId] = useState<string | null>(past[0]?.id ?? null)
   const picked = past.find((r) => r.id === raceId) ?? past[0] ?? null
   const map = useMemo(() => {
     if (!acts) return null
-    if (mode === 'next') return next ? buildTrainingMap({ activities: acts, today, race: next, plan: workouts }) : null
-    if (mode === 'race') return picked ? buildTrainingMap({ activities: acts, today, race: picked }) : null
-    return buildTrainingMap({ activities: acts, today })
-  }, [acts, mode, next, picked, today, workouts])
+    if (mode === 'next') return next ? buildTrainingMap({ activities: acts, today, race: next, plan: workouts, typeOf }) : null
+    if (mode === 'race') return picked ? buildTrainingMap({ activities: acts, today, race: picked, typeOf }) : null
+    return buildTrainingMap({ activities: acts, today, typeOf })
+  }, [acts, mode, next, picked, today, workouts, typeOf])
 
   const body = (
       <div data-training-map={mode}>

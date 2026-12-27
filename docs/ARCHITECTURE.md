@@ -1322,3 +1322,13 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - `DaySheet`: bila ≥ 2 lari, tiap lari menampilkan jam mulai–selesai (`data-day-run-time`); lari yang tumpang tindih memunculkan peringatan `data-day-dupe`.
 - Uji: `duplicates.test.ts`, `map.test.ts` (runs/dupe), e2e `scripts/peta15e-test.mjs` (23 cek); `peta-test` kini mengetuk angka km untuk pindah minggu.
 
+## Peta latihan: warna per jenis lari (Phase 15F)
+
+- `modules/trainingmap/map.ts`: `RunCat` (`easy | other | quality | race | unknown`), `CAT_COLOR`, `runCat(RunType)`, `planCat(PlanWorkout)`. Sehari beberapa lari → kategori paling berat (race > quality > other > easy > unknown).
+- `buildTrainingMap({ typeOf })`: `MapDay.cat`, `planCat`, `missedKm`; `MapWeek.easyPct` (km easy ÷ km lari non-lomba; null bila km jenis-tak-diketahui > separuh) dan `missed`. Terlewat memakai `effectiveStatus` Jadwal (`plan/track.ts`) — pencocokan rencana ↔ lari hanya di tanggal yang sama, jadi lari yang pindah hari ditandai Selesai/Lewati di Jadwal.
+- `bubbleScale(km)` kini 3 tingkat (0,48 / 0,72 / 1) — tidak lagi bergantung `maxKm`.
+- `useRunTypeOf` (`features/trainingmap/MapDaySheet.tsx`): jenis dari konfirmasi pengguna → jenis yang ditetapkan `runTypes` → saran rekaman bila keyakinan bukan rendah; selain itu null (abu-abu). Data diambil dari kalender Beranda (`useHomeData`), tidak ada muatan baru.
+- `MapGrid`: `data-kind = race | run | plan | missed | empty`, `data-map-cat`, `data-map-race="done|future"` (ikon `Flame`), `data-map-week-sub="missed|easy|plan"`. `draw.ts` (gambar share) memakai warna & ikon yang sama + legenda.
+- `DaySheet`: sesi terlewat tampil sebagai `data-day-item="missed"` dengan arahan Selesai/Lewati di Jadwal.
+- Uji: `map.test.ts` (kategori, paling berat, % santai, terlewat), e2e `scripts/peta15f-test.mjs` (22 cek); `peta-test` memeriksa ikon api lomba.
+
