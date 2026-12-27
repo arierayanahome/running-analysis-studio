@@ -1,7 +1,7 @@
-import { ArrowLeft, ArrowRight, ChevronRight, Flag, LayoutGrid, Rows3 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronRight, Flag, LayoutGrid, Rows3, X } from 'lucide-react'
 import { hrefFor } from '../../app/router'
 import { formatRaceTime } from '../../modules/insights'
-import type { DayStatus, RaceChipItem, RingkasWeek, ViewMode } from '../../modules/ringkas'
+import { disciplineTone, ringTone, type DayStatus, type RaceChipItem, type RingTone, type RingkasWeek, type ViewMode } from '../../modules/ringkas'
 
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const DOW = ['SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB', 'MIN']
@@ -69,22 +69,20 @@ export function RaceChipsRow({ chips }: { chips: RaceChipItem[] }) {
   )
 }
 
+// 15J: bentuk tiap status dibedakan (tanpa legenda): isi volt · garis putih · garis merah + ✕ · isi abu tanpa garis · putus-putus
 const CIRCLE: Record<DayStatus, string> = {
   done: 'bg-volt text-volt-ink',
-  planned: 'border-2 border-line-strong text-ink',
-  missed: 'border-2 border-warn text-warn',
+  planned: 'border-2 border-ink-2 text-ink',
+  missed: 'border-2 border-bad text-bad',
   skipped: 'border-2 border-dashed border-ink-3 text-ink-3',
-  rest: 'border-2 border-dashed border-line-strong text-ink-3',
+  rest: 'bg-surface-2 text-ink-3',
   none: 'text-ink-3',
 }
-const LEGEND: Record<DayStatus, string> = { done: 'selesai', planned: 'rencana lari', missed: 'belum tercatat', skipped: 'dilewati', rest: 'istirahat', none: '' }
 const STATUS_TEXT: Record<DayStatus, string> = { done: 'selesai', planned: 'rencana lari', missed: 'belum tercatat', skipped: 'dilewati', rest: 'istirahat', none: 'tanpa lari' }
-const DOT: Record<DayStatus, string> = { done: 'bg-volt', planned: 'border-2 border-line-strong', missed: 'border-2 border-warn', skipped: 'border-2 border-dashed border-ink-3', rest: 'border-2 border-dashed border-line-strong', none: '' }
 
 /** Kartu minggu: minggu ke-n · fase · hari ke lomba + 7 hari. */
 export function WeekStripCard({ w, onDay }: { w: RingkasWeek; onDay: (date: string) => void }) {
   const h = w.header
-  const present = [...new Set(w.days.map((d) => d.status))].filter((s) => s !== 'none')
   return (
     <section className="rounded-2xl border border-line bg-surface p-3.5" data-ringkas-week>
       <div className="flex items-center justify-between gap-2">
@@ -114,26 +112,25 @@ export function WeekStripCard({ w, onDay }: { w: RingkasWeek; onDay: (date: stri
       <div className="mt-3.5 flex justify-between">
         {w.days.map((d, i) => (
           <button key={d.date} type="button" onClick={() => onDay(d.date)} className="flex flex-col items-center gap-1.5" aria-label={`${DOW[i]} ${Number(d.date.slice(8))}: ${STATUS_TEXT[d.status]}${d.today ? ', hari ini' : ''}`} data-ringkas-day={d.date} data-status={d.status} data-today={d.today ? '1' : undefined}>
-            <span className={`grid size-10 place-items-center rounded-full text-[15px] font-bold tabular-nums ${CIRCLE[d.status]} ${d.today ? 'ring-2 ring-volt ring-offset-2 ring-offset-surface' : ''}`}>{Number(d.date.slice(8))}</span>
+            <span className={`relative grid size-10 place-items-center rounded-full text-[15px] font-bold tabular-nums ${CIRCLE[d.status]} ${d.today ? 'ring-2 ring-volt ring-offset-2 ring-offset-surface' : ''}`}>
+              {Number(d.date.slice(8))}
+              {d.status === 'missed' && (
+                <i className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-bad text-surface" data-ringkas-missed-mark>
+                  <X size={10} strokeWidth={3.5} aria-hidden />
+                </i>
+              )}
+            </span>
             <span className={`text-[10px] font-medium tracking-wide ${d.today ? 'text-volt' : 'text-ink-3'}`}>{DOW[i]}</span>
           </button>
         ))}
       </div>
-      {present.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-3">
-          {present.map((s) => (
-            <span key={s} className="inline-flex items-center gap-1.5">
-              <i className={`inline-block size-2.5 rounded-full ${DOT[s]}`} />
-              {LEGEND[s]}
-            </span>
-          ))}
-        </div>
-      )}
     </section>
   )
 }
 
-function Ring({ value, max, size = 44, stroke = 5 }: { value: number; max: number; size?: number; stroke?: number }) {
+const TONE: Record<RingTone, string> = { ok: 'stroke-ok', warn: 'stroke-warn', bad: 'stroke-bad', idle: 'stroke-ink-3' }
+
+function Ring({ value, max, size = 44, stroke = 5, tone = 'idle' }: { value: number; max: number; size?: number; stroke?: number; tone?: RingTone }) {
   const r = size / 2 - stroke
   const C = 2 * Math.PI * r
   const p = max > 0 ? Math.min(1, value / max) : 0
@@ -141,7 +138,7 @@ function Ring({ value, max, size = 44, stroke = 5 }: { value: number; max: numbe
   return (
     <svg className="shrink-0" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
       <circle cx={c} cy={c} r={r} fill="none" className="stroke-line" strokeWidth={stroke} />
-      {p > 0 && <circle cx={c} cy={c} r={r} fill="none" className="stroke-volt" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform={`rotate(-90 ${c} ${c})`} />}
+      {p > 0 && <circle cx={c} cy={c} r={r} fill="none" className={TONE[tone]} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform={`rotate(-90 ${c} ${c})`} />}
     </svg>
   )
 }
@@ -174,13 +171,14 @@ export function WeekTiles({ w, discipline = null }: { w: RingkasWeek; discipline
       </div>
     )
   }
-  const tile = (id: string, v: number, max: number, big: string, of: string | null, label: string, aria: string) => (
-    <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface px-1.5 py-2.5 text-center" role="group" aria-label={aria} data-ringkas-tile={id}>
+  // 15J: angka 16 px & cincin 5 px (tidak menempel); warna cincin = progres (ringTone/disciplineTone)
+  const tile = (id: string, v: number, max: number, tone: RingTone, big: string, of: string | null, label: string, aria: string) => (
+    <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface px-1.5 py-2.5 text-center" role="group" aria-label={aria} data-ringkas-tile={id} data-tone={tone}>
       <div className="relative grid size-16 place-items-center">
-        <Ring value={v} max={max} size={64} stroke={6} />
+        <Ring value={v} max={max} size={64} stroke={5} tone={tone} />
         <p className="absolute inset-0 flex flex-col items-center justify-center leading-none" data-ringkas-value>
-          <span className="font-display text-[19px] font-extrabold text-ink">{big}</span>{' '}
-          {of && <span className="mt-0.5 text-[10px] font-bold text-ink-3">{of}</span>}
+          <span className="font-display text-[16px] font-extrabold text-ink">{big}</span>{' '}
+          {of && <span className="mt-0.5 text-[9.5px] font-bold text-ink-3">{of}</span>}
         </p>
       </div>
       <p className="w-full truncate text-xs leading-tight text-ink-2">{label}</p>
@@ -190,11 +188,11 @@ export function WeekTiles({ w, discipline = null }: { w: RingkasWeek; discipline
   const showDisc = !!discipline
   return (
     <div className={`grid gap-2 ${showDisc ? 'grid-cols-3' : 'grid-cols-2'}`} data-ringkas-tiles>
-      {tile('km', w.km, w.plannedKm!, km(w.km), `/ ${km(w.plannedKm!)}`, 'km minggu ini', `${km(w.km)} dari ${km(w.plannedKm!)} km minggu ini`)}
-      {tile('sessions', w.sessionsDone!, w.sessionsPlanned!, String(w.sessionsDone), `/ ${w.sessionsPlanned}`, 'sesi selesai', `${w.sessionsDone} dari ${w.sessionsPlanned} sesi lari selesai`)}
+      {tile('km', w.km, w.plannedKm!, ringTone(w.km, w.plannedKm!, w.dueKm ?? 0), km(w.km), `/ ${km(w.plannedKm!)}`, 'km minggu ini', `${km(w.km)} dari ${km(w.plannedKm!)} km minggu ini`)}
+      {tile('sessions', w.sessionsDone!, w.sessionsPlanned!, ringTone(w.sessionsDone!, w.sessionsPlanned!, w.dueSessions ?? 0), String(w.sessionsDone), `/ ${w.sessionsPlanned}`, 'sesi selesai', `${w.sessionsDone} dari ${w.sessionsPlanned} sesi lari selesai`)}
       {showDisc && (
         <a href={hrefFor('training', 'plan')} className="contents" data-ringkas-discipline>
-          {tile('discipline', discipline.score ?? 0, 100, discipline.score === null ? '—' : String(discipline.score), null, 'skor disiplin', discipline.score === null ? 'Skor disiplin belum ada (minggu pertama program)' : `Skor disiplin ${discipline.score}, ${discipline.verdict.toLowerCase()}`)}
+          {tile('discipline', discipline.score ?? 0, 100, disciplineTone(discipline.score), discipline.score === null ? '—' : String(discipline.score), null, 'skor disiplin', discipline.score === null ? 'Skor disiplin belum ada (minggu pertama program)' : `Skor disiplin ${discipline.score}, ${discipline.verdict.toLowerCase()}`)}
         </a>
       )}
     </div>

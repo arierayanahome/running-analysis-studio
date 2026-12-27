@@ -21,7 +21,7 @@ import { raceChips, ringkasWeek } from '../../modules/ringkas'
 import { currentRecovery, hardInWindow, postRaceDays, recoveryInsights, returnReadiness, showRecovery } from '../../modules/recovery'
 import { listStrength } from '../../modules/strength'
 import { CHALLENGES_KEY } from '../../modules/tantangan'
-import { monthItems, readStore } from '../tantangan/load'
+import { challengeRuns, monthItems, readStore } from '../tantangan/load'
 import { monthlyVolume, summarizeFitness, weeklyVolume, yearlyVolume } from '../../modules/training'
 import { buildMonthly, type MonthlyReport } from '../../modules/streams'
 
@@ -139,7 +139,7 @@ export async function loadHome(today: string) {
   const challenges = {
     items: monthItems(readStore(challengesRaw), today.slice(0, 7), {
       today,
-      runs: activities.filter((a) => a.date <= today && (a.distanceKm ?? 0) > 0).map((a) => ({ date: a.date, distanceKm: a.distanceKm })),
+      runs: challengeRuns(activities, active?.workouts ?? null, strength, today),
       strength: strength.filter((s) => s.date <= today).map((s) => ({ date: s.date, finished: s.finishedAt !== null })),
     }),
     rest: rec !== null || injuries.some(isActive),

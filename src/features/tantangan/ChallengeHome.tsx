@@ -53,11 +53,10 @@ export function ChallengeCard({ items, rest }: { items: ChallengeItem[]; rest: b
   )
 }
 
-/** Paket C / 15H: versi Ringkas — satu baris per tantangan (nama · bar · angka); sisa hari di judul. Hanya bila ada tantangan aktif. */
+/** Paket C / 15H: versi Ringkas — satu baris per tantangan (nama · bar · angka); sisa hari di judul. 15J: tanpa baris "perlu x km/hari" (ada di halaman Tantangan). Hanya bila ada tantangan aktif. */
 export function ChallengeStrip({ items, rest }: { items: ChallengeItem[]; rest: boolean }) {
   const open = items.find((it) => !it.p.done && !it.p.closed)
   const left = open?.p.daysLeft ?? items[0]?.p.daysLeft ?? 0
-  const perDay = items.find((it) => it.c.kind === 'km' && !it.p.done && it.p.perDay !== null)
   return (
     <a href={href} className="block rounded-2xl border border-line bg-surface px-3.5 py-3" data-home-challenges="compact">
       <p className="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-ink-3">
@@ -80,11 +79,6 @@ export function ChallengeStrip({ items, rest }: { items: ChallengeItem[]; rest: 
           </div>
         ))}
       </div>
-      {perDay?.p.perDay != null && (
-        <p className="mt-1.5 text-[11px] text-ink-3" data-home-challenge-perday>
-          perlu rata-rata {fmtN(perDay.p.perDay)} km/hari untuk {perDay.title}
-        </p>
-      )}
       {rest && (
         <p className="mt-1.5 text-[11px] text-ink-3" data-home-challenge-rest>
           Sedang pemulihan — progres tetap dicatat, tidak perlu dikejar.

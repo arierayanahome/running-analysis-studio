@@ -1,15 +1,36 @@
 import { isActive, listInjuries } from '../../modules/health'
-import { getActivePlan } from '../../modules/plan'
+import { getActivePlan, matchWorkouts } from '../../modules/plan'
+import type { Activity, PlanWorkout, StrengthSession } from '../../modules/storage/types'
 import { currentRecovery } from '../../modules/recovery'
 import { getDb, getSetting, setSetting } from '../../modules/storage'
 import { listStrength } from '../../modules/strength'
-import { challengeProgress, challengeTitle, CHALLENGES_KEY, progressLine, validStore, type Challenge, type ChallengeProgress, type ChallengeStore, type HistoryInput } from '../../modules/tantangan'
+import { challengeProgress, challengeTitle, CHALLENGES_KEY, progressLine, validStore, type Challenge, type ChallengeProgress, type ChallengeRun, type ChallengeStore, type HistoryInput } from '../../modules/tantangan'
 
 export interface ChallengeItem {
   c: Challenge
   p: ChallengeProgress
   title: string
   line: string
+}
+
+const QUALITY = new Set(['interval', 'tempo', 'fartlek'])
+
+/** 15J: lari untuk tantangan + tanda kualitas (jenis dikonfirmasi atau cocok ke sesi kualitas Jadwal). */
+export function challengeRuns(acts: readonly Activity[], workouts: readonly PlanWorkout[] | null, strength: readonly StrengthSession[], today: string): ChallengeRun[] {
+  const qual = new Set<string>()
+  const matched = new Set<string>()
+  if (workouts) {
+    const m = matchWorkouts(workouts, acts, strength)
+    for (const w of workouts) {
+      const id = m.get(w.id)?.activityId
+      if (!id) continue
+      matched.add(id)
+      if (w.kind === 'quality') qual.add(id)
+    }
+  }
+  return acts
+    .filter((a) => a.date <= today && (a.distanceKm ?? 0) > 0)
+    .map((a) => ({ date: a.date, distanceKm: a.distanceKm, quality: qual.has(a.id) || (!!a.runType && QUALITY.has(a.runType.type)), typed: !!a.runType || matched.has(a.id) }))
 }
 
 export const readStore = (raw: unknown): ChallengeStore => (validStore(raw) ? raw : {})
@@ -28,7 +49,7 @@ export async function loadChallenges(today: string) {
   const [acts, strength, active, injuries, raw] = await Promise.all([db.activities.toArray(), listStrength(db), getActivePlan(db), listInjuries(db), getSetting<unknown>(db, CHALLENGES_KEY, {})])
   const h: HistoryInput = {
     today,
-    runs: acts.filter((a) => a.date <= today && (a.distanceKm ?? 0) > 0).map((a) => ({ date: a.date, distanceKm: a.distanceKm })),
+    runs: challengeRuns(acts, active?.workouts ?? null, strength, today),
     strength: strength.filter((s) => s.date <= today).map((s) => ({ date: s.date, finished: s.finishedAt !== null })),
   }
   const rest = (active ? currentRecovery(active.plan.races, today) !== null : false) || injuries.some(isActive)

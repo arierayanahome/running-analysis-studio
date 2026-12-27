@@ -1,16 +1,17 @@
 import { Pencil, Plus, Target, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Card } from '../../components/ui/Card'
+import { hrefFor } from '../../app/router'
 import { useToday } from '../../lib/today'
 import { useLiveQuery } from '../../modules/storage'
-import { CHALLENGE_KINDS, KIND_TITLE, MAX_ACTIVE, newChallengeId, rampWarning, shortDate, suggest, type Challenge, type ChallengeKind, type HistoryInput } from '../../modules/tantangan'
+import { CHALLENGE_KINDS, KIND_TITLE, MAX_ACTIVE, newChallengeId, rampWarning, shortDate, suggest, untypedInMonth, type Challenge, type ChallengeKind, type HistoryInput } from '../../modules/tantangan'
 import { loadChallenges, monthItems, saveMonth, type ChallengeItem } from './load'
 
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const monthName = (ym: string) => `${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`
 const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 const input = 'w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-ink outline-none focus:border-volt'
-const LIMIT: Record<ChallengeKind, number> = { km: 2000, runs: 62, days: 31, long: 31, weeks: 5, strength: 31, streak: 31 }
+const LIMIT: Record<ChallengeKind, number> = { km: 2000, runs: 62, days: 31, long: 31, quality: 31, weeks: 5, strength: 31, streak: 31 }
 
 interface Form { kind: ChallengeKind; target: string; minKm: string; perWeek: string }
 
@@ -44,7 +45,7 @@ function Editor({ h, ym, today, used, ids, edit, onDone }: { h: HistoryInput; ym
   const sug = edit ? null : suggest(f.kind, h, ym)
   const c = fromForm(f, edit ? { id: edit.id, createdAt: edit.createdAt, changedAt: today > edit.createdAt ? today : (edit.changedAt ?? null) } : { id: 'new', createdAt: today })
   const ramp = c && c.kind === 'km' ? rampWarning(c.target, ym, h) : null
-  const unit = f.kind === 'km' ? 'km' : f.kind === 'weeks' ? 'minggu' : f.kind === 'strength' ? 'sesi' : f.kind === 'runs' || f.kind === 'long' ? 'kali' : 'hari'
+  const unit = f.kind === 'km' ? 'km' : f.kind === 'weeks' ? 'minggu' : f.kind === 'strength' ? 'sesi' : f.kind === 'runs' || f.kind === 'long' || f.kind === 'quality' ? 'kali' : 'hari'
   return (
     <div className="space-y-3 rounded-2xl border border-line bg-surface-2/50 p-3" data-challenge-editor={edit ? 'edit' : 'new'}>
       <label className="block space-y-1 text-xs text-ink-3">
@@ -159,6 +160,11 @@ export function ChallengeManager() {
           <p className="text-xs text-ink-3" data-challenge-rest>
             Sedang pemulihan — progres tetap dicatat, tidak perlu dikejar.
           </p>
+        )}
+        {items.some((it) => it.c.kind === 'quality') && untypedInMonth(h.runs, ym, today) > 0 && (
+          <a href={hrefFor('runs', 'history')} className="block text-xs text-warn" data-challenge-untyped>
+            {untypedInMonth(h.runs, ym, today)} lari bulan ini belum ada jenisnya — belum ikut dihitung interval/tempo. Isi jenisnya ›
+          </a>
         )}
         {items.length === 0 && mode === 'list' && <p className="text-sm text-ink-3" data-challenge-none>Belum ada tantangan bulan ini. Pilih sendiri, maksimal {MAX_ACTIVE}.</p>}
         <div className="divide-y divide-line">

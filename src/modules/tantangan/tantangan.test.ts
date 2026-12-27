@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { newChallengeId, challengeProgress, challengeTitle, mergeStores, monthMondays, progressLine, rampWarning, suggest, validStore, type Challenge } from './tantangan'
+import { newChallengeId, challengeProgress, challengeTitle, mergeStores, monthMondays, progressLine, rampWarning, suggest, untypedInMonth, validStore, type Challenge } from './tantangan'
 
 const ch = (o: Partial<Challenge>): Challenge => ({ id: 'c1', kind: 'km', target: 100, createdAt: '2026-12-01', ...o })
 const r = (date: string, distanceKm: number) => ({ date, distanceKm })
@@ -78,5 +78,32 @@ describe('id', () => {
     expect(newChallengeId(1000, [])).toBe('ch-rs')
     expect(newChallengeId(1000, ['ch-rs'])).toBe('ch-rs-2')
     expect(newChallengeId(1000, ['ch-rs', 'ch-rs-2'])).toBe('ch-rs-3')
+  })
+})
+
+describe('15J: tantangan sesi interval/tempo', () => {
+  const c: Challenge = { id: 'q', kind: 'quality', target: 4, createdAt: '2026-12-01' }
+  const runs = [
+    { date: '2026-12-02', distanceKm: 6, quality: true, typed: true },
+    { date: '2026-12-05', distanceKm: 8, quality: false, typed: true },
+    { date: '2026-12-09', distanceKm: 5, quality: true, typed: true },
+    { date: '2026-12-10', distanceKm: 4 },
+    { date: '2026-11-28', distanceKm: 6, quality: true, typed: true },
+  ]
+  it('hanya lari berbendera kualitas di bulan ini yang dihitung', () => {
+    const p = challengeProgress(c, { ym: '2026-12', today: '2026-12-19', runs, strength: [] })
+    expect(p.value).toBe(2)
+    expect(p.done).toBe(false)
+    expect(challengeTitle(c)).toBe('4× interval/tempo')
+    expect(progressLine(c, p)).toMatch(/^2\/4 sesi/)
+  })
+  it('valid di store & lari tanpa jenis dihitung terpisah', () => {
+    expect(validStore({ '2026-12': [c] })).toBe(true)
+    expect(untypedInMonth(runs, '2026-12', '2026-12-19')).toBe(1)
+  })
+  it('usulan hanya bila ada riwayat sesi kualitas', () => {
+    const hist = (q: boolean) => ({ today: '2026-12-19', strength: [], runs: ['2026-09-03', '2026-09-10', '2026-10-08', '2026-10-15', '2026-11-05', '2026-11-12'].map((date) => ({ date, distanceKm: 6, quality: q, typed: q })) })
+    expect(suggest('quality', hist(true), '2026-12')).toEqual({ target: 2 })
+    expect(suggest('quality', hist(false), '2026-12')).toBeNull()
   })
 })

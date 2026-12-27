@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { raceChips, ringkasWeek, rowBadge, validView } from './ringkas'
+import { disciplineTone, raceChips, ringkasWeek, ringTone, rowBadge, validView } from './ringkas'
 import type { CalendarRace } from '../race/calendar'
 import type { PlanRace, PlanWorkout } from '../storage/types'
 
@@ -65,5 +65,19 @@ describe('badge Jadwal ringkas', () => {
   it('validasi pilihan tampilan', () => {
     expect(validView('compact') && validView('full')).toBe(true)
     expect(validView('x')).toBe(false)
+  })
+})
+
+describe('15J: warna cincin', () => {
+  it('hijau ≥ 100%, kuning ≥ 50%, merah hanya bila tertinggal, selain itu abu-abu', () => {
+    expect(ringTone(20, 20, 10)).toBe('ok')
+    expect(ringTone(11, 20, 15)).toBe('warn')
+    expect(ringTone(4, 20, 10)).toBe('bad')
+    expect(ringTone(0, 20, 0)).toBe('idle')
+    expect(ringTone(5, 20, 5)).toBe('idle')
+    expect(ringTone(0, 0, 0)).toBe('idle')
+  })
+  it('skor disiplin: ≥ 80 hijau, 50–79 kuning, < 50 merah, null abu-abu', () => {
+    expect([disciplineTone(85), disciplineTone(80), disciplineTone(62), disciplineTone(30), disciplineTone(null)]).toEqual(['ok', 'ok', 'warn', 'bad', 'idle'])
   })
 })
