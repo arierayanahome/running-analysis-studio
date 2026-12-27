@@ -22,6 +22,7 @@ const browser = await chromium.launch()
 
 async function run(label, { breakControlling }) {
   const context = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'allow' })
+  await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
   let version = 1
   await context.route('**/sw.js', async (route) => {
     const res = await route.fetch()

@@ -20,6 +20,7 @@ const check = (name, ok, detail = '') => {
 const browser = await chromium.launch()
 const errors = []
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 
 async function open(clock) {
   const page = await context.newPage()
@@ -83,8 +84,7 @@ await a.locator('[data-home-view="compact"]').waitFor()
 check('switch → Ringkas', (await a.locator('[data-home-view="full"]').count()) === 0)
 // 15H: deretan chip lomba dihapus dari Ringkas — lomba berikutnya tampil di Status lomba
 check('15H: tanpa deretan chip lomba', (await a.locator('[data-ringkas-chip]').count()) === 0)
-const nextRace = await a.locator('[data-race-status] [data-home-race]').innerText().catch(() => '')
-check('15H: Status lomba menampilkan lomba berikutnya (BTN 5K)', /BTN 5K/.test(nextRace), nextRace.replace(/\s+/g, ' '))
+check('15I: Ringkas tanpa Status lomba (lomba berikutnya di kartu minggu)', (await a.locator('[data-race-status]').count()) === 0)
 check('15H: Zona HR 30 hari ada di Ringkas', (await a.locator('[data-home-view="compact"] [data-zones-mini]').count()) === 1)
 const label = await a.locator('[data-ringkas-week-label]').textContent()
 check('label minggu: 2/3 · Dasar', /Minggu 2\/3/.test(label) && /Dasar/.test(label), label)
@@ -96,7 +96,7 @@ const km = (await a.locator('[data-ringkas-tile="km"] [data-ringkas-value]').tex
 const ss = (await a.locator('[data-ringkas-tile="sessions"] [data-ringkas-value]').textContent()).replace(/\s+/g, ' ')
 check('kotak km: aktual / rencana (sebelum volume ditahan)', km === '5,2 / 27', km)
 check('kotak sesi: selesai / rencana', ss === '1 / 5', ss)
-check('ada cincin', (await a.locator('[data-ringkas-tile] svg').count()) === 2)
+check('15I: 3 kotak bercincin (km · sesi · disiplin)', (await a.locator('[data-ringkas-tile] svg').count()) === 3 && /^\d+$/.test((await a.locator('[data-ringkas-tile="discipline"] [data-ringkas-value]').textContent()).trim()))
 await a.screenshot({ path: `${outDir}/01-ringkas.png`, fullPage: true })
 await a.locator('[data-ringkas-day="2026-12-23"]').click()
 check('tap hari → DaySheet', await a.locator('[data-day-sheet="2026-12-23"]').isVisible())
@@ -147,13 +147,14 @@ const backupHas = await a.evaluate(async () => {
   r.close()
   return v.join(',')
 })
-check('setting tersimpan (homeView; planView tidak dipakai lagi sejak Paket G)', backupHas === 'full', backupHas)
+check('15I: pilihan tampilan tidak disimpan ke database (hanya sesi; dibuka lagi = Ringkas)', backupHas === '' && (await a.evaluate(() => sessionStorage.getItem('rt40-home-view'))) === 'full', backupHas)
 await a.close()
 
 // ================= B: tanpa program
 const b = await open('2026-12-24T07:00:00+07:00')
 await clear(b)
-await put(b, { activities: [act('n1', '2026-12-22', 4, 1600), act('n2', '2026-12-24', 3, 1200)], settings: [{ id: 'homeView', key: 'homeView', value: 'compact' }] })
+await put(b, { activities: [act('n1', '2026-12-22', 4, 1600), act('n2', '2026-12-24', 3, 1200)], settings: [] })
+await b.evaluate(() => sessionStorage.setItem('rt40-home-view', 'compact'))
 await b.reload()
 await b.locator('[data-home-view="compact"]').waitFor()
 check('tanpa program: label "Minggu ini"', (await b.locator('[data-ringkas-week-label]').textContent()) === 'Minggu ini')

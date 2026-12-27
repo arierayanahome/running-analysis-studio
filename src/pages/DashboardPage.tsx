@@ -17,8 +17,8 @@ import { ZonesCard, ZonesMini } from '../features/home/ZonesCard'
 import { TodayCard } from '../features/plan/TodayCard'
 import { RekapChip } from '../features/rekap/RekapChip'
 import { ChallengeCard, ChallengeStrip } from '../features/tantangan/ChallengeHome'
-import { FullStatsLink, NoRaceHint, WeekStripCard, WeekTiles } from '../features/home/RingkasView'
-import { HOME_VIEW_KEY, type ViewMode } from '../modules/ringkas'
+import { BackToCompactLink, FullStatsLink, NoRaceHint, WeekStripCard, WeekTiles } from '../features/home/RingkasView'
+import { setHomeView, useHomeView } from '../features/home/homeView'
 import { formatDate } from '../lib/format'
 import { getDb, setSetting } from '../modules/storage'
 
@@ -29,10 +29,7 @@ export default function DashboardPage() {
   // #dashboard/badminton membuka sheet "Catat badminton" (aksi cepat ＋, 10I); #dashboard/checkin ditangani header global
   const { params } = useRoute()
   const [day, setDay] = useState<string | null>(null)
-  const setView = useCallback((v: ViewMode) => {
-    void setSetting(getDb(), HOME_VIEW_KEY, v)
-    window.scrollTo({ top: 0 })
-  }, [])
+  const view = useHomeView()
   const closeDay = useCallback(() => setDay(null), [])
   const closeBadminton = useCallback(() => {
     if (window.location.hash.startsWith('#dashboard/badminton')) navigate('dashboard')
@@ -81,33 +78,36 @@ export default function DashboardPage() {
           {!d.hasRuns && !d.hasPlan && <StartCard />}
           {d.hasPlan && (
             <div data-home-top="today">
-              <TodayCard zones={d.zoneStats?.zones ?? null} />
+              <TodayCard zones={d.zoneStats?.zones ?? null} compact={view === 'compact'} />
             </div>
           )}
-          <div data-home-top="race">
-            <RaceStatusCard
-              recovery={d.recovery}
-              raceDone={d.raceDone}
-              race={d.home.race}
-              taper={d.taper}
-              showNext
-              checkedInToday={!!d.checkinToday}
-              onCheckin={checkin}
-            />
-          </div>
+          {/* 15I: Ringkas tanpa Status lomba (ada di Lengkap), kecuali masa pemulihan & taper — berisi aturan aman */}
+          {(view === 'full' || d.recovery || d.taper) && (
+            <div data-home-top="race">
+              <RaceStatusCard
+                recovery={d.recovery}
+                raceDone={view === 'full' ? d.raceDone : null}
+                race={view === 'full' ? d.home.race : null}
+                taper={d.taper}
+                showNext
+                checkedInToday={!!d.checkinToday}
+                onCheckin={checkin}
+              />
+            </div>
+          )}
           {d.activeInjuries.length > 0 && <InjuryChip injuries={d.activeInjuries} />}
           {/* 10V: widget Android ketinggalan dari lari yang baru di-import */}
           {d.rekapChip && <RekapChip year={d.rekapChip} />}
           {/* Paket A: Ringkas | Lengkap — data & perhitungan sama, hanya tampilan */}
-          {d.homeView === 'compact' ? (
+          {view === 'compact' ? (
             <div className="space-y-2.5" data-home-view="compact">
               {/* 15H: daftar lomba diganti Zona HR 30 hari (lomba berikutnya & taper kini di Status lomba); tantangan naik ke bawah Status lomba */}
               {!d.home.race && !d.ringkas.chips.length && <NoRaceHint />}
               {d.challenges.items.length > 0 && <ChallengeStrip items={d.challenges.items} rest={d.challenges.rest} />}
               <WeekStripCard w={d.ringkas.week} onDay={setDay} />
-              <WeekTiles w={d.ringkas.week} />
+              <WeekTiles w={d.ringkas.week} discipline={d.discipline} />
               <ZonesMini stats={d.zoneStats} />
-              <FullStatsLink onClick={() => setView('full')} />
+              <FullStatsLink onClick={() => setHomeView('full')} />
             </div>
           ) : (
           <div className="space-y-2.5" data-home-view="full">
@@ -129,6 +129,7 @@ export default function DashboardPage() {
               <List size={15} aria-hidden /> Daftar
             </a>
           </div>
+          <BackToCompactLink onClick={() => setHomeView('compact')} />
           </div>
           )}
         </>

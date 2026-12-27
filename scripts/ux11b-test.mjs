@@ -21,6 +21,7 @@ const check = (name, ok, detail = '') => {
 
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date('2026-12-19T07:00:00+07:00'))
 const errors = []

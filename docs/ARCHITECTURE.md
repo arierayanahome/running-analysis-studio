@@ -1374,3 +1374,22 @@ skenario "terlewat"-nya tetap valid di bawah aturan baru.
 - `WeekTiles`: cincin 44 px di kiri, angka 26 px; target tanpa satuan ("/ 20") dan satuan di label ("km minggu ini").
 
 Uji: `scripts/beranda15h-test.mjs` (16 cek). `ringkas14a`, `beranda14r`, `menu14e` disesuaikan (chip lomba → Status lomba).
+
+
+## Beranda Ringkas v2 & legenda peta simpel (Phase 15I)
+
+- Tampilan Beranda kini **per sesi**: `features/home/homeView.ts` (`useHomeView`, `setHomeView`) menyimpan pilihan di
+  `sessionStorage` (`rt40-home-view`). Bawaan `compact`, jadi aplikasi selalu dibuka di Ringkas; muat ulang di tab yang sama
+  tetap mempertahankan pilihan. Setelan `homeView` di database tidak dibaca/ditulis lagi (kunci di cadangan lama diabaikan
+  dengan aman). Uji e2e lama memakai Lengkap lewat `context.addInitScript` yang mengisi `rt40-home-view=full` bila kosong.
+- `DashboardPage`: di Ringkas, `RaceStatusCard` hanya dirender bila ada `recovery` atau `taper`, dan tanpa `raceDone`/lomba
+  berikutnya (lomba berikutnya sudah di kartu minggu). `TodayCard compact` menyembunyikan `data-today-next` & `data-home-program`;
+  kotak saran penyesuaian tetap tampil. `BackToCompactLink` (`data-home-back-compact`) di akhir tampilan Lengkap.
+- `homeData` memanggil `loadProgramStatus(today)` → `discipline { score, verdict }` (sama dengan baris program di Latihan hari
+  ini). `WeekTiles` dengan program: 3 kotak (km · sesi · disiplin), angka di dalam cincin 64 px, label di bawah; skor null →
+  "—". Tanpa program: 2 kotak polos seperti sebelumnya.
+- `MapLegend({ map, plan })`: `mapSymbols()` mengumpulkan simbol yang ada di peta (jenis lari, lomba, rencana, terlewat);
+  baris ringkas `data-map-legend-short` + tombol `data-map-legend-info` membuka `data-map-legend-full` (semua warna, tanda
+  "2"/"!", ukuran, cara ketuk). Petunjuk "Ketuk bulatan" pindah ke panel ini.
+
+Uji: `scripts/ringkas15i-test.mjs` (18 cek). Disesuaikan: `beranda15h`, `ringkas14a`, `beranda14r`, `menu14e`, `peta15e`, `peta15f`.

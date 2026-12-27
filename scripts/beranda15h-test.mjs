@@ -18,6 +18,7 @@ const check = (name, ok, detail = '') => {
 }
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 2, timezoneId: 'Asia/Jakarta' })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date('2026-12-19T07:00:00+07:00'))
 const errors = []
@@ -63,7 +64,7 @@ await page.evaluate(() => new Promise((res) => {
     const w = (id, date, kind, title, km, pace) => tx.objectStore('planWorkouts').put({ id, planId: 'dd-plan', date, week: '2026-12-14', phase: 'base', kind, title, distanceKm: km, durationMin: null, paceSec: pace, effort: 'Santai — masih bisa ngobrol', description: '', key: false, strengthTemplateId: null, status: 'planned' })
     w('dd-w1', '2026-12-19', 'easy', 'Easy run', 5, [420, 390])
     w('dd-w2', '2026-12-20', 'long', 'Long run', 8, null)
-    tx.objectStore('settings').put({ id: 'homeView', key: 'homeView', value: 'compact' })
+    sessionStorage.setItem('rt40-home-view', 'compact')
     tx.objectStore('settings').put({ id: 'challenges', key: 'challenges', value: { '2026-12': [{ id: 'c1', kind: 'km', target: 100, createdAt: '2026-12-01' }, { id: 'c2', kind: 'long', target: 2, minKm: 5, createdAt: '2026-12-01' }] } })
     tx.oncomplete = () => { db.close(); res() }
   }
@@ -78,7 +79,7 @@ await page.waitForTimeout(400)
 const order = await v.evaluate((el) => [...el.children].map((c) => c.getAttribute('data-home-challenges') ? 'challenge' : c.hasAttribute('data-ringkas-week') ? 'week' : c.hasAttribute('data-ringkas-tiles') ? 'tiles' : c.hasAttribute('data-zones-mini') ? 'zones' : c.hasAttribute('data-ringkas-full') ? 'link' : c.hasAttribute('data-ringkas-norace') ? 'norace' : c.tagName))
 check('urutan: tantangan → minggu → kotak → zona HR → statistik lengkap', order.join(',') === 'challenge,week,tiles,zones,link', order.join(','))
 check('tanpa deretan chip lomba', (await page.locator('[data-ringkas-chip]').count()) === 0)
-check('Status lomba memuat lomba berikutnya (BTN 5K)', /BTN 5K/.test(await page.locator('[data-race-status] [data-home-race]').innerText()))
+check('15I: Ringkas tanpa Status lomba; BTN 5K di kartu minggu', (await page.locator('[data-race-status]').count()) === 0 && /BTN 5K/.test(await v.locator('[data-ringkas-week-race]').innerText()))
 
 // Zona HR mini
 const z = v.locator('[data-zones-mini]')
@@ -91,10 +92,10 @@ const zh = await z.evaluate((e) => e.getBoundingClientRect().height)
 check('Zona HR: tinggi ≤ 110 px (setara daftar lomba lama)', zh <= 110, `${Math.round(zh)} px`)
 check('Zona HR: tautan ke Zona HR lengkap', ((await z.getAttribute('href')) ?? '').includes('physio'))
 
-// kotak minggu: cincin di samping angka
-const tiles = await v.locator('[data-ringkas-tile]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); const s = e.querySelector('svg')?.getBoundingClientRect(); const n = e.querySelector('[data-ringkas-value]')?.getBoundingClientRect(); return { h: r.height, side: s && n ? s.right <= n.left + 1 : false } }))
-check('kotak: cincin di kiri angka', tiles.length === 2 && tiles.every((t) => t.side), JSON.stringify(tiles))
-check('kotak: tinggi ≤ 80 px', tiles.every((t) => t.h <= 80), tiles.map((t) => Math.round(t.h)).join(','))
+// kotak minggu (15I): 3 kotak, angka di dalam cincin
+const tiles = await v.locator('[data-ringkas-tile]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); const s = e.querySelector('svg')?.getBoundingClientRect(); const n = e.querySelector('[data-ringkas-value]')?.getBoundingClientRect(); return { h: r.height, inside: s && n ? n.left >= s.left - 1 && n.right <= s.right + 1 && n.top >= s.top - 1 && n.bottom <= s.bottom + 1 : false } }))
+check('kotak: km · sesi · disiplin, angka di dalam cincin', tiles.length === 3 && tiles.every((t) => t.inside), JSON.stringify(tiles))
+check('kotak: tinggi ≤ 115 px', tiles.every((t) => t.h <= 115), tiles.map((t) => Math.round(t.h)).join(','))
 
 // tantangan ringkas
 const ch = v.locator('[data-home-challenges="compact"]')
@@ -106,7 +107,7 @@ await page.screenshot({ path: `${outDir}/1-ringkas.png`, fullPage: true })
 
 // zona HR mini = kartu Zona HR Lengkap (Bulanan)
 await page.evaluate(() => localStorage.setItem('rt40-zones-view', 'month'))
-await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('running-analysis-studio'); r.onsuccess = () => { const tx = r.result.transaction('settings', 'readwrite'); tx.objectStore('settings').put({ id: 'homeView', key: 'homeView', value: 'full' }); tx.objectStore('settings').put({ id: 'homeLayout', key: 'homeLayout', value: { order: ['zones'], hidden: [] } }); tx.oncomplete = () => { r.result.close(); res() } } }))
+await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('running-analysis-studio'); r.onsuccess = () => { const tx = r.result.transaction('settings', 'readwrite'); sessionStorage.setItem('rt40-home-view', 'full'); tx.objectStore('settings').put({ id: 'homeLayout', key: 'homeLayout', value: { order: ['zones'], hidden: [] } }); tx.oncomplete = () => { r.result.close(); res() } } }))
 await page.reload()
 await page.locator('[data-home-zones="month"]').waitFor()
 const fullEasy = Number(await page.locator('[data-zones-easy]').getAttribute('data-zones-easy'))
@@ -115,7 +116,7 @@ check('angka Mudah sama dengan kartu Zona HR (Bulanan)', fullEasy === easy, `${e
 // tanpa rekaman HR (HR maks belum diisi & lari Strava saja)
 const p2 = await context.newPage()
 await p2.goto(`${BASE}/`)
-await p2.evaluate(() => new Promise((res) => { const r = indexedDB.open('running-analysis-studio'); r.onsuccess = () => { const db = r.result; const tx = db.transaction(['activities', 'activityStreams', 'settings'], 'readwrite'); tx.objectStore('activityStreams').clear(); tx.objectStore('settings').delete('physio'); tx.objectStore('settings').put({ id: 'homeView', key: 'homeView', value: 'compact' }); tx.oncomplete = () => { db.close(); res() } } }))
+await p2.evaluate(() => new Promise((res) => { const r = indexedDB.open('running-analysis-studio'); r.onsuccess = () => { const db = r.result; const tx = db.transaction(['activities', 'activityStreams', 'settings'], 'readwrite'); tx.objectStore('activityStreams').clear(); tx.objectStore('settings').delete('physio'); sessionStorage.setItem('rt40-home-view', 'compact'); tx.oncomplete = () => { db.close(); res() } } }))
 await p2.reload()
 const z2 = p2.locator('[data-home-view="compact"] [data-zones-mini]')
 await z2.waitFor()

@@ -43,6 +43,7 @@ const browser = await chromium.launch()
 const errors = []
 const open = async (width) => {
   const context = await browser.newContext({ ...devices['Pixel 7'], ...(width ? { viewport: { width, height: 800 } } : {}), deviceScaleFactor: 2, timezoneId: 'Asia/Jakarta', locale: 'id-ID' })
+  await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
   const page = await context.newPage()
   await page.clock.setFixedTime(new Date('2026-12-19T07:00:00+07:00')) // Sabtu
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -90,7 +91,7 @@ const setView = (page, v) =>
         r.onsuccess = () => {
           const db = r.result
           const tx = db.transaction(['settings'], 'readwrite')
-          tx.objectStore('settings').put({ id: 'homeView', key: 'homeView', value: v })
+          sessionStorage.setItem('rt40-home-view', v)
           tx.oncomplete = () => {
             db.close()
             res()
@@ -155,7 +156,7 @@ await page.reload()
 await page.locator('[data-home-view="compact"]').waitFor()
 const order2 = await page.evaluate(() => [...document.querySelectorAll('[data-home-top], [data-home-view]')].map((e) => e.getAttribute('data-home-top') ?? `view:${e.getAttribute('data-home-view')}`))
 check('Ringkas: Hari ini → Status lomba → isi Ringkas', order2.join(',') === 'today,race,view:compact', order2.join(','))
-check('15H Ringkas: Status lomba memuat lomba berikutnya, tanpa deretan chip', (await page.locator('[data-race-status] [data-home-race]').count()) === 1 && (await page.locator('[data-ringkas-chip]').count()) === 0)
+check('15I Ringkas: Status lomba hanya saat pemulihan/taper, tanpa kartu lomba berikutnya & chip', ['recovery', 'taper'].includes(await page.locator('[data-race-status]').getAttribute('data-race-status')) && (await page.locator('[data-race-status] [data-home-race]').count()) === 0 && (await page.locator('[data-ringkas-chip]').count()) === 0, await page.locator('[data-race-status]').getAttribute('data-race-status'))
 // kartu Hari ini memuat datanya sendiri: tunggu sampai tampil sebelum menghitung (dulu kadang terhitung 0)
 await page.locator('[data-today-card]').first().waitFor()
 check('Ringkas: kartu Hari ini tidak dobel', (await page.locator('[data-today-card]').count()) === 1)

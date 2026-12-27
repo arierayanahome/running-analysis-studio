@@ -37,6 +37,7 @@ writeFileSync(budiPath, HEAD + '21,"Dec 4, 2026, 6:00:00 AM",Lari santai,Run,290
 
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta', acceptDownloads: true })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date('2026-12-18T07:00:00+07:00'))
 const errors = []

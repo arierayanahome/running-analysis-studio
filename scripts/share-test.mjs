@@ -42,6 +42,7 @@ const browser = await chromium.launch()
 const errors = []
 const newPage = async (ctxOpts, share) => {
   const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta', acceptDownloads: true, ...ctxOpts })
+  await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
   if (share) await context.addInitScript(fakeShare)
   const page = await context.newPage()
   await page.clock.setFixedTime(NOW)

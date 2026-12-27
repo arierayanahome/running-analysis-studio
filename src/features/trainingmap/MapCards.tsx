@@ -17,8 +17,6 @@ const n0 = (v: number) => Math.round(v).toLocaleString('id-ID')
 const SUB = 'Warna = jenis lari · makin besar bulatannya, makin jauh larinya.'
 
 /** Ada hari dengan ≥2 lari di peta → legenda tanda "2"/"!" ikut tampil (15E). */
-const hasMulti = (m: TrainingMap) => m.weeks.some((w) => w.days.some((d) => d.runs > 1))
-const TAP_HINT = 'Ketuk bulatan untuk melihat lari hari itu.'
 
 export function useActivities(): Activity[] | null {
   const q = useLiveQuery(() => listActivities(getDb()), [])
@@ -89,7 +87,7 @@ export function RaceJourneyCard({ race, today }: { race: PlanRace; today: string
           </p>
           <p className="text-[11.5px] text-ink-3">{SUB}</p>
           <MapGrid map={map} onDay={day.open} />
-          <MapLegend plan={false} dupes={hasMulti(map)} />
+          <MapLegend map={map} plan={false} />
           <UntypedRunsLink className="mt-2" />
           {day.notice}
           <MapStats map={map} />
@@ -124,7 +122,7 @@ function NextRaceMapBody({ race, map, wk, left, onWeek }: { race: PlanRace; map:
           Sudah {map.runDays} hari lari · rencana {map.plannedDays} lagi
         </p>
         <MapGrid map={map} onWeek={onWeek} onDay={day.open} />
-        <MapLegend plan dupes={hasMulti(map)} />
+        <MapLegend map={map} plan />
         <UntypedRunsLink className="mt-2" />
         {day.notice}
         <p className="mt-1.5 text-[10.5px] text-ink-3">Kolom kanan: km sudah dijalani / total minggu itu bila ada rencana. Ketuk bulatan = lari hari itu{onWeek ? ' · ketuk angka km (›) = buka minggu itu' : ''}.</p>
@@ -192,12 +190,9 @@ export function TrainingMapPanel({ today, next, past, workouts, bare = false }: 
               {mode === 'next' ? `${mapTitle(map)} · rencana ${map.plannedDays} lagi` : `${formatDate(map.from)} – ${formatDate(mode === 'race' && map.race ? map.race.date : map.to)} · ${n0(map.totalKm)} km`}
             </p>
             <MapGrid map={map} onDay={day.open} />
-            <MapLegend plan={mode === 'next'} dupes={hasMulti(map)} />
+            <MapLegend map={map} plan={mode === 'next'} />
             <UntypedRunsLink className="mt-2" />
             {day.notice}
-            <p className="mt-1 text-[10.5px] text-ink-3" data-map-tap-hint>
-              {TAP_HINT}
-            </p>
             {mode !== 'next' && <MapStats map={map} />}
             <ShareButton map={map} />
             <p className="mt-2 text-[10.5px] text-ink-3">Badminton & strength tidak dihitung. Hari tanpa lari tercatat = titik kecil.</p>
