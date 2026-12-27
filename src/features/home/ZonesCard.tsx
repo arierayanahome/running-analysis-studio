@@ -144,3 +144,67 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
     </Card>
   )
 }
+
+const CONF_TEXT = { high: 'keyakinan tinggi', medium: 'keyakinan sedang', low: 'keyakinan rendah' } as const
+
+/**
+ * 15H: Zona HR 30 hari untuk Beranda Ringkas — satu bar Z1–Z5 + porsi Mudah. Ketuk → Zona HR lengkap.
+ * Tanpa rekaman HR per detik → "—" + alasan singkat; HR maks belum diisi → satu baris + tombol.
+ */
+export function ZonesMini({ stats }: { stats: ZoneStats | null }) {
+  const link = hrefFor('runs', 'progress', 'physio')
+  if (!stats)
+    return (
+      <section className="rounded-2xl border border-line bg-surface px-3.5 py-3" data-zones-mini="none">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-medium text-ink">
+              Zona HR <span className="text-ink-3">—</span>
+            </p>
+            <p className="text-xs text-ink-3">Isi HR maks atau import lari ber-HR</p>
+          </div>
+          <a href={link} className="inline-flex h-9 shrink-0 items-center rounded-full border border-volt/60 px-3.5 text-[13px] font-semibold text-volt" data-zones-setup>
+            Isi HR maks
+          </a>
+        </div>
+      </section>
+    )
+  const p = stats.periods.month
+  const d = p.cur
+  const prev = easyPrevPct(p)
+  return (
+    <a href={link} className="block rounded-2xl border border-line bg-surface px-3.5 py-3" data-zones-mini={d ? 'ok' : 'no-hr'} data-zones-confidence={p.confidence}>
+      <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-ink-3">
+        <Activity size={13} aria-hidden /> Zona HR · 30 hari
+        <span className="ml-auto normal-case tracking-normal text-ink-3">{d ? CONF_TEXT[p.confidence] : ''} ›</span>
+      </p>
+      {d ? (
+        <>
+          <p className="mt-1 flex items-baseline gap-1.5">
+            <span className="text-[15px] font-semibold text-ink" data-zones-mini-easy={d.easyPct}>
+              Mudah (Z1–2) {d.easyPct}%
+            </span>
+            {prev !== null && <span className="truncate text-[11px] text-ink-3">· 30 hari sebelumnya {prev}%</span>}
+          </p>
+          <div className="mt-1.5 flex h-3 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`Waktu di zona: ${d.pct.map((v, i) => `Z${i + 1} ${v}%`).join(', ')}`}>
+            {d.pct.map((v, i) => (v > 0 ? <span key={i} className={`h-full ${ZONE_BAR[i]}`} style={{ width: `${v}%` }} /> : null))}
+          </div>
+          <div className="mt-1 flex justify-between text-[10px] tabular-nums text-ink-2" aria-hidden>
+            {d.pct.map((v, i) => (
+              <span key={i}>
+                <b className="font-semibold text-ink">Z{i + 1}</b> {v}%
+              </span>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mt-1 text-[15px] font-semibold text-ink-3">—</p>
+          <p className="text-xs text-ink-3">
+            {p.runsInPeriod === 0 ? 'Belum ada lari dalam 30 hari terakhir.' : p.avgHrOnly > 0 ? 'Butuh rekaman HR per detik (GPX/FIT Zepp atau ZIP arsip Strava).' : 'Belum ada lari dengan rekaman HR dalam 30 hari terakhir.'}
+          </p>
+        </>
+      )}
+    </a>
+  )
+}

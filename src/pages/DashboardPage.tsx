@@ -1,4 +1,3 @@
-import { TaperNote } from '../features/home/TaperNote'
 import { List, Move } from 'lucide-react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { hrefFor, navigate, useRoute } from '../app/router'
@@ -14,11 +13,11 @@ import { useHomeData } from '../features/home/useHomeData'
 import { FamilyHomeCard } from '../features/family/FamilyCards'
 import { FamilyPage } from '../features/family/FamilyPage'
 import { WeeklyCard } from '../features/home/WeeklySummary'
-import { ZonesCard } from '../features/home/ZonesCard'
+import { ZonesCard, ZonesMini } from '../features/home/ZonesCard'
 import { TodayCard } from '../features/plan/TodayCard'
 import { RekapChip } from '../features/rekap/RekapChip'
 import { ChallengeCard, ChallengeStrip } from '../features/tantangan/ChallengeHome'
-import { FullStatsLink, NoRaceHint, RaceChipsRow, WeekStripCard, WeekTiles } from '../features/home/RingkasView'
+import { FullStatsLink, NoRaceHint, WeekStripCard, WeekTiles } from '../features/home/RingkasView'
 import { HOME_VIEW_KEY, type ViewMode } from '../modules/ringkas'
 import { formatDate } from '../lib/format'
 import { getDb, setSetting } from '../modules/storage'
@@ -91,7 +90,7 @@ export default function DashboardPage() {
               raceDone={d.raceDone}
               race={d.home.race}
               taper={d.taper}
-              showNext={d.homeView !== 'compact'}
+              showNext
               checkedInToday={!!d.checkinToday}
               onCheckin={checkin}
             />
@@ -102,11 +101,12 @@ export default function DashboardPage() {
           {/* Paket A: Ringkas | Lengkap — data & perhitungan sama, hanya tampilan */}
           {d.homeView === 'compact' ? (
             <div className="space-y-2.5" data-home-view="compact">
-              {d.ringkas.chips.length ? <RaceChipsRow chips={d.ringkas.chips} /> : <NoRaceHint />}
-              {d.taper && <TaperNote t={d.taper} />}
+              {/* 15H: daftar lomba diganti Zona HR 30 hari (lomba berikutnya & taper kini di Status lomba); tantangan naik ke bawah Status lomba */}
+              {!d.home.race && !d.ringkas.chips.length && <NoRaceHint />}
+              {d.challenges.items.length > 0 && <ChallengeStrip items={d.challenges.items} rest={d.challenges.rest} />}
               <WeekStripCard w={d.ringkas.week} onDay={setDay} />
               <WeekTiles w={d.ringkas.week} />
-              {d.challenges.items.length > 0 && <ChallengeStrip items={d.challenges.items} rest={d.challenges.rest} />}
+              <ZonesMini stats={d.zoneStats} />
               <FullStatsLink onClick={() => setView('full')} />
             </div>
           ) : (

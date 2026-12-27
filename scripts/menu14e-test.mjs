@@ -156,11 +156,10 @@ check('setelah muat ulang selalu tertutup', !(await isOpen()))
 const cal = [['a', 'Lomba Satu 5K', '2027-01-17', 5], ['b', 'Lomba Dua Nama Panjang Sekali 5K', '2027-01-31', 5], ['c', 'Lomba Tiga 10K', '2027-04-04', 10], ['d', 'Lomba Empat 10K', '2027-06-12', 10], ['e', 'Lomba Lima 10K', '2027-10-10', 10]]
 await put({ settings: [{ id: 'homeView', key: 'homeView', value: 'compact' }, { id: 'raceCalendar', key: 'raceCalendar', value: cal.map(([id, name, date, distanceKm]) => ({ id, name, date, distanceKm, registered: true, createdAt: 1 })) }] })
 await page.reload()
-await page.locator('[data-ringkas-chip]').first().waitFor()
-const cw = await page.locator('[data-ringkas-chip]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)))
-check('kartu lomba: 3 tampil, lebar sama', cw.length === 3 && Math.max(...cw) - Math.min(...cw) <= 1, cw.join(','))
-check('nama panjang dipotong, tidak melebarkan kartu', (await page.locator('[data-ringkas-chip="b"]').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)))
-check('tautan "Semua lomba (5)"', /Semua lomba \(5\)/.test(await page.locator('[data-ringkas-chips-more]').innerText()))
+// 15H: Ringkas tidak lagi punya deretan kartu lomba — lomba terdekat di Status lomba
+await page.locator('[data-home-view="compact"]').waitFor()
+check('15H: tanpa deretan kartu lomba di Ringkas', (await page.locator('[data-ringkas-chip]').count()) === 0)
+check('15H: lomba terdekat di Status lomba', /Lomba Satu 5K/.test(await page.locator('[data-race-status] [data-home-race]').innerText()))
 await page.screenshot({ path: `${outDir}/05-lomba-ringkas.png` })
 
 // 8) Kirim ke widget kini dari Lari › Progres › Widget Android (kedua widget)

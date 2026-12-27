@@ -13,7 +13,7 @@ export type RaceStatusPhase = 'recovery' | 'taper' | 'done' | 'next'
 /**
  * Paket R: satu kartu "Status lomba" menggantikan tiga kartu terpisah (lomba selesai, pemulihan, lomba berikutnya).
  * Isi mengikuti fase: pemulihan (H+n) → hasil lomba → masa taper → lomba berikutnya. Data & tautan sama dengan kartu lama.
- * `showNext` = false di tampilan Ringkas (lomba berikutnya sudah tampil sebagai deretan chip).
+ * `showNext`: sejak 15H selalu true (Ringkas tidak lagi punya deretan chip lomba).
  */
 export function RaceStatusCard({
   recovery,

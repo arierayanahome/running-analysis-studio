@@ -1358,3 +1358,19 @@ yang cukup untuk menyarankan jenis.
 
 Uji: `crossday.test.ts` (6), `scripts/cocok15g-test.mjs` (25 cek). `peta15f-test.mjs` diberi rencana di hari lari agar
 skenario "terlewat"-nya tetap valid di bawah aturan baru.
+
+
+## Beranda Ringkas: Zona HR 30 hari, tantangan naik, cincin di samping (Phase 15H)
+
+- `DashboardPage` (Ringkas): urutan isi = Tantangan (`ChallengeStrip`) → `WeekStripCard` → `WeekTiles` → `ZonesMini` → statistik
+  lengkap. `RaceChipsRow` tidak lagi dipakai di Beranda (komponen tetap ada). Karena chip hilang, `RaceStatusCard` kini selalu
+  `showNext` (lomba berikutnya + taper) di kedua tampilan; `TaperNote` terpisah di Ringkas dihapus agar tidak dobel.
+  `NoRaceHint` hanya muncul bila tidak ada lomba sama sekali.
+- `ZonesMini` (`features/home/ZonesCard.tsx`): memakai `zoneStats.periods.month` (30 hari bergulir) yang sama dengan kartu Zona HR
+  Lengkap — angka Mudah identik. Tanpa `cur` → "—" + alasan (tidak ada lari / hanya HR rata-rata / tanpa rekaman HR); `stats`
+  null → baris "Isi HR maks". Ketuk → Lari › Progres › Zona & fisiologi.
+- `ChallengeStrip`: satu baris per tantangan; sisa hari dari tantangan pertama yang belum selesai; baris "perlu rata-rata x km/hari"
+  hanya untuk tantangan km yang belum tercapai. Kartu Lengkap (`ChallengeCard`) tidak berubah.
+- `WeekTiles`: cincin 44 px di kiri, angka 26 px; target tanpa satuan ("/ 20") dan satuan di label ("km minggu ini").
+
+Uji: `scripts/beranda15h-test.mjs` (16 cek). `ringkas14a`, `beranda14r`, `menu14e` disesuaikan (chip lomba → Status lomba).
