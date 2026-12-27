@@ -84,7 +84,7 @@ export function periodVolumes(acts: readonly Activity[], mode: PeriodMode, today
   for (const a of past) {
     const b = acc.get(keyOf(a.date, mode))
     if (!b) continue
-    b.runs++
+    if ((a.distanceKm ?? 0) > 0) b.runs++ // audit 15L: lari tanpa jarak tidak dihitung
     b.km += a.distanceKm ?? 0
     const sec = a.movingSec ?? a.elapsedSec
     if (a.distanceKm && a.distanceKm > 0 && sec && sec > 0) {

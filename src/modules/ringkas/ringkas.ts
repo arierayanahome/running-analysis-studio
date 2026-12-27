@@ -109,7 +109,7 @@ export function ringkasWeek(x: RingkasInput): RingkasWeek {
   const days = dates.map((date) => ({ date, status: dayStatus(date, x), today: date === x.today }))
   const weekRuns = x.activities.filter((a) => a.date >= mon && a.date <= x.today && a.date <= dates[6]!)
   const km = r1(weekRuns.reduce((s, a) => s + (a.distanceKm ?? 0), 0))
-  if (!x.workouts) return { header: null, days, km, plannedKm: null, runs: weekRuns.length, sessionsDone: null, sessionsPlanned: null, dueKm: null, dueSessions: null }
+  if (!x.workouts) return { header: null, days, km, plannedKm: null, runs: weekRuns.filter((a) => (a.distanceKm ?? 0) > 0).length, sessionsDone: null, sessionsPlanned: null, dueKm: null, dueSessions: null }
   const weeks = [...new Set(x.workouts.map((w) => w.week))].sort()
   const current = weeks.indexOf(mon)
   const thisWeek = x.workouts.filter((w) => w.week === mon && isRunWorkout(w))
@@ -130,7 +130,7 @@ export function ringkasWeek(x: RingkasInput): RingkasWeek {
     km,
     // sama dengan kolom "Rencana" di Jadwal (runKm), supaya Ringkas = Lengkap
     plannedKm: runKm(x.workouts.filter((w) => w.week === mon)),
-    runs: weekRuns.length,
+    runs: weekRuns.filter((a) => (a.distanceKm ?? 0) > 0).length,
     sessionsDone,
     sessionsPlanned: thisWeek.length,
     dueKm: runKm(due),

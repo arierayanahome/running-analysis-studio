@@ -1,3 +1,4 @@
+import { addDays } from '../../lib/dates'
 import { runTypes } from './runTypes'
 import { dayIntensities, hrNoteOf, runTotals, type IntensityReason } from '../../modules/calendar'
 import { listCross } from '../../modules/cross'
@@ -7,7 +8,7 @@ import { LAST_BACKUP_KEY } from '../../modules/backup'
 import { listCheckins, painKey, rhrCheckins } from '../../modules/checkin'
 import { checkupDue, checkupInsight, injuryDay, injuryInsights, injuryName, injurySuggestions, isActive, PREVENT_WINDOW, preventionHint, preventionInsight, listCheckups, listInjuries, listParq, parqDue, parqInsight } from '../../modules/health'
 import { listShoes } from '../../modules/shoes'
-import { localDate, streamChannels } from '../../modules/activities'
+import { dupeDates, localDate, streamChannels } from '../../modules/activities'
 import { EMPTY_PHYSIO, lastFourWeeksMix, mixInsight, PHYSIO_KEY, weekMix, zoneContext, zoneStats, type PhysioSettings } from '../../modules/physio'
 import { acwr, computeLoads, loadInsight, rpeByDate, weekLoad } from '../../modules/load'
 import { bestSegments, buildHome, buildWeekly, lastWeekOf, seasonRaces, showWeeklyOnHome } from '../../modules/insights'
@@ -144,7 +145,7 @@ export async function loadHome(today: string) {
     }),
     rest: rec !== null || injuries.some(isActive),
   }
-  return { challenges, rekapChip, ringkas, discipline, greeting: greeting(profileName), initials: initialsOf(profileName), zoneStats: zoneStats(zctx, activities, today), runMonths, monthReport, totals: runTotals(activities.filter((a) => a.date <= today)), nextUp: active ? nextUp(active.workouts, matchWorkouts(active.workouts, activities, strength), today) : null, readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), weeks: weeklyVolume(activities, today), yearly: yearlyVolume(activities, today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, taper, recovery, layout: normalizeLayout(layoutRaw), activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
+  return { challenges, rekapChip, ringkas, discipline, greeting: greeting(profileName), initials: initialsOf(profileName), zoneStats: zoneStats(zctx, activities, today), runMonths, monthReport, totals: runTotals(activities.filter((a) => a.date <= today)), nextUp: active ? nextUp(active.workouts, matchWorkouts(active.workouts, activities, strength), today) : null, readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), weeks: weeklyVolume(activities, today), yearly: yearlyVolume(activities, today), dupes: dupeDates(activities, addDays(today, -365), today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, taper, recovery, layout: normalizeLayout(layoutRaw), activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
 }
 
 export type HomeData = Awaited<ReturnType<typeof loadHome>>

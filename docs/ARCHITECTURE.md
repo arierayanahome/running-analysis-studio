@@ -1432,3 +1432,14 @@ Uji: `scripts/ringkas15j-test.mjs` (16 cek); unit `tantangan.test.ts` (+3) & `ri
 
 Uji: `scripts/video15k-test.mjs` (21 cek, termasuk cek cepat nyata pada fixture tanpa orang); unit `progress/video-plus.test.ts` (16).
 Skrip video klip (pose/bio/report/qa) diberi `passQuick()` agar tetap menguji analisa penuh.
+
+
+## Audit konsistensi angka (Phase 15L)
+
+- Aturan bersama: **km** = jumlah `distanceKm` lari bertanggal ≤ hari ini (semua jenis lari, termasuk trail/virtual);
+  **jumlah lari / hari lari** = hanya lari berjarak > 0 (`hasKm` di `training/fitness.ts`). Lari tanpa jarak tetap
+  tercatat (riwayat, pencocokan jadwal), hanya tidak dihitung sebagai "lari" di angka volume.
+- `PhysioInput.maxHr` / `PredictInput.maxHr`: HR maks dari Setelan (null → perkiraan dari data per tanggal). Semua pemanggil
+  `predict`, `estimateVdot`, `raceTiles`, `predictionSeries` mengisinya, jadi tingkat usaha, keyakinan & rentang sama di semua halaman.
+- `activities/duplicates.ts` `dupeDates()`: tanggal dengan lari yang jamnya tumpang tindih (365 hari) → baris peringatan di kartu Volume.
+- `modules/training/consistency.test.ts`: satu set data, semua kartu harus memberi angka yang sama.

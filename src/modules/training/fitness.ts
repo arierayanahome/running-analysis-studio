@@ -62,6 +62,8 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2
 }
 const r1 = (v: number) => Math.round(v * 10) / 10
+/** Audit 15L: lari tanpa jarak (0 / kosong) tidak dihitung sebagai "lari" di jumlah volume — sama di semua kartu. */
+export const hasKm = (a: Pick<Activity, 'distanceKm'>) => (a.distanceKm ?? 0) > 0
 const movingOrElapsed = (a: Activity) => a.movingSec ?? a.elapsedSec
 /** Pace < 2:30/km dianggap kesalahan GPS/data (bukan lari manusia rekreasi). */
 const MIN_PACE = 150
@@ -81,7 +83,7 @@ export function summarizeFitness(all: readonly Activity[], today: string): Fitne
     const end = addDays(start, 7)
     const w = runs.filter((a) => a.date >= start && a.date < end)
     const kms = w.map((a) => a.distanceKm ?? 0)
-    return { start, km: r1(kms.reduce((x, y) => x + y, 0)), runs: w.length, longestKm: r1(Math.max(0, ...kms)) }
+    return { start, km: r1(kms.reduce((x, y) => x + y, 0)), runs: w.filter(hasKm).length, longestKm: r1(Math.max(0, ...kms)) }
   }
   const weeks = Array.from({ length: 12 }, (_, i) => bucket(addDays(thisMonday, -7 * (12 - i))))
   const thisWeek = bucket(thisMonday)
@@ -168,7 +170,7 @@ export function monthlyVolume(all: readonly Activity[], today: string, n = 12): 
   const shift = (ym: string, by: number) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + by, 1)).toISOString().slice(0, 7)
   const sum = (ym: string, maxDay = 31): MonthVolume => {
     const w = runs.filter((a) => a.date.startsWith(ym) && Number(a.date.slice(8, 10)) <= maxDay)
-    return { ym, km: r1(w.reduce((s, a) => s + (a.distanceKm ?? 0), 0)), runs: w.length }
+    return { ym, km: r1(w.reduce((s, a) => s + (a.distanceKm ?? 0), 0)), runs: w.filter(hasKm).length }
   }
   const months = Array.from({ length: n }, (_, i) => sum(shift(ym0, i - n + 1)))
   const dayOfMonth = Number(today.slice(8, 10))
@@ -194,7 +196,7 @@ export function weeklyVolume(all: readonly Activity[], today: string, n = 12): W
     const week = addDays(w0, (i - n + 1) * 7)
     const end = addDays(week, 7)
     const w = runs.filter((a) => a.date >= week && a.date < end)
-    return { week, km: r1(w.reduce((s, a) => s + (a.distanceKm ?? 0), 0)), runs: w.length }
+    return { week, km: r1(w.reduce((s, a) => s + (a.distanceKm ?? 0), 0)), runs: w.filter(hasKm).length }
   })
 }
 
@@ -214,7 +216,7 @@ export function yearlyVolume(all: readonly Activity[], today: string): YearlyVol
   const runs = all.filter((a) => a.date <= today)
   const y = today.slice(0, 4)
   const py = String(Number(y) - 1)
-  const tot = (xs: readonly Activity[]) => ({ km: r1(xs.reduce((s, a) => s + (a.distanceKm ?? 0), 0)), runs: xs.length })
+  const tot = (xs: readonly Activity[]) => ({ km: r1(xs.reduce((s, a) => s + (a.distanceKm ?? 0), 0)), runs: xs.filter(hasKm).length })
   const prev = runs.filter((a) => a.date.startsWith(py))
   const md = today.slice(5)
   return {

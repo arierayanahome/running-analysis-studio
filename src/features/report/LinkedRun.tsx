@@ -1,6 +1,7 @@
 import { CheckCircle2, ChevronLeft, ChevronRight, Link2, AlertTriangle } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
+import { clock as mmss } from '../../lib/format'
 import { appTime } from '../../lib/tz'
 import { formatPace } from '../../modules/journal'
 import { cadenceCheck, runCandidates, runSnapshot, type RunCandidate } from '../../modules/progress'
@@ -9,7 +10,6 @@ import type { Session } from '../../modules/storage/types'
 
 const fmt = (v: number, d = 0) => v.toLocaleString('id-ID', { maximumFractionDigits: d, minimumFractionDigits: d })
 const clock = (ms: number) => appTime(ms)
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
 
 async function link(session: Session, c: RunCandidate | null, at?: number) {
   const db = getDb()

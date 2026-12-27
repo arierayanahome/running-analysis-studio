@@ -28,8 +28,9 @@ describe('periodVolumes', () => {
     expect(periodVolumes([], 'year', T).map((b) => b.key)).toEqual(['2026'])
   })
   it('pace hanya dari lari dengan jarak & waktu', () => {
+    // audit 15L: lari tanpa jarak tidak dihitung sebagai lari (sama dengan Laporan bulanan, Rapor, Widget)
     const w = periodVolumes([act('x', '2026-12-22', 5, null), act('y', '2026-12-22', null, 900)], 'week', T)
-    expect(w[11]).toMatchObject({ runs: 2, km: 5, paceSec: null })
+    expect(w[11]).toMatchObject({ runs: 1, km: 5, paceSec: null })
   })
   it('changePct: null bila periode sebelumnya 0', () => {
     const m = periodVolumes(acts, 'month', T)

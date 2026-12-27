@@ -55,7 +55,7 @@ export function PhysioPanel() {
   const d = q.status === 'ready' ? q.data : null
   const view = useMemo(() => {
     if (!d) return null
-    const input = { activities: d.activities, types: d.types, segments: d.segments }
+    const input = { activities: d.activities, types: d.types, segments: d.segments, maxHr: d.settings.maxHr }
     const vdot = estimateVdot({ ...input, asOf: today })
     const months = [5, 4, 3, 2, 1, 0].map((i) => shiftMonth(today.slice(0, 7), -i))
     const series = vdotSeries(input, months, today)

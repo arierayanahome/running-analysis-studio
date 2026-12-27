@@ -97,7 +97,7 @@ export function buildWeekly(input: WeeklyInput): WeeklyReport {
   const km = recap.actualKm
   const run: WeeklyRun = {
     km,
-    count: recap.runs.length,
+    count: recap.runs.filter((r) => r.km > 0).length,
     plannedKm: recap.sessions.length ? recap.plannedKm : null,
     sessionsDone: c.done,
     sessionsDue: c.planned - c.upcoming - c.adjusted,

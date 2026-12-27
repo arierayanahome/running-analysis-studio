@@ -2,7 +2,7 @@
 import { listCheckins } from '../../modules/checkin'
 import { listCross } from '../../modules/cross'
 import { bestSegments, predict } from '../../modules/insights'
-import { estimateVdot } from '../../modules/physio'
+import { EMPTY_PHYSIO, estimateVdot, PHYSIO_KEY, type PhysioSettings } from '../../modules/physio'
 import { disciplineSummary, getActivePlan, matchWorkouts } from '../../modules/plan'
 import { RACE_CALENDAR_KEY, validCalendar } from '../../modules/race'
 import { buildRapor, monthEnd, type Rapor, type RaporRaceIn } from '../../modules/rapor'
@@ -23,7 +23,7 @@ export interface RaporData {
 
 export async function loadRapor(ym: string, today: string): Promise<RaporData> {
   const db = getDb()
-  const [all, streams, active, strength, cross, shoes, checkins, cal] = await Promise.all([
+  const [all, streams, active, strength, cross, shoes, checkins, cal, physio] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
@@ -32,6 +32,7 @@ export async function loadRapor(ym: string, today: string): Promise<RaporData> {
     listShoes(db),
     listCheckins(db, `${ym}-01`),
     getSetting<unknown>(db, RACE_CALENDAR_KEY, []),
+    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
   ])
   const end = monthEnd(ym)
   const until = today < end ? today : end
@@ -52,7 +53,7 @@ export async function loadRapor(ym: string, today: string): Promise<RaporData> {
   // kebugaran: VDOT & prediksi 5K di hari sebelum bulan mulai vs akhir bulan (atau hari ini)
   const before = new Date(Date.parse(`${ym}-01T00:00:00Z`) - DAY).toISOString().slice(0, 10)
   const segments = bestSegments(streams, Date.parse(`${shiftMonth(ym, -1)}-01T00:00:00Z`) - 42 * DAY)
-  const pin = { activities, types: plainTypes, segments }
+  const pin = { activities, types: plainTypes, segments, maxHr: physio.maxHr ?? null }
   const vS = estimateVdot({ ...pin, asOf: before })
   const vE = estimateVdot({ ...pin, asOf: until })
   const pS = predict({ ...pin, asOf: before, distanceKm: 5 })

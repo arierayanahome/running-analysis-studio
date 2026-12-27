@@ -381,17 +381,17 @@ function WeekView({ home, fitness, hasPlan, weeks }: { home: HomeReport; fitness
           {n1(recap.actualKm)} km
         </p>
         <p className="truncate text-xs text-ink-2" data-week-ref>
-          {ref ? `${pct}% dari ${n1(ref)} km ${recap.plannedKm !== null ? 'rencana program' : 'rata-rata 4 minggu'}` : `${recap.runs.length} lari · belum ada pembanding`}
+          {ref ? `${pct}% dari ${n1(ref)} km ${recap.plannedKm !== null ? 'rencana program' : 'rata-rata 4 minggu'}` : `${recap.runs.filter((x) => x.km > 0).length} lari · belum ada pembanding`}
         </p>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
         {/* 10M: jumlah lari nyata + sesi program terpisah (lari di hari tanpa jadwal tetap terhitung); porsi santai hanya bila ≥ 50% km berjenis */}
-        <div data-week-runs={recap.runs.length}>
+        <div data-week-runs={recap.runs.filter((x) => x.km > 0).length}>
           {/* 11N: "program 2/2 · +3 tambahan" — sesi program yang dijalani + lari di hari tanpa jadwal */}
           <Mini
             wrap
             label="Lari"
-            value={String(recap.runs.length)}
+            value={String(recap.runs.filter((x) => x.km > 0).length)}
             sub={hasPlan && c.planned > 0 ? `program ${c.done}/${c.planned}${c.upcoming ? ` · ${c.upcoming} nanti` : ''}${recap.extras.length ? ` · +${recap.extras.length} tambahan` : ''}` : null}
           />
         </div>
@@ -505,7 +505,7 @@ function YearView({ y, today }: { y: YearlyVolume; today: string }) {
   )
 }
 
-export function VolumeCard(p: { home: HomeReport; fitness: FitnessSummary; hasPlan: boolean; monthly: MonthlyVolume; weeks: WeekVolume[]; yearly: YearlyVolume; today: string }) {
+export function VolumeCard(p: { home: HomeReport; fitness: FitnessSummary; hasPlan: boolean; monthly: MonthlyVolume; weeks: WeekVolume[]; yearly: YearlyVolume; dupes?: readonly string[]; today: string }) {
   const [view, setView] = useState<VolumeView>(readView)
   const pick = (v: VolumeView) => {
     setView(v)
@@ -534,6 +534,12 @@ export function VolumeCard(p: { home: HomeReport; fitness: FitnessSummary; hasPl
       <div className="mt-3">
         <FitnessStrip s={p.fitness} />
       </div>
+      {!!p.dupes?.length && (
+        <p className="mt-2 rounded-lg bg-warn/10 px-2.5 py-1.5 text-[11px] leading-snug text-warn" data-volume-dupes={p.dupes.length}>
+          Kemungkinan lari dobel: {p.dupes.slice(0, 3).map(dd).join(', ')}
+          {p.dupes.length > 3 ? ` +${p.dupes.length - 3} hari` : ''} — jamnya tumpang tindih, km ikut terhitung 2×. Buka tanggalnya di kalender untuk menghapus salah satu.
+        </p>
+      )}
     </Card>
   )
 }

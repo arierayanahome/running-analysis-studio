@@ -73,7 +73,8 @@ export function monthCalendar(ym: string, input: CalendarInput, today: string): 
 /** Total semua lari yang tersimpan: hari unik, km, tahun data pertama. */
 export function runTotals(activities: readonly Pick<Activity, 'date' | 'distanceKm'>[]): { days: number; km: number; since: string | null } {
   if (!activities.length) return { days: 0, km: 0, since: null }
-  const days = new Set(activities.map((a) => a.date)).size
+  // audit 15L: hari lari = hari dengan lari berjarak (sama dengan Rekap & Widget)
+  const days = new Set(activities.filter((a) => (a.distanceKm ?? 0) > 0).map((a) => a.date)).size
   const km = Math.round(activities.reduce((s, a) => s + (a.distanceKm ?? 0), 0) * 10) / 10
   const since = activities.reduce((m, a) => (a.date < m ? a.date : m), activities[0]!.date).slice(0, 4)
   return { days, km, since }
