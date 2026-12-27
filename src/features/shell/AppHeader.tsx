@@ -4,8 +4,7 @@ import { CheckinSheet } from '../checkin/CheckinSheet'
 import { HomeHeader } from '../home/HomeTop'
 import { useHomeData } from '../home/useHomeData'
 import { useOnlineStatus } from '../../modules/pwa/useOnlineStatus'
-import { getDb, setSetting } from '../../modules/storage'
-import { HOME_VIEW_KEY, type ViewMode } from '../../modules/ringkas'
+import { setHomeView, useHomeView } from '../home/homeView'
 import { ViewSwitch } from '../home/RingkasView'
 
 /**
@@ -39,10 +38,7 @@ function HeaderBody() {
   const home = route.name === 'dashboard' && route.params[0] !== 'layout'
   // Paket D/E: pill Ringkas | Lengkap di menu header, hanya di Beranda utama (bukan atur/keluarga)
   const mainHome = home && !['edit', 'family'].includes(route.params[0] ?? '')
-  const setView = useCallback((v: ViewMode) => {
-    void setSetting(getDb(), HOME_VIEW_KEY, v)
-    window.scrollTo({ top: 0 })
-  }, [])
+  const homeView = useHomeView()
   // 10J: header besar di atas → mengecil saat discroll. Header sticky dengan top negatif (−D): bagian atasnya ikut
   // bergulir sejauh D lalu menempel, sehingga yang tersisa hanya baris ringkas 60 px — tinggi elemen tidak pernah berubah
   // (tidak ada lompatan tata letak). Skrip hanya mengatur pudar/geser ikon sesuai progres p = scrollY / D.
@@ -112,7 +108,7 @@ function HeaderBody() {
           onCheckin={() => setSheet(true)}
           h1={home}
           compact={!home}
-          viewSwitch={mainHome ? <ViewSwitch value={d.homeView} onChange={setView} name="Beranda" /> : null}
+          viewSwitch={mainHome ? <ViewSwitch value={homeView} onChange={setHomeView} name="Beranda" /> : null}
         />
       ) : (
         <div className={`flex ${home ? 'min-h-[92px]' : 'h-[60px]'} items-center gap-2 py-3`} aria-busy="true" aria-label="Memuat header">

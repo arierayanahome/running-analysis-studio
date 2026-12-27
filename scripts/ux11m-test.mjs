@@ -20,6 +20,7 @@ const txt = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim()
 const errors = []
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['iPhone 13'], timezoneId: 'Asia/Jakarta' })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 await context.addInitScript(() => localStorage.setItem('rt40-progress-open', JSON.stringify(['physio'])))
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date('2026-12-20T09:00:00+07:00'))

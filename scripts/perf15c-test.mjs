@@ -26,6 +26,7 @@ const shifted = (name, days) => {
 }
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta', locale: 'id-ID' })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 const page = await context.newPage()
 const errors = []; page.on('pageerror', (e) => errors.push(String(e)))
 await page.addInitScript(() => {

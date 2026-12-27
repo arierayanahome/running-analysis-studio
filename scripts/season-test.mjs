@@ -20,6 +20,7 @@ const check = (name, ok, detail = '') => {
 const browser = await chromium.launch()
 const errors = []
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 
 async function open(clock, viewport) {
   const page = await context.newPage()

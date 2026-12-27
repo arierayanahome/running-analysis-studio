@@ -18,6 +18,7 @@ const check = (name, ok, detail = '') => {
 }
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 const page = await context.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
@@ -75,6 +76,7 @@ check('pilihan model tersimpan setelah muat ulang', (await root.getAttribute('da
 
 // reduced motion: mulai dalam keadaan dijeda
 const ctx2 = await browser.newContext({ ...devices['Pixel 7'], reducedMotion: 'reduce' })
+await ctx2.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 const p2 = await ctx2.newPage()
 await p2.goto(`${BASE}/#training/form`)
 await p2.locator('[data-run-form]').waitFor()

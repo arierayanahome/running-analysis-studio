@@ -23,6 +23,7 @@ const check = (name, ok, detail = '') => {
 
 const browser = await chromium.launch()
 const context = await browser.newContext({ ...devices['Pixel 7'] })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 const page = await context.newPage()
 const errors = []
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
@@ -114,6 +115,7 @@ await context.setOffline(false)
 
 // 7. Tidak ada overflow horizontal di layar sempit (360px)
 const narrow = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
+await narrow.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 const np = await narrow.newPage()
 let overflow = []
 for (const [, hash] of routes) {

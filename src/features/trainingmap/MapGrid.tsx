@@ -1,4 +1,5 @@
-import { Flame } from 'lucide-react'
+import { Flame, Info } from 'lucide-react'
+import { useState } from 'react'
 import { bubbleLabel, bubbleScale, CAT_COLOR, raceShort, type MapDay, type MapWeek, type RunCat, type TrainingMap } from '../../modules/trainingmap'
 
 export const RUN_COLOR = '#f5c044'
@@ -163,56 +164,93 @@ export function MapGrid({ map, onWeek, onDay }: { map: TrainingMap; onWeek?: (st
 }
 
 const dotCls = 'inline-block size-2.5 rounded-full align-middle'
-/** 15F: legenda warna jenis lari + ukuran. dupes (15E): arti tanda "2" / "!" bila ada di peta. */
-export function MapLegend({ plan, dupes = false }: { plan: boolean; dupes?: boolean }) {
-  const sw = (cat: RunCat, text: string) => (
-    <span data-map-legend-cat={cat}>
+const SHORT: Record<RunCat, string> = { easy: 'easy', other: 'long', quality: 'tempo', race: 'lomba', unknown: 'belum diketahui' }
+
+/** 15I: simbol yang benar-benar muncul di peta ini (legenda ringkas hanya memuat ini). */
+export function mapSymbols(map: TrainingMap, plan: boolean) {
+  const days = map.weeks.flatMap((w) => w.days)
+  const cats = new Set<RunCat>()
+  for (const d of days) {
+    if (d.cat) cats.add(d.cat)
+    if (plan && d.planKm !== null && d.planCat) cats.add(d.planCat)
+  }
+  return {
+    cats,
+    race: cats.has('race') || days.some((d) => d.race),
+    planned: plan && days.some((d) => d.planKm !== null && !d.race),
+    missed: plan && days.some((d) => d.missedKm !== null),
+    multi: days.some((d) => d.runs > 1),
+    dupe: days.some((d) => d.dupe),
+  }
+}
+
+/**
+ * Legenda peta. 15I: satu baris ringkas berisi simbol yang tampil di peta ini saja (warna jenis, lomba, rencana, terlewat)
+ * + tombol ⓘ untuk legenda lengkap (semua warna, tanda "2"/"!", ukuran bulatan, cara ketuk).
+ */
+export function MapLegend({ map, plan }: { map: TrainingMap; plan: boolean }) {
+  const [open, setOpen] = useState(false)
+  const sym = mapSymbols(map, plan)
+  const sw = (cat: RunCat, text: string, attr = true) => (
+    <span key={cat} data-map-legend-cat={attr ? cat : undefined}>
       <span className={dotCls} style={{ background: CAT_COLOR[cat] }} /> {text}
     </span>
   )
+  const fire = (
+    <span key="race">
+      <Flame size={11} className="inline align-[-1px]" color={RACE_COLOR} aria-hidden /> lomba
+    </span>
+  )
+  const planned = <span className={dotCls} style={{ border: `1.5px solid ${CAT_COLOR.easy}` }} />
+  const missed = <span className={dotCls} style={{ border: `1.5px dashed ${CAT_COLOR.unknown}` }} />
+  const order: RunCat[] = ['easy', 'other', 'quality', 'unknown']
   return (
-    <div className="mt-2 space-y-1 text-[10.5px] text-ink-2" data-map-legend>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {sw('easy', 'easy')}
-        {sw('other', 'long/lainnya')}
-        {sw('quality', 'tempo/interval')}
-        {sw('unknown', 'belum diketahui')}
-        <span>
-          <Flame size={11} className="inline align-[-1px]" color={RACE_COLOR} aria-hidden /> lomba
-        </span>
-        {plan && (
-          <>
-            <span>
-              <span className={dotCls} style={{ border: `1.5px solid ${CAT_COLOR.easy}` }} /> rencana
-            </span>
-            <span data-map-legend-missed>
-              <span className={dotCls} style={{ border: `1.5px dashed ${CAT_COLOR.unknown}` }} /> terlewat
-            </span>
-          </>
-        )}
-        {dupes && (
-          <>
+    <div className="mt-2 text-[10.5px] text-ink-2" data-map-legend>
+      <div className="flex items-center gap-2">
+        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1" data-map-legend-short>
+          {order.filter((c) => sym.cats.has(c)).map((c) => sw(c, SHORT[c], false))}
+          {sym.race && fire}
+          {sym.planned && <span>{planned} rencana</span>}
+          {sym.missed && <span>{missed} terlewat</span>}
+        </p>
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? 'Tutup keterangan peta' : 'Keterangan peta lengkap'} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-2" data-map-legend-info>
+          <Info size={16} aria-hidden />
+        </button>
+      </div>
+      {open && (
+        <div className="mt-1.5 space-y-1 rounded-xl border border-line bg-surface-2 p-2.5" data-map-legend-full>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {sw('easy', 'easy')}
+            {sw('other', 'long/lainnya')}
+            {sw('quality', 'tempo/interval')}
+            {sw('unknown', 'belum diketahui')}
+            {fire}
+          </p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{planned} rencana</span>
+            <span data-map-legend-missed>{missed} terlewat</span>
             <span data-map-legend-badge>
               <span className="inline-grid h-3 min-w-3 place-items-center rounded-full bg-ink px-[2px] align-middle text-[8px] font-extrabold text-bg">2</span> 2 lari
             </span>
             <span>
               <span className="inline-grid h-3 min-w-3 place-items-center rounded-full bg-bad px-[2px] align-middle text-[8px] font-extrabold text-white">!</span> mungkin dobel
             </span>
-          </>
-        )}
-      </p>
-      <p className="flex flex-wrap items-center gap-x-2 text-ink-3" data-map-legend-size>
-        ukuran:
-        <span>
-          <span className="inline-block size-[6px] rounded-full bg-ink-3 align-middle" /> &lt;5 km
-        </span>
-        <span>
-          <span className="inline-block size-[9px] rounded-full bg-ink-3 align-middle" /> 5–10 km
-        </span>
-        <span>
-          <span className="inline-block size-3 rounded-full bg-ink-3 align-middle" /> ≥10 km (angka)
-        </span>
-      </p>
+          </p>
+          <p className="flex flex-wrap items-center gap-x-2 text-ink-3" data-map-legend-size>
+            ukuran:
+            <span>
+              <span className="inline-block size-[6px] rounded-full bg-ink-3 align-middle" /> &lt;5 km
+            </span>
+            <span>
+              <span className="inline-block size-[9px] rounded-full bg-ink-3 align-middle" /> 5–10 km
+            </span>
+            <span>
+              <span className="inline-block size-3 rounded-full bg-ink-3 align-middle" /> ≥10 km (angka)
+            </span>
+          </p>
+          <p className="text-ink-3" data-map-tap-hint>Ketuk bulatan untuk melihat lari hari itu.</p>
+        </div>
+      )}
     </div>
   )
 }

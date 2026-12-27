@@ -24,6 +24,7 @@ const errors = []
 const browser = await chromium.launch()
 async function phone(label) {
   const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+  await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
   await context.addInitScript(() => {
     navigator.share = async (d) => {
       window.__shared = d.text

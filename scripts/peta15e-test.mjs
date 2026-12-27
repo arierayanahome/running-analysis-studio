@@ -58,6 +58,7 @@ const seed = (page) =>
 const browser = await chromium.launch()
 const errors = []
 const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 2, timezoneId: 'Asia/Jakarta', locale: 'id-ID' })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date('2026-12-19T07:00:00+07:00'))
 page.on('pageerror', (e) => errors.push(String(e)))
@@ -77,6 +78,7 @@ const daySheet = (date) => page.locator(`[data-day-sheet="${date}"]`)
 check('hari 2 lari tumpang tindih: tanda "!" (kemungkinan dobel)', (await cell(tm, '2026-12-11').locator('[data-map-badge="dupe"]').count()) === 1)
 check('hari pagi & sore: tanda "2", bukan "!"', (await cell(tm, '2026-12-12').locator('[data-map-badge="2"]').count()) === 1 && (await cell(tm, '2026-12-12').locator('[data-map-badge="dupe"]').count()) === 0)
 check('hari 1 lari: tanpa tanda', (await cell(tm, '2026-12-09').locator('[data-map-badge]').count()) === 0)
+await tm.locator('[data-map-legend-info]').click()
 check('legenda menjelaskan "2 lari" & "mungkin dobel"', /2 lari/.test(await tm.locator('[data-map-legend]').innerText()) && /mungkin dobel/.test(await tm.locator('[data-map-legend]').innerText()))
 check('bulatan lari = tombol; titik hari kosong bukan tombol', (await cell(tm, '2026-12-09').evaluate((e) => e.tagName)) === 'BUTTON' && (await cell(tm, '2026-12-10').evaluate((e) => e.tagName)) === 'SPAN')
 check('petunjuk "Ketuk bulatan" tampil', (await tm.locator('[data-map-tap-hint]').count()) === 1)

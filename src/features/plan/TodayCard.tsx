@@ -125,7 +125,8 @@ const save = (w: PlanWorkout, s: AdjustSuggestion, decision: 'applied' | 'kept')
   void setAdjustment(getDb(), w.id, { decision, to: s.to, km: s.km, reason: s.reason, at: Date.now() })
 
 /** Kartu Beranda: latihan hari ini (atau berikutnya) dari program aktif + saran penyesuaian dari check-in. */
-export function TodayCard({ zones = null }: { zones?: Zones | null }) {
+/** compact (15I, Beranda Ringkas): tanpa baris "Besok …" & baris program/disiplin (disiplin jadi kotak di Ringkas). */
+export function TodayCard({ zones = null, compact = false }: { zones?: Zones | null; compact?: boolean }) {
   const today = useToday()
   const q = useLiveQuery(() => load(today), [today])
   // 12C: lembar sesi strength (daftar gerakan + Mulai sesi)
@@ -257,11 +258,11 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
         </ul>
         {todays.length > 0 && actual && !runPlan && <ActualCompact actual={actual} plan={null} zones={zones} hrStream={hrStream} cad={cad} title="Lari di luar jadwal" />}
         {/* Paket R: hari latihan berikutnya selalu tampil (setelah sesi hari ini / lari di luar jadwal) + saran masa pemulihan */}
-        {(todays.length > 0 || actual) && after.length > 0 && (
+        {(todays.length > 0 || actual) && after.length > 0 && (!compact || after.some((w) => suggestions.has(w.id) || w.adjustment?.reason.startsWith('Pemulihan'))) && (
           <div className="mt-3 border-t border-line pt-2" data-today-after>
-            <p className="text-xs text-ink-3" data-today-next>
+            {!compact && <p className="text-xs text-ink-3" data-today-next>
               {nextLabel(after[0]!.date, today)}: <span className="font-medium text-ink-2">{after.map((w) => (w.adjustment?.decision === 'applied' ? adjustedLabel(w.adjustment) : w.kind === 'strength' ? 'Strength' : `${w.title}${w.distanceKm !== null ? ` ${w.distanceKm.toLocaleString('id-ID')} km` : ''}`)).join(' + ')}</span>
-            </p>
+            </p>}
             {after.map((w) => {
               const sug = suggestions.get(w.id)
               if (sug) return <SuggestBox key={w.id} w={w} sug={sug} />
@@ -278,7 +279,7 @@ export function TodayCard({ zones = null }: { zones?: Zones | null }) {
           </div>
         )}
       </div>
-      {program && (
+      {program && !compact && (
         <a href={hrefFor('training', 'plan')} className="mt-3 block border-t border-line pt-2 text-xs text-ink-2" data-home-program>
           {program.line}
           {program.score !== null && (

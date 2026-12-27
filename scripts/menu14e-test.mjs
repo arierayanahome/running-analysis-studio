@@ -19,6 +19,7 @@ const check = (name, ok, detail = '') => {
 const browser = await chromium.launch()
 const errors = []
 const context = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Jakarta' })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date('2026-12-24T07:00:00+07:00'))
 page.on('pageerror', (e) => errors.push(String(e)))
@@ -154,12 +155,17 @@ check('setelah muat ulang selalu tertutup', !(await isOpen()))
 
 // 7) Paket F: kartu lomba Ringkas — maks. 3, lebar sama, + "Semua lomba"
 const cal = [['a', 'Lomba Satu 5K', '2027-01-17', 5], ['b', 'Lomba Dua Nama Panjang Sekali 5K', '2027-01-31', 5], ['c', 'Lomba Tiga 10K', '2027-04-04', 10], ['d', 'Lomba Empat 10K', '2027-06-12', 10], ['e', 'Lomba Lima 10K', '2027-10-10', 10]]
-await put({ settings: [{ id: 'homeView', key: 'homeView', value: 'compact' }, { id: 'raceCalendar', key: 'raceCalendar', value: cal.map(([id, name, date, distanceKm]) => ({ id, name, date, distanceKm, registered: true, createdAt: 1 })) }] })
+await page.evaluate(() => sessionStorage.setItem('rt40-home-view', 'compact'))
+await put({ settings: [{ id: 'raceCalendar', key: 'raceCalendar', value: cal.map(([id, name, date, distanceKm]) => ({ id, name, date, distanceKm, registered: true, createdAt: 1 })) }] })
 await page.reload()
 // 15H: Ringkas tidak lagi punya deretan kartu lomba — lomba terdekat di Status lomba
 await page.locator('[data-home-view="compact"]').waitFor()
 check('15H: tanpa deretan kartu lomba di Ringkas', (await page.locator('[data-ringkas-chip]').count()) === 0)
-check('15H: lomba terdekat di Status lomba', /Lomba Satu 5K/.test(await page.locator('[data-race-status] [data-home-race]').innerText()))
+check('15I: Ringkas tanpa Status lomba (di luar taper/pemulihan); lomba terdekat di kartu minggu', (await page.locator('[data-race-status]').count()) === 0)
+await page.evaluate(() => sessionStorage.setItem('rt40-home-view', 'full'))
+await page.reload()
+await page.locator('[data-home-view="full"]').waitFor()
+check('15H: lomba terdekat di Status lomba (Lengkap)', /Lomba Satu 5K/.test(await page.locator('[data-race-status] [data-home-race]').innerText()))
 await page.screenshot({ path: `${outDir}/05-lomba-ringkas.png` })
 
 // 8) Kirim ke widget kini dari Lari › Progres › Widget Android (kedua widget)

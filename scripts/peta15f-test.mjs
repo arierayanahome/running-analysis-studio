@@ -65,6 +65,7 @@ const seed = (page) =>
 const browser = await chromium.launch()
 const errors = []
 const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 2, timezoneId: 'Asia/Jakarta', locale: 'id-ID' })
+await context.addInitScript(() => { try { sessionStorage.getItem('rt40-home-view') || sessionStorage.setItem('rt40-home-view', 'full') } catch { /* about:blank */ } }) // 15I: Beranda dibuka Ringkas; uji lama memakai Lengkap
 const page = await context.newPage()
 await page.clock.setFixedTime(new Date('2026-12-19T07:00:00+07:00'))
 page.on('pageerror', (e) => errors.push(String(e)))
@@ -90,7 +91,10 @@ check('sehari tempo + easy → merah (paling berat) + tanda "2"', (await cat(tm,
 check('lari berjenis lomba = api', (await cell(tm, '2026-12-07').getAttribute('data-kind')) === 'race' && (await cell(tm, '2026-12-07').locator('[data-map-race="done"] svg').count()) === 1)
 const [w4, w6, w12] = [await width(tm, '2026-12-17'), await width(tm, '2026-12-14'), await width(tm, '2026-12-13')]
 check('3 ukuran: < 5 km < 5–10 km < ≥ 10 km', w4 < w6 && w6 < w12 && Math.abs(w12 - 27) < 1.5, `${w4} / ${w6} / ${w12}`)
-const legend = await tm.locator('[data-map-legend]').innerText()
+const short = await tm.locator('[data-map-legend-short]').innerText()
+check('15I: legenda ringkas 1 baris, hanya simbol yang ada di peta', (await tm.locator('[data-map-legend-short]').evaluate((e) => e.getBoundingClientRect().height)) <= 20 && !/ukuran/.test(short), short.replace(/\n/g, ' '))
+await tm.locator('[data-map-legend-info]').click()
+const legend = await tm.locator('[data-map-legend-full]').innerText()
 check('legenda: 4 warna + lomba + ukuran', ['easy', 'long/lainnya', 'tempo/interval', 'belum diketahui', 'lomba', '<5 km', '5–10 km', '≥10 km'].every((t) => legend.includes(t)), legend.replace(/\n/g, ' '))
 const sub11 = await tm.locator('[data-map-week-sub]').nth(-1).innerText().catch(() => '')
 check('minggu ini: santai 35% (6 dari 17 km)', (await tm.locator('[data-map-week="11"] [data-map-week-sub="easy"]').innerText()) === 'santai 35%', sub11)
@@ -117,7 +121,7 @@ check('sesi yang ditandai Lewati: bukan terlewat', (await cell(tm, '2026-12-18')
 check('rencana long run = garis kuning, interval = garis merah', (await cell(tm, '2026-12-20').getAttribute('data-kind')) === 'plan' && (await cat(tm, '2026-12-20')) === 'other' && (await cat(tm, '2026-12-22')) === 'quality')
 check('kolom kanan: "1 terlewat"', (await tm.locator('[data-map-week-sub="missed"]').first().innerText()) === '1 terlewat')
 check('lomba nanti = garis oranye + api', (await cell(tm, '2027-01-17').locator('[data-map-race="future"]').count()) === 1)
-check('legenda Menuju lomba: rencana + terlewat', (await tm.locator('[data-map-legend-missed]').count()) === 1)
+check('legenda Menuju lomba: rencana + terlewat (baris ringkas)', /rencana/.test(await tm.locator('[data-map-legend-short]').innerText()) && /terlewat/.test(await tm.locator('[data-map-legend-short]').innerText()))
 await tm.screenshot({ path: `${outDir}/menuju-lomba.png` })
 await cell(tm, '2026-12-15').click()
 const ms = page.locator('[data-day-sheet="2026-12-15"] [data-day-item="missed"]')

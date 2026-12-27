@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronRight, Flag, LayoutGrid, Rows3 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronRight, Flag, LayoutGrid, Rows3 } from 'lucide-react'
 import { hrefFor } from '../../app/router'
 import { formatRaceTime } from '../../modules/insights'
 import type { DayStatus, RaceChipItem, RingkasWeek, ViewMode } from '../../modules/ringkas'
@@ -133,38 +133,70 @@ export function WeekStripCard({ w, onDay }: { w: RingkasWeek; onDay: (date: stri
   )
 }
 
-function Ring({ value, max }: { value: number; max: number }) {
-  const C = 2 * Math.PI * 18
+function Ring({ value, max, size = 44, stroke = 5 }: { value: number; max: number; size?: number; stroke?: number }) {
+  const r = size / 2 - stroke
+  const C = 2 * Math.PI * r
   const p = max > 0 ? Math.min(1, value / max) : 0
+  const c = size / 2
   return (
-    <svg className="size-11 shrink-0" viewBox="0 0 44 44" aria-hidden>
-      <circle cx="22" cy="22" r="18" fill="none" className="stroke-line" strokeWidth="5" />
-      {p > 0 && <circle cx="22" cy="22" r="18" fill="none" className="stroke-volt" strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform="rotate(-90 22 22)" />}
+    <svg className="shrink-0" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
+      <circle cx={c} cy={c} r={r} fill="none" className="stroke-line" strokeWidth={stroke} />
+      {p > 0 && <circle cx={c} cy={c} r={r} fill="none" className="stroke-volt" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform={`rotate(-90 ${c} ${c})`} />}
     </svg>
   )
 }
 
-/** Dua kotak: km & sesi minggu ini. 15H: cincin di samping angka (kotak lebih pendek). Tanpa program: tanpa target & tanpa cincin. */
-export function WeekTiles({ w }: { w: RingkasWeek }) {
-  const tile = (id: string, ring: { v: number; max: number } | null, big: string, of: string | null, label: string) => (
-    <div className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface px-3 py-2.5" data-ringkas-tile={id}>
-      {ring && <Ring value={ring.v} max={ring.max} />}
-      <div className="min-w-0">
+export interface DisciplineTile {
+  score: number | null
+  verdict: string
+}
+
+/**
+ * Kotak minggu ini. 15I: dengan program → 3 kotak (km · sesi · disiplin), angka di dalam cincin & label di bawah.
+ * Tanpa program: 2 kotak polos (km & jumlah lari), tanpa target & tanpa cincin.
+ */
+export function WeekTiles({ w, discipline = null }: { w: RingkasWeek; discipline?: DisciplineTile | null }) {
+  const plan = w.plannedKm !== null && w.sessionsPlanned !== null && w.plannedKm > 0 && w.sessionsPlanned > 0
+  if (!plan) {
+    const flat = (id: string, big: string, unit: string, label: string) => (
+      <div className="rounded-2xl border border-line bg-surface px-3 py-2.5" data-ringkas-tile={id}>
         <p className="whitespace-nowrap font-display text-[26px] font-extrabold leading-none text-ink" data-ringkas-value>
           {big}
-          {of && <span className="text-[14px] font-bold text-ink-3"> {of}</span>}
+          <span className="text-[14px] font-bold text-ink-3"> {unit}</span>
         </p>
         <p className="mt-1 truncate text-xs text-ink-2">{label}</p>
       </div>
+    )
+    return (
+      <div className="grid grid-cols-2 gap-2.5" data-ringkas-tiles>
+        {flat('km', km(w.km), 'km', 'Km minggu ini')}
+        {flat('sessions', String(w.runs), 'lari', 'Lari minggu ini')}
+      </div>
+    )
+  }
+  const tile = (id: string, v: number, max: number, big: string, of: string | null, label: string, aria: string) => (
+    <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface px-1.5 py-2.5 text-center" role="group" aria-label={aria} data-ringkas-tile={id}>
+      <div className="relative grid size-16 place-items-center">
+        <Ring value={v} max={max} size={64} stroke={6} />
+        <p className="absolute inset-0 flex flex-col items-center justify-center leading-none" data-ringkas-value>
+          <span className="font-display text-[19px] font-extrabold text-ink">{big}</span>{' '}
+          {of && <span className="mt-0.5 text-[10px] font-bold text-ink-3">{of}</span>}
+        </p>
+      </div>
+      <p className="w-full truncate text-xs leading-tight text-ink-2">{label}</p>
     </div>
   )
-  const plan = w.plannedKm !== null && w.sessionsPlanned !== null
+  // program ada tapi skor belum bisa dihitung (minggu pertama) → "—", bukan angka palsu
+  const showDisc = !!discipline
   return (
-    <div className="grid grid-cols-2 gap-2.5" data-ringkas-tiles>
-      {tile('km', plan && w.plannedKm! > 0 ? { v: w.km, max: w.plannedKm! } : null, km(w.km), plan && w.plannedKm! > 0 ? `/ ${km(w.plannedKm!)}` : 'km', plan && w.plannedKm! > 0 ? 'km minggu ini' : 'Km minggu ini')}
-      {plan && w.sessionsPlanned! > 0
-        ? tile('sessions', { v: w.sessionsDone!, max: w.sessionsPlanned! }, String(w.sessionsDone), `/ ${w.sessionsPlanned}`, 'Sesi lari selesai')
-        : tile('sessions', null, String(w.runs), 'lari', 'Lari minggu ini')}
+    <div className={`grid gap-2 ${showDisc ? 'grid-cols-3' : 'grid-cols-2'}`} data-ringkas-tiles>
+      {tile('km', w.km, w.plannedKm!, km(w.km), `/ ${km(w.plannedKm!)}`, 'km minggu ini', `${km(w.km)} dari ${km(w.plannedKm!)} km minggu ini`)}
+      {tile('sessions', w.sessionsDone!, w.sessionsPlanned!, String(w.sessionsDone), `/ ${w.sessionsPlanned}`, 'sesi selesai', `${w.sessionsDone} dari ${w.sessionsPlanned} sesi lari selesai`)}
+      {showDisc && (
+        <a href={hrefFor('training', 'plan')} className="contents" data-ringkas-discipline>
+          {tile('discipline', discipline.score ?? 0, 100, discipline.score === null ? '—' : String(discipline.score), null, 'skor disiplin', discipline.score === null ? 'Skor disiplin belum ada (minggu pertama program)' : `Skor disiplin ${discipline.score}, ${discipline.verdict.toLowerCase()}`)}
+        </a>
+      )}
     </div>
   )
 }
@@ -173,6 +205,15 @@ export function FullStatsLink({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong py-2.5 text-sm text-ink-2" data-ringkas-full>
       Lihat statistik lengkap <ArrowRight size={15} aria-hidden />
+    </button>
+  )
+}
+
+/** 15I: paling bawah Beranda Lengkap — kembali ke Ringkas (gaya sama dengan "Lihat statistik lengkap"). */
+export function BackToCompactLink({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong py-2.5 text-sm text-ink-2" data-home-back-compact>
+      <ArrowLeft size={15} aria-hidden /> Kembali ke Ringkas
     </button>
   )
 }
