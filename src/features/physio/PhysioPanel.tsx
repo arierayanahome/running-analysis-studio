@@ -29,6 +29,7 @@ import { analyzeStream, CONFIDENCE_LABEL, shiftMonth } from '../../modules/strea
 import { CONF_TONE, dd } from '../home/PredictionCard'
 import { loadPhysioBase } from './load'
 import { PhysioSheet } from './PhysioSheet'
+import { WatchCard } from './WatchCard'
 import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -111,11 +112,7 @@ export function PhysioPanel() {
               <p className="text-[11px] text-ink-2">{hrVo2.missing ?? `${hrVo2.splits} split · ${hrVo2.runs} lari stabil`}</p>
             </div>
           </div>
-          {settings.zeppVo2 !== null && (
-            <p className="text-xs text-ink-2" data-zepp-vo2>
-              Angka jam (Zepp): <b className="tabular-nums text-ink">{settings.zeppVo2}</b> — algoritma berbeda, jadi wajar tidak sama persis.
-            </p>
-          )}
+          <WatchCard settings={settings} today={today} vdot={series} onEdit={() => setEdit(true)} />
           {!vdot && <p className="text-xs text-ink-2">Belum ada lari 12–150 menit dalam 6 minggu terakhir untuk menghitung VDOT.</p>}
           {(() => {
             const ex = explainVo2(vdot, hrVo2)

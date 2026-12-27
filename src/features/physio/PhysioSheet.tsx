@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useToday } from '../../lib/today'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { formatPace } from '../../modules/journal'
-import { lthrFromTest, PHYSIO_KEY, toPhysioForm, validatePhysioForm, type LtSource, type PhysioForm, type PhysioSettings } from '../../modules/physio'
+import { lthrFromTest, PHYSIO_KEY, recordWatch, seedLog, snapOf, toPhysioForm, validatePhysioForm, type LtSource, type PhysioForm, type PhysioSettings } from '../../modules/physio'
 import { getDb, setSetting } from '../../modules/storage'
 import type { Activity, ActivityStream, RunType } from '../../modules/storage/types'
 import { dd } from '../home/PredictionCard'
@@ -56,7 +56,10 @@ function PhysioFormView({ settings, runs, onDone, maxApp = null, restApp = null,
     setErrors(res.errors)
     if (!res.value) return
     setBusy(true)
-    await setSetting(getDb(), PHYSIO_KEY, res.value)
+    // 15M: angka jam yang berubah dicatat bertanggal (riwayat), angka terbaru tetap dipakai untuk zona
+    const mk = () => crypto.randomUUID()
+    const watchLog = recordWatch(settings.watchLog ?? seedLog(settings, today, mk), snapOf(res.value), today, mk)
+    await setSetting(getDb(), PHYSIO_KEY, { ...res.value, watchLog })
     setBusy(false)
     onDone()
   }

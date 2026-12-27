@@ -2,7 +2,7 @@
 import { listCheckins } from '../../modules/checkin'
 import { listCross } from '../../modules/cross'
 import { bestSegments, predict } from '../../modules/insights'
-import { EMPTY_PHYSIO, estimateVdot, PHYSIO_KEY, type PhysioSettings } from '../../modules/physio'
+import { EMPTY_PHYSIO, estimateVdot, monthChange, PHYSIO_KEY, type PhysioSettings } from '../../modules/physio'
 import { disciplineSummary, getActivePlan, matchWorkouts } from '../../modules/plan'
 import { RACE_CALENDAR_KEY, validCalendar } from '../../modules/race'
 import { buildRapor, monthEnd, type Rapor, type RaporRaceIn } from '../../modules/rapor'
@@ -104,6 +104,7 @@ export async function loadRapor(ym: string, today: string): Promise<RaporData> {
       return { title: challengeTitle(c), status: p.done ? 'Tercapai' : p.closed ? 'Belum' : 'Berjalan', line: progressLine(c, p) }
     })
   }
+  rapor.watch = monthChange(physio.watchLog ?? [], ym)
   const firstYm = runs.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)?.slice(0, 7) ?? null
   return { firstYm, rapor }
 }

@@ -1443,3 +1443,12 @@ Skrip video klip (pose/bio/report/qa) diberi `passQuick()` agar tetap menguji an
   `predict`, `estimateVdot`, `raceTiles`, `predictionSeries` mengisinya, jadi tingkat usaha, keyakinan & rentang sama di semua halaman.
 - `activities/duplicates.ts` `dupeDates()`: tanggal dengan lari yang jamnya tumpang tindih (365 hari) → baris peringatan di kartu Volume.
 - `modules/training/consistency.test.ts`: satu set data, semua kartu harus memberi angka yang sama.
+
+## Riwayat angka dari jam (Phase 15M)
+
+- **Data:** `PhysioSettings.watchLog?: WatchEntry[]` (`{id, date, vo2, ltHr, ltPace, late?, seed?}`), disimpan di setelan `physio`, jadi otomatis ikut Export JSON, impor, dan backup Drive. Validasi `validWatchLog` (rentang sama dengan isian, minimal satu angka, maks 300 catatan) — cadangan rusak ditolak lewat `validPhysio`.
+- **Logika** (`modules/physio/watchLog.ts`, murni & teruji): `seedLog` (angka lama → catatan pertama, tanggal LT bila ada), `recordWatch` (dipanggil saat simpan di PhysioSheet: angka sama → tidak dicatat; hari yang sama → catatan hari itu diganti, kecuali catatan seed/diisi belakangan), `addLate`/`removeEntry`, `seriesOf`, `deltaOf` (perubahan dari nilai berbeda sebelumnya), `monthChange` (Rapor: nilai terakhir sebelum bulan vs terakhir di bulan itu).
+- **Zona HR tidak berubah:** tetap memakai `zeppVo2`/`zeppLt` terbaru. Menghapus catatan riwayat tidak mengubah angka yang dipakai.
+- **UI:** `features/physio/WatchCard.tsx` di Profil fisiologis (menggantikan baris "Angka jam (Zepp)"): tile + perubahan (LT pace turun = lebih cepat = hijau), grafik tangga berbasis tanggal (VO2max jam vs VDOT app per akhir bulan, tab LT HR & pace terbalik), sheet riwayat.
+- **Rapor:** baris `watch` di bagian Kebugaran, hanya bila ada catatan di bulan itu dan angkanya berubah.
+- **Uji:** `watchLog.test.ts`, `scripts/watch15m-test.mjs` (seed, simpan, ganti hari sama, tab LT, tambah/hapus, Rapor, Export JSON).

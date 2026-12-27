@@ -100,6 +100,8 @@ export interface Rapor {
   health: { days: number; sleepHours: number | null; rhr: number | null; hrv: number | null }
   /** Paket C: tantangan bulan ini (diisi loader; kosong = bagian tidak tampil) */
   challenges?: { title: string; status: string; line: string }[]
+  /** 15M: angka dari jam (awal → akhir bulan) bila ada catatan bulan ini; diisi loader */
+  watch?: { vo2: [number, number] | null; ltHr: [number, number] | null; ltPace: [number, number] | null } | null
 }
 
 const monday = (d: string) => shift(d, -((new Date(dms(d)).getUTCDay() + 6) % 7))

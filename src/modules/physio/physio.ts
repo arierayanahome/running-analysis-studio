@@ -20,6 +20,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10
 
 // ---------- Setelan ----------
 
+import { validWatchLog, type WatchEntry } from './watchLog'
 export const PHYSIO_KEY = 'physio'
 export interface PhysioSettings {
   maxHr: number | null
@@ -35,6 +36,8 @@ export interface PhysioSettings {
   ltSource: LtSource
   /** 11M: batas bawah Z2..Z5 disalin dari jam; bila ada, mengalahkan semua hitungan app */
   zonesManual?: [number, number, number, number] | null
+  /** 15M: riwayat angka dari jam (VO2max & LT). Tidak ada = belum dimulai (dibuat dari angka saat ini). */
+  watchLog?: WatchEntry[]
 }
 export type LtSource = 'zepp' | 'app'
 export interface ZeppLt {
@@ -69,6 +72,7 @@ export function validPhysio(v: unknown): v is PhysioSettings {
     (s.lthrFrom === null || (typeof s.lthrFrom === 'object' && s.lthrFrom !== null)) &&
     validZeppLt(s.zeppLt) &&
     (s.ltSource === undefined || s.ltSource === 'zepp' || s.ltSource === 'app') &&
+    (s.watchLog === undefined || validWatchLog(s.watchLog)) &&
     (s.zonesManual === undefined || s.zonesManual === null || (Array.isArray(s.zonesManual) && s.zonesManual.length === 4 && checkManualZones(s.zonesManual as number[], null) === null))
   )
 }
