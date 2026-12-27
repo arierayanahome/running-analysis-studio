@@ -83,6 +83,11 @@ export function raporSections(r: Rapor, o: { health: boolean; forImage?: boolean
   else if (!img) fit.push({ id: 'p5', label: 'Prediksi 5K', value: DASH })
   if (!(img && (r.aerobic.verdict === null || r.aerobic.confidence === 'low')))
     fit.push({ id: 'aerobic', label: 'Efisiensi aerobik', value: aerobicText(r.aerobic.verdict), confidence: r.aerobic.verdict === null ? undefined : r.aerobic.confidence })
+  if (r.watch) {
+    const w = r.watch
+    const parts = [w.vo2 && `VO2max ${n1(w.vo2[0])} → ${n1(w.vo2[1])}`, w.ltHr && `LT ${w.ltHr[0]} → ${w.ltHr[1]} bpm`, w.ltPace && `${clock(w.ltPace[0])} → ${clock(w.ltPace[1])} /km`].filter(Boolean)
+    if (parts.length) fit.push({ id: 'watch', label: 'Dari jam (Zepp)', value: parts.join(' · '), note: img ? undefined : 'Angka yang kamu isi dari jam, awal vs akhir bulan' })
+  }
   if (fit.length) out.push({ id: 'fitness', title: 'Kebugaran', rows: fit })
 
   if (r.races.length)
