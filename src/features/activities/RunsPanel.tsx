@@ -100,7 +100,6 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
               <ChevronRight size={16} className="text-ink-3" aria-hidden />
             </a>
           )}
-          <UntypedRunsLink className="rounded-2xl px-4 py-3 text-sm" />
           {/* 11B: satu kartu periode (minggu/bulan, bisa mundur). Prediksi, kebiasaan & ringkasan minggu lalu pindah ke Progres. */}
           <RecapCard compact />
           <Card title="Lari terakhir" action={<a href={viewHref('history')} className="text-xs font-medium text-ink-2">Lihat semua ({list.length}) →</a>}>
@@ -311,6 +310,7 @@ function History({ list, streams, filter }: { list: Activity[]; streams: Set<str
 
   return (
     <>
+      <UntypedRunsLink className="rounded-2xl px-4 py-3 text-sm" />
       <HistoryChart list={shown} today={today} filterLabel={filterLabel} />
       <label className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
         <Search size={15} className="shrink-0 text-ink-3" aria-hidden />

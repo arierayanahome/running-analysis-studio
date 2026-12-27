@@ -147,10 +147,10 @@ const l2 = tm.locator('[data-untyped-open]')
 check('tautan sisa 1 (semua waktu)', (await l2.getAttribute('data-untyped-open').catch(() => null)) === '1' && (await l2.innerText()).includes('semua waktu'), await l2.innerText().catch(() => ''))
 await page.screenshot({ path: `${outDir}/7-peta-setelah.png` })
 
-// ---------- B2. Lari › Ringkasan
-await page.goto(`${BASE}/#runs`)
+// ---------- B2. Lari › Riwayat
+await page.goto(`${BASE}/#runs/history`)
 await page.waitForTimeout(800)
-check('Lari › Ringkasan juga punya tautan', (await page.locator('[data-untyped-open]').count()) === 1)
+check('Lari › Riwayat juga punya tautan', (await page.locator('[data-untyped-open]').count()) === 1)
 
 check('tanpa error halaman', errors.length === 0, errors.join(' | '))
 await browser.close()

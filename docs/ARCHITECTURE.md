@@ -1352,7 +1352,7 @@ pencocokan lintas hari untuk sesi itu; pencocokan sama tanggal dan Selesai/Lewat
 
 **Isi jenis sekaligus (`features/activities/UntypedRuns.tsx`)** — "belum diketahui" = belum dikonfirmasi dan tidak punya saran
 dari rekaman (`calendar.types` kosong; sama dengan abu-abu di peta). `UntypedRunsLink` tampil di ketiga kartu peta dan di Lari ›
-Ringkasan; hilang bila tidak ada. Daftar dibekukan saat dibuka (id per rentang) supaya baris tidak pindah/hilang saat diisi;
+Riwayat; hilang bila tidak ada. Daftar dibekukan saat dibuka (id per rentang) supaya baris tidak pindah/hilang saat diisi;
 pilihan langsung disimpan lewat `setRunType` (sama dengan popup hari). Tidak ada tebakan: lari tanpa rekaman tidak punya data
 yang cukup untuk menyarankan jenis.
 
