@@ -134,34 +134,36 @@ export function WeekStripCard({ w, onDay }: { w: RingkasWeek; onDay: (date: stri
 }
 
 function Ring({ value, max }: { value: number; max: number }) {
-  const C = 2 * Math.PI * 23
+  const C = 2 * Math.PI * 18
   const p = max > 0 ? Math.min(1, value / max) : 0
   return (
-    <svg className="size-14" viewBox="0 0 56 56" aria-hidden>
-      <circle cx="28" cy="28" r="23" fill="none" className="stroke-line" strokeWidth="6" />
-      {p > 0 && <circle cx="28" cy="28" r="23" fill="none" className="stroke-volt" strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform="rotate(-90 28 28)" />}
+    <svg className="size-11 shrink-0" viewBox="0 0 44 44" aria-hidden>
+      <circle cx="22" cy="22" r="18" fill="none" className="stroke-line" strokeWidth="5" />
+      {p > 0 && <circle cx="22" cy="22" r="18" fill="none" className="stroke-volt" strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform="rotate(-90 22 22)" />}
     </svg>
   )
 }
 
-/** Dua kotak: km & sesi minggu ini. Tanpa program: tanpa target & tanpa cincin. */
+/** Dua kotak: km & sesi minggu ini. 15H: cincin di samping angka (kotak lebih pendek). Tanpa program: tanpa target & tanpa cincin. */
 export function WeekTiles({ w }: { w: RingkasWeek }) {
   const tile = (id: string, ring: { v: number; max: number } | null, big: string, of: string | null, label: string) => (
-    <div className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3.5" data-ringkas-tile={id}>
+    <div className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface px-3 py-2.5" data-ringkas-tile={id}>
       {ring && <Ring value={ring.v} max={ring.max} />}
-      <p className="font-display text-[34px] font-extrabold leading-none text-ink" data-ringkas-value>
-        {big}
-        {of && <span className="text-[17px] font-bold text-ink-3"> {of}</span>}
-      </p>
-      <p className="text-xs text-ink-2">{label}</p>
+      <div className="min-w-0">
+        <p className="whitespace-nowrap font-display text-[26px] font-extrabold leading-none text-ink" data-ringkas-value>
+          {big}
+          {of && <span className="text-[14px] font-bold text-ink-3"> {of}</span>}
+        </p>
+        <p className="mt-1 truncate text-xs text-ink-2">{label}</p>
+      </div>
     </div>
   )
   const plan = w.plannedKm !== null && w.sessionsPlanned !== null
   return (
     <div className="grid grid-cols-2 gap-2.5" data-ringkas-tiles>
-      {tile('km', plan && w.plannedKm! > 0 ? { v: w.km, max: w.plannedKm! } : null, km(w.km), plan && w.plannedKm! > 0 ? `/ ${km(w.plannedKm!)} km` : 'km', 'Km minggu ini')}
+      {tile('km', plan && w.plannedKm! > 0 ? { v: w.km, max: w.plannedKm! } : null, km(w.km), plan && w.plannedKm! > 0 ? `/ ${km(w.plannedKm!)}` : 'km', plan && w.plannedKm! > 0 ? 'km minggu ini' : 'Km minggu ini')}
       {plan && w.sessionsPlanned! > 0
-        ? tile('sessions', { v: w.sessionsDone!, max: w.sessionsPlanned! }, String(w.sessionsDone), `/ ${w.sessionsPlanned} sesi`, 'Sesi lari selesai')
+        ? tile('sessions', { v: w.sessionsDone!, max: w.sessionsPlanned! }, String(w.sessionsDone), `/ ${w.sessionsPlanned}`, 'Sesi lari selesai')
         : tile('sessions', null, String(w.runs), 'lari', 'Lari minggu ini')}
     </div>
   )
