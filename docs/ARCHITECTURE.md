@@ -1313,3 +1313,12 @@ Tiga kartu yang memakan tempat tanpa menambah informasi dirampingkan, plus satu 
 - **`streamSig`** kini merangkum ±32 titik contoh (jarak, HR, cadence, bergerak) jadi satu angka, bukan satu titik tengah — rekaman dengan panjang & nilai akhir sama tapi isi berbeda tidak lagi berbagi cache.
 - Uji: `perf15c-test.mjs` menambah cek "buka aplikasi tidak membaca lari satu per satu" (kode lama 403 baca, kini 0).
 
+## Bulatan peta latihan bisa diketuk (Phase 15E)
+
+- `modules/activities/duplicates.ts`: `runWindow` (mulai + waktu total, lalu waktu bergerak), `overlaps` (tumpang tindih ≥ 60 dtk; tanpa durasi → jam mulai ≤ 2 mnt), `overlappingIds`. Pelengkap `sameRun` saat impor (mulai ≤ 2 mnt & jarak ≤ 5 %): lari yang bergeser lebih jauh tetap lolos impor, jadi ditandai di sini — tidak pernah dihapus otomatis.
+- `buildTrainingMap`: tiap `MapDay` kini punya `runs` (jumlah lari) dan `dupe`. `activities` boleh tanpa id/jam (tanda dobel lalu tidak dihitung).
+- `MapGrid({ onDay })`: bulatan lari/lomba/rencana jadi `<button>`; titik hari kosong tetap `<span>`. Tanda pojok `data-map-badge="2" | "dupe"`. Bila `onWeek` dan `onDay` sama-sama ada (Jadwal), hanya angka km kanan (`data-map-week-open`) yang membuka minggu.
+- `useMapDaySheet` (`features/trainingmap/MapDaySheet.tsx`): memakai `DaySheet` + data kalender Beranda (`useHomeData`), jadi tidak ada muatan data baru. Jumlah lari hari yang terbuka dibandingkan saat render: turun → catatan `data-map-deleted`; jadi 0 → popup ditutup. ‹ › ke hari lain tidak dihitung sebagai hapus.
+- `DaySheet`: bila ≥ 2 lari, tiap lari menampilkan jam mulai–selesai (`data-day-run-time`); lari yang tumpang tindih memunculkan peringatan `data-day-dupe`.
+- Uji: `duplicates.test.ts`, `map.test.ts` (runs/dupe), e2e `scripts/peta15e-test.mjs` (23 cek); `peta-test` kini mengetuk angka km untuk pindah minggu.
+

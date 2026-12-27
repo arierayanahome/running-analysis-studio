@@ -101,10 +101,10 @@ const wk8 = await card.locator('[data-map-week-km="7"]').innerText()
 check('kolom kanan minggu ini: sudah / total (23/37)', wk8 === '23/37', wk8)
 check('minggu ke depan: km rencana (29)', (await card.locator('[data-map-week-km="8"]').innerText()) === '29', await card.locator('[data-map-week-km="8"]').innerText())
 await card.screenshot({ path: `${outDir}/jadwal.png` })
-await card.locator('[data-map-week="8"]').click()
+await card.locator('[data-map-week-open="8"]').click() // 15E: bulatan = hari, angka km kanan = minggu
 await page.waitForTimeout(500)
 check('minggu depan tanpa rencana: "—" (bukan 0 km)', (await card.locator('[data-map-week-km="9"]').innerText()) === '—')
-check('ketuk baris minggu 9 → kartu minggu pindah ke 21 Des', /21 Des 2026/.test(await page.locator('[data-week-label]').innerText()), await page.locator('[data-week-label]').innerText())
+check('ketuk angka km minggu 9 → kartu minggu pindah ke 21 Des', /21 Des 2026/.test(await page.locator('[data-week-label]').innerText()), await page.locator('[data-week-label]').innerText())
 
 // ---------- B) Lari › Progres › Peta latihan
 await page.goto(`${BASE}/#runs/progress`)

@@ -10,7 +10,8 @@ import { getDb } from '../../modules/storage'
 import { useLiveQuery } from '../../modules/storage/useLiveQuery'
 import { analyzeStream } from '../../modules/streams'
 import type { Activity, CrossSession, PlanWorkout, RunType, StrengthSession } from '../../modules/storage/types'
-import { dataStatus, dataStatusText, deleteActivity, setRunType, type StreamChannels } from '../../modules/activities'
+import { dataStatus, dataStatusText, deleteActivity, overlappingIds, runWindow, setRunType, type StreamChannels } from '../../modules/activities'
+import { appTime } from '../../lib/tz'
 import type { TypeSource } from '../../modules/streams'
 import { DOT_COLOR, MARK_LABEL } from './HomeTop'
 import type { DayIntensity, IntensityReason } from '../../modules/calendar'
@@ -143,9 +144,21 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
   const empty = !runs.length && !cross.length && !str.length && !plan.length
   const mark = runs.length ? (data.intensity?.get(date) ?? null) : null
   const names = new Map(runs.map((a) => [a.id, a.name]))
+  // 15E: lari yang jamnya tumpang tindih → kemungkinan dobel (mis. Zepp & Strava untuk lari yang sama)
+  const dupes = runs.length > 1 ? overlappingIds(runs) : new Set<string>()
+  const span = (a: Activity) => {
+    const [s0, e0] = runWindow(a)
+    return e0 > s0 ? `${appTime(s0)}–${appTime(e0)}` : appTime(s0)
+  }
+  const dupeRuns = runs.filter((a) => dupes.has(a.id)).sort((a, b) => a.startTime - b.startTime)
   return (
     <div className="space-y-3 pb-2" data-day-sheet={date}>
       {empty && <p className="text-sm text-ink-2">Tidak ada aktivitas tercatat.</p>}
+      {dupeRuns.length > 0 && (
+        <div className="rounded-xl border border-bad/45 bg-bad/10 px-3 py-2 text-xs leading-relaxed text-ink" data-day-dupe={dupeRuns.length}>
+          <b className="text-bad">Kemungkinan dobel.</b> {dupeRuns.length} lari dengan jam tumpang tindih ({dupeRuns.map(span).join(' dan ')}). Bila memang lari yang sama, hapus salah satu.
+        </div>
+      )}
       {mark && (
         <div className="rounded-xl border border-low/40 bg-low/10 px-3 py-2" data-day-intensity={mark.mark} data-confidence={mark.confidence}>
           <p className="text-sm font-medium text-low">
@@ -164,7 +177,7 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
       <ul className="space-y-2">
         {runs.map((a) => (
           <li key={a.id}>
-            <RunStats a={a} data={data} />
+            <RunStats a={a} data={data} time={runs.length > 1 ? span(a) : null} dupe={dupes.has(a.id)} />
           </li>
         ))}
         {runs.length > 1 && (
@@ -229,7 +242,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** Statistik satu lari di popup hari: ringkasan + split per km (pace & HR) bila rekaman GPX ada. Tanpa GPX → "—", bukan angka karangan. */
-function RunStats({ a, data }: { a: Activity; data: DayData }) {
+function RunStats({ a, data, time = null, dupe = false }: { a: Activity; data: DayData; time?: string | null; dupe?: boolean }) {
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
   const remove = async () => {
@@ -268,6 +281,11 @@ function RunStats({ a, data }: { a: Activity; data: DayData }) {
           <Trash2 size={15} aria-hidden />
         </button>
       </div>
+      {time && (
+        <p className="mt-0.5 pl-4 text-[11px] tabular-nums text-ink-2" data-day-run-time={dupe ? 'dupe' : 'ok'}>
+          <span className={dupe ? 'font-medium text-bad' : undefined}>{time}</span>
+        </p>
+      )}
       {ask && (
         <div className="mt-2 rounded-lg border border-bad/40 bg-bad/10 p-2.5" data-day-run-delete-ask>
           <p className="text-xs text-ink">
