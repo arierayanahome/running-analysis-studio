@@ -7,6 +7,7 @@ import { LockGate } from './features/lock/LockGate'
 import { requestPersistenceIfInstalled } from './modules/pwa/storage'
 import { deleteStaleProcessing, getDb } from './modules/storage'
 import { initTheme } from './modules/theme'
+import { healScrollLock } from './components/ui/scrollLock'
 import { flushDerived, warmDerived } from './modules/streams/derivedStore'
 import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800.css'
@@ -29,6 +30,10 @@ void Promise.race([warmDerived(), new Promise((r) => setTimeout(r, 1500))]).then
 // tulis sisa hasil baru saat aplikasi ditutup/disembunyikan
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void flushDerived())
 addEventListener('pagehide', () => void flushDerived())
+// 0.11.17: jaring pengaman gulir terkunci — setelah pindah halaman / kembali ke aplikasi, buka bila tak ada lembar terbuka
+const heal = () => setTimeout(healScrollLock, 300)
+addEventListener('hashchange', heal)
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && heal())
 
 void requestPersistenceIfInstalled()
 void deleteStaleProcessing(getDb()).catch(() => {})
