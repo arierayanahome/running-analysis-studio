@@ -60,3 +60,45 @@ describe('konsistensi antar kartu (audit 15L)', () => {
     expect(estimateVdot(base)!.confidence).toBe('high')
   })
 })
+
+describe('audit relasi antar halaman (15N)', () => {
+  it('bulan lari pertama dihitung sejak lari pertama → tidak ada "Naik tajam" palsu', async () => {
+    // lari 4×/minggu ±8 km sejak 20 Okt, stabil
+    const since = (day: number) => {
+      const runs: Activity[] = []
+      for (let d = Date.UTC(2026, 9, day); d <= Date.UTC(2026, 11, 27); d += 86_400_000) {
+        const iso = new Date(d).toISOString().slice(0, 10)
+        if ([1, 3, 5, 6].includes(new Date(d).getUTCDay())) runs.push(A(iso, 8))
+      }
+      return buildMonthly({ activities: runs, types: new Map(), ym: '2026-12', today: TODAY }).load
+    }
+    // mulai 15 Okt: Oktober dihitung 17 hari → volume stabil
+    expect(since(15).status).toBe('stable')
+    expect(since(15).baseMonths).toBe(2)
+    // mulai 20 Okt: Oktober cuma 12 hari → dilewati, belum bisa dinilai (dulu: "Naik tajam")
+    expect(since(20).status).toBeNull()
+  })
+  it('target hari lari ikut program aktif; tanpa program 5', async () => {
+    const { weekTargetFor } = await import('../widget/summary')
+    expect(weekTargetFor(null)).toBe(5)
+    expect(weekTargetFor([1, 3, 5, 6])).toBe(4)
+  })
+  it('pace ambang dari jam berlaku per tanggal (riwayat angka jam)', async () => {
+    const { watchValueAt } = await import('../physio/watchLog')
+    const s = { zeppVo2: 45, zeppLt: { hr: 168, paceSec: 312, date: '2026-12-02' }, watchLog: [
+      { id: 'a', date: '2026-10-01', vo2: 43, ltHr: 164, ltPace: 330 },
+      { id: 'b', date: '2026-12-02', vo2: 45, ltHr: 168, ltPace: 312 },
+    ] }
+    expect(watchValueAt(s, 'ltPace', '2026-11-30')).toBe(330)
+    expect(watchValueAt(s, 'ltPace', TODAY)).toBe(312)
+    expect(watchValueAt(s, 'ltPace', '2026-09-01')).toBeNull()
+    expect(watchValueAt({ zeppVo2: null, zeppLt: { hr: 168, paceSec: 312, date: '2026-12-02' } }, 'ltPace', '2026-11-01')).toBeNull()
+  })
+  it('prediksi Kejar PB memakai HR maks Setelan (sama dengan ubin Prediksi)', async () => {
+    const { racePrediction } = await import('../insights/home')
+    const runs = [A('2026-12-10', 10, { avgHr: 160, movingSec: 3300 }), A('2026-12-05', 5, { avgHr: 155, maxHr: 176, movingSec: 1650 })]
+    const base = { today: TODAY, activities: runs, types: new Map(), segments: new Map(), races: [] }
+    const tile = predict({ activities: runs, types: new Map(), segments: new Map(), asOf: TODAY, distanceKm: 10, maxHr: 190 })
+    expect(racePrediction({ ...base, maxHr: 190 }).prediction.confidence).toBe(tile.confidence)
+  })
+})

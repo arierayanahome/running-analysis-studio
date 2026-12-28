@@ -1,14 +1,14 @@
 import { dayIntensities } from '../../modules/calendar'
 import { rhrCheckins } from '../../modules/checkin'
 import { bestSegments, predict } from '../../modules/insights'
-import { computeLoads } from '../../modules/load'
+import { computeLoads, rpeByDate } from '../../modules/load'
 import { cadenceOf } from '../../modules/plan/actual'
-import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, paceAt, PHYSIO_KEY, timeAtVdot, zoneContext, zoneOf, type PhysioSettings } from '../../modules/physio'
+import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, paceAt, PHYSIO_KEY, timeAtVdot, watchValueAt, zoneContext, zoneOf, type PhysioSettings } from '../../modules/physio'
 import { AG_MIN_AGE, ageGrade5k, ageOn, agClass, BODY_KEY, validBody, vo2Class, type BodyProfile } from '../../modules/profile'
 import { getActivePlan } from '../../modules/plan'
 import { getDb, getSetting, setSetting } from '../../modules/storage'
 import { analyzeStream, buildMonthly, shiftMonth } from '../../modules/streams'
-import { BASELINE_KEY, baselineSig, monthHr, pickBaseline, prevMonthToDate, WEEK_TARGET, weekDays, weekStreak, type WidgetSummary } from '../../modules/widget'
+import { BASELINE_KEY, baselineSig, monthHr, pickBaseline, prevMonthToDate, weekDays, weekTargetFor, weekStreak, type WidgetSummary } from '../../modules/widget'
 import { runTypes } from '../home/runTypes'
 import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
 
@@ -20,13 +20,14 @@ const monthEnd = (ym: string) => {
 /** Ringkasan widget dari data di HP (Phase 10U). Umur & jenis kelamin hanya dipakai untuk kelas, tidak ikut dikirim. */
 export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
   const db = getDb()
-  const [all, streams, active, physioRaw, bodyRaw, storedBase] = await Promise.all([
+  const [all, streams, active, physioRaw, bodyRaw, storedBase, journal] = await Promise.all([
     db.activities.toArray(),
     db.activityStreams.toArray(),
     getActivePlan(db),
     getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
     getSetting<unknown>(db, BODY_KEY, null),
     getSetting<unknown>(db, BASELINE_KEY, null),
+    db.performanceJournal.toArray(),
   ])
   const activities = all.filter((a) => a.date <= today)
   const body: BodyProfile | null = validBody(bodyRaw) ? bodyRaw : null
@@ -77,7 +78,7 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
   const cadOf = (m: string) => cadenceOf(runs.filter((a) => a.date.slice(0, 7) === m).map((a) => streamOf.get(a.id)))?.avg ?? null
 
   // minggu ini: km per hari + intensitas tinggi (aturan kalender titik)
-  const loads = computeLoads(activities, { zones: zctx.zones, maxHr: zctx.maxHr.value, streams: zctx.streamMap, types: plainTypes, rpeByDate: new Map() })
+  const loads = computeLoads(activities, { zones: zctx.zones, maxHr: zctx.maxHr.value, streams: zctx.streamMap, types: plainTypes, rpeByDate: rpeByDate(journal, activities) }) // 15N: RPE jurnal ikut, sama dengan kalender Beranda
   const marks = dayIntensities({ activities, types, zones: zctx.zones, maxHr: zctx.maxHr.value, reliable: zctx.reliable, streams: zctx.streamMap, loads, today })
   const hard = new Set([...marks].filter(([, d]) => d.mark === 'hard').map(([k]) => k))
 
@@ -95,6 +96,8 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
     setTimeout(() => void setSetting(db, BASELINE_KEY, save).catch(() => {}), 0)
   }
   const pv = base.v
+  const weekTarget = weekTargetFor(active?.plan.settings.runDays)
+  const zeppPace = zctx.lthr?.source === 'zepp' ? watchValueAt(physio, 'ltPace', today) : null
 
   return {
     today,
@@ -103,7 +106,10 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
     vo2: { now: voNow.value, prev: pv.vo2, cls },
     vdot: { now: vNow?.value ?? null, prev: pv.vdot, ag },
     // Paket I: LTHR mengikuti sumber yang dipilih di Fisiologi (sama dengan zona HR), baru analisa app bila kosong
-    lt: { pace: vNow ? paceAt(vNow.value, 0.89) : null, prevPace: pv.ltPace, hr: zctx.lthr?.value ?? zctx.lthrApp?.value ?? null },
+    // 15N: pace ambang ikut sumber LTHR — dari jam (riwayat angka jam) bila LTHR jam yang dipakai, else dari VDOT app
+    lt: zeppPace !== null
+      ? { pace: zeppPace, prevPace: watchValueAt(physio, 'ltPace', prevEnd), hr: zctx.lthr?.value ?? null, src: 'jam' as const }
+      : { pace: vNow ? paceAt(vNow.value, 0.89) : null, prevPace: pv.ltPace, hr: zctx.lthr?.value ?? zctx.lthrApp?.value ?? null, src: 'app' as const },
     cad: { now: cadOf(ym), prev: cadOf(prevYm) },
     hrEasy: { ...hrEasy, prev: pv.hrEasy },
     pred5k: { now: p5Now.timeSec, prev: pv.p5, target },
@@ -111,7 +117,7 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
     easyZone: hrEasy.now && zctx.zones ? zoneOf(hrEasy.now, zctx.zones) + 1 : null,
     week: weekDays(runs, hard, today),
     prevToDate: prevMonthToDate(runs, today).km,
-    streak: weekStreak(runs, today),
-    target: WEEK_TARGET,
+    streak: weekStreak(runs, today, weekTarget),
+    target: weekTarget,
   }
 }

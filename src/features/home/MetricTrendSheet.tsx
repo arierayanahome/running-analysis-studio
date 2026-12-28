@@ -24,7 +24,7 @@ interface Spec {
 const SPEC: Record<TrendMetric, Spec> = {
   vo2: { name: 'VO2max', unit: 'ml/kg/mnt', fmt: n1, diff: n1, dp: 1, how: () => 'Dari HR dan pace lari stabil dalam 6 minggu sampai akhir tiap periode.' },
   vdot: { name: 'VDOT', unit: '', fmt: n1, diff: n1, dp: 1, how: () => 'Usaha terbaik dalam 6 minggu sampai akhir tiap periode. Turun di periode tanpa lari cepat belum tentu berarti kebugaran turun.' },
-  lt: { name: 'Lactate threshold', unit: '/km', fmt: (v) => formatPace(v), diff: (v) => `${v} dtk/km`, invert: true, dp: 0, how: () => 'Pace ambang = 89% VDOT pada akhir tiap periode. Grafik: atas = lebih cepat.' },
+  lt: { name: 'Lactate threshold', unit: '/km', fmt: (v) => formatPace(v), diff: (v) => `${v} dtk/km`, invert: true, dp: 0, how: () => 'Pace ambang = 89% VDOT pada akhir tiap periode; bila LTHR dari jam yang dipakai di Profil fisiologis, pakai riwayat pace ambang dari jam. Grafik: atas = lebih cepat.' },
   hr: { name: 'HR rata-rata / sesi', unit: 'bpm', fmt: String, diff: (v) => `${v} bpm`, dp: 0, how: () => 'Rata-rata HR semua lari dalam periode itu. Ikut dipengaruhi jenis lari: banyak lari keras menaikkan angkanya.' },
   cad: { name: 'Cadence rata-rata', unit: 'spm', fmt: String, diff: (v) => `${v} spm`, dp: 0, how: () => 'Rata-rata cadence (berbobot waktu) dari lari yang punya rekaman. Pita = patokan umum 170–180.' },
   easy: {
