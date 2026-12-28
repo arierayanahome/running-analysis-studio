@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Triangle, Waves } from 'lucide-react'
+import { Eye, EyeOff, Footprints, Spline, Triangle, Waves } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { studio, type StudioState } from './studioStore'
@@ -34,6 +34,17 @@ export function OverlayToggles({ s }: { s: StudioState }) {
       <Chip on={v.angles} onClick={() => studio.setPoseView({ angles: !v.angles })} icon={<Triangle size={15} aria-hidden />}>
         Sudut
       </Chip>
+      {/* 0.11.15: hanya tampak samping */}
+      {s.pose.bio?.view === 'side' && (
+        <>
+          <Chip on={v.plumb} onClick={() => studio.setPoseView({ plumb: !v.plumb })} icon={<Footprints size={15} aria-hidden />}>
+            Garis plumb
+          </Chip>
+          <Chip on={v.trail} onClick={() => studio.setPoseView({ trail: !v.trail })} icon={<Spline size={15} aria-hidden />}>
+            Jejak pinggul
+          </Chip>
+        </>
+      )}
     </div>
   )
 }

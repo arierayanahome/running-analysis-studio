@@ -53,7 +53,7 @@ export function BiomechanicsCard({ s }: { s: StudioState }) {
         <p className="mt-3 text-sm text-ink-2">{bio.notes[0] ?? 'Tidak ada metrik untuk sudut kamera ini.'}</p>
       ) : (
         <>
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-3 space-y-2">
             {summary.map((t) => (
               <SummaryTile key={t.key} title={t.title} it={items.find((it) => it.key === t.key)} onOpen={() => setOpen(t.key)} />
             ))}

@@ -283,7 +283,7 @@ export function SessionReport({ id }: { id: string }) {
           {summary.length > 0 && counted > 0 ? (
             <div className="grid grid-cols-2 gap-2">
               {summary.map((t) => (
-                <SummaryTile key={t.key} title={t.title} it={items.find((it) => it.key === t.key)} onOpen={() => setOpen(t.key)} />
+                <SummaryTile compact key={t.key} title={t.title} it={items.find((it) => it.key === t.key)} onOpen={() => setOpen(t.key)} />
               ))}
             </div>
           ) : (

@@ -155,6 +155,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Beranda lebih terbaca | Teks abu-abu di tema gelap lebih terang (kontras ≥ 4,5:1, semua halaman). Kartu Latihan hari ini tidak lagi memberi segitiga merah selama harinya belum habis; hijau tetap muncul saat selesai. Versi 0.11.12 | ✅ Selesai |
 | Menu bawah lebih jelas | Tab aktif berwarna volt dengan latar kapsul, ikon Latihan jadi kalender centang, tombol ＋ lebih besar (48 px). Versi 0.11.13 | ✅ Selesai |
 | Area ketuk Beranda | "Lihat jadwal" dan panah bulan kalender lebih mudah diketuk (±44 px), ukuran teks & ikonnya tetap. Versi 0.11.14 | ✅ Selesai |
+| 5 perbaikan Video | Tombol ‹ IC / IC › untuk loncat antar pendaratan kaki; garis plumb dari pinggul dengan jarak tumit di frame IC (angka = metrik Posisi kaki saat IC); jejak pinggul 1 detik (gambar saja, tanpa cm); kartu metrik dengan bar "kisaran umum" dari aturan laporan; simpan frame + overlay sebagai PNG (lokal, tanpa unggah). Versi 0.11.15 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").

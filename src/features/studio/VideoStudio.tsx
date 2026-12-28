@@ -1,4 +1,5 @@
 import { AlertTriangle, BarChart3, ClipboardCheck, FileText, Info, Loader2, RotateCcw, X } from 'lucide-react'
+import { metricLine } from '../../modules/pose/frameImage'
 import { useMemo } from 'react'
 import { hrefFor } from '../../app/router'
 import { MAX_SEGMENT_SEC } from '../../modules/pose/analyzer'
@@ -24,13 +25,23 @@ export function VideoStudio() {
 
   const overlay = useMemo<SkeletonOverlay | null>(() => {
     const p = s.pose
-    if (p.status !== 'done' || !p.frames || !s.poseView.show) return null
-    const data = s.poseView.smooth && p.smoothed ? p.smoothed : p.frames.map((f) => f.landmarks)
+    if (p.status !== 'done' || !p.frames) return null
+    // 0.11.15: garis plumb & jejak pinggul hanya untuk tampak samping
+    const side = p.bio?.view === 'side'
+    const v = s.poseView
+    const plumb = side && v.plumb
+    const trail = side && v.trail
+    if (!v.show && !plumb && !trail) return null
+    const data = v.smooth && p.smoothed ? p.smoothed : p.frames.map((f) => f.landmarks)
     return {
       timestamps: p.frames.map((f) => f.timestamp),
       data,
       frameStep: (p.stats?.stride ?? 1) / (fps ?? 30),
-      angles: s.poseView.angles,
+      skeleton: v.show,
+      angles: v.angles,
+      plumb,
+      trail,
+      marks: p.bio?.icMarks ?? [],
     }
   }, [s.pose, s.poseView, fps])
 
@@ -102,6 +113,12 @@ export function VideoStudio() {
           overlay={overlay}
           busy={s.pose.status === 'running'}
           events={s.pose.status === 'done' ? (s.pose.bio?.events ?? null) : null}
+          capture={{
+            view: s.pose.status === 'done' ? (s.pose.bio?.view ?? 'unknown') : 'unknown',
+            metrics: s.pose.status === 'done' && s.pose.bio ? metricLine(s.pose.bio.metrics, s.pose.bio.view) : null,
+            date: s.sessionDate,
+            fileName: s.video.file.name,
+          }}
         />
       )}
 
