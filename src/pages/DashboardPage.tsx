@@ -78,7 +78,7 @@ export default function DashboardPage() {
           {!d.hasRuns && !d.hasPlan && <StartCard />}
           {d.hasPlan && (
             <div data-home-top="today">
-              <TodayCard zones={d.zoneStats?.zones ?? null} compact={view === 'compact'} />
+              <TodayCard zones={d.zoneStats?.zones ?? null} compact={view === 'compact'} loadRatio={d.loadRatio} />
             </div>
           )}
           {/* 15I: Ringkas tanpa Status lomba (ada di Lengkap), kecuali masa pemulihan & taper — berisi aturan aman */}

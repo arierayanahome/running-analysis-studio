@@ -9,7 +9,7 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { formatDate } from '../../lib/format'
 import { runDisplayName } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
-import { DAY_LONG, dayOfWeek, formatDuration, formatPaceRange, getActivePlan, pacesFrom, pickPlanned } from '../../modules/plan'
+import { DAY_LONG, dayOfWeek, effectiveAll, isRestLike, formatDuration, formatPaceRange, getActivePlan, pacesFrom, pickPlanned } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
 import { analyzeStream, classifyRun, getStream, paceReference, RUN_TYPE_LABEL, STEADY_TYPES, type StreamAnalysis } from '../../modules/streams'
@@ -29,7 +29,8 @@ const km = (m: number, d = 2) => `${(m / 1000).toLocaleString('id-ID', { maximum
 async function load(id: string) {
   const db = getDb()
   const [activity, stream, plan, activities] = await Promise.all([db.activities.get(id), getStream(db, id), getActivePlan(db), db.activities.toArray()])
-  const planned = activity && plan ? plan.workouts.filter((w) => w.date === activity.date && w.kind !== 'strength') : []
+  // 15P: dibandingkan dengan sesi efektif — sesi yang disesuaikan jadi easy dinilai sebagai easy, yang jadi istirahat tidak
+  const planned = activity && plan ? effectiveAll(plan.workouts).filter((w) => w.date === activity.date && w.kind !== 'strength' && !isRestLike(w)) : []
   const ref = paceReference(plan ? pacesFrom(plan.plan.start.ref) : null, activities, Date.now())
   const cls = stream ? classifyRun(stream, ref) : null
   return { activity, stream, planned, cls }

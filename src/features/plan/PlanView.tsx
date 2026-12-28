@@ -5,6 +5,8 @@ import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { clock, formatDate } from '../../lib/format'
 import {
+  saveHold,
+  undoHold,
   daysBetween,
   DAY_LONG,
   dayOfWeek,
@@ -102,7 +104,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   const setMode = (m: WeekMode) => void saveWeekMode(m, days, today, ctx, doneIds)
   const clearMode = () => void saveWorkouts(getDb(), undoWeekMode(days))
   const upcoming = plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))
-  const holds = plan.holds.filter((h) => h.week === curWeek)
+  const holds = plan.holds.filter((h) => h.week === curWeek && !h.undone)
   const recentDone = plan.races.filter((r) => r.date < today && daysBetween(r.date, today) <= 30).sort((a, b) => b.date.localeCompare(a.date))
   const goal = plan.goal && plan.goal.kind !== 'race' ? plan.goal : null
   const finished = goal ? !goal.endDate || goal.endDate < today : !upcoming.length
@@ -167,6 +169,19 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
           <TriangleAlert size={15} className="mt-0.5 shrink-0 text-warn" aria-hidden />
           <span>
             <b>Minggu {formatDate(h.week)}: volume ditahan</b> ({km(h.fromKm)} → {km(h.toKm)}). {h.reason}
+            {h.orig?.length ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const r = undoHold(plan, workouts, h.week)
+                  if (r) void saveHold(getDb(), r.plan, r.changed)
+                }}
+                className="mt-1.5 block text-xs font-medium text-volt"
+                data-hold-undo
+              >
+                Kembalikan volume rencana ({km(h.fromKm)})
+              </button>
+            ) : null}
           </span>
         </p>
       ))}

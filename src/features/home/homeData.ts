@@ -72,7 +72,10 @@ export async function loadHome(today: string) {
   const loads = computeLoads(activities, { zones: zctx.zones, maxHr: zctx.maxHr.value, streams: zctx.streamMap, types: plainTypes, rpeByDate: rpeByDate(journal, activities) })
   const firstRun = activities.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)
   const raceNext = active?.plan.races.filter((r) => r.date >= today && r.goal !== 'fun').sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
-  const loadIns = loadInsight(acwr(loads, firstRun, today), raceNext ? Math.round((Date.parse(`${raceNext.date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null)
+  const loadA = acwr(loads, firstRun, today)
+  // 15P: rasio beban ikut ke Latihan hari ini — hanya bila keyakinannya bukan rendah (sama dengan aturan saran)
+  const loadRatio = loadA.ratio !== null && loadA.confidence !== 'low' ? loadA.ratio : null
+  const loadIns = loadInsight(loadA, raceNext ? Math.round((Date.parse(`${raceNext.date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null)
   const rec = active ? currentRecovery(active.plan.races, today) : null
   const readiness = rec ? returnReadiness(rec, checkins, activities, today) : null
   const recIns = rec ? recoveryInsights(rec, postRaceDays(rec.race.date, checkins, today), hardInWindow(rec, active!.workouts, today)) : []
@@ -145,7 +148,7 @@ export async function loadHome(today: string) {
     }),
     rest: rec !== null || injuries.some(isActive),
   }
-  return { challenges, rekapChip, ringkas, discipline, greeting: greeting(profileName), initials: initialsOf(profileName), zoneStats: zoneStats(zctx, activities, today), runMonths, monthReport, totals: runTotals(activities.filter((a) => a.date <= today)), nextUp: active ? nextUp(active.workouts, matchWorkouts(active.workouts, activities, strength), today) : null, readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), weeks: weeklyVolume(activities, today), yearly: yearlyVolume(activities, today), dupes: dupeDates(activities, addDays(today, -365), today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, taper, recovery, layout: normalizeLayout(layoutRaw), activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
+  return { loadRatio, challenges, rekapChip, ringkas, discipline, greeting: greeting(profileName), initials: initialsOf(profileName), zoneStats: zoneStats(zctx, activities, today), runMonths, monthReport, totals: runTotals(activities.filter((a) => a.date <= today)), nextUp: active ? nextUp(active.workouts, matchWorkouts(active.workouts, activities, strength), today) : null, readiness: readinessSummary(checkins, today), calendar, home, fitness: summarizeFitness(activities, today), monthly: monthlyVolume(activities, today), weeks: weeklyVolume(activities, today), yearly: yearlyVolume(activities, today), dupes: dupeDates(activities, addDays(today, -365), today), hasRuns: activities.length > 0, hasPlan: !!active, checkinToday: checkins.find((c) => c.date === today) ?? null, weekly, weeklyMix, weeklyLoad, raceDone, taper, recovery, layout: normalizeLayout(layoutRaw), activeInjuries: injuries.filter(isActive).map((i) => ({ id: i.id, name: injuryName(i), day: injuryDay(i, today) })) }
 }
 
 export type HomeData = Awaited<ReturnType<typeof loadHome>>

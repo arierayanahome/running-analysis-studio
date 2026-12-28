@@ -6,6 +6,7 @@
 import type { Activity, PlanWorkout } from '../storage/types'
 import type { Split } from '../streams/analyze'
 import { PACE_TOL } from './actual'
+import { effectiveAll, isRestLike } from './effective'
 
 /** toleransi HR terhadap pita target (bpm) */
 export const HR_TOL = 2
@@ -122,7 +123,8 @@ const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length
  * Hanya minggu yang punya lari. Urut lama → baru, maksimal `weeks` minggu terakhir.
  */
 export function weeklyTargetVs(workouts: readonly PlanWorkout[], activities: readonly Activity[], bounds: readonly number[] | null, today: string, weeks = 8): WeekTargetVs[] {
-  const aerobic = workouts.filter((w) => (w.kind === 'easy' || w.kind === 'long') && w.date <= today && w.status !== 'skipped' && !w.edit?.rest)
+  // 15P: sesi yang disesuaikan jadi easy ikut dinilai sebagai easy; yang jadi istirahat tidak
+  const aerobic = effectiveAll(workouts).filter((w) => (w.kind === 'easy' || w.kind === 'long') && w.date <= today && w.status !== 'skipped' && !isRestLike(w))
   const byDate = new Map<string, Activity[]>()
   for (const a of activities) if (RUN.has(a.sport)) byDate.set(a.date, [...(byDate.get(a.date) ?? []), a])
   const groups = new Map<string, { runs: Activity[]; hrBands: [number, number][]; paceBands: [number, number][] }>()

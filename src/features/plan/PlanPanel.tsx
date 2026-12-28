@@ -1,11 +1,11 @@
 import { CalendarDays } from 'lucide-react'
 import { useToday } from '../../lib/today'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { listActivities } from '../../modules/activities'
-import { evaluateHold, getActivePlan, QUICK_PROGRAMS, quickProgram, saveHold, startFromFitness, type QuickId } from '../../modules/plan'
+import { getActivePlan, QUICK_PROGRAMS, quickProgram, startFromFitness, type QuickId } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import { listStrength } from '../../modules/strength'
 import { summarizeFitness } from '../../modules/training'
@@ -56,12 +56,7 @@ export function PlanPanel() {
     )
   }
 
-  // Penahanan volume otomatis: dievaluasi sekali per minggu saat jadwal dibuka.
-  useEffect(() => {
-    if (!data?.active) return
-    const r = evaluateHold(data.active.plan, data.active.workouts, data.activities, data.strength, today)
-    if (r) void saveHold(getDb(), r.plan, r.changed)
-  }, [data, today])
+  // 15P: penahanan volume otomatis kini dievaluasi di App (useAutoRepace), tidak hanya saat Jadwal dibuka.
 
   if (q.status === 'loading') return <p className="py-6 text-center text-sm text-ink-3">Memuat…</p>
   if (q.status === 'error')

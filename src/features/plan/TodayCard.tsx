@@ -39,17 +39,19 @@ import { StrengthSessionSheet } from '../strength/StrengthSessionSheet'
 import { loadProgramStatus } from './programStatus'
 import { progressLine, skipText } from '../../modules/plan'
 import { ZONE_COLORS } from '../physio/zoneColors'
+import { readinessSummary } from '../../modules/readiness'
 import { analyzeStream } from '../../modules/streams'
 import type { StickerStats } from '../../modules/share'
 import { ShareSheet } from '../share/ShareSheet'
 
 const HARD = new Set<PlanWorkout['kind']>(['quality', 'long'])
 
-async function load(today: string) {
+async function load(today: string, loadRatio: number | null) {
   const db = getDb()
   const active = await getActivePlan(db)
   if (!active) return null
-  const since = new Date(Date.parse(`${today}T00:00:00Z`) - 4 * 86_400_000).toISOString().slice(0, 10)
+  // 15P: 8 hari — baseline 7 hari untuk Kesiapan pagi (sama dengan sheet Kesiapan pagi)
+  const since = new Date(Date.parse(`${today}T00:00:00Z`) - 8 * 86_400_000).toISOString().slice(0, 10)
   const [activities, strength, checkins] = await Promise.all([listActivities(db), listStrength(db), listCheckins(db, since)])
   const matches = matchWorkouts(active.workouts, activities, strength)
   const todays = active.workouts.filter((w) => w.date === today)
@@ -61,10 +63,14 @@ async function load(today: string) {
   const suggestions = new Map<string, AdjustSuggestion>()
   const rec = currentRecovery(active.plan.races, today)
   const recovery = rec && !rec.fun ? { raceName: rec.race.name, day: rec.day, windowDays: rec.windowDays } : null
+  // 15P: angka pagi (Kesiapan pagi) & lonjakan beban ikut menentukan saran — tidak lagi bertentangan dengan sheet Kesiapan pagi
+  const readiness = readinessSummary(checkins, today)
+  const signals = { readiness, loadRatio }
   for (const w of todays) {
-    const s = suggestAdjustment(w, checkins, today, recovery)
+    const s = suggestAdjustment(w, checkins, today, recovery, signals)
     if (s) suggestions.set(w.id, s)
   }
+  const oneOdd = readiness.hasMorning && readiness.status?.tone === 'warn' && readiness.metrics.filter((m) => m.unusual).length === 1 ? readiness.status.text : null
   // Paket R: sesi berat berikutnya yang masih di masa pemulihan → saran yang sama dengan hari-H (tidak bertentangan dengan kartu pemulihan)
   for (const w of after) {
     const s = upcomingRecoveryAdjust(w, recovery, daysBetween(today, w.date))
@@ -87,14 +93,14 @@ async function load(today: string) {
   const program = prog
     ? { line: progressLine(prog.progress), score: prog.discipline.current?.score ?? null, review: dayOfWeek(today) === 0 && prog.discipline.last?.score != null ? { score: prog.discipline.last.score, label: prog.discipline.last.label } : null }
     : null
-  return { todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits: splits?.length ? splits : null, race: raceInfo, program }
+  return { oneOdd, todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits: splits?.length ? splits : null, race: raceInfo, program }
 }
 
 /** Kotak saran penyesuaian (check-in hari ini atau masa pemulihan). Saran, bukan keharusan. */
 function SuggestBox({ w, sug }: { w: PlanWorkout; sug: AdjustSuggestion }) {
   return (
     <div className="mt-2 rounded-xl border border-warn/40 bg-warn/10 p-2.5" data-adjust-suggestion={sug.to}>
-      <p className="text-xs font-medium text-warn">{sug.source === 'recovery' ? sug.reason : `Saran dari check-in: ${sug.reason}`}</p>
+      <p className="text-xs font-medium text-warn">{sug.source === 'recovery' ? sug.reason : sug.source === 'signals' ? `Saran dari kesiapan pagi & beban: ${sug.reason}` : `Saran dari check-in: ${sug.reason}`}</p>
       <p className="mt-1 text-sm font-medium text-ink">{sug.title}</p>
       <p className="mt-0.5 text-xs text-ink-2">{sug.text}</p>
       {sug.note && <p className="mt-1 text-xs text-ink-2">{sug.note}</p>}
@@ -126,13 +132,13 @@ const save = (w: PlanWorkout, s: AdjustSuggestion, decision: 'applied' | 'kept')
 
 /** Kartu Beranda: latihan hari ini (atau berikutnya) dari program aktif + saran penyesuaian dari check-in. */
 /** compact (15I, Beranda Ringkas): tanpa baris "Besok …" & baris program/disiplin (disiplin jadi kotak di Ringkas). */
-export function TodayCard({ zones = null, compact = false }: { zones?: Zones | null; compact?: boolean }) {
+export function TodayCard({ zones = null, compact = false, loadRatio = null }: { zones?: Zones | null; compact?: boolean; loadRatio?: number | null }) {
   const today = useToday()
-  const q = useLiveQuery(() => load(today), [today])
+  const q = useLiveQuery(() => load(today, loadRatio), [today, loadRatio])
   // 12C: lembar sesi strength (daftar gerakan + Mulai sesi)
   const [sheet, setSheet] = useState<PlanWorkout | null>(null)
   if (q.status !== 'ready' || !q.data) return null
-  const { todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race, program } = q.data
+  const { oneOdd, todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race, program } = q.data
   const list = todays.length ? todays : nextDay
   const runPlan = todays.find((w) => w.kind !== 'strength' && w.adjustment?.decision !== 'applied' && !w.edit?.rest) ?? null
   const status = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), todays.length ? today : w.date)
@@ -237,6 +243,12 @@ export function TodayCard({ zones = null, compact = false }: { zones?: Zones | n
                   )}
                 </div>}
                 {sug && <SuggestBox w={w} sug={sug} />}
+                {/* 15P: satu angka pagi tidak biasa → catatan yang sama dengan Kesiapan pagi (tanpa mengganti sesi) */}
+                {!sug && !adj && oneOdd && w.date === today && HARD.has(w.kind) && st === 'planned' && (
+                  <p className="mt-1.5 text-xs text-warn" data-today-readiness-note>
+                    {oneOdd}
+                  </p>
+                )}
 
                 {adj && (
                   <p className="mt-1.5 flex items-center justify-between gap-2 text-xs text-ink-3" data-adjust-decision={adj.decision}>
