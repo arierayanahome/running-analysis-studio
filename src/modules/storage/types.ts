@@ -216,6 +216,8 @@ export interface Activity {
   shoeId?: string | null
   /** "Cek lari baru": waktu dijawab atau dilewati. Tidak ada = belum ditanyakan. */
   checkedAt?: number
+  /** 0.11.7: suhu saat lari (0 ≤ 22°C · 1 23–26 · 2 27–29 · 3 ≥ 30, atau 'rain'). Tidak ada = tidak dicatat. */
+  heat?: 0 | 1 | 2 | 3 | 'rain'
   /** Lari gabungan (v0.10.48): beberapa lari di hari yang sama digabung manual jadi satu sesi. Lari asli tersimpan di sini untuk "Pisahkan lagi". */
   merged?: ActivityMerge
 }

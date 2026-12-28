@@ -1540,3 +1540,18 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Masih memanggil `classifyRun` langsung: `RunDetail` (butuh alasan lengkap, acuan dari `runTypeRef`) dan `streamTrends` (hanya dipakai tes).
 - Tes: `features/home/runTypes.test.ts`.
 
+## Pace latihan & panas (0.11.7)
+
+- `modules/heat/heat.ts`:
+  - `heatPct(level, personal)`: patokan umum `HEAT_PCT` (sama dengan rencana lomba 12C) atau angka pribadi (`heatPersonal`, hanya 27–29 & ≥ 30°C);
+  - `heatPace(range, pct)`: rentang pace dilonggarkan, dibulatkan per detik;
+  - `withDailyHeat`: setelan `dailyHeat` (tanggal → tingkat suhu, 14 hari terakhir; tidak ikut cadangan karena hanya berlaku hari itu);
+  - `heatEffect(activities, types, today)`: lari easy/long 12 minggu dengan `Activity.heat` (bukan hujan) & HR rata-rata, dalam pita HR median ± 5 bpm; median pace per kelompok ≤ 26 / 27–29 / ≥ 30°C. Keyakinan Sedang ≥ 5 lari per kelompok, Tinggi ≥ 10; `canUsePersonal` hanya untuk 0 < pct ≤ 15%. Jenis lari dari `plainRunTypes` (logika jenis lari 0.11.6).
+- Data: `Activity.heat` (0–3 atau `'rain'`) diisi dari Cek lari baru (`saveRunCheck` — undefined tidak mengubah, null mengosongkan); divalidasi di cadangan. `heatPersonal` ikut cadangan (dipulihkan bila perangkat belum punya).
+- UI:
+  - `HeatBlock` di kartu Latihan hari ini (lewat slot `children` `ActualCompact`): target pace sesi hari ini (sebelumnya tidak tampil untuk sesi hari ini), pilihan suhu, catatan kelonggaran, pegangan HR dari `workoutTarget` (zona), hasil vs target dilonggarkan (`paceVsBand`, toleransi 5 dtk) + angka asli bila hasilnya berbeda. Sesi ber-target HR (`hrBpm`) tidak dilonggarkan.
+  - ≥ 30°C + sesi quality/long yang belum dikerjakan & tanpa saran lain: `setAdjustment` easy 60% / pendek 70% dengan alasan "Suhu ≥ 30°C" — penyesuaian harian biasa (efektif di Jadwal, Ringkas, keputusan mingguan; bisa dibatalkan).
+  - `RunCheckSheet`: baris Suhu saat lari, terisi dari `dailyHeat[tanggal lari]` bila lari belum punya suhu. `RunFeelCard` menampilkan suhu.
+  - `HeatEffectCard` di Lari › Progres › Fisiologi & beban (`#runs/progress/panas`).
+- Tes: `modules/heat/heat.test.ts`, `runcheck.test.ts` (suhu), e2e `scripts/panas-test.mjs`.
+
