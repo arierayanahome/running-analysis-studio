@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, ChevronLeft, ChevronRight, Crosshair, FileText, Gauge, HeartPulse, Map as MapIcon, Repeat, Scale, Smartphone, Target, Timer, TrendingUp, TriangleAlert, Trophy } from 'lucide-react'
+import { Activity, ArrowLeft, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, ChevronLeft, ChevronRight, Crosshair, FileText, Gauge, HeartPulse, Map as MapIcon, Repeat, Scale, Smartphone, Target, Timer, TrendingUp, TriangleAlert, Trophy } from 'lucide-react'
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -16,6 +16,7 @@ import { WidgetCard } from '../widget/WidgetCard'
 import { RaceWidgetCard } from '../widget/RaceWidgetCard'
 import { WeeklyPanel } from '../home/WeeklySummary'
 import { LoadPanel } from '../load/LoadPanel'
+import { CheckinTrendCard } from '../checkin/CheckinTrendCard'
 import { IntensityPanel, PhysioPanel } from '../physio/PhysioPanel'
 import { MonthlyCard } from './MonthlyCard'
 import { RaporCard } from '../rapor/RaporCard'
@@ -33,14 +34,14 @@ const km = (v: number | null, d = 1) => (v === null ? '—' : `${v.toLocaleStrin
 const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 
 /** Bagian detail Progres (urutan tampil = urutan menu). id dipakai tautan #runs/progress/<id>. */
-export const PROGRESS_SECTIONS = ['rekap', 'tantangan', 'rapor', 'widget', 'peta', 'volume', 'habit', 'weekly', 'monthly', 'load', 'physio', 'intensity', 'target', 'prediction', 'trend', 'best'] as const
+export const PROGRESS_SECTIONS = ['rekap', 'tantangan', 'rapor', 'widget', 'peta', 'volume', 'habit', 'weekly', 'monthly', 'load', 'physio', 'checkin', 'intensity', 'target', 'prediction', 'trend', 'best'] as const
 export type ProgressSection = (typeof PROGRESS_SECTIONS)[number]
 
 /** Paket D: 4 kelompok menu Progres */
 const GROUPS: { title: string; ids: ProgressSection[] }[] = [
   // 14U: tab Progres dibuka dengan performa; berbagi & tantangan di paling bawah
   { title: 'Performa', ids: ['prediction', 'trend', 'best', 'target'] },
-  { title: 'Fisiologi & beban', ids: ['load', 'physio', 'intensity'] },
+  { title: 'Fisiologi & beban', ids: ['load', 'physio', 'checkin', 'intensity'] },
   { title: 'Volume & kebiasaan', ids: ['volume', 'habit', 'peta', 'weekly', 'monthly'] },
   { title: 'Bagikan & target', ids: ['rapor', 'rekap', 'tantangan', 'widget'] },
 ]
@@ -78,6 +79,7 @@ export function ProgressView({ summary, hasStreams, section }: { summary: Fitnes
     { id: 'monthly', label: 'Laporan bulanan', short: 'Km, HR, catatan', icon: ic(ChartLine), body: <MonthlyCard /> },
     { id: 'load', label: 'Beban latihan', short: 'Akut vs kronis', icon: ic(Scale), body: <LoadPanel /> },
     { id: 'physio', label: 'Profil fisiologis', short: 'VO2max, ambang, zona', icon: ic(HeartPulse), body: <PhysioPanel /> },
+    { id: 'checkin', label: 'Tren check-in pagi', short: 'HRV, RHR, tidur', icon: ic(Activity), body: <CheckinTrendCard /> },
     { id: 'intensity', label: 'Distribusi intensitas', short: 'Porsi per zona HR', icon: ic(ChartPie), body: <IntensityPanel /> },
     { id: 'target', label: 'Target vs real', short: 'HR & pace vs jadwal', icon: ic(Crosshair), body: <TargetTrendCard /> },
     { id: 'prediction', label: 'Prediksi waktu lomba', short: '5K/10K/21K', icon: ic(Timer), body: <PredictionPanel /> },

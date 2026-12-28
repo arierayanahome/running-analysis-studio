@@ -9,6 +9,7 @@ import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Sparkline } from '../progress/Sparkline'
 import { CheckinHistory } from '../checkin/CheckinHistory'
+import { CheckinTrendCard } from '../checkin/CheckinTrendCard'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
 import { CAMERA_ANGLE_LABEL } from '../../lib/labels'
@@ -64,6 +65,7 @@ export function JournalPanel({ runId }: { runId?: string }) {
 
   return (
     <div className="space-y-3">
+      <CheckinTrendCard />
       <CheckinHistory />
 
       {q.status === 'ready' && entries.length >= 2 && <Trends entries={entries} />}
