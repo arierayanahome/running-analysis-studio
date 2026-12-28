@@ -114,12 +114,43 @@ for (const [hash, name] of [['#dashboard', 'Beranda'], ['#runs/history', 'Lari']
   const r = await page.evaluate(() => {
     const hb = document.querySelector('[data-app-header]').getBoundingClientRect().bottom
     const gaps = [...document.querySelectorAll('main .snap-start')].map((e) => e.getBoundingClientRect().top - hb)
-    return { y: scrollY, snapped: gaps.some((g) => Math.abs(g - 8) <= 2), near: gaps.filter((g) => Math.abs(g - 8) > 2 && Math.abs(g - 8) <= 96).length, pad: getComputedStyle(document.documentElement).scrollPaddingTop }
+    // useCardSnap tidak memaskan kartu di ujung bawah halaman (10E: ujung halaman bebas)
+    const maxY = document.documentElement.scrollHeight - innerHeight
+    return { y: scrollY, end: scrollY >= maxY - 2, maxY, snapped: gaps.some((g) => Math.abs(g - 8) <= 2), near: gaps.filter((g) => Math.abs(g - 8) > 2 && Math.abs(g - 8) <= 96).length, pad: getComputedStyle(document.documentElement).scrollPaddingTop }
   })
   // 10J: Beranda kini punya header besar, jadi posisi setelah 4 putaran roda bisa jatuh di tengah kartu panjang (dibiarkan bebas)
   // aturan: ada atas kartu dalam ±96 px → dipaskan 8 px di bawah header; tidak ada → di tengah kartu panjang, dibiarkan bebas
-  check(`${name}: setelah scroll, atas kartu mendarat 8 px di bawah header (atau bebas di tengah kartu panjang)`, r.y > 100 && (r.snapped || r.near === 0), JSON.stringify(r)) // 11B: Riwayat lari = satu kartu panjang, boleh bebas
+  // halaman pendek (Latihan › Strength) mentok di ujung bawah → bebas juga; dulu lulus hanya bila kebetulan kartu jatuh 8 ± 2 px (tergantung font)
+  check(`${name}: setelah scroll, atas kartu mendarat 8 px di bawah header (atau bebas di tengah kartu panjang / ujung halaman)`, r.y > 100 && (r.snapped || r.near === 0 || r.end), JSON.stringify(r)) // 11B: Riwayat lari = satu kartu panjang, boleh bebas
   if (name === 'Beranda') await page.screenshot({ path: `${outDir}/beranda-snap.png` })
+}
+// snap pasti teruji (tidak tergantung font/tinggi halaman): atas kartu dibuat berhenti 40 px dari posisi ideal → harus ditarik ke 8 px
+{
+  await page.goto(`${BASE}/#dashboard`)
+  await page.locator('[data-app-header] [data-home-greeting]').waitFor()
+  await page.waitForTimeout(400)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.mouse.move(200, 400)
+  await page.mouse.wheel(0, 400)
+  await page.waitForTimeout(900)
+  const plan = await page.evaluate(() => {
+    const target = document.querySelector('[data-app-header]').getBoundingClientRect().bottom + 8
+    const maxY = document.documentElement.scrollHeight - innerHeight
+    // kartu yang atasnya bisa dibawa ke target tanpa mentok di ujung halaman
+    const tops = [...document.querySelectorAll('main .snap-start')].map((e) => e.getBoundingClientRect().top - target).filter((d) => d > 150 && scrollY + d < maxY - 100)
+    return tops.length ? { delta: Math.round(tops[0] - 40), y: scrollY } : null
+  })
+  let r = null
+  if (plan) {
+    await page.mouse.wheel(0, plan.delta)
+    await page.waitForTimeout(900)
+    r = await page.evaluate(() => {
+      const hb = document.querySelector('[data-app-header]').getBoundingClientRect().bottom
+      const gaps = [...document.querySelectorAll('main .snap-start')].map((e) => Math.round(e.getBoundingClientRect().top - hb))
+      return { y: scrollY, gaps: gaps.filter((g) => g > -50 && g < 150) }
+    })
+  }
+  check('Beranda: atas kartu 40 px dari posisi ideal → dipaskan 8 px di bawah header (10E)', !!r && r.gaps.some((g) => Math.abs(g - 8) <= 2), JSON.stringify({ plan, r }))
 }
 // kartu panjang tetap bisa di-scroll sampai bawah halaman
 await page.goto(`${BASE}/#runs`)
