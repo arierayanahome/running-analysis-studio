@@ -1,0 +1,2 @@
+# Fixture tes harus sama byte per byte di semua OS (Git Windows mengubah LF jadi CRLF)
+tests/fixtures/** -text
