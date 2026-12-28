@@ -12,6 +12,7 @@
  */
 import type { Activity, PlanPhase, PlanWorkout, RunType } from '../storage/types'
 import { STEADY_TYPES } from './classify'
+import { effectiveAll } from '../plan/effective'
 import { INTENSITY_OF } from './recap'
 import { DAY_MS as DAY, dayMs, isoOfMs as isoUtc } from '../../lib/dates'
 
@@ -510,7 +511,8 @@ export function buildMonthly(input: MonthlyInput): MonthlyReport {
   const firstDate = runs[0]?.date ?? null
   const load = loadCheck(current, window.slice(-4, -1), firstDate, current.partial)
   const inMonth = runs.filter((a) => a.date.slice(0, 7) === ym && a.date <= today)
-  const planned = input.workouts?.filter((w) => w.date.slice(0, 7) === ym && w.kind !== 'strength') ?? null
+  // audit 0.11.4: rencana efektif (saran istirahat/dipendekkan yang dipakai), sama dengan Jadwal
+  const planned = input.workouts ? effectiveAll(input.workouts).filter((w) => w.date.slice(0, 7) === ym && w.kind !== 'strength') : null
   const plan = planned && planned.length ? { plannedKm: r1(planned.reduce((s, w) => s + (w.distanceKm ?? 0), 0)), actualKm: current.km, phases: [...new Set(planned.map((w) => w.phase))] } : null
   const base = {
     ym,

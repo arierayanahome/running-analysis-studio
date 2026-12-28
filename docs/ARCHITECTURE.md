@@ -1509,3 +1509,12 @@ Menggantikan penahanan volume otomatis (`evaluateHold` tidak lagi dipanggil apli
 - **Prioritas** — saran harian (nyeri > pemulihan lomba > check-in > HRV/RHR pagi & beban) tetap diputuskan per sesi dan tidak ditimpa keputusan minggu.
 - Tes: `modules/plan/verdict.test.ts`, e2e `scripts/verdict15p-test.mjs`; `fondasi15p` & `ringkas14a` disesuaikan (usulan menunggu Pakai).
 
+## Audit relasi nilai antar halaman (0.11.4)
+
+Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
+- **Rencana** — semua total rencana memakai `effectiveAll` (modules/plan/effective.ts): `weekSummaries` (Jadwal), `ringkasWeek` (Beranda Ringkas: km, sesi, dueKm; sesi istirahat-saran/manual tidak dihitung), `buildMonthly` (Progres bulanan, Rapor, widget), `buildWeekly` (fokus Rekap mingguan), `weekDiscipline`, `weeklyTargetVs`, penahanan/keputusan mingguan.
+- **Beban** — rasio & insight dari `computeLoads` + `acwr` dengan input yang sama (zona dari `zoneContext`/`resolveZones`, jenis lari, RPE jurnal). Lomba terdekat untuk `loadInsight` = lomba program yang bukan santai, di Beranda dan halaman Beban.
+- **Sudah sama sebelumnya** (dicek): kesiapan pagi (`readinessSummary`), zona & HR maks, prediksi waktu (`predict`, HR maks setelan, segmen 42 hari), streak mingguan (`weekTargetFor`).
+- **Belum disatukan (keputusan pengguna)**: pace Jadwal (`startFromFitness` — lari utuh tercepat 12 minggu) vs prediktor (`predict` — 42 hari, tingkat usaha, segmen, tanpa trail). Salinan logika jenis lari di WeeklySummary, MonthlyCard dan physio/load setara dengan `runTypes`.
+- Tes: `modules/audit/sync.test.ts`, e2e `scripts/sinkron-test.mjs`.
+
