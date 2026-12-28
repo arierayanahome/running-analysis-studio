@@ -153,6 +153,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Versi di menu | Baris versi & build kembali tampil di bawah menu garis tiga (sejak 15A hanya di Setelan), supaya mudah dicek setelah pembaruan. Versi 0.11.10 | ✅ Selesai |
 | Tebakan fartlek lebih ketat | Saran jenis lari menyebut fartlek/interval hanya bila dorongannya ≥ 15% waktu lari dan secepat tempo program; lari easy yang pelan tidak lagi mudah dikira fartlek. Jenis yang sudah dikonfirmasi tidak berubah. Versi 0.11.11 | ✅ Selesai |
 | Beranda lebih terbaca | Teks abu-abu di tema gelap lebih terang (kontras ≥ 4,5:1, semua halaman). Kartu Latihan hari ini tidak lagi memberi segitiga merah selama harinya belum habis; hijau tetap muncul saat selesai. Versi 0.11.12 | ✅ Selesai |
+| Menu bawah lebih jelas | Tab aktif berwarna volt dengan latar kapsul, ikon Latihan jadi kalender centang, tombol ＋ lebih besar (48 px). Versi 0.11.13 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").
