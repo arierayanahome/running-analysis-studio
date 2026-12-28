@@ -3,6 +3,7 @@ import { useToday } from '../../lib/today'
 import { getActivePlan, repacePlan, saveHold, startFromFitness } from '../../modules/plan'
 import { weekStart } from '../../modules/training'
 import { loadWeekVerdict } from './weekVerdictLoad'
+import { loadPaceBasis } from './paceBasis'
 import { getDb } from '../../modules/storage'
 import { useLiveQuery } from '../../modules/storage/useLiveQuery'
 import { listStrength } from '../../modules/strength'
@@ -27,12 +28,19 @@ export function useAutoRepace(): void {
   const d = q.status === 'ready' ? q.data : null
   useEffect(() => {
     if (!d) return
-    const next = startFromFitness(d.activities.length ? summarizeFitness(d.activities, today) : null).ref
-    const rp = repacePlan(d.plan, d.workouts, next, today)
-    const plan1 = rp?.plan ?? d.plan
-    const ws1 = rp ? d.workouts.map((w) => rp.changed.find((c) => c.id === w.id) ?? w) : d.workouts
     let off = false
     void (async () => {
+      // 0.11.5: dasar pace dari prediksi 10K (dipilih pelari) — keyakinan Rendah → tidak diubah; selain itu cara lama
+      const pred = d.plan.paceMode === 'prediction' ? await loadPaceBasis(today).catch(() => null) : null
+      if (off) return
+      const rp =
+        d.plan.paceMode === 'prediction'
+          ? pred?.ref
+            ? repacePlan(d.plan, d.workouts, pred.ref, today, Date.now(), { force: true, source: 'prediction' })
+            : null
+          : repacePlan(d.plan, d.workouts, startFromFitness(d.activities.length ? summarizeFitness(d.activities, today) : null).ref, today)
+      const plan1 = rp?.plan ?? d.plan
+      const ws1 = rp ? d.workouts.map((w) => rp.changed.find((c) => c.id === w.id) ?? w) : d.workouts
       const hd = plan1.evaluatedWeeks.includes(weekStart(today)) ? null : await loadWeekVerdict(plan1, ws1, d.strength, today).catch(() => null)
       if (off || (!rp && !hd)) return
       const changed = new Map<string, (typeof d.workouts)[number]>()

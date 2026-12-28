@@ -1515,6 +1515,16 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - **Rencana** — semua total rencana memakai `effectiveAll` (modules/plan/effective.ts): `weekSummaries` (Jadwal), `ringkasWeek` (Beranda Ringkas: km, sesi, dueKm; sesi istirahat-saran/manual tidak dihitung), `buildMonthly` (Progres bulanan, Rapor, widget), `buildWeekly` (fokus Rekap mingguan), `weekDiscipline`, `weeklyTargetVs`, penahanan/keputusan mingguan.
 - **Beban** — rasio & insight dari `computeLoads` + `acwr` dengan input yang sama (zona dari `zoneContext`/`resolveZones`, jenis lari, RPE jurnal). Lomba terdekat untuk `loadInsight` = lomba program yang bukan santai, di Beranda dan halaman Beban.
 - **Sudah sama sebelumnya** (dicek): kesiapan pagi (`readinessSummary`), zona & HR maks, prediksi waktu (`predict`, HR maks setelan, segmen 42 hari), streak mingguan (`weekTargetFor`).
-- **Belum disatukan (keputusan pengguna)**: pace Jadwal (`startFromFitness` — lari utuh tercepat 12 minggu) vs prediktor (`predict` — 42 hari, tingkat usaha, segmen, tanpa trail). Salinan logika jenis lari di WeeklySummary, MonthlyCard dan physio/load setara dengan `runTypes`.
+- **Dasar pace**: disatukan di 0.11.5 (lihat bagian berikut) bila pelari memilih "Pakai prediksi". Salinan logika jenis lari di WeeklySummary, MonthlyCard dan physio/load setara dengan `runTypes`.
 - Tes: `modules/audit/sync.test.ts`, e2e `scripts/sinkron-test.mjs`.
+
+## Satu dasar pace (0.11.5)
+
+- `TrainingPlan.paceMode`: kosong = belum memilih (usulan di Jadwal), `'prediction'` = pace dari prediksi 10K, `'ref'` = lari acuan tercepat 12 minggu (cara Paket I). Divalidasi di backup.
+- `paceBasisFrom(pred)` (insights/predict.ts): prediksi 10K → `start.ref` `{ distanceKm: 10, timeSec, date: tanggal usaha dasar }`; null bila keyakinan Rendah atau belum bisa diprediksi. `pacesFrom(ref).p10` = prediksi 10K / 10, jadi tabel easy/tempo/interval tidak berubah bentuk.
+- `loadPaceBasis(today)` (features/plan/paceBasis.ts) memakai input yang sama dengan kotak prediksi Beranda: `runTypes`, `bestSegments` 42 hari, HR maks setelan. Kotak prediksi Beranda (`raceTiles`) kini juga menerima HR maks setelan.
+- `repacePlan(..., { force, source })`: force melewati aturan "acuan lebih baru/basi" (prediksi bisa lebih lambat, atau kembali ke acuan lama) tapi tetap memakai ambang `REPACE_MIN_SEC` dan aturan sesi yang tidak disentuh; `repaced.source` menentukan teks catatan di Jadwal.
+- Alur: `useAutoRepace` — mode prediksi → `loadPaceBasis` → repace bila ref ada; selain itu cara lama. Aksi `paceAction('apply' | 'keep' | 'back')` membaca rencana & prediksi terbaru; `switchPace` dipakai juga untuk pratinjau usulan.
+- UI: `PaceBasisCard` di kartu program Jadwal (usulan / baris dasar pace + target vs prediksi untuk lomba 10K + Kembali / tautan Pakai prediksi); kotak 10K Beranda ditandai "pace Jadwal". `start.ref` juga acuan deteksi jenis lari (`paceReference`), jadi ikut sinkron.
+- Tes: `insights/paceBasis.test.ts`, `plan/repace.test.ts` (force), e2e `scripts/dasarpace-test.mjs`.
 
