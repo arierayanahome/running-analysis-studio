@@ -108,6 +108,8 @@ const SURGE_PEAK_X = 1.25
 const MAX_SURGE_SEC = 8 * 60
 /** 10L: dorongan sungguhan menaikkan HR; kenaikan < ini (bpm) di sebagian besar dorongan = bukan fartlek/interval */
 export const SURGE_HR_RISE = 6
+/** 0.11.11: porsi minimal waktu dorongan agar lari disebut fartlek/interval; batasnya dari 18 lari yang dikonfirmasi pengguna */
+export const SURGE_MIN_SHARE = 0.15
 
 export interface Bin {
   /** detik sejak mulai (waktu jam) */
@@ -277,7 +279,20 @@ function classifyRunRaw(s: ActivityStream, ref: PaceRef | null): RunClassificati
     }
   }
 
+  // 0.11.11: dorongan diukur relatif ke pace lari itu sendiri, jadi easy yang sangat pelan mudah tampak "fartlek"
+  let weak = false
   if (surges.length >= 3 && !isStrides && !flatHr) {
+    const share = surges.reduce((t, x) => t + x.durSec, 0) / movingSec
+    const mid = median(surges.map((x) => x.paceSec))
+    const slow = ref !== null && mid > ref.tempo[1]
+    weak = share < SURGE_MIN_SHARE || slow
+    if (weak) {
+      const why = [...(share < SURGE_MIN_SHARE ? [`hanya ${Math.round(share * 100)}% dari waktu lari`] : []), ...(slow ? [`pace tengahnya ${fmtPace(mid)} /km, belum secepat tempo (${fmtPace(ref.tempo[1])} /km)`] : [])]
+      reasons.push(`${surges.length} percepatan tidak dihitung sebagai fartlek/interval: ${why.join('; ')}.`)
+    }
+  }
+
+  if (surges.length >= 3 && !isStrides && !flatHr && !weak) {
     const durs = surges.map((x) => x.durSec)
     const recs = surges.flatMap((x) => (x.recoverySec !== null ? [x.recoverySec] : []))
     const regular = surges.length >= 4 && cv(durs) <= 0.3 && recs.length >= 3 && cv(recs) <= 0.35
