@@ -21,12 +21,12 @@ import {
 } from '../../modules/insights'
 import { formatPace } from '../../modules/journal'
 import { EMPTY_PHYSIO, PHYSIO_KEY, type PhysioSettings } from '../../modules/physio'
-import { getActivePlan, pacesFrom } from '../../modules/plan'
+import { getActivePlan } from '../../modules/plan'
 import { RACE_CALENDAR_KEY, validCalendar } from '../../modules/race'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
-import type { RunType } from '../../modules/storage/types'
-import { classifyRun, CONFIDENCE_LABEL, paceReference, shiftMonth } from '../../modules/streams'
+import { CONFIDENCE_LABEL, shiftMonth } from '../../modules/streams'
 import { CONF_TONE, dd, PredictionBody } from '../home/PredictionCard'
+import { plainRunTypes } from '../home/runTypes'
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const DISTANCES = [5, 10, 21.1]
@@ -47,13 +47,7 @@ async function load(today: string) {
     getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
     getSetting<unknown>(db, RACE_CALENDAR_KEY, []),
   ])
-  const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
-  const byId = new Map(streams.map((s) => [s.activityId, s]))
-  const types = new Map<string, RunType>()
-  activities.forEach((a) => {
-    if (a.runType) types.set(a.id, a.runType.type)
-    else if (byId.has(a.id)) types.set(a.id, classifyRun(byId.get(a.id)!, ref).type)
-  })
+  const types = plainRunTypes(activities, streams, active, Date.now())
   const from = Date.parse(`${shiftMonth(today.slice(0, 7), -6)}-01T00:00:00Z`) - 42 * 86_400_000
   const races = seasonRaces(active?.plan.races ?? [], validCalendar(cal) ? cal : [], today)
   return { activities, types, segments: bestSegments(streams, from), races, maxHr: physio?.maxHr ?? null, longest: longestRecentKm(activities, today, addDays(today, -42)) }

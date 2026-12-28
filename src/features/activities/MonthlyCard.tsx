@@ -3,22 +3,21 @@ import { useToday } from '../../lib/today'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Card } from '../../components/ui/Card'
 import { formatPace } from '../../modules/journal'
-import { formatDuration, getActivePlan, pacesFrom } from '../../modules/plan'
+import { formatDuration, getActivePlan } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Activity, PlanWorkout, RunType } from '../../modules/storage/types'
 import {
   buildMonthly,
-  classifyRun,
   CONFIDENCE_LABEL,
   defaultMonth,
   LOAD_LABEL,
-  paceReference,
   QUADRANT_LABEL,
   shiftMonth,
   type Confidence,
   type Finding,
   type MonthlyReport,
 } from '../../modules/streams'
+import { plainRunTypes } from '../home/runTypes'
 
 const hm = (sec: number) => {
   const m = Math.round(sec / 60)
@@ -37,13 +36,7 @@ interface Data {
 async function load(): Promise<Data> {
   const db = getDb()
   const [activities, plan, streams] = await Promise.all([db.activities.toArray(), getActivePlan(db), db.activityStreams.toArray()])
-  const ref = paceReference(plan ? pacesFrom(plan.plan.start.ref) : null, activities, Date.now())
-  const byId = new Map(streams.map((s) => [s.activityId, s]))
-  const types = new Map<string, RunType>()
-  activities.forEach((a) => {
-    if (a.runType) types.set(a.id, a.runType.type)
-    else if (byId.has(a.id)) types.set(a.id, classifyRun(byId.get(a.id)!, ref).type)
-  })
+  const types = plainRunTypes(activities, streams, plan, Date.now())
   return { activities, types, workouts: plan?.workouts ?? null }
 }
 

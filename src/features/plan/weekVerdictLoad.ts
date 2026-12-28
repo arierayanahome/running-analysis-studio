@@ -18,7 +18,7 @@ export async function loadWeekVerdict(plan: TrainingPlan, workouts: readonly Pla
     db.performanceJournal.toArray(),
   ])
   const activities = all.filter((a) => a.date <= today)
-  const { types } = runTypes(activities, streams, { plan, workouts: [...workouts] }, Date.now())
+  const { types } = runTypes(activities, streams, { plan }, Date.now())
   const plainTypes = new Map([...types].map(([k, v]) => [k, v.type]))
   const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physioRaw }, activities, streams, (id) => plainTypes.get(id) ?? null, today, await rhrCheckins(db, today))
   const rpe = rpeByDate(journal, activities)

@@ -9,10 +9,10 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { formatDate } from '../../lib/format'
 import { runDisplayName } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
-import { DAY_LONG, dayOfWeek, effectiveAll, isRestLike, formatDuration, formatPaceRange, getActivePlan, pacesFrom, pickPlanned } from '../../modules/plan'
+import { DAY_LONG, dayOfWeek, effectiveAll, isRestLike, formatDuration, formatPaceRange, getActivePlan, pickPlanned } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
-import { analyzeStream, classifyRun, getStream, paceReference, RUN_TYPE_LABEL, STEADY_TYPES, type StreamAnalysis } from '../../modules/streams'
+import { analyzeStream, classifyRun, getStream, RUN_TYPE_LABEL, STEADY_TYPES, type StreamAnalysis } from '../../modules/streams'
 import { ComparePicker } from './ComparePicker'
 import { DeleteRun } from './DeleteRun'
 import { backToHealth, FROM_HEALTH } from '../settings/healthReturn'
@@ -22,6 +22,7 @@ import { ShoePicker } from '../shoes/ShoePicker'
 import { RunZones } from '../physio/RunZones'
 import { TargetVsCard } from './TargetVsCard'
 import { MergedParts } from './MergeRuns'
+import { runTypeRef } from '../home/runTypes'
 
 const C = { line: 'var(--color-volt)', hr: 'var(--color-bad)', ele: 'var(--color-sky)', grid: 'var(--color-line)', axis: 'var(--color-ink-3)', surface: 'var(--color-surface-2)' }
 const km = (m: number, d = 2) => `${(m / 1000).toLocaleString('id-ID', { maximumFractionDigits: d })} km`
@@ -31,7 +32,7 @@ async function load(id: string) {
   const [activity, stream, plan, activities] = await Promise.all([db.activities.get(id), getStream(db, id), getActivePlan(db), db.activities.toArray()])
   // 15P: dibandingkan dengan sesi efektif — sesi yang disesuaikan jadi easy dinilai sebagai easy, yang jadi istirahat tidak
   const planned = activity && plan ? effectiveAll(plan.workouts).filter((w) => w.date === activity.date && w.kind !== 'strength' && !isRestLike(w)) : []
-  const ref = paceReference(plan ? pacesFrom(plan.plan.start.ref) : null, activities, Date.now())
+  const ref = runTypeRef(plan, activities, Date.now())
   const cls = stream ? classifyRun(stream, ref) : null
   return { activity, stream, planned, cls }
 }

@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useToday } from '../../lib/today'
-import { getActivePlan, pacesFrom } from '../../modules/plan'
+import { getActivePlan } from '../../modules/plan'
 import { pastRaceRuns, pendingReview, RACE_CALENDAR_KEY, RACE_PLANS_KEY, validCalendar, validRacePlans } from '../../modules/race'
 import { pendingRunChecks } from '../../modules/runcheck'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
-import { classifyRun, getStream, paceReference } from '../../modules/streams'
+import { getStream } from '../../modules/streams'
 import { useRaceLater } from '../race/raceLater'
 import { RunCheckSheet } from './RunCheckSheet'
+import { runTypeOf, runTypeRef } from '../home/runTypes'
 
 async function load(today: string) {
   const db = getDb()
@@ -21,8 +22,7 @@ async function load(today: string) {
   let guess = null
   if (first) {
     const stream = await getStream(db, first.id)
-    const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, now)
-    guess = stream ? (classifyRun(stream, ref)?.type ?? null) : null
+    guess = runTypeOf({}, stream, runTypeRef(active, activities, now))
   }
   return { race: race?.race.id ?? null, n: queue.length, first, guess }
 }

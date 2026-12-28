@@ -6,10 +6,11 @@ import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
 import { runDisplayName } from '../../modules/activities'
 import { formatPace } from '../../modules/journal'
-import { formatDuration, getActivePlan, pacesFrom } from '../../modules/plan'
+import { formatDuration, getActivePlan } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Activity, ActivityStream, RunType } from '../../modules/storage/types'
-import { classifyRun, compareRuns, paceReference, RUN_TYPE_LABEL, STEADY_TYPES, type CompareSide, type RunComparison } from '../../modules/streams'
+import { compareRuns, RUN_TYPE_LABEL, STEADY_TYPES, type CompareSide, type RunComparison } from '../../modules/streams'
+import { runTypeOf, runTypeRef } from '../home/runTypes'
 
 const C = { a: 'var(--color-sky)', b: 'var(--color-volt)', grid: 'var(--color-line)', axis: 'var(--color-ink-3)', surface: 'var(--color-surface-2)' }
 
@@ -20,8 +21,8 @@ async function load(ida: string, idb: string): Promise<RunComparison | string> {
   const ab = all.find((x) => x.id === idb)
   if (!aa || !ab) return 'Salah satu lari tidak ditemukan (mungkin sudah dihapus).'
   if (!sa || !sb) return 'Kedua lari perlu rekaman detail (GPX) untuk dibandingkan.'
-  const ref = paceReference(plan ? pacesFrom(plan.plan.start.ref) : null, all, Date.now())
-  const side = (activity: Activity, stream: ActivityStream) => ({ activity, stream, type: activity.runType?.type ?? classifyRun(stream, ref).type })
+  const ref = runTypeRef(plan, all, Date.now())
+  const side = (activity: Activity, stream: ActivityStream) => ({ activity, stream, type: runTypeOf(activity, stream, ref)! })
   return compareRuns(side(aa, sa), side(ab, sb))
 }
 
