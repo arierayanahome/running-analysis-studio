@@ -338,11 +338,35 @@ export interface PlanHold {
   reason: string
   fromKm: number
   toKm: number
-  /** 15P: jarak asli sesi yang dikecilkan — untuk "Kembalikan volume rencana" */
-  orig?: { id: string; km: number | null }[]
+  /** 15P: jarak asli sesi yang dikecilkan — untuk "Kembalikan volume rencana". `prev` = isi sesi sebelum diubah jadi easy (tahap 2). */
+  orig?: { id: string; km: number | null; prev?: WorkoutPrev }[]
   /** 15P: pengguna mengembalikan volume rencana */
   undone?: true
+  /** 15P tahap 2: keputusan mingguan dari sinyal effort. Tanpa ini = penahanan lama (langsung diterapkan). */
+  verdict?: VerdictKind
+  heavy?: number
+  withData?: number
+  confidence?: 'high' | 'medium' | 'low'
+  signals?: VerdictSignal[]
+  /** usulan perubahan — belum diterapkan sampai dipilih "Pakai" */
+  changes?: { id: string; km: number | null; easy?: true }[]
+  status?: 'pending' | 'applied' | 'kept'
 }
+
+export type VerdictKind = 'go' | 'hold' | 'down' | 'nodata' | 'skip'
+export type VerdictSignalKey = 'load' | 'rpe' | 'hr' | 'morning' | 'easy'
+export interface VerdictSignal {
+  key: VerdictSignalKey
+  /** null = sinyal tanpa data (tidak dihitung) */
+  heavy: boolean | null
+  value: string
+  detail: string
+  /** cakupan data, mis. "RPE di 2 dari 3 sesi kunci" */
+  cov: string
+  partial?: true
+}
+/** isi sesi sebelum diubah jadi easy oleh keputusan mingguan — untuk "Kembali ke rencana" */
+export type WorkoutPrev = Pick<PlanWorkout, 'kind' | 'title' | 'key' | 'paceSec' | 'effort' | 'description' | 'durationMin'> & { hrBpm?: [number, number] }
 
 export interface TrainingPlan {
   id: string

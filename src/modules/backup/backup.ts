@@ -287,6 +287,12 @@ export function validStrength(v: unknown): v is StrengthSession {
 const PHASES = ['base', 'build', 'peak', 'taper', 'race', 'recovery'] as const
 const WKINDS = ['easy', 'long', 'quality', 'strides', 'race', 'strength'] as const
 const days = (v: unknown) => Array.isArray(v) && v.length <= 7 && v.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+const pair = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number')
+/** 15P tahap 2: isi sesi sebelum diubah keputusan mingguan */
+function validPrev(p: unknown): boolean {
+  return isObj(p) && oneOf(p.kind, ['easy', 'long', 'quality', 'strides', 'race'] as const) && typeof p.title === 'string' && typeof p.key === 'boolean' && (p.paceSec === null || pair(p.paceSec)) && typeof p.effort === 'string' && typeof p.description === 'string' && numOrNull(p.durationMin) && (p.hrBpm === undefined || pair(p.hrBpm))
+}
+
 export function validPlan(v: unknown): v is TrainingPlan {
   const st = isObj(v) ? v.settings : null
   const sp = isObj(v) ? v.start : null
@@ -322,8 +328,18 @@ export function validPlan(v: unknown): v is TrainingPlan {
         typeof h.reason === 'string' &&
         typeof h.fromKm === 'number' &&
         typeof h.toKm === 'number' &&
-        (h.orig === undefined || (Array.isArray(h.orig) && h.orig.every((o) => isObj(o) && typeof o.id === 'string' && numOrNull(o.km)))) &&
-        (h.undone === undefined || h.undone === true),
+        (h.orig === undefined || (Array.isArray(h.orig) && h.orig.length <= 30 && h.orig.every((o) => isObj(o) && typeof o.id === 'string' && numOrNull(o.km) && (o.prev === undefined || validPrev(o.prev))))) &&
+        (h.undone === undefined || h.undone === true) &&
+        (h.verdict === undefined || oneOf(h.verdict, ['go', 'hold', 'down', 'nodata', 'skip'] as const)) &&
+        (h.heavy === undefined || Number.isInteger(h.heavy)) &&
+        (h.withData === undefined || Number.isInteger(h.withData)) &&
+        (h.confidence === undefined || oneOf(h.confidence, ['high', 'medium', 'low'] as const)) &&
+        (h.status === undefined || oneOf(h.status, ['pending', 'applied', 'kept'] as const)) &&
+        (h.signals === undefined ||
+          (Array.isArray(h.signals) &&
+            h.signals.length <= 5 &&
+            h.signals.every((g) => isObj(g) && oneOf(g.key, ['load', 'rpe', 'hr', 'morning', 'easy'] as const) && (g.heavy === null || typeof g.heavy === 'boolean') && typeof g.value === 'string' && typeof g.detail === 'string' && typeof g.cov === 'string' && (g.partial === undefined || g.partial === true)))) &&
+        (h.changes === undefined || (Array.isArray(h.changes) && h.changes.length <= 30 && h.changes.every((c) => isObj(c) && typeof c.id === 'string' && numOrNull(c.km) && (c.easy === undefined || c.easy === true)))),
     )
   )
 }

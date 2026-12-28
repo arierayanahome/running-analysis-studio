@@ -94,8 +94,8 @@ check('status 7 hari', st.join(',') === 'done,skipped,missed,planned,rest,rest,p
 check('hari ini ditandai', (await a.locator('[data-ringkas-day="2026-12-24"]').getAttribute('data-today')) === '1')
 const km = (await a.locator('[data-ringkas-tile="km"] [data-ringkas-value]').textContent()).replace(/\s+/g, ' ')
 const ss = (await a.locator('[data-ringkas-tile="sessions"] [data-ringkas-value]').textContent()).replace(/\s+/g, ' ')
-// 15P: penahanan volume dihitung saat aplikasi dibuka → Beranda langsung memakai rencana yang sama dengan Jadwal (27 → 25)
-check('kotak km: aktual / rencana (sesudah volume ditahan, sama dengan Jadwal)', km === '5,2 / 25', km)
+// 15P tahap 2: penilaian minggu hanya MENGUSULKAN (27 → 25) — rencana belum berubah sebelum "Pakai", Beranda = Jadwal
+check('kotak km: aktual / rencana (usulan belum dipakai)', km === '5,2 / 27', km)
 check('kotak sesi: selesai / rencana', ss === '1 / 5', ss)
 check('15I: 3 kotak bercincin (km · sesi · disiplin)', (await a.locator('[data-ringkas-tile] svg').count()) === 3 && /^\d+$/.test((await a.locator('[data-ringkas-tile="discipline"] [data-ringkas-value]').textContent()).trim()))
 await a.screenshot({ path: `${outDir}/01-ringkas.png`, fullPage: true })

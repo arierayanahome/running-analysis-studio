@@ -1,7 +1,7 @@
 /**
  * Uji end-to-end 15P tahap 1 — fondasi penyesuaian adaptif:
  * A) HRV turun & RHR naik (Kesiapan pagi "tidak biasa") → Latihan hari ini menyarankan interval jadi easy; Pakai saran tersimpan.
- * B) Penahanan volume dihitung tanpa membuka Jadwal (cukup buka Beranda), tercatat dengan jarak asli, dan bisa dikembalikan di Jadwal.
+ * B) Penilaian minggu dihitung tanpa membuka Jadwal (cukup buka Beranda); tahap 2: usulan baru diterapkan setelah Pakai, dan bisa dikembalikan.
  * Pixel 7, data sintetis. Tanpa data pribadi.
  * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/fondasi15p-test.mjs [outDir]
@@ -90,18 +90,21 @@ await p.reload()
 await p.waitForTimeout(3000)
 let b = await readPlan(p)
 const hold = b.plan.holds[0]
-check('penahanan dihitung hanya dengan membuka Beranda', !!hold && b.plan.evaluatedWeeks.includes('2026-12-28'), JSON.stringify(hold ?? null))
-check('jarak asli disimpan untuk dikembalikan', hold?.orig?.length >= 2)
-const c3 = b.ws.find((w) => w.id === 'c3')
-check('long run minggu ini ikut dikecilkan', c3.distanceKm < 16, String(c3.distanceKm))
+// 15P tahap 2: penahanan lama digantikan keputusan mingguan — kepatuhan rendah → Tahan, tapi menunggu "Pakai"
+check('minggu dinilai hanya dengan membuka Beranda', !!hold && b.plan.evaluatedWeeks.includes('2026-12-28') && hold.verdict === 'hold' && /tercatat 17%/.test(hold.reason), JSON.stringify({ v: hold?.verdict, r: hold?.reason }))
+check('usulan belum mengubah jadwal', b.ws.find((w) => w.id === 'c3').distanceKm === 16 && hold.status === 'pending')
 await p.goto(`${BASE}/#training/plan`)
-const banner = p.locator('[data-hold]')
-await banner.waitFor({ timeout: 20000 })
-await banner.screenshot({ path: `${outDir}/b-hold.png` })
-await p.locator('[data-hold-undo]').click()
-await banner.waitFor({ state: 'detached', timeout: 10000 })
+const card = p.locator('[data-verdict="hold"]')
+await card.waitFor({ timeout: 20000 })
+await card.screenshot({ path: `${outDir}/b-hold.png` })
+await card.locator('[data-verdict-apply]').click()
+await p.locator('[data-verdict-status="applied"]').waitFor({ timeout: 10000 })
 b = await readPlan(p)
-check('Kembalikan volume → jarak asli pulih & penahanan ditandai', b.ws.find((w) => w.id === 'c3').distanceKm === 16 && b.plan.holds[0].undone === true)
+check('Pakai → long run minggu ini ikut dikecilkan, jarak asli disimpan', b.ws.find((w) => w.id === 'c3').distanceKm < 16 && b.plan.holds[0].orig?.length >= 2, String(b.ws.find((w) => w.id === 'c3').distanceKm))
+await p.locator('[data-verdict-undo]').click()
+await p.locator('[data-verdict-status="kept"]').waitFor({ timeout: 10000 })
+b = await readPlan(p)
+check('Kembali ke rencana → jarak asli pulih', b.ws.find((w) => w.id === 'c3').distanceKm === 16 && b.plan.holds[0].status === 'kept')
 await p.reload()
 await p.waitForTimeout(1500)
 b = await readPlan(p)
