@@ -58,7 +58,7 @@ const sec0 = card.locator('xpath=ancestor::section[1]')
 const empty = card.locator('[data-today-actual="empty"]')
 check('sebelum lari: format ringkas sama, nilai "—" (judul, durasi, HR, pace)', (await empty.count()) === 1 && /^Easy run · — km$/.test(await txt(empty.locator('[data-actual-head] p').first())) && /^Durasi — · HR —$/.test(await txt(empty.locator('[data-actual-sub]'))) && /^— pace \/km$/.test(await txt(empty.locator('[data-actual-pace]'))), await txt(empty))
 check('sebelum lari: bar jarak/cadence/HR tetap ada tanpa isi/penanda', /— \/ 5 km · —%/.test(await txt(empty.locator('[data-bar="km"]'))) && /^Cadence — spm 120 140 160 180$/.test(await txt(empty.locator('[data-bar="cad"]'))) && (await empty.locator('[data-cad-fill]').count()) === 0 && /— bpm/.test(await txt(empty.locator('[data-bar="hr"]'))) && (await empty.locator('[data-hr-pin]').count()) === 0)
-check('sebelum lari: badge pojok merah (belum sesuai jadwal), tanpa ikon', (await sec0.locator('[data-today-badge="missed"]').count()) === 1 && (await sec0.locator('[data-today-badge] svg').count()) === 0)
+check('sebelum lari: tanpa badge pojok, hari belum habis (0.11.12)', (await sec0.locator('[data-today-badge]').count()) === 0)
 await sec0.screenshot({ path: `${outDir}/today-empty.png` })
 const emptyH = (await sec0.boundingBox()).height
 

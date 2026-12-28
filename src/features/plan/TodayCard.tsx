@@ -152,9 +152,8 @@ export function TodayCard({ zones = null, compact = false, loadRatio = null }: {
   const list = todays.length ? todays : nextDay
   const runPlan = todays.find((w) => w.kind !== 'strength' && w.adjustment?.decision !== 'applied' && !w.edit?.rest) ?? null
   const status = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), todays.length ? today : w.date)
-  // 10R/10S: segitiga pojok — hijau bila semua sesi hari ini selesai (atau hari istirahat tapi sudah lari), merah bila ada sesi terjadwal yang belum
+  // 10R/10S: segitiga pojok — hijau bila semua sesi hari ini selesai (atau hari istirahat tapi sudah lari). 0.11.12: tanpa merah, karena hari ini belum habis
   const allDone = todays.length ? todays.every((w) => status(w) === 'done') : !!actual
-  const badge = allDone ? 'done' : todays.length ? 'missed' : null
   const zi = actual?.avgHr != null && zones ? zoneOf(actual.avgHr, zones) : null
   const sticker: StickerStats | null = actual
     ? {
@@ -177,18 +176,18 @@ export function TodayCard({ zones = null, compact = false, loadRatio = null }: {
       title={todays.length ? 'Latihan hari ini' : actual ? 'Lari hari ini' : 'Latihan berikutnya'}
       icon={<CalendarDays size={14} aria-hidden />}
       action={
-        <a href={hrefFor('training', 'plan')} className={`text-xs font-medium text-volt${badge ? ' mr-7' : ''}`} data-today-schedule>
+        <a href={hrefFor('training', 'plan')} className={`text-xs font-medium text-volt${allDone ? ' mr-7' : ''}`} data-today-schedule>
           Lihat jadwal
         </a>
       }
     >
-      {badge === 'done' && sticker && <ShareBadge stats={sticker} />}
-      {badge && !(badge === 'done' && sticker) && (
+      {allDone && sticker && <ShareBadge stats={sticker} />}
+      {allDone && !sticker && (
         <span
-          className={`absolute right-0 top-0 h-9 w-9 ${badge === 'done' ? 'bg-ok' : 'bg-bad'} [clip-path:polygon(0_0,100%_0,100%_100%)]`}
+          className="absolute right-0 top-0 h-9 w-9 bg-ok [clip-path:polygon(0_0,100%_0,100%_100%)]"
           role="img"
-          aria-label={badge === 'done' ? 'Selesai' : 'Belum sesuai jadwal'}
-          data-today-badge={badge}
+          aria-label="Selesai"
+          data-today-badge="done"
         />
       )}
       <div data-today-card>
