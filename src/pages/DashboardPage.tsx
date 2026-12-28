@@ -50,7 +50,7 @@ export default function DashboardPage() {
   // Isi tiap kartu yang bisa diatur; dipakai di Beranda biasa & mode atur langsung (10G, #dashboard/edit)
   const cards: Record<HomeCardId, ReactNode> | null = d && {
     family: <FamilyHomeCard />,
-    tiles: <RaceTilesCard tiles={d.home.tiles} />,
+    tiles: <RaceTilesCard tiles={d.home.tiles} paceKey={d.pacePrediction ? '10K' : null} />,
     calendar: <DotCalendarCard input={d.calendar} today={today} onDay={setDay} />,
     challenge: <ChallengeCard items={d.challenges.items} rest={d.challenges.rest} />,
     volume: <VolumeCard home={d.home} fitness={d.fitness} hasPlan={d.hasPlan} monthly={d.monthly} weeks={d.weeks} yearly={d.yearly} dupes={d.dupes} today={today} />,

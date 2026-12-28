@@ -386,7 +386,12 @@ export interface TrainingPlan {
   /** 12B: kapan diarsipkan (status 'archived') */
   archivedAt?: number
   /** Paket I: pembaruan pace otomatis terakhir (lari acuan baru) — untuk catatan di Jadwal */
-  repaced?: { at: number; fromP10: number; toP10: number; refDate: string; count: number }
+  repaced?: { at: number; fromP10: number; toP10: number; refDate: string; count: number; source?: 'prediction' | 'ref' }
+  /**
+   * 0.11.5 dasar pace: 'prediction' = pace ikut prediksi 10K (sama dengan Beranda), diperbarui otomatis;
+   * 'ref' = lari acuan tercepat 12 minggu (cara lama, dipilih pelari); kosong = belum memilih (usulan tampil di Jadwal).
+   */
+  paceMode?: 'prediction' | 'ref'
 }
 
 /** 12B: jenis tujuan utama (12C: vo2 = kejar VO2max, interval lebih sering, uji 5 km). race = menuju lomba; pace = target pace di jarak uji; hr = aerobik (pace santai di HR target); base = konsisten & volume. */

@@ -242,7 +242,7 @@ export function ReadinessDetail({ r, onCheckin }: { r: ReadinessSummary; onCheck
 const CONF_DOT: Record<Confidence, string> = { high: 'bg-ok', medium: 'bg-warn', low: 'bg-none' }
 const short = (s: number) => formatRaceTime(s)
 
-export function RaceTilesCard({ tiles }: { tiles: RaceTile[] }) {
+export function RaceTilesCard({ tiles, paceKey = null }: { tiles: RaceTile[]; paceKey?: string | null }) {
   return (
     <Card
       title="Prediksi waktu lomba"
@@ -269,8 +269,10 @@ export function RaceTilesCard({ tiles }: { tiles: RaceTile[] }) {
             <p className={cn('truncate text-[15px] font-semibold tabular-nums leading-snug', t.locked || t.timeSec === null ? 'text-ink-3/70' : 'text-ink')} data-tile-time>
               {t.timeSec !== null ? short(t.timeSec) : '—'}
             </p>
-            <p className="truncate text-[9.5px] leading-tight text-ink-3" data-tile-sub>
-              {t.locked
+            <p className={cn('truncate text-[9.5px] leading-tight', t.key === paceKey && !t.locked ? 'text-volt' : 'text-ink-3')} data-tile-sub>
+              {t.key === paceKey && !t.locked
+                ? 'pace Jadwal'
+                : t.locked
                 ? `long run ≥${t.unlockKm}km`
                 : t.range
                   ? t.target === 'within' || t.target === 'ahead'

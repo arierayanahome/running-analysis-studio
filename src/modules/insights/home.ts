@@ -257,7 +257,8 @@ export function buildHome(input: HomeInput): HomeReport {
   if (daysSinceRun !== null && daysSinceRun > 7)
     out.push({ id: 'stale', tone: 'info', title: `Lari terakhir tercatat ${daysSinceRun} hari lalu`, text: 'Bila sudah lari sejak itu, import GPX/Strava terbaru agar insight akurat.', confidence: 'high', advice: null, to: ['runs', 'import'] })
 
-  const tiles = raceTiles({ activities: runs, types: plainTypes, segments: input.segments ?? new Map(), asOf: today }, nextPb)
+  // dasar pace (0.11.5): kotak prediksi memakai HR maks setelan — sama dengan halaman Prediksi & dasar pace Jadwal
+  const tiles = raceTiles({ activities: runs, types: plainTypes, segments: input.segments ?? new Map(), asOf: today, maxHr: input.maxHr ?? null }, nextPb)
   return { race, week, lastMonth, prediction, target, predRaceName: nextPb?.name ?? null, tiles, insights: sortInsights(out), lastRunDate, daysSinceRun }
 }
 

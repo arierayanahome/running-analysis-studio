@@ -340,7 +340,8 @@ export function validPlan(v: unknown): v is TrainingPlan {
             h.signals.length <= 5 &&
             h.signals.every((g) => isObj(g) && oneOf(g.key, ['load', 'rpe', 'hr', 'morning', 'easy'] as const) && (g.heavy === null || typeof g.heavy === 'boolean') && typeof g.value === 'string' && typeof g.detail === 'string' && typeof g.cov === 'string' && (g.partial === undefined || g.partial === true)))) &&
         (h.changes === undefined || (Array.isArray(h.changes) && h.changes.length <= 30 && h.changes.every((c) => isObj(c) && typeof c.id === 'string' && numOrNull(c.km) && (c.easy === undefined || c.easy === true)))),
-    )
+    ) &&
+    (v.paceMode === undefined || oneOf(v.paceMode, ['prediction', 'ref'] as const))
   )
 }
 export function validPlanWorkout(v: unknown): v is PlanWorkout {

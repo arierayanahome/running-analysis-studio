@@ -43,6 +43,7 @@ import {
   removeRaceFromPlan,
 } from '../../modules/plan'
 import { AddRaceSheet } from './AddRaceSheet'
+import { PaceBasisCard } from './PaceBasisCard'
 import { getDb } from '../../modules/storage'
 import { rowBadge, type RowBadge } from '../../modules/ringkas'
 import { SkipSheet } from './SkipSheet'
@@ -347,11 +348,12 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
         {adding && <AddRaceSheet plan={plan} workouts={workouts} today={today} onClose={closeAdd} />}
         <p className="mt-2 text-xs text-ink-3">
           Titik awal: {km(plan.start.weeklyKm)}/minggu, terpanjang {km(plan.start.longestKm)} ({plan.start.source === 'strava' ? 'dari Strava' : 'diisi manual'}).
-          {plan.start.ref ? ` Acuan pace: ${km(plan.start.ref.distanceKm)} ${formatDuration(plan.start.ref.timeSec)} (${formatDate(plan.start.ref.date)}).` : ' Tanpa acuan pace — pakai panduan effort.'}
+          {plan.paceMode === 'prediction' ? '' : plan.start.ref ? ` Acuan pace: ${km(plan.start.ref.distanceKm)} ${formatDuration(plan.start.ref.timeSec)} (${formatDate(plan.start.ref.date)}).` : ' Tanpa acuan pace — pakai panduan effort.'}
         </p>
+        <PaceBasisCard plan={plan} workouts={workouts} today={today} />
         {plan.repaced && (
           <p className="mt-1 text-xs text-ok" data-plan-repaced>
-            Pace diperbarui dari lari acuan {formatDate(plan.repaced.refDate)}: setara 10K {formatPaceRange([plan.repaced.fromP10, plan.repaced.fromP10])} → {formatPaceRange([plan.repaced.toP10, plan.repaced.toP10])} ({plan.repaced.count} sesi mendatang; sesi yang diubah manual tetap).
+            {plan.repaced.source === 'prediction' ? `Pace diperbarui dari prediksi 10K (dasar ${formatDate(plan.repaced.refDate)})` : plan.repaced.source === 'ref' ? `Pace dikembalikan ke lari acuan ${formatDate(plan.repaced.refDate)}` : `Pace diperbarui dari lari acuan ${formatDate(plan.repaced.refDate)}`}: setara 10K {formatPaceRange([plan.repaced.fromP10, plan.repaced.fromP10])} → {formatPaceRange([plan.repaced.toP10, plan.repaced.toP10])} ({plan.repaced.count} sesi mendatang; sesi yang diubah manual tetap).
           </p>
         )}
       </Card>

@@ -42,8 +42,17 @@ export function shouldRepace(oldRef: PlanStart['ref'], next: PlanStart['ref'], t
  * Hitung pembaruan pace. `next` = lari acuan terbaru (tercepat setara 10K dalam 12 minggu, lihat startFromFitness).
  * null bila tidak perlu (tanpa acuan lama, acuan sama, selisih < REPACE_MIN_SEC, atau tidak ada sesi yang berubah).
  */
-export function repacePlan(plan: TrainingPlan, workouts: readonly PlanWorkout[], next: PlanStart['ref'], today: string, now = Date.now()): Repace | null {
-  if (!shouldRepace(plan.start.ref, next, today)) return null
+export function repacePlan(
+  plan: TrainingPlan,
+  workouts: readonly PlanWorkout[],
+  next: PlanStart['ref'],
+  today: string,
+  now = Date.now(),
+  /** 0.11.5: force = lewati aturan "acuan lebih baru/basi" (dasar pace dari prediksi, atau kembali ke acuan lama); ambang 3 dtk/km tetap */
+  opts: { force?: boolean; source?: 'prediction' | 'ref' } = {},
+): Repace | null {
+  const same = !!next && !!plan.start.ref && next.date === plan.start.ref.date && next.timeSec === plan.start.ref.timeSec && next.distanceKm === plan.start.ref.distanceKm
+  if (opts.force ? same : !shouldRepace(plan.start.ref, next, today)) return null
   const a = pacesFrom(plan.start.ref)
   const b = pacesFrom(next)
   if (!a || !b) return null
@@ -61,5 +70,5 @@ export function repacePlan(plan: TrainingPlan, workouts: readonly PlanWorkout[],
     const paceSec: [number, number] = [shift(w.paceSec[0]), shift(w.paceSec[1])]
     if (paceSec[0] !== w.paceSec[0] || paceSec[1] !== w.paceSec[1]) changed.push({ ...w, paceSec })
   }
-  return { plan: { ...plan, start, updatedAt: now, repaced: { at: now, fromP10: a.p10, toP10: b.p10, refDate: next!.date, count: changed.length } }, changed, fromP10: a.p10, toP10: b.p10 }
+  return { plan: { ...plan, start, updatedAt: now, repaced: { at: now, fromP10: a.p10, toP10: b.p10, refDate: next!.date, count: changed.length, ...(opts.source ? { source: opts.source } : {}) } }, changed, fromP10: a.p10, toP10: b.p10 }
 }

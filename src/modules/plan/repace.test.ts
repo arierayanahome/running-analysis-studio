@@ -60,3 +60,19 @@ describe('Paket I: pace Jadwal ikut lari acuan terbaru', () => {
     expect(repacePlan(plan(), ws, null, '2026-12-19')).toBeNull()
   })
 })
+
+describe('0.11.5: dasar pace dari prediksi (force)', () => {
+  const ws = [w('2026-12-20', 'easy', p.easy), w('2026-12-22', 'quality', p.tempo)]
+  it('force menerima acuan yang lebih LAMA tanggalnya (prediksi lebih lambat) — cara biasa menolak', () => {
+    const slower = { distanceKm: 10, timeSec: 4000, date: '2026-09-20' } // 6:40/km, dasar lebih lama
+    expect(repacePlan(plan(), ws, slower, '2026-12-19', 5)).toBeNull()
+    const r = repacePlan(plan(), ws, slower, '2026-12-19', 5, { force: true, source: 'prediction' })!
+    expect(r.toP10 - r.fromP10).toBe(10)
+    expect(r.plan.repaced?.source).toBe('prediction')
+    expect(r.changed.find((x) => x.date === '2026-12-22')!.paceSec).toEqual([p.tempo[0] + 10, p.tempo[1] + 10])
+  })
+  it('force tetap memakai ambang 3 dtk/km dan menolak acuan yang sama persis', () => {
+    expect(repacePlan(plan(), ws, { ...ref0, timeSec: ref0.timeSec + 20, date: '2026-12-01' }, '2026-12-19', 5, { force: true })).toBeNull()
+    expect(repacePlan(plan(), ws, ref0, '2026-12-19', 5, { force: true })).toBeNull()
+  })
+})

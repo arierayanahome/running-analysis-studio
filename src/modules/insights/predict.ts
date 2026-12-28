@@ -203,3 +203,16 @@ export function targetBadge(sec: number): string {
   const m = s / 60
   return m < 60 ? `sub-${m}` : `sub-${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
 }
+
+/** Jarak dasar pace program: pace easy/tempo/interval dihitung dari prediksi 10K (lihat plan/generate pacesFrom). */
+export const PACE_BASIS_KM = 10
+
+/**
+ * Dasar pace (0.11.5): prediksi 10K yang SAMA dengan Beranda/Prediksi dijadikan lari acuan program.
+ * ref null bila belum bisa diprediksi atau keyakinan Rendah (dasarnya hanya lari santai) — pace tidak dibuat dari tebakan.
+ */
+export function paceBasisFrom(pred: Prediction): { distanceKm: number; timeSec: number; date: string } | null {
+  if (pred.timeSec === null || !pred.basis || pred.confidence === 'low') return null
+  return { distanceKm: pred.distanceKm, timeSec: pred.timeSec, date: pred.basis.date }
+}
+
