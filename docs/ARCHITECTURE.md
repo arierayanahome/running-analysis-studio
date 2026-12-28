@@ -1464,3 +1464,15 @@ Loader semua halaman (Profil fisiologis, Beranda, Widget/Ringkasan progres, Rapo
 - **Istilah**: "Minggu aktif beruntun" (≥ 1 lari; Rekap & Battle) dibedakan dari streak target hari lari.
 - **Widget** menghitung titik "keras" dengan RPE jurnal (sama dengan kalender Beranda).
 - Uji: `consistency.test.ts` (blok 15N), `scripts/audit15n-test.mjs`.
+
+## Tren check-in pagi (Phase 15O)
+
+`modules/checkin/trend.ts` `checkinTrend(checkins, key, today, span, hardDays)` — murni, tanpa DB:
+
+- **Rata-rata 7 hari** per hari (≥ 4 nilai dalam 7 hari), **kisaran normal** = rata-rata ± 1 SD dari 60 hari sebelum 7 hari terakhir (≥ 20 nilai; SD minimum 1 bpm/ms atau 15 menit tidur).
+- **Hari tidak biasa** memakai `readinessSummary` (baseline 7 hari, aturan RHR +5 bpm, HRV −15%, tidur −45 menit) — sama dengan kartu kesiapan.
+- **Hari keras** dari `dayIntensities` (mark `hard`), dimuat di `features/checkin/trendLoad.ts` dengan zona, RPE jurnal dan jenis lari yang sama dengan kalender Beranda.
+- **Kalimat analisa**: posisi rata-rata 7 hari vs kisaran; 30 hari terakhir vs 30 hari dua bulan sebelumnya (ambang RHR 2 bpm, HRV 3 ms, tidur 15 menit); pagi sesudah hari keras vs pagi lain (≥ 4 vs ≥ 10 pagi dalam 60 hari; HRV ≥ 5%, RHR ≥ 2 bpm); tidur < 6 jam ≥ 3 malam dalam 14 hari.
+- **Keyakinan**: tinggi bila kisaran ada dan ≥ 24 dari 30 hari terisi, sedang ≥ 14, selain itu rendah. Saran ("sesi berat boleh diganti easy") hanya muncul bila keyakinan bukan rendah dan arahnya memburuk. Tidak ada skor gabungan, tidak ada diagnosis.
+- UI: `features/checkin/CheckinTrendCard.tsx` (SVG, `data-checkin-trend`, `data-trend-*`), di Latihan › Jurnal (di atas Riwayat check-in) dan Lari › Progres (`checkin`).
+- Uji: `modules/checkin/trend.test.ts`, `scripts/checkin15o-test.mjs`.
