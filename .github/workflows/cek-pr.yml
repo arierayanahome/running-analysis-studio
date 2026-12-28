@@ -1,0 +1,29 @@
+# Cek setiap PR sebelum merge: merge ke main langsung tayang (pages.yml).
+name: Cek PR
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cek-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # build sudah termasuk typecheck (tsc -b)
+      - run: npm run build
