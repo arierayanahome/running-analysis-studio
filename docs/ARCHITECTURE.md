@@ -1582,3 +1582,7 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 
 - Token gelap `--color-ink-3` `#6f7c8c` → `#7f8c9c`: kontras 5,68 / 5,30 / 4,90 di `bg` / `surface` / `surface-2` (sebelumnya 4,58 / 4,27 / 3,95). Tema terang tidak berubah.
 - `TodayCard`: `data-today-badge` hanya `done`. Kartu ini selalu tentang hari ini, jadi sesi yang belum dijalani belum terlewat; yang terlewat ditandai di baris minggu Ringkas dan Jadwal.
+
+## Menu bawah (0.11.13)
+
+- `BottomNav`: tab aktif `text-volt` + kapsul `bg-volt/15` dan ikon berisi tipis; ikon Latihan `CalendarCheck` (tab dibuka ke Jadwal); lingkaran ＋ 48 px. Tinggi menu tetap 64 px, jadi bar lengket di atasnya tidak bergeser.

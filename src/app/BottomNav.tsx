@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, Dumbbell, Flag, FileUp, Footprints, HeartPulse, House, Plus, Video, type LucideIcon } from 'lucide-react'
+import { CalendarCheck, CalendarDays, ChevronRight, Dumbbell, Flag, FileUp, Footprints, HeartPulse, House, Plus, Video, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { BottomSheet } from '../components/ui/BottomSheet'
 import { cn } from '../lib/cn'
@@ -18,7 +18,7 @@ const LEFT: NavItem[] = [
   { route: 'runs', label: 'Lari', icon: Footprints },
 ]
 const RIGHT: NavItem[] = [
-  { route: 'training', label: 'Latihan', icon: Dumbbell, also: ['health'] },
+  { route: 'training', label: 'Latihan', icon: CalendarCheck, also: ['health'] },
   { route: 'history', label: 'Video', icon: Video, also: ['analysis'] },
 ]
 
@@ -49,10 +49,10 @@ export function BottomNav({ active, routeKey }: { active: RouteName; routeKey: s
         <a
           href={hrefFor(route)}
           aria-current={isActive ? 'page' : undefined}
-          className={cn('flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors', isActive ? 'text-ink' : 'text-ink-3 hover:text-ink-2')}
+          className={cn('flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors', isActive ? 'text-volt' : 'text-ink-3 hover:text-ink-2')}
         >
-          <span className="relative grid h-9 place-items-center">
-            <Icon size={22} strokeWidth={isActive ? 2.25 : 1.75} />
+          <span className={cn('grid h-8 w-13 place-items-center rounded-full', isActive && 'bg-volt/15')}>
+            <Icon size={22} strokeWidth={isActive ? 2.25 : 1.75} fill={isActive ? 'currentColor' : 'none'} fillOpacity={0.2} />
           </span>
           <span>{label}</span>
         </a>
@@ -73,8 +73,8 @@ export function BottomNav({ active, routeKey }: { active: RouteName; routeKey: s
               className="flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium text-volt/90"
               data-quick-actions
             >
-              <span className="grid size-10 place-items-center rounded-full bg-volt text-volt-ink">
-                <Plus size={22} strokeWidth={2.5} />
+              <span className="grid size-12 place-items-center rounded-full bg-volt text-volt-ink">
+                <Plus size={26} strokeWidth={2.5} />
               </span>
             </button>
           </li>
