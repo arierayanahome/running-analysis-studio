@@ -40,7 +40,7 @@ export function storyHighlights(r: Rekap): StoryItem[] {
     b('5k') ? { label: '5K terbaik', value: fmtTime(b('5k')!.timeSec) } : null,
     b('10k') ? { label: '10K terbaik', value: fmtTime(b('10k')!.timeSec) } : null,
     r.races.some((x) => x.timeSec !== null) ? { label: 'Lomba selesai', value: String(r.races.filter((x) => x.timeSec !== null).length) } : null,
-    r.consistency.weekStreak > 1 ? { label: 'Minggu beruntun', value: String(r.consistency.weekStreak) } : null,
+    r.consistency.weekStreak > 1 ? { label: 'Minggu aktif beruntun', value: String(r.consistency.weekStreak) } : null,
     r.consistency.dayStreak > 1 ? { label: 'Hari beruntun', value: String(r.consistency.dayStreak) } : null,
   ]
   return out.filter((x): x is StoryItem => !!x)
@@ -179,7 +179,7 @@ export function drawStory(ctx: CanvasRenderingContext2D, r: Rekap, theme: StoryT
   const cells: StoryItem[] = [
     { label: 'lari', value: String(r.total.runs) },
     { label: 'hari aktif', value: String(r.total.days) },
-    ...hl.filter((h) => h.label !== 'Lomba selesai' && h.label !== 'Minggu beruntun' && h.label !== 'Hari beruntun').slice(0, 2).map((h) => (h.label === 'Lari terjauh' ? { label: 'km terjauh', value: h.value.replace(' km', '') } : h)),
+    ...hl.filter((h) => h.label !== 'Lomba selesai' && h.label !== 'Minggu aktif beruntun' && h.label !== 'Hari beruntun').slice(0, 2).map((h) => (h.label === 'Lari terjauh' ? { label: 'km terjauh', value: h.value.replace(' km', '') } : h)),
   ]
   while (cells.length < 4) cells.push(cells.length === 2 ? { label: 'bergerak', value: r.total.movingSec ? fmtHours(r.total.movingSec) : '—' } : { label: 'minggu aktif', value: String(r.consistency.weeksActive) })
   const gy = 830

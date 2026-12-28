@@ -154,7 +154,7 @@ function Body({ r }: { r: Rekap }) {
       <Section id="consistency" title="Konsistensi">
         <Row id="weeks" label="Minggu ada lari" value={`${c.weeksActive}/${c.weeks}`} />
         <Row id="weeks3" label="Minggu dengan ≥ 3 lari" value={String(c.weeks3)} />
-        <Row id="weekStreak" label="Minggu beruntun terpanjang" value={String(c.weekStreak)} />
+        <Row id="weekStreak" label="Minggu aktif beruntun terpanjang" note="minggu dengan ≥ 1 lari" value={String(c.weekStreak)} />
         <Row id="dayStreak" label="Hari beruntun terpanjang" value={String(c.dayStreak)} />
       </Section>
       <Section id="bests" title="Rekor tahun ini">

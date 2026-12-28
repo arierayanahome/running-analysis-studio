@@ -140,7 +140,7 @@ const METRICS: { key: MetricKey; label: string; lowerBetter?: boolean; get: (s: 
   { key: 'longestKm', label: 'Lari terjauh', get: (s) => s.longestKm },
   { key: 'weekAvgKm', label: 'Rata-rata km/minggu', get: (s) => s.weekAvgKm },
   { key: 'consistencyPct', label: 'Minggu ada lari', get: (s) => s.consistencyPct },
-  { key: 'streakWeeks', label: 'Minggu beruntun', get: (s) => s.streakWeeks },
+  { key: 'streakWeeks', label: 'Minggu aktif beruntun', get: (s) => s.streakWeeks },
   { key: 'best5k', label: '5K tercepat', lowerBetter: true, get: (s) => s.best5k?.sec ?? null },
   { key: 'best10k', label: '10K tercepat', lowerBetter: true, get: (s) => s.best10k?.sec ?? null },
 ]

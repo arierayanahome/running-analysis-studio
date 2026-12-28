@@ -48,7 +48,7 @@ export function raporSections(r: Rapor, o: { health: boolean; forImage?: boolean
   const img = o.forImage === true
   const out: RaporSection[] = []
 
-  const loadNote = r.load.status && r.load.pct !== null ? `${r.load.pct > 0 ? '+' : ''}${r.load.pct}% vs 3 bulan sebelumnya · ${LOAD[r.load.status]}` : 'Belum bisa dibandingkan'
+  const loadNote = r.load.status && r.load.pct !== null ? `${r.load.pct > 0 ? '+' : ''}${r.load.pct}% vs ${r.load.baseMonths ?? 3} bulan sebelumnya · ${LOAD[r.load.status]}` : 'Belum bisa dibandingkan'
   out.push({
     id: 'run',
     title: 'Lari',

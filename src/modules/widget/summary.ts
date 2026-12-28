@@ -20,6 +20,8 @@ export { shiftDay }
 export const WIDGET_PREFIX = 'RAS1'
 export const WIDGET_MAX = 500
 export const WEEK_TARGET = 5
+/** 15N: target hari lari per minggu = jumlah hari lari di program aktif (1–7); tanpa program = 5. Dipakai Beranda, Widget, Rapor. */
+export const weekTargetFor = (runDays: readonly number[] | null | undefined): number => (runDays?.length ? Math.min(7, Math.max(1, runDays.length)) : WEEK_TARGET)
 export const STREAK_MAX_WEEKS = 52
 
 /** Senin dari minggu tanggal d. */
@@ -38,7 +40,8 @@ export interface WidgetSummary {
   zone: number | null
   vo2: { now: number | null; prev: number | null; cls: Vo2Class | null }
   vdot: { now: number | null; prev: number | null; ag: { cls: AgClass; pct: number } | null }
-  lt: { pace: number | null; prevPace: number | null; hr: number | null }
+  /** 15N: `src` = sumber pace ambang — 'jam' bila LTHR yang dipakai dari jam & ada pace ambang jam, else 'app' (VDOT) */
+  lt: { pace: number | null; prevPace: number | null; hr: number | null; src?: 'jam' | 'app' }
   cad: { now: number | null; prev: number | null }
   hrEasy: { now: number | null; prev: number | null; pace: number | null }
   pred5k: { now: number | null; prev: number | null; target: number | null }

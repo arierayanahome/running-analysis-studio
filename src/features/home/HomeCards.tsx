@@ -279,7 +279,7 @@ export function MonthCard({ months, report, today }: { months: readonly string[]
     <Card title={title} icon={<TrendingUp size={14} aria-hidden />} action={more(['runs', 'progress'])}>
       <div className="space-y-2 text-sm" data-home-month={pick}>
         <Row label="Jarak" value={`${n1(m.current.km)} km · ${m.current.runs} lari`} sub={m.partial ? 'Bulan masih berjalan' : undefined} />
-        <Row label="Volume vs 3 bln" value={m.load.status ? `${LOAD_LABEL[m.load.status]} (×${m.load.ratio?.toLocaleString('id-ID')})` : 'Belum bisa dinilai'} />
+        <Row label={`Volume vs ${m.load.baseMonths || 3} bln`} value={m.load.status ? `${LOAD_LABEL[m.load.status]} (×${m.load.ratio?.toLocaleString('id-ID')})` : 'Belum bisa dinilai'} />
         <Row label="Aerobic base" value={v === 'better' ? 'Tampak meningkat' : v === 'worse' ? 'Tampak menurun' : v === 'mixed' ? 'Belum terlihat jelas' : 'Data belum cukup'} />
       </div>
     </Card>

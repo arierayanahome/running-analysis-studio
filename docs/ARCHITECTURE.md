@@ -1452,3 +1452,15 @@ Skrip video klip (pose/bio/report/qa) diberi `passQuick()` agar tetap menguji an
 - **UI:** `features/physio/WatchCard.tsx` di Profil fisiologis (menggantikan baris "Angka jam (Zepp)"): tile + perubahan (LT pace turun = lebih cepat = hijau), grafik tangga berbasis tanggal (VO2max jam vs VDOT app per akhir bulan, tab LT HR & pace terbalik), sheet riwayat.
 - **Rapor:** baris `watch` di bagian Kebugaran, hanya bila ada catatan di bulan itu dan angkanya berubah.
 - **Uji:** `watchLog.test.ts`, `scripts/watch15m-test.mjs` (seed, simpan, ganti hari sama, tab LT, tambah/hapus, Rapor, Export JSON).
+
+## Audit relasi nilai antar halaman (Phase 15N)
+
+Loader semua halaman (Profil fisiologis, Beranda, Widget/Ringkasan progres, Rapor, Rekap, Beban, Tanya AI, prediksi) dijalankan dengan data sintetis yang sama lalu dibandingkan. km/lari/hari, zona HR, HR maks/istirahat, LTHR, VDOT, prediksi 5K–21K sudah sama. Perbaikan:
+
+- **Volume vs bulan sebelumnya** (`streams/monthly.ts` `loadCheck`): bulan yang memuat lari pertama dihitung km/minggu sejak tanggal lari pertama; < 14 hari data → bulan itu dilewati. Rapor & Beranda menulis jumlah bulan pembanding yang sebenarnya (`baseMonths`).
+- **Prediksi Kejar PB** (`insights/home.ts` `racePrediction`) menerima `maxHr` Setelan (Beranda via `buildHome`, ubin Progres via `loadRacePrediction`) — sama dengan ubin 5K/10K.
+- **Pace ambang ikut sumber LTHR** (`physio/watchLog.ts` `watchValueAt`): bila LTHR jam yang dipakai dan ada pace ambang jam, Widget/Ringkasan progres (`lt.src = 'jam'`) dan grafik tren memakai riwayat angka jam (pembanding bulan lalu = angka jam per akhir bulan lalu); selain itu 89% VDOT seperti sebelumnya.
+- **Target hari lari** (`widget/summary.ts` `weekTargetFor`): jumlah hari lari program aktif (1–7), bawaan 5 — dipakai streak Beranda/Widget dan konsistensi Rapor (`RaporInput.weekTarget`).
+- **Istilah**: "Minggu aktif beruntun" (≥ 1 lari; Rekap & Battle) dibedakan dari streak target hari lari.
+- **Widget** menghitung titik "keras" dengan RPE jurnal (sama dengan kalender Beranda).
+- Uji: `consistency.test.ts` (blok 15N), `scripts/audit15n-test.mjs`.

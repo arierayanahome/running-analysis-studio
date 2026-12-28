@@ -59,6 +59,8 @@ export interface RaporInput {
   shoes: readonly { name: string; km: number }[]
   checkins: readonly { date: string; sleepHours: number | null; rhr?: number | null; hrv?: number | null }[]
   fitness: RaporFitnessIn
+  /** 15N: target hari lari per minggu (program aktif; bawaan 5) */
+  weekTarget?: number
 }
 
 export interface RaporRace {
@@ -79,7 +81,7 @@ export interface Rapor {
   /** sampai tanggal ini (akhir bulan, atau hari ini bila bulan berjalan) */
   until: string
   run: { count: number; km: number; movingSec: number; longestKm: number; kmPerWeek: number }
-  load: { status: LoadStatus | null; pct: number | null; confidence: Confidence }
+  load: { status: LoadStatus | null; pct: number | null; confidence: Confidence; baseMonths?: number }
   consistency: {
     /** minggu (Senin di bulan ini) dengan ≥ target hari lari / jumlah minggu itu */
     weeksHit: number
@@ -149,12 +151,13 @@ export function buildRapor(x: RaporInput): Rapor {
   // konsistensi: minggu yang Seninnya jatuh di bulan ini dan sudah dimulai
   const mondays: string[] = []
   for (let d = monday(`${ym}-01`); d <= until; d = shift(d, 7)) if (d.slice(0, 7) === ym) mondays.push(d)
-  const weeksHit = mondays.filter((w) => runDays(x.runs, w) >= RAPOR_WEEK_TARGET).length
+  const target = x.weekTarget ?? RAPOR_WEEK_TARGET
+  const weeksHit = mondays.filter((w) => runDays(x.runs, w) >= target).length
   // minggu yang belum selesai hanya dihitung bila sudah mencapai target (tidak memutus beruntun)
   let streak = 0
   let w = monday(until)
-  if (shift(w, 6) > until && runDays(x.runs, w) < RAPOR_WEEK_TARGET) w = shift(w, -7)
-  for (; streak < 52 && runDays(x.runs, w) >= RAPOR_WEEK_TARGET; w = shift(w, -7)) streak++
+  if (shift(w, 6) > until && runDays(x.runs, w) < target) w = shift(w, -7)
+  for (; streak < 52 && runDays(x.runs, w) >= target; w = shift(w, -7)) streak++
 
   // program: minggu program yang Seninnya di bulan ini
   let program: Rapor['program'] = null
@@ -189,8 +192,8 @@ export function buildRapor(x: RaporInput): Rapor {
     partial: until < end,
     until,
     run: { count: m.current.runs, km: m.current.km, movingSec: m.current.movingSec, longestKm: m.current.longestKm, kmPerWeek: m.current.kmPerWeek },
-    load: { status: m.load.status, pct: m.load.ratio !== null ? Math.round((m.load.ratio - 1) * 100) : null, confidence: m.load.confidence },
-    consistency: { weeksHit, weeks: mondays.length, target: RAPOR_WEEK_TARGET, streak },
+    load: { status: m.load.status, pct: m.load.ratio !== null ? Math.round((m.load.ratio - 1) * 100) : null, confidence: m.load.confidence, baseMonths: m.load.baseMonths },
+    consistency: { weeksHit, weeks: mondays.length, target, streak },
     program,
     aerobic: { verdict: m.aerobic.verdict, confidence: m.aerobic.confidence },
     fitness: {

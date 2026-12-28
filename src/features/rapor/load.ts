@@ -1,4 +1,5 @@
 /** 13B: data rapor bulanan dari IndexedDB (semua dihitung di HP). */
+import { weekTargetFor } from '../../modules/widget'
 import { listCheckins } from '../../modules/checkin'
 import { listCross } from '../../modules/cross'
 import { bestSegments, predict } from '../../modules/insights'
@@ -85,6 +86,7 @@ export async function loadRapor(ym: string, today: string): Promise<RaporData> {
     cross: cross.map((c) => ({ date: c.date, durationSec: c.durationSec })),
     shoes: [...shoeKm].map(([name, km]) => ({ name, km })),
     checkins,
+    weekTarget: weekTargetFor(active?.plan.settings.runDays),
     fitness: {
       // nilai awal hanya bila keyakinannya sendiri bukan rendah
       vdotStart: vS && vS.confidence !== 'low' ? vS.value : null,

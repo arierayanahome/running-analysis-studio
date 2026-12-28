@@ -221,7 +221,7 @@ function KeyNumbers({ summary }: { summary: FitnessSummary }) {
     <Card title="Ringkasan progres" icon={<Gauge size={14} aria-hidden />}>
       <div className="grid grid-cols-2 gap-2" data-key-numbers>
         <Tile data="vo2" label={vo2?.label ?? 'VO2max'} value={vo2 ? n1(vo2.now) : '—'} delta={vo2d?.text} good={vo2d?.good} sub={vo2 ? undefined : 'butuh lari 12–150 menit'} />
-        <Tile data="lt" label="Pace ambang" value={s?.lt.pace ? `${formatPace(s.lt.pace)} /km` : '—'} delta={lt?.text} good={lt?.good} sub={s?.lt.hr ? `LTHR ${s.lt.hr} bpm` : undefined} />
+        <Tile data="lt" label="Pace ambang" value={s?.lt.pace ? `${formatPace(s.lt.pace)} /km` : '—'} delta={lt?.text} good={lt?.good} sub={s?.lt.pace ? `${s.lt.src === 'jam' ? 'dari jam' : 'dari pace lari'}${s.lt.hr ? ` · LTHR ${s.lt.hr} bpm` : ''}` : s?.lt.hr ? `LTHR ${s.lt.hr} bpm` : undefined} />
         <Tile
           data="pred"
           label={predLabel}

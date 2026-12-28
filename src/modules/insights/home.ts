@@ -40,6 +40,8 @@ export interface HomeInput {
   pending: number
   strength: readonly StrengthSession[]
   plan: { races: readonly PlanRace[]; settings: PlanSettings; workouts: PlanWorkout[] } | null
+  /** HR maks dari Setelan (15N, untuk tingkat usaha prediksi) */
+  maxHr?: number | null
   /** segmen tercepat dari rekaman GPX (untuk prediksi lomba) */
   segments?: ReadonlyMap<string, readonly BestEffort[]>
   /** check-in pemulihan (tahap 7B) */
@@ -116,11 +118,12 @@ export function sortInsights(list: readonly Insight[]): Insight[] {
  * Prediksi lomba Kejar PB berikutnya (lomba santai dilewati; tanpa lomba → lomba terdekat / 10K) + cek target.
  * Dipakai Beranda (insight) & kartu prediksi di menu Lari.
  */
-export function racePrediction(i: { today: string; activities: readonly Activity[]; types: Map<string, RunType>; segments: ReadonlyMap<string, readonly BestEffort[]>; races: readonly PlanRace[] }) {
+export function racePrediction(i: { today: string; activities: readonly Activity[]; types: Map<string, RunType>; segments: ReadonlyMap<string, readonly BestEffort[]>; races: readonly PlanRace[]; maxHr?: number | null }) {
   const upcoming = i.races.filter((r) => r.date >= i.today).sort((a, b) => a.date.localeCompare(b.date))
   const nextPb = upcoming.find((r) => r.goal !== 'fun') ?? null
   const runs = i.activities.filter((a) => a.date <= i.today)
-  const prediction = predict({ activities: runs, types: i.types, segments: i.segments, asOf: i.today, distanceKm: nextPb?.distanceKm ?? upcoming[0]?.distanceKm ?? 10 })
+  // 15N: HR maks Setelan (null = perkiraan dari data) — sama dengan ubin Prediksi, jadi keyakinannya sama
+  const prediction = predict({ activities: runs, types: i.types, segments: i.segments, asOf: i.today, maxHr: i.maxHr ?? null, distanceKm: nextPb?.distanceKm ?? upcoming[0]?.distanceKm ?? 10 })
   const target = nextPb?.targetSec && prediction.confidence !== 'low' ? checkTarget(prediction, nextPb.targetSec) : null
   return { prediction, target, raceName: nextPb?.name ?? null, hasTarget: !!nextPb?.targetSec }
 }
@@ -223,7 +226,7 @@ export function buildHome(input: HomeInput): HomeReport {
   }
 
   // prediksi lomba
-  const { prediction, target } = racePrediction({ today, activities: runs, types: plainTypes, segments: input.segments ?? new Map(), races: plan?.races ?? [] })
+  const { prediction, target } = racePrediction({ today, activities: runs, types: plainTypes, segments: input.segments ?? new Map(), races: plan?.races ?? [], maxHr: input.maxHr })
   if (target && prediction.range && nextPb)
     out.push({
       id: 'prediction',

@@ -79,7 +79,7 @@ export async function loadHome(today: string) {
   const recovery = rec && readiness && showRecovery(rec, readiness.ready) ? { r: rec, readiness } : null
   const suggestions = injurySuggestions(checkins, injuries, today)
   const extra = [hrLow, loadIns, ...recIns, ...injuryInsights(injuries, suggestions, today), preventionInsight(preventionHint({ checkins: checkins28, injuries, suggestions, strength, today })), activities.length ? checkupInsight(checkupDue(checkups, today)) : null, activities.length || parq.length ? parqInsight(parqDue(parq, today)) : null].filter((x): x is NonNullable<typeof x> => x !== null)
-  const home0 = buildHome({ today, activities, types, pending, strength, plan, segments, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra, calendar: raceCalendar })
+  const home0 = buildHome({ today, activities, types, pending, strength, plan, segments, maxHr: physio.maxHr ?? null, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra, calendar: raceCalendar })
   // ajakan catat cedera menggantikan insight nyeri untuk area+sisi yang sama (nasihatnya sama, tidak dobel)
   const dupPain = new Set(suggestions.map((g) => `pain-${painKey(g)}`))
   const home = { ...home0, insights: home0.insights.filter((i) => !dupPain.has(i.id)) }

@@ -217,7 +217,14 @@ function monthStat(ym: string, runs: readonly Activity[], today: string): MonthS
 
 function loadCheck(cur: MonthStat, prev: MonthStat[], firstDate: string | null, partialNote: boolean): LoadCheck {
   // bulan sebelum lari pertama tercatat tidak dihitung (bukan berarti 0 km)
-  const base = prev.filter((m) => firstDate !== null && `${m.ym}-${String(daysIn(m.ym)).padStart(2, '0')}` >= firstDate)
+  // 15N: bulan lari pertama hanya dihitung sejak tanggal lari pertama (bukan sebulan penuh) — kalau tidak, rata-rata
+  // pembanding terlalu rendah dan bulan berikutnya tampak "Naik tajam". Kurang dari 14 hari data → bulan itu dilewati.
+  const base = prev.flatMap((m) => {
+    if (firstDate === null || `${m.ym}-${String(daysIn(m.ym)).padStart(2, '0')}` < firstDate) return []
+    if (firstDate.slice(0, 7) !== m.ym) return [m]
+    const days = daysIn(m.ym) - num(firstDate.slice(8, 10)) + 1
+    return days < 14 ? [] : [{ ...m, kmPerWeek: r1((m.km / days) * 7) }]
+  })
   if (base.length < 2) return { status: null, ratio: null, baseKmPerWeek: null, baseMonths: base.length, confidence: 'low', note: 'Butuh riwayat ≥ 2 bulan sebelumnya untuk menilai kenaikan volume.' }
   const baseKpw = r1(base.reduce((s, m) => s + m.kmPerWeek, 0) / base.length)
   if (baseKpw < 3) return { status: null, ratio: null, baseKmPerWeek: baseKpw, baseMonths: base.length, confidence: 'low', note: 'Volume bulan-bulan sebelumnya sangat kecil — persentase kenaikan akan menyesatkan.' }

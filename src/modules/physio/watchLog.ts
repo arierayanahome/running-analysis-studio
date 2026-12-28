@@ -101,3 +101,14 @@ export function monthChange(log: readonly WatchEntry[], ym: string): Record<Watc
   }
   return out.vo2 || out.ltHr || out.ltPace ? out : null
 }
+
+/**
+ * 15N: angka jam yang berlaku pada tanggal `asOf` — catatan riwayat terakhir ≤ asOf; tanpa riwayat, angka di setelan
+ * (dianggap berlaku sejak tanggal tesnya bila ada). Dipakai supaya pace ambang mengikuti sumber yang sama dengan LTHR.
+ */
+export function watchValueAt(s: { watchLog?: readonly WatchEntry[]; zeppVo2: number | null; zeppLt: { hr: number; paceSec: number | null; date: string | null } | null }, k: WatchKey, asOf: string): number | null {
+  if (s.watchLog?.length) return seriesOf(s.watchLog, k).filter((p) => p.date <= asOf).at(-1)?.v ?? null
+  const snap = snapOf(s)
+  if (s.zeppLt?.date && s.zeppLt.date > asOf && k !== 'vo2') return null
+  return snap[k]
+}

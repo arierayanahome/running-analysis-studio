@@ -110,7 +110,7 @@ describe('tahun, chip, story', () => {
     expect(fmtTime(1662)).toBe('27:42')
     expect(fmtTime(3725)).toBe('1:02:05')
     const r = buildRekap(base({ runs: [run('2026-02-02', 5), run('2026-02-09', 6)] }))
-    expect(storyHighlights(r).map((h) => h.label)).toEqual(['Lari terjauh', 'Minggu beruntun'])
+    expect(storyHighlights(r).map((h) => h.label)).toEqual(['Lari terjauh', 'Minggu aktif beruntun'])
     expect(storyFileName(r, 'volt')).toBe('rekap-lari-2026-volt.png')
     expect(healthLine(r)).toBeNull()
     const h = buildRekap(base({ checkins: [{ date: '2026-03-01', sleepHours: 7, rhr: 55 }, { date: '2026-03-02', sleepHours: 7.4, rhr: 53 }] }))

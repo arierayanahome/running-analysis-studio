@@ -2,7 +2,7 @@ import { rhrCheckins } from '../../modules/checkin'
 import { bestSegments, predict } from '../../modules/insights'
 import { cadenceOf } from '../../modules/plan/actual'
 import { getActivePlan } from '../../modules/plan'
-import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, paceAt, PHYSIO_KEY, zoneContext, type PhysioSettings } from '../../modules/physio'
+import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, paceAt, PHYSIO_KEY, watchValueAt, zoneContext, type PhysioSettings } from '../../modules/physio'
 import { getDb, getSetting } from '../../modules/storage'
 import { analyzeStream, buildMonthly, comparable, paceOf } from '../../modules/streams'
 import { confFromN, trendPeriods, type TrendConf, type TrendGrain, type TrendMetric, type TrendPoint } from '../../modules/widget'
@@ -90,6 +90,9 @@ export async function loadTrend(metric: TrendMetric, grain: TrendGrain, today: s
       return point(i, r.timeSec, r.confidence)
     }) }
   }
+  // 15N: pace ambang ikut sumber LTHR — riwayat angka jam bila LTHR jam yang dipakai & ada pace ambang jam
+  if (metric === 'lt' && zctx.lthr?.source === 'zepp' && watchValueAt(physio, 'ltPace', today) !== null)
+    return { ref: null, paceBand: null, points: periods.map((p, i) => point(i, watchValueAt(physio, 'ltPace', p.to), 'medium')) }
   // vdot / lt
   return { ref: null, paceBand: null, points: periods.map((p, i) => {
     const v = estimateVdot({ ...pin, asOf: p.to })
