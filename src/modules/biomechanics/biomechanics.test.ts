@@ -125,6 +125,23 @@ describe('pelari sintetis (side view)', () => {
     expect(m(r, 'arm-swing-diff').value!).toBeLessThan(2)
   })
 
+  it('0.11.15: titik garis plumb di tiap IC = angka metrik posisi kaki', () => {
+    const r = run({ fps: 60, duration: 5 })
+    const ics = r.events.filter((e) => e.type === 'IC')
+    expect(r.icMarks.length).toBe(ics.length)
+    expect(r.icMarks.map((x) => x.timestamp)).toEqual([...r.icMarks.map((x) => x.timestamp)].sort((a, b) => a - b))
+    for (const x of r.icMarks) {
+      for (const v of [x.pelvis.x, x.pelvis.y, x.heel.x, x.heel.y]) expect(v >= 0 && v <= 1).toBe(true)
+      // tumit di depan panggul searah lari (generator: dir = 1, ke kanan)
+      expect(x.heel.x).toBeGreaterThan(x.pelvis.x)
+    }
+    for (const side of ['left', 'right'] as const) {
+      const fp = r.icMarks.filter((x) => x.side === side).map((x) => x.footPos).sort((a, b) => a - b)
+      const med = fp.length % 2 ? fp[(fp.length - 1) / 2]! : (fp[fp.length / 2 - 1]! + fp[fp.length / 2]!) / 2
+      expect(med).toBeCloseTo(m(r, `foot-position-ic-${side}`).value!, 0)
+    }
+  })
+
   it('metrik event tubuh bawah konsisten & masuk akal', () => {
     const r = run({ fps: 120, duration: 5 })
     for (const side of ['left', 'right']) {

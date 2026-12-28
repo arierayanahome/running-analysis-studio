@@ -51,6 +51,20 @@ export interface Metric {
   timestamp: number | null
 }
 
+/**
+ * 0.11.15: titik yang dipakai metrik "Posisi kaki saat IC" pada tiap IC (koordinat ternormalisasi 0–1, label kaki
+ * setelah koreksi tertukar). Dipakai overlay garis plumb, jadi angka di gambar = angka metrik.
+ */
+export interface IcMark {
+  side: Side
+  timestamp: number
+  frameIndex: number
+  pelvis: { x: number; y: number }
+  heel: { x: number; y: number }
+  /** % panjang tungkai, positif = tumit di depan panggul */
+  footPos: number
+}
+
 export interface BiomechanicsResult {
   view: ViewKind
   /** arah lari di gambar: +1 ke kanan, −1 ke kiri; null = tidak diketahui (frontal/tak terbaca) */
@@ -64,6 +78,8 @@ export interface BiomechanicsResult {
   /** false = landmark tidak cocok dengan sudut kamera yang dipilih */
   viewConsistent: boolean | null
   events: GaitEvent[]
+  /** titik garis plumb di tiap IC (side view) */
+  icMarks: IcMark[]
   strides: number
   steps: number
   metrics: Metric[]

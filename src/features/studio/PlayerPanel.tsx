@@ -1,11 +1,14 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Repeat, Scissors } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, ImageDown, Pause, Play, Repeat, Scissors } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { formatClock, timeToFrame } from '../../modules/video/frameClock'
-import { containRect, drawAngleLabels, drawSkeleton, findFrameAt } from '../../modules/pose/skeleton'
+import { containRect } from '../../modules/pose/skeleton'
+import { icNav, paintOverlay, SIDE_NAME, type SkeletonOverlay } from '../../modules/pose/guides'
 import { PHASE_LABEL, phaseAt, type GaitEvent } from '../../modules/biomechanics'
 import { studio, useStudio, type Segment } from './studioStore'
 import { PLAYBACK_RATES, usePlayer } from './usePlayer'
+import { SaveFrameSheet } from './SaveFrameSheet'
+import type { CaptionInfo } from '../../modules/pose/frameImage'
 
 interface PlayerPanelProps {
   url: string
@@ -21,21 +24,16 @@ interface PlayerPanelProps {
   busy?: boolean
   /** Event gait (IC/MS/TO) untuk penanda timeline & label fase. */
   events?: readonly GaitEvent[] | null
+  /** 0.11.15: data keterangan untuk Simpan frame (PNG) */
+  capture?: Pick<CaptionInfo, 'view' | 'metrics' | 'date' | 'fileName'>
 }
 
-export interface SkeletonOverlay {
-  /** urut naik */
-  timestamps: readonly number[]
-  data: readonly (Float32Array | null)[]
-  /** jarak antar frame hasil (detik), untuk toleransi pencarian */
-  frameStep: number
-  /** tampilkan label sudut sendi */
-  angles: boolean
-}
+export type { SkeletonOverlay }
 
 const MIN_SEGMENT = 0.2
 
-export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory, overlay, busy = false, events = null }: PlayerPanelProps) {
+export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory, overlay, busy = false, events = null, capture }: PlayerPanelProps) {
+  const [saveOpen, setSaveOpen] = useState(false)
   const memoryNote = inMemory ? ' · memori' : ''
   const videoRef = useRef<HTMLVideoElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
@@ -68,13 +66,9 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
       if (!v || !c || !ctx) return
       ctx.clearRect(0, 0, c.width, c.height)
       if (!overlay) return
-      const i = findFrameAt(overlay.timestamps, p.time, overlay.frameStep)
-      const data = i === null ? null : overlay.data[i]
-      if (!data) return
       const dpr = c.width / Math.max(1, c.clientWidth)
       const rect = containRect(c.width, c.height, v.videoWidth, v.videoHeight)
-      drawSkeleton(ctx, data, rect, dpr)
-      if (overlay.angles) drawAngleLabels(ctx, data, rect, dpr)
+      paintOverlay(ctx, overlay, p.time, rect, dpr)
     }
     drawRef.current()
   }, [overlay, p.time])
@@ -125,6 +119,13 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
       end: Math.max(p.time, segment.start + MIN_SEGMENT),
     })
   const pct = (t: number) => (dur > 0 ? (t / dur) * 100 : 0)
+  // 0.11.15: loncat antar initial contact (toleransi setengah frame)
+  const nav = icNav(events, p.time, fps ? 0.5 / fps + 1e-3 : 0.02)
+  const goIc = (t: number | null) => {
+    if (t === null) return
+    videoRef.current?.pause()
+    seek(t)
+  }
 
   return (
     <div className="space-y-3">
@@ -246,6 +247,46 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
         </div>
       )}
 
+      {nav.total > 0 && (
+        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2" data-ic-nav>
+          <button
+            type="button"
+            onClick={() => goIc(nav.prev)}
+            disabled={nav.prev === null}
+            aria-label="Initial contact sebelumnya"
+            className="inline-flex h-11 items-center gap-1 rounded-xl border border-volt/40 px-3 text-sm font-medium text-volt disabled:border-line disabled:text-ink-3"
+            data-ic-prev
+          >
+            <ChevronLeft size={16} aria-hidden /> IC
+          </button>
+          <p className="text-center text-xs leading-tight text-ink-2" aria-live="polite" data-ic-label>
+            {nav.current ? (
+              <>
+                <span className="block text-sm font-semibold text-ink">
+                  IC {nav.current.n} dari {nav.total}
+                </span>
+                kaki {SIDE_NAME[nav.current.side]} · {nav.current.timestamp.toFixed(2)} s
+              </>
+            ) : (
+              <>
+                <span className="block text-sm font-semibold text-ink">{nav.total} initial contact</span>
+                loncat ke pendaratan kaki
+              </>
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={() => goIc(nav.next)}
+            disabled={nav.next === null}
+            aria-label="Initial contact berikutnya"
+            className="inline-flex h-11 items-center gap-1 rounded-xl border border-volt/40 px-3 text-sm font-medium text-volt disabled:border-line disabled:text-ink-3"
+            data-ic-next
+          >
+            IC <ChevronRight size={16} aria-hidden />
+          </button>
+        </div>
+      )}
+
       <div className="flex items-center justify-between gap-2">
         <button type="button" onClick={() => p.step(-1)} disabled={!fps} aria-label="Frame sebelumnya" className={ctl}>
           <ChevronLeft size={22} />
@@ -293,6 +334,24 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
         </button>
       </div>
       {p.rate < 1 && <p className="text-xs text-ink-3">Slow motion hanya memperlambat tampilan — jumlah frame data tetap sama.</p>}
+
+      {/* 0.11.15: simpan frame yang tampil (+ overlay) sebagai PNG; aktif saat dijeda */}
+      <button
+        type="button"
+        onClick={() => setSaveOpen(true)}
+        disabled={p.playing || busy}
+        className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-line text-sm font-medium text-ink disabled:text-ink-3"
+        data-save-frame-open
+      >
+        <ImageDown size={16} aria-hidden /> Simpan frame ini (PNG)
+      </button>
+      <SaveFrameSheet
+        open={saveOpen}
+        onClose={() => setSaveOpen(false)}
+        videoRef={videoRef}
+        overlay={overlay}
+        info={{ t: p.time, ic: nav.current, view: capture?.view ?? 'unknown', metrics: capture?.metrics ?? null, date: capture?.date ?? new Date().toISOString().slice(0, 10), fileName: capture?.fileName ?? null }}
+      />
 
       {segment && (
         <details data-no-swipe className="group rounded-2xl border border-line bg-surface">

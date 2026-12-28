@@ -67,6 +67,9 @@ export interface PoseView {
   smooth: boolean
   /** label sudut sendi di skeleton */
   angles: boolean
+  /** 0.11.15: garis plumb dari pinggul & jejak pinggul 1 dtk (tampak samping) */
+  plumb: boolean
+  trail: boolean
 }
 
 export type StudioTab = 'hasil' | 'kualitas' | 'sesi'
@@ -127,7 +130,7 @@ const idlePose: PoseRun = {
   cameraMoving: null,
 }
 const POSE_VIEW_KEY = 'pose.view'
-let poseView: PoseView = { show: true, smooth: true, angles: true }
+let poseView: PoseView = { show: true, smooth: true, angles: true, plumb: true, trail: true }
 void getSetting<PoseView>(getDb(), POSE_VIEW_KEY, poseView)
   .then((v) => {
     poseView = { ...poseView, ...v }

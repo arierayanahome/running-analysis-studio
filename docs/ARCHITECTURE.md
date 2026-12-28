@@ -1590,3 +1590,16 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 ## Area ketuk Beranda (0.11.14)
 
 - `data-today-schedule` dan `data-cal-nav` diperbesar ke ±44 px dengan padding/ukuran + margin negatif, jadi tinggi kepala kartu tidak berubah.
+
+## 5 perbaikan Video (0.11.15)
+
+- `BiomechanicsResult.icMarks` (analyze.ts): di tiap IC tampak samping disimpan titik tengah pinggul, tumit (setelah koreksi kaki tertukar, ternormalisasi 0–1) dan `footPos` (% tungkai) — persis yang dipakai metrik `foot-position-ic-*`, jadi angka di gambar sama dengan angka metrik. Unit test: median `footPos` per sisi = nilai metrik.
+- `modules/pose/guides.ts`: `SkeletonOverlay` (pindah dari PlayerPanel; kini juga `skeleton`, `plumb`, `trail`, `marks`), `pelvisOf`/`groundOf`, `trailPoints` (1 dtk terakhir, putus di celah > 2,5 frame), `icNav`, `markAt` (toleransi setengah frame), `drawPlumb`, `drawTrail`, dan `paintOverlay` yang dipakai pemutar dan ekspor PNG.
+- Garis plumb: garis putus-putus dari titik tengah pinggul ke titik kaki terendah yang terbaca. Di frame IC: segmen oranye pinggul → tumit + label "kaki kanan 18% tungkai di depan pinggul". Jejak pinggul: magenta (biru muda sudah dipakai label sudut siku), memudar, tanpa angka cm.
+- `PoseView.plumb`/`trail` (bawaan nyala, disimpan di `pose.view`); chip Garis plumb & Jejak pinggul serta gambarnya hanya untuk tampak samping.
+- `PlayerPanel`: baris `data-ic-nav` (‹ IC / IC ›, 44 px) di atas tombol frame; label "IC n dari N · kaki … · t s" bila tepat di IC, selain itu "N initial contact".
+- Kartu metrik: ubin 2 kolom → kartu selebar layar (`SummaryTile`) dengan ± SD, sampel, bar kisaran, satu kalimat, "Detail" → popup lama. Ringkasan tampak samping: condong batang tubuh, posisi kaki saat IC, cadence, lutut saat stance (simetri langkah tetap di kategori Simetri). Baris kategori ikut mendapat bar ringkas. Halaman Laporan memakai `SummaryTile compact` (ubin 2 kolom + bar kecil; kalimat ada di Temuan) agar tetap pendek (video14x: < 1150 px).
+- `modules/report/ranges.ts`: `METRIC_RANGES` dibangun dari `RANGES` aturan laporan (condong tubuh, posisi kaki & tulang kering saat IC, lengan menyilang, panggul turun, cadence). `rangeVerdict`: keyakinan Rendah → abu-abu tanpa kalimat; cadence > 200 netral, hanya < 150 di luar kisaran. Kata "kisaran umum", bukan "ideal".
+- Simpan frame: tombol `data-save-frame-open` aktif saat dijeda → `SaveFrameSheet`. `modules/pose/frameImage.ts` menggambar frame video (resolusi asli, lebar maks 1080) + overlay yang menyala + keterangan opsional (IC, waktu, sudut kamera, angka keyakinan Tinggi/Sedang, nama aplikasi & tanggal; baris dipecah agar tidak terpotong). Nama file video hanya bila dipilih. Simpan lewat `a[download]`, Bagikan lewat `navigator.share` bila ada.
+- Uji `scripts/video5x-test.mjs`: video testsrc ffmpeg (tanpa orang) + `scripts/lib/fake-pose-worker.ts` (dibundel rolldown saat uji, dipasang dengan `context.route`, SW diblokir) yang mengirim landmark pelari sintetis. Worker uji tidak ikut ke aplikasi.
+

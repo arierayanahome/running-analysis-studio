@@ -134,6 +134,7 @@ export function analyzeBiomechanics(input: BioInput): BiomechanicsResult {
     shoulderRatio: null,
     viewConsistent: null,
     events: [],
+    icMarks: [],
     strides: 0,
     steps: 0,
     metrics: [],
@@ -328,7 +329,13 @@ export function analyzeBiomechanics(input: BioInput): BiomechanicsResult {
         if (kf !== null) kneeIC.push({ v: kf, t: e.timestamp, vis: visOf(f, [leg.hip, leg.knee, leg.ankle]) })
         const pv = pelvis(f)
         const heel = f.pts[leg.heel] ?? f.pts[leg.ankle]
-        if (pv && heel && legLen) footPos.push({ v: (((heel.x - pv.x) * d) / legLen) * 100, t: e.timestamp, vis: visOf(f, [leg.heel, leg.hip]) })
+        if (pv && heel && legLen) {
+          const fp = (((heel.x - pv.x) * d) / legLen) * 100
+          footPos.push({ v: fp, t: e.timestamp, vis: visOf(f, [leg.heel, leg.hip]) })
+          const W = input.frameWidth || 1
+          const H = input.frameHeight || 1
+          result.icMarks.push({ side, timestamp: e.timestamp, frameIndex: e.frameIndex, pelvis: { x: pv.x / W, y: pv.y / H }, heel: { x: heel.x / W, y: heel.y / H }, footPos: fp })
+        }
         const tb = angleFromDown(f.pts[leg.knee]!, f.pts[leg.ankle]!, d)
         if (tb !== null) tibia.push({ v: tb, t: e.timestamp, vis: visOf(f, [leg.knee, leg.ankle]) })
         const h = f.pts[leg.heel]
@@ -580,5 +587,6 @@ export function analyzeBiomechanics(input: BioInput): BiomechanicsResult {
   if (swaps > 0) notes.push(`${swaps} frame dengan label kaki kiri/kanan tertukar telah dikoreksi berdasarkan kesinambungan gerak.`)
   if (fps) notes.push(`FPS efektif ${Math.round(fps)} — resolusi waktu event ±${Math.round(1000 / fps)} ms.`)
   result.metrics = metrics
+  result.icMarks.sort((a, b) => a.timestamp - b.timestamp)
   return result
 }
