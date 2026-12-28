@@ -6,13 +6,12 @@ import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { listCheckins } from '../../modules/checkin'
 import { buildWeekly, lastWeekOf, type WeeklyReport } from '../../modules/insights'
-import { getActivePlan, pacesFrom } from '../../modules/plan'
+import { getActivePlan } from '../../modules/plan'
 import { EMPTY_PHYSIO, PHYSIO_KEY, weekMix, zoneContext, type IntensityMix, type PhysioSettings } from '../../modules/physio'
 import { computeLoads, rpeByDate, weekLoad, type WeekLoad } from '../../modules/load'
 import { listShoes } from '../../modules/shoes'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
-import type { RunType } from '../../modules/storage/types'
-import { classifyRun, paceReference, type TypeSource } from '../../modules/streams'
+import { runTypes } from './runTypes'
 import { listStrength } from '../../modules/strength'
 import { addDays as shift } from '../../lib/dates'
 
@@ -37,14 +36,7 @@ export async function loadWeeklyInput(today: string) {
     getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
     db.performanceJournal.toArray(),
   ])
-  const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, Date.now())
-  const byId = new Map(activities.map((a) => [a.id, a]))
-  const types = new Map<string, { type: RunType; source: TypeSource }>()
-  activities.forEach((a) => a.runType && types.set(a.id, { type: a.runType.type, source: 'confirmed' }))
-  streams.forEach((s) => {
-    const a = byId.get(s.activityId)
-    if (a && !a.runType) types.set(a.id, { type: classifyRun(s, ref).type, source: 'suggested' })
-  })
+  const { types } = runTypes(activities, streams, active, Date.now())
   const plan = active ? { settings: active.plan.settings, workouts: active.workouts, holds: active.plan.holds } : null
   const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => types.get(id)?.type ?? null, today, checkins)
   const loads = computeLoads(activities, { zones: zctx.zones, maxHr: zctx.maxHr.value, streams: zctx.streamMap, types: new Map([...types].map(([k, v]) => [k, v.type])), rpeByDate: rpeByDate(journal, activities) })

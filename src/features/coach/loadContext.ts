@@ -1,17 +1,17 @@
 /** Kumpulkan data lokal → ringkasan angka untuk Tanya AI (lihat modules/coach/context). */
 import { localDate } from '../../modules/activities'
 import { listCheckins, rhrCheckins } from '../../modules/checkin'
-import { buildCoachContext, contextText, SPLIT_RUNS, type TypeSource } from '../../modules/coach'
+import { buildCoachContext, contextText, SPLIT_RUNS } from '../../modules/coach'
 import { listCross } from '../../modules/cross'
 import { bestSegments, predict, raceTiles } from '../../modules/insights'
 import { acwr, computeLoads, rpeByDate } from '../../modules/load'
 import { streamCadence } from '../../modules/metronome'
 import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, PHYSIO_KEY, zoneContext, type PhysioSettings } from '../../modules/physio'
-import { getActivePlan, pacesFrom } from '../../modules/plan'
+import { getActivePlan } from '../../modules/plan'
 import { readinessSummary } from '../../modules/readiness'
 import { getDb, getSetting } from '../../modules/storage'
-import type { RunType } from '../../modules/storage/types'
-import { analyzeStream, classifyRun, paceReference, type Split } from '../../modules/streams'
+import { analyzeStream, type Split } from '../../modules/streams'
+import { runTypes } from '../home/runTypes'
 import { listStrength } from '../../modules/strength'
 import { summarizeFitness } from '../../modules/training'
 import { loadProgramStatus } from '../plan/programStatus'
@@ -30,17 +30,12 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
     db.performanceJournal.toArray(),
     listCross(db),
   ])
-  const ref = paceReference(active ? pacesFrom(active.plan.start.ref) : null, activities, now)
-  const byId = new Map(activities.map((a) => [a.id, a]))
   const streamById = new Map(streams.map((s) => [s.activityId, s]))
-  const types = new Map<string, { type: RunType; source: TypeSource }>()
-  activities.forEach((a) => a.runType && types.set(a.id, { type: a.runType.type, source: 'confirmed' }))
+  const { types } = runTypes(activities, streams, active, now)
   const cadence = new Map<string, number>()
   streams.forEach((s) => {
     const c = streamCadence(s)
     if (c !== null) cadence.set(s.activityId, c)
-    const a = byId.get(s.activityId)
-    if (a && !a.runType) types.set(a.id, { type: classifyRun(s, ref).type, source: 'suggested' })
   })
   const plainTypes = new Map([...types].map(([k, v]) => [k, v.type]))
   const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => plainTypes.get(id) ?? null, today, await rhrCheckins(db, today))

@@ -1528,3 +1528,15 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - UI: `PaceBasisCard` di kartu program Jadwal (usulan / baris dasar pace + target vs prediksi untuk lomba 10K + Kembali / tautan Pakai prediksi); kotak 10K Beranda ditandai "pace Jadwal". `start.ref` juga acuan deteksi jenis lari (`paceReference`), jadi ikut sinkron.
 - Tes: `insights/paceBasis.test.ts`, `plan/repace.test.ts` (force), e2e `scripts/dasarpace-test.mjs`.
 
+## Satu logika jenis lari (0.11.6)
+
+- `features/home/runTypes.ts` jadi satu-satunya tempat tebakan jenis lari dari rekaman:
+  - `runTypeRef(active, activities, now)`: acuan pace (`paceReference` dari `plan.start.ref`, atau median 12 minggu);
+  - `runTypeOf(activity, stream, ref)`: konfirmasi pengguna, atau `classifyRun`;
+  - `runTypes(...)` (dengan sumber confirmed/suggested + saran) dan `plainRunTypes(...)` (peta id → jenis);
+  - `refActivities` opsional: rentang sebagian (Rekap) tetap memakai median dari semua lari.
+- Pemakai: Beranda (homeData, WeeklySummary), Bulanan, Rekap, Prediksi, Profil fisiologis, Tanya AI, Detail lari, Bandingkan, popup cek lari, Progres, verdict minggu.
+- Perbaikan: Progres (`ProgressCard`) dulu memanggil `classifyRun(stream, null)`, jadi lari rata selalu easy/long; tempo rata ikut tren pace@HR dan decoupling. Kini memakai acuan yang sama.
+- Masih memanggil `classifyRun` langsung: `RunDetail` (butuh alasan lengkap, acuan dari `runTypeRef`) dan `streamTrends` (hanya dipakai tes).
+- Tes: `features/home/runTypes.test.ts`.
+

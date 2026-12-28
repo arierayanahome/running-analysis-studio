@@ -4,13 +4,12 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { formatPace } from '../../modules/journal'
-import { formatDuration } from '../../modules/plan'
+import { formatDuration, getActivePlan } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import {
   bandOptions,
   bestSeries,
   cadAtPace,
-  classifyRun,
   decouplingSeries,
   hrAtPace,
   listStreamRuns,
@@ -22,6 +21,7 @@ import {
   type ProgressRun,
   type Trend,
 } from '../../modules/streams'
+import { runTypeOf, runTypeRef } from '../home/runTypes'
 
 type Tab = 'paceHr' | 'hrPace' | 'cad' | 'dec' | 'best'
 const TABS: { id: Tab; label: string }[] = [
@@ -36,8 +36,11 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', '
 const short = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`
 
 async function load(): Promise<ProgressRun[]> {
-  const pairs = await listStreamRuns(getDb())
-  return progressRuns(pairs.map((p) => ({ ...p, type: p.activity.runType?.type ?? classifyRun(p.stream, null).type })))
+  const db = getDb()
+  // 0.11.6: jenis lari dengan acuan pace yang sama dengan halaman lain (dulu tanpa acuan → tempo rata terbaca easy)
+  const [pairs, active, activities] = await Promise.all([listStreamRuns(db), getActivePlan(db), db.activities.toArray()])
+  const ref = runTypeRef(active, activities, Date.now())
+  return progressRuns(pairs.map((p) => ({ ...p, type: runTypeOf(p.activity, p.stream, ref)! })))
 }
 
 const TREND_TEXT: Record<NonNullable<Trend['direction']>, { label: string; tone: string }> = {

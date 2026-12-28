@@ -3,12 +3,12 @@ import { useToday } from '../../lib/today'
 import { useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
-import { adjustedLabel, DAY_SHORT, dayOfWeek, getActivePlan, pacesFrom } from '../../modules/plan'
+import { adjustedLabel, DAY_SHORT, dayOfWeek, getActivePlan } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
-import type { RunType } from '../../modules/storage/types'
-import { buildRecap, classifyRun, INTENSITY_LABEL, paceReference, RUN_TYPE_LABEL, STATUS_LABEL, type Recap, type RecapRun, type SessionStatus, type TypeSource } from '../../modules/streams'
+import { buildRecap, INTENSITY_LABEL, RUN_TYPE_LABEL, STATUS_LABEL, type Recap, type RecapRun, type SessionStatus } from '../../modules/streams'
 import { weekStart } from '../../modules/training'
 import { DAY_MS as DAY, dayMs as toUtc, isoOfMs as iso } from '../../lib/dates'
+import { runTypes } from '../home/runTypes'
 
 type Mode = 'week' | 'month'
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -35,12 +35,7 @@ async function load(from: string, to: string, today: string): Promise<Recap> {
   // audit 15L: sampai hari ini saja, sama dengan kartu lain (lari bertanggal ke depan tidak ikut)
   const inRange = all.filter((a) => a.date >= from && a.date < to && a.date <= today)
   const streams = await db.activityStreams.bulkGet(inRange.map((a) => a.id))
-  const ref = paceReference(plan ? pacesFrom(plan.plan.start.ref) : null, all, Date.now())
-  const types = new Map<string, { type: RunType; source: TypeSource }>()
-  inRange.forEach((a, i) => {
-    if (a.runType) types.set(a.id, { type: a.runType.type, source: 'confirmed' })
-    else if (streams[i]) types.set(a.id, { type: classifyRun(streams[i]!, ref).type, source: 'suggested' })
-  })
+  const { types } = runTypes(inRange, streams.filter((s) => s !== undefined), plan, Date.now(), all)
   return buildRecap({ from, to, today, activities: inRange, types, workouts: plan?.workouts ?? null })
 }
 
