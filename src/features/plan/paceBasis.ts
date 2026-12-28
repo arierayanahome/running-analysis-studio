@@ -6,7 +6,7 @@
  */
 import { bestSegments, paceBasisFrom, PACE_BASIS_KM, predict, type Prediction } from '../../modules/insights'
 import { EMPTY_PHYSIO, PHYSIO_KEY, type PhysioSettings } from '../../modules/physio'
-import { getActivePlan, repacePlan, saveHold, startFromFitness, type Repace } from '../../modules/plan'
+import { getActivePlan, pacesFrom, REPACE_MIN_SEC, repacePlan, saveHold, startFromFitness, type Repace } from '../../modules/plan'
 import { getDb, getSetting } from '../../modules/storage'
 import type { PlanStart, PlanWorkout, TrainingPlan } from '../../modules/storage/types'
 import { summarizeFitness } from '../../modules/training/fitness'
@@ -26,6 +26,14 @@ export async function loadPaceBasis(today: string): Promise<PaceBasis> {
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
   const pred = predict({ activities: activities.filter((a) => a.date <= today), types: plain, segments, asOf: today, maxHr: { ...EMPTY_PHYSIO, ...physio }.maxHr ?? null, distanceKm: PACE_BASIS_KM })
   return { pred, ref: paceBasisFrom(pred) }
+}
+
+/** Ada usulan "Samakan dengan prediksi 10K" yang belum dipilih (kartu usulan & tanda di baris Kelola program). */
+export function hasPaceProposal(plan: TrainingPlan, ref: PlanStart['ref']): boolean {
+  if (plan.paceMode) return false
+  const a = pacesFrom(plan.start.ref)
+  const b = pacesFrom(ref)
+  return !!a && !!b && Math.abs(b.p10 - a.p10) >= REPACE_MIN_SEC
 }
 
 /** Pratinjau / hasil pergantian dasar pace (tanpa menyimpan). */

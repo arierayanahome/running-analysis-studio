@@ -95,6 +95,7 @@ await page.locator('[data-plan-view]').waitFor()
 const ids = Object.fromEntries((await table(page, 'trainingPlans'))[0].races.map((r) => [r.name.split(' ')[0], r.id]))
 
 // Awal musim: tautan ada, tanpa hasil, arah belum bisa dilihat
+await page.locator('[data-plan-manage]').click()
 await page.locator('[data-season-link]').click()
 await page.locator('[data-season]').waitFor()
 check('Jadwal → Timeline musim', page.url().endsWith('#training/plan/season'))

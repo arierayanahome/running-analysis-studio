@@ -159,6 +159,7 @@ if (barbellWeek) {
 check('tukar Rumah/Gym → template setara (dumbel)', swapped)
 
 // Program baru → arsipkan yang lama
+await page.locator('[data-plan-manage]').click()
 await page.locator('[data-plan-new]').click()
 await form().waitFor()
 await page.locator('[data-goal-kind="hr"]').click()
@@ -167,6 +168,8 @@ await step(4)
 await page.locator('[data-plan-preview]').waitFor()
 check('ganti program: pilihan Arsipkan (bawaan) / Hapus', (await page.locator('[data-old-plan="archive"]').getAttribute('aria-checked')) === 'true' && (await page.locator('[data-old-plan="delete"]').count()) === 1)
 await page.getByRole('button', { name: 'Simpan program' }).click()
+await page.locator('[data-plan-view]').waitFor()
+await page.locator('[data-plan-manage]').click()
 await page.locator('[data-plan-archive]').waitFor()
 const all = await table(page, 'trainingPlans')
 check('program lama diarsipkan, jadwal lama tetap', all.length === 2 && all.filter((p) => p.status === 'archived').length === 1 && (await table(page, 'planWorkouts')).some((w) => w.planId === all.find((p) => p.status === 'archived').id))

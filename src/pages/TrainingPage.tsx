@@ -42,7 +42,7 @@ export default function TrainingPage() {
             <RaceCalendarShortcut chip />
           </div>
         )}
-        {tab === 'plan' && (params[1] === 'race' && params[2] ? <RacePlanView raceId={params[2]} /> : params[1] === 'season' ? <SeasonView /> : params[1] === 'races' ? <RaceCalendarView /> : <PlanPanel />)}
+        {tab === 'plan' && (params[1] === 'race' && params[2] ? <RacePlanView raceId={params[2]} /> : params[1] === 'season' ? <SeasonView /> : params[1] === 'races' ? <RaceCalendarView /> : <PlanPanel manage={params[1] === 'program'} />)}
         {tab === 'strength' && <StrengthPanel focus={params[1] === 'prevent' ? params[2] : undefined} />}
         {tab === 'journal' && <JournalPanel runId={params[1] === 'run' ? params[2] : undefined} />}
         {tab === 'tools' && !tool && <ToolsHub />}

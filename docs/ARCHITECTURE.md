@@ -1555,3 +1555,9 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
   - `HeatEffectCard` di Lari › Progres › Fisiologi & beban (`#runs/progress/panas`).
 - Tes: `modules/heat/heat.test.ts`, `runcheck.test.ts` (suhu), e2e `scripts/panas-test.mjs`.
 
+## Jadwal ringkas & Kelola program (0.11.9)
+
+- `PlanView` punya dua tampilan dengan state yang sama: Jadwal (`#training/plan`) dan Kelola program (`manage`, `#training/plan/program`). Tabel "Semua minggu" memilih minggu lalu kembali ke Jadwal.
+- Jadwal: penilaian `pending` (perlu dipilih) → sesi minggu ini → `LastWeekCard` (review + penilaian, lipat; sepanjang minggu, tidak hanya Senin) → Progres & disiplin (lipat; terbuka bila ada saran coach) → peta menuju lomba → baris `ManageLink`.
+- `hasPaceProposal` (paceBasis.ts) dipakai kartu usulan dan tanda "1 usulan pace" di `ManageLink`.
+- Menyimpan/membatalkan form dari Kelola program dan menghapus program kembali ke Jadwal.
