@@ -17,7 +17,7 @@ import { weekStart } from '../training/fitness'
 import { DAY_SHORT } from './defaults'
 import { effectiveAll, isRestLike } from './effective'
 import { addDays, dayOfWeek, EFFORT, round05, runKm } from './generate'
-import { lowReason, markWeek, matchWorkouts, scaleTo, weekBasis, type HoldResult } from './track'
+import { firstWeek, lowReason, markWeek, matchWorkouts, scaleTo, weekBasis, type HoldResult } from './track'
 
 /** Ambang sinyal (berat bila …) */
 export const VERDICT_RULES = { loadHigh: 1.3, rpeOver: 2, hrOver: 5, easyFastPct: 0.5, easyFastSec: 5, downFactor: 0.82, easyFactor: 0.75 }
@@ -51,7 +51,7 @@ const pace = (a: Activity) => (a.distanceKm && a.movingSec ? a.movingSec / a.dis
 export function weekSignals(x: WeekVerdictInput, prevWeek: string): VerdictSignal[] {
   const prevEnd = addDays(prevWeek, 6)
   const prev = effectiveAll(x.workouts.filter((w) => w.week === prevWeek))
-  const matches = matchWorkouts(prev, x.activities, x.strength)
+  const matches = matchWorkouts(prev, x.activities, x.strength, firstWeek(x.workouts))
   const byId = new Map(x.activities.map((a) => [a.id, a]))
   // lari pasangan sesi: lintas hari (activityId) atau lari terpanjang di hari yang sama
   const actOf = (w: PlanWorkout) => {

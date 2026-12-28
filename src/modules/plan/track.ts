@@ -4,7 +4,7 @@
  */
 import { weekStart } from '../training/fitness'
 import type { Activity, PlanWorkout, StrengthSession, TrainingPlan } from '../storage/types'
-import { effectiveAll, isRestLike } from './effective'
+import { effectiveAll, effectiveWorkout, isRestLike } from './effective'
 import { addDays, round05, runKm } from './generate'
 
 export interface WorkoutMatch {
@@ -25,6 +25,11 @@ const KIND_CAT: Partial<Record<PlanWorkout['kind'], string>> = { easy: 'easy', s
 /** Sesi lari yang masih bisa dicocokkan dengan lari di hari lain. */
 const openRunSession = (w: PlanWorkout) =>
   w.kind !== 'strength' && w.kind !== 'race' && w.status === 'planned' && !w.noAutoMatch && !w.edit?.rest && !(w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest')
+/** 0.11.8: sesi berat (tempo/interval) dari hari lain hanya dipenuhi lari berat; jenis yang belum dikonfirmasi tetap boleh. */
+const canServe = (a: MatchRun, w: PlanWorkout) =>
+  !a.runType || effectiveWorkout(w).kind !== 'quality' || RUN_CAT[a.runType.type] === 'quality'
+/** Senin minggu pertama program — lari sebelum tanggal ini bukan bagian program. */
+export const firstWeek = (workouts: readonly PlanWorkout[]) => workouts.reduce((m, w) => (w.week < m ? w.week : m), '9999-12-31')
 /** Hari yang punya rencana lari sendiri (lari di hari itu milik sesi itu). */
 const runPlanDay = (w: PlanWorkout) => w.kind !== 'strength' && w.status !== 'skipped'
 
@@ -35,8 +40,10 @@ export type EffectiveStatus = 'done' | 'skipped' | 'adjusted' | 'missed' | 'plan
  * 15G: lalu lintas hari — lari di hari TANPA rencana lari sendiri dipakai untuk sesi lari ±1 hari yang belum ada larinya
  * (satu lari = satu sesi; jenis yang cocok didahulukan, lalu sesi yang lebih dulu). Bukan lomba/strength,
  * bukan sesi Lewati/istirahat, bukan sesi yang pencocokannya dibatalkan pengguna.
+ * 0.11.8: sesi berat hanya dari lari berat (`canServe`); lari sebelum minggu pertama program tidak dipakai.
+ * `from` wajib diisi `firstWeek(semua sesi)` bila `workouts` hanya sebagian program.
  */
-export function matchWorkouts(workouts: readonly PlanWorkout[], activities: readonly MatchRun[], strength: readonly StrengthSession[]): Map<string, WorkoutMatch> {
+export function matchWorkouts(workouts: readonly PlanWorkout[], activities: readonly MatchRun[], strength: readonly StrengthSession[], from = firstWeek(workouts)): Map<string, WorkoutMatch> {
   const runsByDate = new Map<string, MatchRun[]>()
   for (const a of activities) runsByDate.set(a.date, [...(runsByDate.get(a.date) ?? []), a])
   const strByDate = new Map<string, StrengthSession[]>()
@@ -56,9 +63,9 @@ export function matchWorkouts(workouts: readonly PlanWorkout[], activities: read
   }
   // 15G: lintas hari
   const planned = new Set(workouts.filter(runPlanDay).map((w) => w.date))
-  const free = activities.filter((a) => !planned.has(a.date) && (a.distanceKm ?? 0) > 0).sort((a, b) => a.date.localeCompare(b.date))
+  const free = activities.filter((a) => a.date >= from && !planned.has(a.date) && (a.distanceKm ?? 0) > 0).sort((a, b) => a.date.localeCompare(b.date))
   for (const a of free) {
-    const cands = workouts.filter((w) => !out.has(w.id) && openRunSession(w) && Math.abs(dayDiff(a.date, w.date)) === 1)
+    const cands = workouts.filter((w) => !out.has(w.id) && openRunSession(w) && canServe(a, w) && Math.abs(dayDiff(a.date, w.date)) === 1)
     if (!cands.length) continue
     const cat = a.runType ? RUN_CAT[a.runType.type] : undefined
     cands.sort((x, y) => Number(cat !== undefined && KIND_CAT[y.kind] === cat) - Number(cat !== undefined && KIND_CAT[x.kind] === cat) || x.date.localeCompare(y.date))
@@ -193,7 +200,7 @@ export function weekBasis(plan: TrainingPlan, workouts: readonly PlanWorkout[], 
   const manual = prev.filter((w) => w.status !== 'planned')
   const fresh = activities.some((a) => a.date >= prevWeek)
   if (!fresh && !manual.length) return { skip: 'Belum ada lari minggu lalu yang tercatat — impor data terbaru supaya minggu bisa dinilai.' }
-  const matches = matchWorkouts(prev, activities, strength)
+  const matches = matchWorkouts(prev, activities, strength, firstWeek(workouts))
   const importedKm = activities.filter((a) => a.date >= prevWeek && a.date < week).reduce((s, a) => s + (a.distanceKm ?? 0), 0)
   const markedKm = runKm(prev.filter((w) => w.status === 'done' && !matches.has(w.id)))
   const missedKey = prev.filter((w) => w.key && w.kind !== 'race' && !isRestLike(w) && effectiveStatus(w, matches.get(w.id), today) !== 'done').length
