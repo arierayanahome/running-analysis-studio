@@ -3,6 +3,7 @@
  * Setiap angka hanya dihitung bila datanya ada; selain itu null + alasan. Tidak ada skor keseluruhan.
  */
 import type { ActivityStream, ConfidenceLevel } from '../storage/types'
+import { readDerived, writeDerived } from './derivedStore'
 import { elevationGainLoss } from './build'
 
 export interface Split {
@@ -141,19 +142,33 @@ export function streamSig(s: ActivityStream): string {
   return `${s.activityId}|${s.startTime}|${n}|${s.t[n - 1]}|${s.d[n - 1]}|${h}|${s.hr ? 1 : 0}${s.cad ? 1 : 0}${s.ele ? 1 : 0}`
 }
 
-/** Cache kecil berbatas (FIFO): banyak kartu menganalisis rekaman yang sama berulang kali; hasil diperlakukan read-only. */
-export function memoCache<V>(max = 3000) {
+/**
+ * Cache kecil berbatas (FIFO): banyak kartu menganalisis rekaman yang sama berulang kali; hasil diperlakukan read-only.
+ * 0.11.16: dengan `persist`, hasil juga disimpan di HP (derivedStore) dan dipakai lagi saat aplikasi dibuka berikutnya.
+ */
+export function memoCache<V>(max = 3000, persist?: string) {
   const m = new Map<string, V>()
+  const put = (key: string, v: V) => {
+    if (m.size >= max) m.delete(m.keys().next().value as string)
+    m.set(key, v)
+  }
   return (key: string, make: () => V): V => {
     const hit = m.get(key)
     if (hit !== undefined) return hit
+    if (persist) {
+      const saved = readDerived<V>(`${persist}:${key}`)
+      if (saved !== undefined) {
+        put(key, saved)
+        return saved
+      }
+    }
     const v = make()
-    if (m.size >= max) m.delete(m.keys().next().value as string)
-    m.set(key, v)
+    put(key, v)
+    if (persist) writeDerived(`${persist}:${key}`, v)
     return v
   }
 }
-const analyzeMemo = memoCache<StreamAnalysis>()
+const analyzeMemo = memoCache<StreamAnalysis>(3000, 'analyze')
 
 export function analyzeStream(s: ActivityStream): StreamAnalysis {
   return analyzeMemo(streamSig(s), () => analyzeStreamRaw(s))

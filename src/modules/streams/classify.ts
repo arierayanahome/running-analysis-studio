@@ -177,7 +177,7 @@ function spearman(ys: number[]): number {
   return 1 - (6 * d2) / (n * (n * n - 1))
 }
 
-const classifyMemo = memoCache<RunClassification>()
+const classifyMemo = memoCache<RunClassification>(3000, 'classify')
 
 /** Jenis lari dari rekaman (di-cache per isi rekaman + acuan pace: dipanggil berkali-kali oleh Beranda, widget, prediksi, dll.). */
 export function classifyRun(s: ActivityStream, ref: PaceRef | null): RunClassification {
