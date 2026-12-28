@@ -1571,3 +1571,9 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 ## Versi di menu header (0.11.10)
 
 - `HeaderMenu`: baris `data-header-menu-version` (`v… · build …`) di bawah Setelan, membatalkan bagian "versi hanya di Setelan" dari 15A. Baris di Setelan tetap ada.
+
+## Tebakan fartlek lebih ketat (0.11.11)
+
+- `classifyRun`: ≥ 3 dorongan saja tidak cukup. Total dorongan harus ≥ `SURGE_MIN_SHARE` (15%) waktu bergerak dan median pace-nya ≤ `ref.tempo[1]`; bila tidak, alasannya ditulis dan lari lanjut ke aturan berikutnya (lari-jalan, progresif, tempo, rata).
+- Sebabnya: dorongan = 1,2× pace dasar lari itu sendiri, jadi pada easy yang pelan pace easy biasa pun terhitung.
+- Batas dipilih dari 18 lari berekaman yang dikonfirmasi pengguna (contoh kecil); repetisi sangat pendek (< 15% waktu) tidak lagi dikenali sebagai interval.

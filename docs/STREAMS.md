@@ -42,6 +42,7 @@ Zepp/Amazfit **tidak menulis mode latihan** ke GPX (diperiksa pada file Active 3
 - **Jalan kaki**: cadence < 128 spm (tanpa cadence: kecepatan < 55% median).
 - **Dorongan**: kecepatan ≥ 1,2× dasar (median bagian lari), ≥ 20 dtk, puncak ≥ 1,25×, ≤ 8 menit.
   Dicatat menit, durasi, pace, cadence, HR puncak (+30 dtk karena HR tertinggal), recovery jalan/jog.
+- Fartlek/interval hanya bila dorongan ≥ 15% waktu bergerak dan median pace-nya ≤ batas lambat tempo patokan (tanpa patokan: hanya syarat 15%). 0.11.11
 - Urutan aturan: ≥ 3 dorongan → **interval** (≥ 4, durasi & recovery seragam, CV ≤ 0,3/0,35) atau **fartlek**;
   jalan ≥ 15% → **lari-jalan**; per km makin cepat (sepertiga akhir ≥ 6% lebih cepat, Spearman ≤ −0,7) → **progresif**;
   blok cepat ≥ 10 menit ≥ 10% lebih cepat dari sisanya → **tempo** (dengan pemanasan/pendinginan);

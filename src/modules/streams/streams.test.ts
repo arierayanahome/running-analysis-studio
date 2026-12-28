@@ -292,6 +292,24 @@ describe('jenis lari', () => {
     expect(c.reasons.some((r) => /Tanpa rekaman HR/.test(r))).toBe(true)
   })
 
+  it('0.11.11: dorongan singkat (< 15% waktu) → bukan fartlek, ada alasan', () => {
+    const segs: [number, number][] = [[600, 420], ...reps(4, [40, 285], [300, 420]), [600, 420]]
+    const c = classifyRun(streamOf({ segments: segs, hr: hrFollows(segs) }), REF)
+    expect(c.surges.length).toBeGreaterThanOrEqual(3)
+    expect(c.type).toBe('easy')
+    expect(c.reasons.some((r) => /% dari waktu lari/.test(r))).toBe(true)
+  })
+
+  it('0.11.11: dorongan lama tapi lebih pelan dari tempo → bukan fartlek; tanpa patokan pace tetap fartlek', () => {
+    const segs: [number, number][] = [[600, 560], [90, 390], [120, 560], [150, 390], [200, 560], [80, 390], [90, 560], [180, 390], [400, 560]]
+    const s = streamOf({ segments: segs, hr: (t) => { let a = 0; for (const [d, p] of segs) { if (t < a + d) return p === 390 && t - a >= 30 ? 160 : 135; a += d } return 135 } })
+    const c = classifyRun(s, REF)
+    expect(c.surges.length).toBeGreaterThanOrEqual(3)
+    expect(['fartlek', 'interval']).not.toContain(c.type)
+    expect(c.reasons.some((r) => /belum secepat tempo/.test(r))).toBe(true)
+    expect(classifyRun(s, null).type).toBe('fartlek')
+  })
+
   it('progresif: makin cepat tiap bagian', () => {
     const segs: [number, number][] = [420, 400, 380, 360, 345].map((p) => [Math.round(1.6 * p), p])
     const c = classifyRun(streamOf({ segments: segs }), REF)
