@@ -1613,3 +1613,18 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `clearAllData` juga menghapus `rt40-derived-cache`.
 - Hasil (CPU 4×, buka ke-2/3 dibanding `main`): `[data-home-readiness]` tampil ±3,1–3,4 → ±2,2–2,3 dtk; total long task ±3,4–3,6 → ±1,7–1,8 dtk. Buka pertama sama. Sisa waktu: `deepClone` Dexie atas hasil `toArray()` rekaman (±1 dtk) dan `loadHome`/`zoneContext`.
 - Uji: `derivedStore.test.ts` (simpan → sesi baru tanpa hitung ulang, memo tanpa persist tidak menulis, entri versi lain dibuang, hapus semua); `scripts/gpxcache-test.mjs` (150 rekaman sintetis: teks Beranda & Progres identik dengan hasil hitung ulang, long task turun, Hapus semua data mengosongkan cache).
+
+## Baca rekaman sekali (0.11.17)
+
+- Profil sesudah 0.11.16: sisa waktu terbesar adalah membaca `activityStreams`. Ada 17 loader (Beranda, header, Progres, Jadwal, widget, dsb.) yang masing-masing memanggil `toArray()`, dan di dalam live query Dexie menyalin ulang (`deepClone`) semua titik rekaman di setiap pembacaan (±1 dtk pada CPU 4×).
+- `allStreams(db)` (`modules/streams/repo.ts`) menggantikan `db.activityStreams.toArray()` di semua loader baca:
+  - satu salinan per basis data, dibaca dengan `getAll` IndexedDB langsung (`db.backendDB()`), tanpa salinan kedua Dexie. Pembacaan yang bersamaan memakai satu promise;
+  - objek rekaman di-`Object.freeze` (read-only); array yang dikembalikan selalu salinan, jadi boleh diurutkan;
+  - dibuang saat event global Dexie `storagemutated` menyebut `idb://<db>/activityStreams/…`, termasuk dari tab lain (BroadcastChannel Dexie). Jaga-jaga: bila jumlah kunci berbeda dari salinan, dibaca ulang;
+  - di dalam live query, `primaryKeys()` dipanggil dulu, supaya kartu tetap berlangganan perubahan tabel rekaman;
+  - di dalam transaksi Dexie (`Dexie.currentTransaction`) tetap memakai `toArray()` biasa, supaya transaksi tidak tertutup lebih awal.
+- Tidak diubah: ekspor cadangan (`toArray()` dalam transaksi baca) dan pembacaan per id (`get`/`bulkGet`/`where`).
+- Hasil (CPU 4×, buka ke-2/3, dibanding 0.11.16): `[data-home-readiness]` ±2,7–3,4 → ±1,9–2,0 dtk; long task ±3,0 → ±1,1–1,3 dtk; buka pertama long task ±5,5 → ±3,7 dtk.
+- Uji:
+  - `allStreams.test.ts`: dipakai bersama + read-only; add/put/delete/clear langsung terbaca; basis data lain tidak tercampur; live query terpicu ulang; aman di dalam transaksi.
+  - `scripts/streamread-test.mjs`: dua tab. Tampilan yang berubah sendiri harus sama persis dengan hasil reload setelah rekaman ditambah dari tab lain dan dihapus di tab yang sama. Tanpa pembuangan salinan, 2 cek gagal (sudah dicoba).

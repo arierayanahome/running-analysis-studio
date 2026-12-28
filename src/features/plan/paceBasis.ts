@@ -11,6 +11,7 @@ import { getDb, getSetting } from '../../modules/storage'
 import type { PlanStart, PlanWorkout, TrainingPlan } from '../../modules/storage/types'
 import { summarizeFitness } from '../../modules/training/fitness'
 import { runTypes } from '../home/runTypes'
+import { allStreams } from '../../modules/streams/repo'
 
 export interface PaceBasis {
   pred: Prediction
@@ -20,7 +21,7 @@ export interface PaceBasis {
 
 export async function loadPaceBasis(today: string): Promise<PaceBasis> {
   const db = getDb()
-  const [activities, streams, active, physio] = await Promise.all([db.activities.toArray(), db.activityStreams.toArray(), getActivePlan(db), getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO)])
+  const [activities, streams, active, physio] = await Promise.all([db.activities.toArray(), allStreams(db), getActivePlan(db), getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO)])
   const { types } = runTypes(activities, streams, active, Date.now())
   const plain = new Map([...types].map(([k, v]) => [k, v.type]))
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)

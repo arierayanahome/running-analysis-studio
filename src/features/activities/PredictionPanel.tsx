@@ -27,6 +27,7 @@ import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import { CONFIDENCE_LABEL, shiftMonth } from '../../modules/streams'
 import { CONF_TONE, dd, PredictionBody } from '../home/PredictionCard'
 import { plainRunTypes } from '../home/runTypes'
+import { allStreams } from '../../modules/streams/repo'
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const DISTANCES = [5, 10, 21.1]
@@ -42,7 +43,7 @@ async function load(today: string) {
   const db = getDb()
   const [activities, streams, active, physio, cal] = await Promise.all([
     db.activities.toArray(),
-    db.activityStreams.toArray(),
+    allStreams(db),
     getActivePlan(db),
     getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
     getSetting<unknown>(db, RACE_CALENDAR_KEY, []),

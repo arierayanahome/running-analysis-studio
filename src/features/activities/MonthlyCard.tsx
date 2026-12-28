@@ -18,6 +18,7 @@ import {
   type MonthlyReport,
 } from '../../modules/streams'
 import { plainRunTypes } from '../home/runTypes'
+import { allStreams } from '../../modules/streams/repo'
 
 const hm = (sec: number) => {
   const m = Math.round(sec / 60)
@@ -35,7 +36,7 @@ interface Data {
 
 async function load(): Promise<Data> {
   const db = getDb()
-  const [activities, plan, streams] = await Promise.all([db.activities.toArray(), getActivePlan(db), db.activityStreams.toArray()])
+  const [activities, plan, streams] = await Promise.all([db.activities.toArray(), getActivePlan(db), allStreams(db)])
   const types = plainRunTypes(activities, streams, plan, Date.now())
   return { activities, types, workouts: plan?.workouts ?? null }
 }

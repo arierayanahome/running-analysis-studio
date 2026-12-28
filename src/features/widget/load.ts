@@ -11,6 +11,7 @@ import { analyzeStream, buildMonthly, shiftMonth } from '../../modules/streams'
 import { BASELINE_KEY, baselineSig, monthHr, pickBaseline, prevMonthToDate, weekDays, weekTargetFor, weekStreak, type WidgetSummary } from '../../modules/widget'
 import { runTypes } from '../home/runTypes'
 import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
+import { allStreams } from '../../modules/streams/repo'
 
 const monthEnd = (ym: string) => {
   const [y, m] = ym.split('-').map(Number) as [number, number]
@@ -22,7 +23,7 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
   const db = getDb()
   const [all, streams, active, physioRaw, bodyRaw, storedBase, journal] = await Promise.all([
     db.activities.toArray(),
-    db.activityStreams.toArray(),
+    allStreams(db),
     getActivePlan(db),
     getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
     getSetting<unknown>(db, BODY_KEY, null),

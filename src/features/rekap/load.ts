@@ -14,6 +14,7 @@ import { listStrength } from '../../modules/strength'
 import { runTypes } from '../home/runTypes'
 import { getActivePlan } from '../../modules/plan'
 import { DAY_MS as DAY } from '../../lib/dates'
+import { allStreams } from '../../modules/streams/repo'
 
 
 export interface RekapData {
@@ -25,7 +26,7 @@ export async function loadRekap(year: string, today: string): Promise<RekapData>
   const db = getDb()
   const [all, streams, plans, active, strength, cross, shoes, checkins, cal, physio] = await Promise.all([
     db.activities.toArray(),
-    db.activityStreams.toArray(),
+    allStreams(db),
     db.trainingPlans.toArray(),
     getActivePlan(db),
     listStrength(db),
