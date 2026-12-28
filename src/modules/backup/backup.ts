@@ -315,7 +315,16 @@ export function validPlan(v: unknown): v is TrainingPlan {
     Array.isArray(v.evaluatedWeeks) &&
     v.evaluatedWeeks.every(date) &&
     Array.isArray(v.holds) &&
-    v.holds.every((h) => isObj(h) && date(h.week) && typeof h.reason === 'string' && typeof h.fromKm === 'number' && typeof h.toKm === 'number')
+    v.holds.every(
+      (h) =>
+        isObj(h) &&
+        date(h.week) &&
+        typeof h.reason === 'string' &&
+        typeof h.fromKm === 'number' &&
+        typeof h.toKm === 'number' &&
+        (h.orig === undefined || (Array.isArray(h.orig) && h.orig.every((o) => isObj(o) && typeof o.id === 'string' && numOrNull(o.km)))) &&
+        (h.undone === undefined || h.undone === true),
+    )
   )
 }
 export function validPlanWorkout(v: unknown): v is PlanWorkout {

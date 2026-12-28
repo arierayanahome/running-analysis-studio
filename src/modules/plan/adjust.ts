@@ -6,10 +6,15 @@
  *   / latihan tanpa benturan.
  * - Lelah ≥ 4, pegal ≥ 4, atau tidur < 6 jam hari ini, dan sesinya berat → quality jadi easy pendek (60%), long run dipotong 30%.
  * - Masa pemulihan setelah lomba (8F): quality/long run jadi easy pendek, tanpa perlu check-in.
- * - Easy run / strides / strength / lomba tidak diubah; di luar pemulihan, tanpa check-in hari ini tidak ada saran.
+ * - 15P: angka pagi tidak biasa (≥ 2 dari tidur/HRV/RHR vs 7 hari, aturan Kesiapan pagi, keyakinan bukan rendah) atau beban
+ *   7 hari > 1,5× rata-rata 4 minggu (keyakinan bukan rendah) → sesi berat diringankan sama seperti lelah/tidur kurang.
+ *   Satu angka tidak biasa → hanya catatan (sama dengan Kesiapan pagi: "perhatikan rasa badan").
+ * - Easy run / strides / strength / lomba tidak diubah; di luar pemulihan, tanpa check-in & tanpa lonjakan beban tidak ada saran.
  * Saran hanya saran: pengguna memilih "Pakai saran" atau "Tetap sesuai rencana". Rencana awal tidak ditimpa.
  */
 import { painFlags } from '../checkin/checkin'
+import { ACWR_HIGH } from '../load/load'
+import type { ReadinessSummary } from '../readiness/readiness'
 import type { Checkin, PlanWorkout, WorkoutAdjustment } from '../storage/types'
 import { round05 } from './generate'
 
@@ -22,8 +27,8 @@ export interface AdjustSuggestion {
   text: string
   /** saran tambahan (mis. kapan ke tenaga medis) */
   note: string | null
-  /** asal saran: masa pemulihan lomba (tanpa check-in) atau check-in hari ini */
-  source?: 'recovery' | 'checkin'
+  /** asal saran: masa pemulihan lomba (tanpa check-in), check-in hari ini, atau (15P) angka pagi/beban */
+  source?: 'recovery' | 'checkin' | 'signals'
 }
 
 const RUN_KINDS = new Set<PlanWorkout['kind']>(['easy', 'long', 'quality', 'strides'])
@@ -61,11 +66,35 @@ export function upcomingRecoveryAdjust(w: PlanWorkout, recovery: RecoveryContext
   return day <= recovery.windowDays ? recoveryAdjust(w, recovery, day) : null
 }
 
-export function suggestAdjustment(w: PlanWorkout, checkins: readonly Checkin[], today: string, recovery?: RecoveryContext | null): AdjustSuggestion | null {
+/** 15P: sinyal tambahan — Kesiapan pagi (readinessSummary hari ini) & rasio beban 7 hari vs 4 minggu (null = tidak dipakai). */
+export interface AdjustSignals {
+  readiness?: ReadinessSummary | null
+  loadRatio?: number | null
+}
+
+/** 15P: alasan dari angka pagi (≥ 2 tidak biasa, keyakinan bukan rendah) dan lonjakan beban. */
+export function signalReasons(s: AdjustSignals | undefined): string[] {
+  const out: string[] = []
+  const r = s?.readiness
+  if (r?.hasMorning && r.status && r.status.confidence !== 'low') {
+    const odd = r.metrics.filter((m) => m.unusual)
+    if (odd.length >= 2) out.push(...odd.map(oddText))
+  }
+  if (s?.loadRatio != null && s.loadRatio > ACWR_HIGH) out.push(`beban 7 hari ${fmt(s.loadRatio)}× rata-rata 4 minggu`)
+  return out
+}
+const oddText = (m: ReadinessSummary['metrics'][number]): string => {
+  if (m.key === 'hrv') return `HRV ${fmt(m.value ?? 0)} ms (${m.deltaPct !== null ? `${fmt(m.deltaPct).replace('-', '−')}%` : 'turun'})`
+  if (m.key === 'rhr') return `RHR ${fmt(m.value ?? 0)} bpm (+${fmt(m.delta ?? 0)})`
+  return `tidur ${fmt(m.value ?? 0)} jam`
+}
+
+export function suggestAdjustment(w: PlanWorkout, checkins: readonly Checkin[], today: string, recovery?: RecoveryContext | null, signals?: AdjustSignals): AdjustSuggestion | null {
   if (w.date !== today || !RUN_KINDS.has(w.kind) || w.status !== 'planned') return null
   const c = checkins.find((x) => x.date === today)
   const inRecovery = recovery && recovery.day <= recovery.windowDays && (w.kind === 'quality' || w.kind === 'long')
-  if (!c && !inRecovery) return null
+  const sig = w.kind === 'quality' || w.kind === 'long' ? signalReasons(signals) : []
+  if (!c && !inRecovery && !sig.length) return null
 
   const pains = c ? painFlags(checkins, today).filter((p) => p.today > 0) : []
   if (pains.length) {
@@ -81,21 +110,23 @@ export function suggestAdjustment(w: PlanWorkout, checkins: readonly Checkin[], 
   }
 
   if (inRecovery) return recoveryAdjust(w, recovery, recovery.day)
-  if (!c) return null
 
   const tired: string[] = []
-  if ((c.fatigue ?? 0) >= 4) tired.push(`Lelah ${c.fatigue}/5`)
-  if ((c.soreness ?? 0) >= 4) tired.push(`pegal ${c.soreness}/5`)
-  if (c.sleepHours !== null && c.sleepHours < 6) tired.push(`tidur ${fmt(c.sleepHours)} jam`)
+  if (c && (c.fatigue ?? 0) >= 4) tired.push(`Lelah ${c.fatigue}/5`)
+  if (c && (c.soreness ?? 0) >= 4) tired.push(`pegal ${c.soreness}/5`)
+  if (c && c.sleepHours !== null && c.sleepHours < 6) tired.push(`tidur ${fmt(c.sleepHours)} jam`)
+  const feel = tired.length
+  for (const x of sig) if (!(x.startsWith('tidur') && tired.some((t) => t.startsWith('tidur')))) tired.push(x)
   if (!tired.length) return null
   const reason = tired.join(' · ').replace(/^./, (x) => x.toUpperCase())
+  const source: AdjustSuggestion['source'] = tired.length > feel ? 'signals' : 'checkin'
   if (w.kind === 'quality') {
     const km = Math.max(3, round05((w.distanceKm ?? 6) * 0.6))
-    return { to: 'easy', km, title: `Easy run · ${fmt(km)} km`, reason, text: `Ganti ${w.title.toLowerCase()} dengan easy run pendek (napas santai, bisa ngobrol). Sesi berat bisa digeser ke hari setelah badan pulih.`, note: null }
+    return { to: 'easy', km, title: `Easy run · ${fmt(km)} km`, reason, text: `Ganti ${w.title.toLowerCase()} dengan easy run pendek (napas santai, bisa ngobrol). Sesi berat bisa digeser ke hari setelah badan pulih.`, note: null, source }
   }
   if (w.kind === 'long' && w.distanceKm) {
     const km = Math.max(3, round05(w.distanceKm * 0.7))
-    return { to: 'shorten', km, title: `Long run dipendekkan · ${fmt(km)} km`, reason, text: `Potong jarak sekitar 30% dan jaga pace tetap santai.`, note: null }
+    return { to: 'shorten', km, title: `Long run dipendekkan · ${fmt(km)} km`, reason, text: `Potong jarak sekitar 30% dan jaga pace tetap santai.`, note: null, source }
   }
   return null
 }

@@ -4,6 +4,7 @@
  */
 import { weekStart } from '../training/fitness'
 import type { Activity, PlanWorkout, StrengthSession, TrainingPlan } from '../storage/types'
+import { effectiveAll, isRestLike } from './effective'
 import { addDays, round05, runKm } from './generate'
 
 export interface WorkoutMatch {
@@ -94,11 +95,12 @@ export interface WeekSummary {
 export function weekSummaries(workouts: readonly PlanWorkout[], activities: readonly Activity[], matches: Map<string, WorkoutMatch>, today: string): WeekSummary[] {
   const weeks = [...new Set(workouts.map((w) => w.week))].sort()
   return weeks.map((week) => {
-    const ws = workouts.filter((w) => w.week === week)
+    // 15P: sesi yang disesuaikan (Pakai saran) dihitung dari versi efektifnya
+    const ws = effectiveAll(workouts.filter((w) => w.week === week))
     const end = addDays(week, 7)
     const actualKm = Math.round(activities.filter((a) => a.date >= week && a.date < end).reduce((s, a) => s + (a.distanceKm ?? 0), 0) * 10) / 10
     const plannedKm = runKm(ws)
-    const keys = ws.filter((w) => w.key && !w.edit?.rest)
+    const keys = ws.filter((w) => w.key && !isRestLike(w))
     const strs = ws.filter((w) => w.kind === 'strength')
     const done = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), today) === 'done'
     const phase = ws.find((w) => w.kind !== 'strength')?.phase ?? ws[0]!.phase
@@ -136,7 +138,9 @@ export function evaluateHold(plan: TrainingPlan, workouts: readonly PlanWorkout[
   const mark = (extra: Partial<TrainingPlan> = {}): TrainingPlan => ({ ...plan, ...extra, evaluatedWeeks: [...plan.evaluatedWeeks, week].slice(-60) })
   const cur = workouts.filter((w) => w.week === week)
   const prevWeek = addDays(week, -7)
-  const prev = workouts.filter((w) => w.week === prevWeek)
+  // 15P: minggu lalu dinilai terhadap sesi efektif — saran yang dipakai (istirahat / easy / dipendekkan) bukan "terlewat"
+  const prev = effectiveAll(workouts.filter((w) => w.week === prevWeek))
+  const prevRaw = workouts.filter((w) => w.week === prevWeek)
   const prev2 = workouts.filter((w) => w.week === addDays(week, -14))
   const curPhase = cur.find((w) => w.kind !== 'strength')?.phase
   const prevPhase = prev.find((w) => w.kind !== 'strength')?.phase
@@ -153,15 +157,16 @@ export function evaluateHold(plan: TrainingPlan, workouts: readonly PlanWorkout[
   const importedKm = activities.filter((a) => a.date >= prevWeek && a.date < end).reduce((s, a) => s + (a.distanceKm ?? 0), 0)
   const markedKm = runKm(prev.filter((w) => w.status === 'done' && !matches.has(w.id)))
   const actualPrev = importedKm + markedKm
-  const missedKey = prev.filter((w) => w.key && w.kind !== 'race' && effectiveStatus(w, matches.get(w.id), today) !== 'done').length
+  const missedKey = prev.filter((w) => w.key && w.kind !== 'race' && !isRestLike(w) && effectiveStatus(w, matches.get(w.id), today) !== 'done').length
   const compliance = actualPrev / plannedPrev
   const low = compliance < 0.6 || missedKey >= 2
-  const base = Math.max(plannedPrev, runKm(prev2))
+  // batas kenaikan memakai rencana awal (progresi program); kepatuhan memakai sesi efektif di atas
+  const base = Math.max(runKm(prevRaw), runKm(prev2))
   const cap = low ? base : Math.max(base * 1.1, base + 3)
-  const planned = runKm(cur)
+  const planned = runKm(effectiveAll(cur))
   if (planned <= cap + 0.5) return { plan: mark(), changed: [] }
 
-  const adjustable = cur.filter((w) => w.kind !== 'strength' && w.kind !== 'race' && w.status === 'planned' && w.date >= today)
+  const adjustable = cur.filter((w) => w.kind !== 'strength' && w.kind !== 'race' && w.status === 'planned' && w.date >= today && !w.adjustment && !w.edit)
   const fixed = planned - runKm(adjustable)
   const adjKm = runKm(adjustable)
   if (adjKm <= 0) return { plan: mark(), changed: [] }
@@ -173,5 +178,22 @@ export function evaluateHold(plan: TrainingPlan, workouts: readonly PlanWorkout[
   const reason = low
     ? `Minggu lalu tercatat ${pct}% dari volume rencana${missedKey >= 2 ? ` dan ${missedKey} sesi kunci terlewat` : ''}. Volume minggu ini ditahan di level sebelumnya; volume yang terlewat tidak dikejar.`
     : 'Kenaikan volume dibatasi ±10% dari level minggu sebelumnya.'
-  return { plan: mark({ holds: [...plan.holds, { week, reason, fromKm: planned, toKm }], updatedAt: plan.updatedAt }), changed }
+  // 15P: jarak asli disimpan supaya penahanan bisa dikembalikan (undoHold)
+  const orig = adjustable.map((w) => ({ id: w.id, km: w.distanceKm }))
+  return { plan: mark({ holds: [...plan.holds, { week, reason, fromKm: planned, toKm, orig }], updatedAt: plan.updatedAt }), changed }
+}
+
+/**
+ * 15P: kembalikan volume yang ditahan — jarak asli dipulihkan untuk sesi yang masih direncanakan dan belum diubah.
+ * Penahanan ditandai `undone` (minggu itu tidak dievaluasi ulang). null = tidak ada yang bisa dikembalikan.
+ */
+export function undoHold(plan: TrainingPlan, workouts: readonly PlanWorkout[], week: string): HoldResult | null {
+  const h = plan.holds.find((x) => x.week === week && !x.undone)
+  if (!h?.orig?.length) return null
+  const byId = new Map(workouts.map((w) => [w.id, w]))
+  const changed = h.orig.flatMap((o) => {
+    const w = byId.get(o.id)
+    return w && w.status === 'planned' && !w.adjustment && !w.edit ? [{ ...w, distanceKm: o.km }] : []
+  })
+  return { plan: { ...plan, holds: plan.holds.map((x) => (x === h ? { ...x, undone: true as const } : x)) }, changed }
 }

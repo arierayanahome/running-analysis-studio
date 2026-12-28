@@ -338,6 +338,10 @@ export interface PlanHold {
   reason: string
   fromKm: number
   toKm: number
+  /** 15P: jarak asli sesi yang dikecilkan — untuk "Kembalikan volume rencana" */
+  orig?: { id: string; km: number | null }[]
+  /** 15P: pengguna mengembalikan volume rencana */
+  undone?: true
 }
 
 export interface TrainingPlan {

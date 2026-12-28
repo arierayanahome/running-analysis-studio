@@ -9,6 +9,7 @@
  */
 import type { Activity, Checkin, PlanWorkout } from '../storage/types'
 import { addDays, runKm } from './generate'
+import { effectiveAll } from './effective'
 import { effectiveStatus, type WorkoutMatch } from './track'
 import { healthSkip } from './skip'
 
@@ -75,7 +76,8 @@ export interface DisciplineInput {
 export function weekDiscipline(week: string, x: DisciplineInput): WeekDiscipline {
   const end = addDays(week, 7)
   const complete = end <= x.today
-  const ws = x.workouts.filter((w) => w.week === week)
+  // 15P: resep dinilai terhadap sesi efektif (saran yang dipakai), bukan rencana awal
+  const ws = effectiveAll(x.workouts.filter((w) => w.week === week))
   const status = (w: PlanWorkout) => effectiveStatus(w, x.matches.get(w.id), x.today)
   // minggu berjalan: sesi hari ini/ke depan yang belum selesai belum dinilai
   const judged = ws.filter(countable).filter((w) => complete || w.date < x.today || status(w) === 'done')
