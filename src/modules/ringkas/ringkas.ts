@@ -4,6 +4,7 @@
  * Tanpa program aktif: tidak ada target (cincin) dan tidak ada status "terlewat".
  */
 import { effectiveStatus, type WorkoutMatch } from '../plan/track'
+import { effectiveAll, isRestLike } from '../plan/effective'
 import { PHASE_LABEL } from '../plan/defaults'
 import { runKm } from '../plan/generate'
 import { sameRace, type CalendarRace } from '../race/calendar'
@@ -17,7 +18,7 @@ export type ViewMode = 'full' | 'compact'
 export const validView = (v: unknown): v is ViewMode => v === 'full' || v === 'compact'
 
 const r1 = (v: number) => Math.round(v * 10) / 10
-const isRunWorkout = (w: PlanWorkout) => w.kind !== 'strength' && !w.edit?.rest
+const isRunWorkout = (w: PlanWorkout) => w.kind !== 'strength' && !isRestLike(w)
 
 // ---------- chip lomba ----------
 
@@ -112,7 +113,9 @@ export function ringkasWeek(x: RingkasInput): RingkasWeek {
   if (!x.workouts) return { header: null, days, km, plannedKm: null, runs: weekRuns.filter((a) => (a.distanceKm ?? 0) > 0).length, sessionsDone: null, sessionsPlanned: null, dueKm: null, dueSessions: null }
   const weeks = [...new Set(x.workouts.map((w) => w.week))].sort()
   const current = weeks.indexOf(mon)
-  const thisWeek = x.workouts.filter((w) => w.week === mon && isRunWorkout(w))
+  // audit 0.11.4: sesi efektif (saran yang dipakai) — sama dengan kolom "Rencana" Jadwal (weekSummaries)
+  const weekAll = effectiveAll(x.workouts.filter((w) => w.week === mon))
+  const thisWeek = weekAll.filter(isRunWorkout)
   const phase = x.workouts.find((w) => w.week === mon && w.kind !== 'strength')?.phase ?? null
   const up = x.planRaces.filter((r) => r.date >= x.today).sort((a, b) => a.date.localeCompare(b.date))
   const main = up.find((r) => r.goal !== 'fun') ?? up[0] ?? null
@@ -129,7 +132,7 @@ export function ringkasWeek(x: RingkasInput): RingkasWeek {
     days,
     km,
     // sama dengan kolom "Rencana" di Jadwal (runKm), supaya Ringkas = Lengkap
-    plannedKm: runKm(x.workouts.filter((w) => w.week === mon)),
+    plannedKm: runKm(weekAll),
     runs: weekRuns.filter((a) => (a.distanceKm ?? 0) > 0).length,
     sessionsDone,
     sessionsPlanned: thisWeek.length,

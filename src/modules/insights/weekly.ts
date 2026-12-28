@@ -7,6 +7,7 @@
 import { painFlags, painLabel } from '../checkin/checkin'
 import { shoeTotals } from '../shoes/shoes'
 import { holdInEffect } from '../plan/verdict'
+import { effectiveAll } from '../plan/effective'
 import type { Activity, Checkin, PlanHold, PlanSettings, PlanWorkout, RunType, Shoe, StrengthSession } from '../storage/types'
 import { buildRecap, type TypeSource } from '../streams/recap'
 import type { Insight } from './home'
@@ -166,7 +167,8 @@ export function buildWeekly(input: WeeklyInput): WeeklyReport {
   // ---- fokus minggu berikutnya
   const next = end
   const nextEnd = shift(next, 7)
-  const nw = (plan?.workouts ?? []).filter((w) => w.date >= next && w.date < nextEnd)
+  // audit 0.11.4: rencana efektif, sama dengan Jadwal
+  const nw = effectiveAll(plan?.workouts ?? []).filter((w) => w.date >= next && w.date < nextEnd)
   const nextRuns = nw.filter((w) => w.kind !== 'strength')
   // 15P tahap 2: catatan penilaian ada untuk tiap minggu — yang ditampilkan hanya bila volume benar-benar dikurangi
   const hold = plan?.holds.find((h) => h.week === next && holdInEffect(h)) ?? null
