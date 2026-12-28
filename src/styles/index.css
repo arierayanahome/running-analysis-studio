@@ -21,7 +21,7 @@
   /* Teks */
   --color-ink: #e8edf3;
   --color-ink-2: #a9b4c2;
-  --color-ink-3: #6f7c8c;
+  --color-ink-3: #7f8c9c; /* 0.11.12: ≥ 4,5:1 di bg, surface & surface-2 */
 
   /* Identitas Road To 40 */
   --color-volt: #d7ff3a;

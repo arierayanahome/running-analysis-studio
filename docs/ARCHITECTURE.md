@@ -658,7 +658,7 @@ progres bulan); unit di `physio.test.ts`, `predict.test.ts`, `compact9a.test.ts`
 ## LTHR analisa app terkunci, badge hijau/merah, tab AI Consult (Phase 10S)
 
 - **LTHR analisa app tidak bisa diketik**: kolom "LTHR manual / tes" dihapus dari `PhysioSheet`; diganti blok baca-saja `data-lthr-app` (nilai tes + tanggal, atau "Dihitung otomatis dari rekaman lari") dengan pemilih lari tes 30 menit dan "Kembali otomatis". `validatePhysioForm` hanya menyimpan `lthr` bila ada `lthrFrom`; `estimateLthr` mengabaikan `lthr` lama tanpa `lthrFrom` (sumber `'manual'` dihapus). Angka LT yang diisi sendiri hanya dari Zepp.
-- **Badge pojok** `TodayCard` (`data-today-badge`): segitiga polos tanpa ikon — `done` (hijau) bila semua sesi hari ini selesai / hari istirahat yang ada larinya, `missed` (merah) bila ada sesi terjadwal yang belum.
+- **Badge pojok** `TodayCard` (`data-today-badge`): segitiga polos tanpa ikon — `done` (hijau) bila semua sesi hari ini selesai / hari istirahat yang ada larinya. Sejak 0.11.12 tidak ada tanda merah untuk sesi yang belum dijalani.
 - **Format tetap sebelum lari**: sesi lari hari ini selalu dirender `ActualCompact`; tanpa lari (`data-today-actual="empty"`) nilai "—", bar jarak kosong dengan garis rencana, pita target pace tanpa titik, bar HR tanpa penanda — tinggi kartu sama sebelum & sesudah lari (diuji ±2 px). Rekomendasi durasi lama tidak tampil di kartu (ada di Jadwal).
 - **Tab AI Consult** `src/features/coach/AiConsultTab.tsx`: strip vertikal tipis (`writing-mode: vertical-rl`) menempel tepi kanan tengah, hanya di Beranda, di-portal ke `<body>` agar `fixed` tidak ikut transform halaman. Catatan: padding Tailwind v4 logis — di mode vertikal `px` = panjang, `py` = tebal.
 - **Uji**: unit physio (LTHR ketikan diabaikan); e2e `todayrun-test.mjs` (22 cek), `physio-test.mjs`, `dayswipe-test.mjs`, `day-detail-test.mjs` disesuaikan.
@@ -1577,3 +1577,8 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `classifyRun`: ≥ 3 dorongan saja tidak cukup. Total dorongan harus ≥ `SURGE_MIN_SHARE` (15%) waktu bergerak dan median pace-nya ≤ `ref.tempo[1]`; bila tidak, alasannya ditulis dan lari lanjut ke aturan berikutnya (lari-jalan, progresif, tempo, rata).
 - Sebabnya: dorongan = 1,2× pace dasar lari itu sendiri, jadi pada easy yang pelan pace easy biasa pun terhitung.
 - Batas dipilih dari 18 lari berekaman yang dikonfirmasi pengguna (contoh kecil); repetisi sangat pendek (< 15% waktu) tidak lagi dikenali sebagai interval.
+
+## Beranda lebih terbaca (0.11.12)
+
+- Token gelap `--color-ink-3` `#6f7c8c` → `#7f8c9c`: kontras 5,68 / 5,30 / 4,90 di `bg` / `surface` / `surface-2` (sebelumnya 4,58 / 4,27 / 3,95). Tema terang tidak berubah.
+- `TodayCard`: `data-today-badge` hanya `done`. Kartu ini selalu tentang hari ini, jadi sesi yang belum dijalani belum terlewat; yang terlewat ditandai di baris minggu Ringkas dan Jadwal.
