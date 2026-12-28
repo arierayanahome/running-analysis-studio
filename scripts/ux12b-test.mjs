@@ -134,8 +134,10 @@ check('mode HR: easy punya target HR', wos.filter((w) => w.kind === 'easy').ever
 check('waktu luang 45 mnt: easy hari kerja dibatasi', wos.filter((w) => w.kind === 'easy' && new Date(`${w.date}T00:00:00Z`).getUTCDay() % 6 !== 0).every((w) => w.distanceKm <= 6.5))
 const str = wos.filter((w) => w.kind === 'strength')
 check('strength: tempat gym + dosis progresif', str.length > 0 && str.every((w) => w.strengthPlace === 'gym') && str.some((w) => /2 set × 10/.test(w.description)))
+await page.locator('[data-plan-manage]').click() // 0.11.9: Kelola program
 const sum = await page.locator('[data-goal-summary]').innerText()
 check('kartu tujuan: pace, uji akhir, pendamping', /Target pace/.test(sum) && /Uji akhir/.test(sum) && /Pendamping/.test(sum), sum.replace(/\n/g, ' | '))
+await page.locator('[data-plan-manage-back]').click()
 
 // Rumah/Gym: cari minggu dengan sesi barbel
 const barbellWeek = wos.find((w) => w.kind === 'strength' && w.strengthTemplateId === 'barbell')
