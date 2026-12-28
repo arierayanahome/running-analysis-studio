@@ -1,5 +1,5 @@
 import { CalendarDays, Check, Undo2 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useToday } from '../../lib/today'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -32,7 +32,9 @@ import {
 import { formatPace } from '../../modules/journal'
 import { ZONE_LABEL, zoneOf, type Zones } from '../../modules/physio'
 import { currentRecovery, daysBetween } from '../../modules/recovery'
-import { getDb, useLiveQuery } from '../../modules/storage'
+import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
+import { DAILY_HEAT_KEY, HEAT_PERSONAL_KEY, validDailyHeat, validHeatPersonal } from '../../modules/heat'
+import { HeatBlock } from './HeatBlock'
 import type { PlanWorkout } from '../../modules/storage/types'
 import { listStrength, summaryLine, templateById, templateSummary, withPlanSets } from '../../modules/strength'
 import { StrengthSessionSheet } from '../strength/StrengthSessionSheet'
@@ -54,7 +56,9 @@ async function load(today: string, loadRatio: number | null) {
   if (!active) return null
   // 15P: 8 hari — baseline 7 hari untuk Kesiapan pagi (sama dengan sheet Kesiapan pagi)
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 8 * 86_400_000).toISOString().slice(0, 10)
-  const [activities, strength, checkins] = await Promise.all([listActivities(db), listStrength(db), listCheckins(db, since)])
+  const [activities, strength, checkins, dailyHeat, heatPersonal] = await Promise.all([listActivities(db), listStrength(db), listCheckins(db, since), getSetting<unknown>(db, DAILY_HEAT_KEY, {}), getSetting<unknown>(db, HEAT_PERSONAL_KEY, {})])
+  // 0.11.7: suhu pagi (hanya hari ini) & kelonggaran pribadi yang dipakai
+  const heat = { level: validDailyHeat(dailyHeat) ? (dailyHeat[today] ?? null) : null, personal: validHeatPersonal(heatPersonal) ? heatPersonal : null }
   const matches = matchWorkouts(active.workouts, activities, strength)
   const todays = active.workouts.filter((w) => w.date === today)
   // Paket R: hari latihan berikutnya selalu dihitung (baris "Berikutnya" di kartu Hari ini)
@@ -99,7 +103,7 @@ async function load(today: string, loadRatio: number | null) {
   const wk = weekStart(today)
   const verdict = active.plan.holds.find((h) => h.week === wk && h.verdict && h.verdict !== 'skip') ?? null
   const weekWorkouts = active.workouts.filter((w) => w.week === wk)
-  return { verdict, weekWorkouts, oneOdd, todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits: splits?.length ? splits : null, race: raceInfo, program }
+  return { heat, verdict, weekWorkouts, oneOdd, todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits: splits?.length ? splits : null, race: raceInfo, program }
 }
 
 /** Kotak saran penyesuaian (check-in hari ini atau masa pemulihan). Saran, bukan keharusan. */
@@ -144,7 +148,7 @@ export function TodayCard({ zones = null, compact = false, loadRatio = null }: {
   // 12C: lembar sesi strength (daftar gerakan + Mulai sesi)
   const [sheet, setSheet] = useState<PlanWorkout | null>(null)
   if (q.status !== 'ready' || !q.data) return null
-  const { verdict, weekWorkouts, oneOdd, todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race, program } = q.data
+  const { heat, verdict, weekWorkouts, oneOdd, todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race, program } = q.data
   const list = todays.length ? todays : nextDay
   const runPlan = todays.find((w) => w.kind !== 'strength' && w.adjustment?.decision !== 'applied' && !w.edit?.rest) ?? null
   const status = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), todays.length ? today : w.date)
@@ -205,7 +209,11 @@ export function TodayCard({ zones = null, compact = false, loadRatio = null }: {
             const tpl = strengthRow ? templateById(w.strengthTemplateId ?? '') : undefined
             return (
               <li key={w.id} data-today-workout={w.kind}>
-                {compact && <ActualCompact actual={actual} plan={w} zones={zones} hrStream={hrStream} cad={cad} title={w.title} />}
+                {compact && (
+                  <ActualCompact actual={actual} plan={w} zones={zones} hrStream={hrStream} cad={cad} title={w.title}>
+                    <HeatBlock w={w} level={heat.level} personal={heat.personal} bounds={zones?.bounds ?? null} pace={actual?.paceSec ?? null} planned={st === 'planned'} otherSuggestion={suggestions.has(w.id)} />
+                  </ActualCompact>
+                )}
                 {/* 10M: kiri = sesi + durasi rekomendasi; kanan = target pace besar. Keterangan usaha ("Santai — masih bisa ngobrol") ada di Jadwal. */}
                 {strengthRow && (
                   <button type="button" onClick={() => setSheet(w)} className="block w-full text-left" data-today-strength={restDay ? 'rest-day' : 'after-run'}>
@@ -337,7 +345,7 @@ const EMPTY: DayActual = { km: null, sec: null, paceSec: null, avgHr: null, runs
  * jarak vs rencana, pace vs pita target, HR di 5 zona.
  * 10S: sebelum lari (`actual` null) semua bagian tetap digambar dengan nilai "—" (bar kosong, tanpa penanda) — tidak ada angka tebakan.
  */
-function ActualCompact({ actual: a, plan, zones, hrStream, cad: c, title }: { actual: DayActual | null; plan: PlanWorkout | null; zones: Zones | null; hrStream: boolean; cad: { avg: number; max: number } | null; title: string }) {
+function ActualCompact({ actual: a, plan, zones, hrStream, cad: c, title, children }: { actual: DayActual | null; plan: PlanWorkout | null; zones: Zones | null; hrStream: boolean; cad: { avg: number; max: number } | null; title: string; children?: ReactNode }) {
   const actual = a ?? EMPTY
   const one = actual.runs.length === 1 ? actual.runs[0]! : null
   const href = one ? hrefFor('runs', one.id) : actual.runs.length ? hrefFor('runs', 'history') : hrefFor('training', 'plan')
@@ -363,6 +371,7 @@ function ActualCompact({ actual: a, plan, zones, hrStream, cad: c, title }: { ac
           <p className="text-[11px] text-ink-3">pace /km</p>
         </div>
       </a>
+      {children}
 
       {dist && plan?.distanceKm && (
         <div className="mt-1.5" data-bar="km">

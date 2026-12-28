@@ -19,6 +19,7 @@ import { PROFILE_NAME_KEY, validProfileName } from '../profile/profile'
 import { FAMILY_KEY, mergeFamily, validFamily, type FamilyState } from '../family/family'
 import { BODY_KEY, validBody, type BodyProfile } from '../profile/body'
 import { PHYSIO_KEY, validPhysio, type PhysioSettings } from '../physio/physio'
+import { HEAT_PERSONAL_KEY, validHeatPersonal, validRunHeat, type HeatPersonal } from '../heat/heat'
 import { HOME_LAYOUT_KEY, validHomeLayout, type HomeLayout } from '../layout/homeLayout'
 import { HOME_VIEW_KEY, PLAN_VIEW_KEY, validView, type ViewMode } from '../ringkas/ringkas'
 import { CHALLENGES_KEY, mergeStores, validStore, type ChallengeStore } from '../tantangan/tantangan'
@@ -64,6 +65,8 @@ export interface BackupFile {
     physio?: PhysioSettings
     /** Phase 10F: urutan & kartu tersembunyi di Beranda */
     homeLayout?: HomeLayout
+    /** 0.11.7: kelonggaran panas pribadi yang dipakai */
+    heatPersonal?: HeatPersonal
     /** Paket M: favorit & filter alat Library strength */
     strengthLibrary?: LibraryPrefs
     /** Paket A: pilihan tampilan Ringkas/Lengkap (Beranda & Jadwal) */
@@ -149,6 +152,8 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
     const challenges = chRow && validStore(chRow.value) && Object.keys(chRow.value).length ? chRow.value : undefined
     const libRow = await db.settings.get(STRENGTH_LIBRARY_KEY)
     const strengthLibrary = libRow && validLibraryPrefs(libRow.value) && libRow.value.favorites.length ? libRow.value : undefined
+    const heatRow = await db.settings.get(HEAT_PERSONAL_KEY)
+    const heatPersonal = heatRow && validHeatPersonal(heatRow.value) && Object.keys(heatRow.value).length ? heatRow.value : undefined
     const famRow = await db.settings.get(FAMILY_KEY)
     const famV = famRow ? validFamily(famRow.value) : null
     const family = famV && (famV.me || famV.members.length) ? famV : undefined
@@ -162,7 +167,7 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
       counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, crossSessions: crossSessions.length, checkups: checkups.length, parq: parq.length, injuries: injuries.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(strengthLibrary ? { strengthLibrary } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(family ? { family } : {}), ...(landmarks ? { landmarks } : {}) },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(strengthLibrary ? { strengthLibrary } : {}), ...(heatPersonal ? { heatPersonal } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(family ? { family } : {}), ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -242,6 +247,7 @@ export function validActivity(v: unknown): v is Activity {
     typeof v.importedAt === 'number' &&
     (v.shoeId === undefined || v.shoeId === null || id(v.shoeId)) &&
     (v.checkedAt === undefined || typeof v.checkedAt === 'number') &&
+    (v.heat === undefined || validRunHeat(v.heat)) &&
     (v.runType === undefined || (isObj(v.runType) && oneOf(v.runType.type, RUN_TYPES) && typeof v.runType.confirmedAt === 'number')) &&
     (v.merged === undefined || validMerge(v.merged, v.id))
   )
@@ -476,6 +482,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       ...(validPhysio(d.physio) ? { physio: d.physio } : {}),
       ...(validHomeLayout(d.homeLayout) ? { homeLayout: d.homeLayout } : {}),
       ...(validLibraryPrefs(d.strengthLibrary) ? { strengthLibrary: d.strengthLibrary } : {}),
+      ...(validHeatPersonal(d.heatPersonal) ? { heatPersonal: d.heatPersonal } : {}),
       ...(validViews(d.views) ? { views: d.views } : {}),
       ...(validStore(d.challenges) ? { challenges: d.challenges } : {}),
       ...(validRacePlans(d.racePlans) ? { racePlans: d.racePlans } : {}),
@@ -681,6 +688,8 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
       const cur = (await db.settings.get(STRENGTH_LIBRARY_KEY))?.value
       await db.settings.put({ id: STRENGTH_LIBRARY_KEY, key: STRENGTH_LIBRARY_KEY, value: mergeLibraryPrefs(validLibraryPrefs(cur) ? cur : EMPTY_LIBRARY, file.data.strengthLibrary) })
     }
+    // kelonggaran panas pribadi: hanya dipulihkan bila perangkat belum memakai angka pribadi
+    if (file.data.heatPersonal && !(await db.settings.get(HEAT_PERSONAL_KEY))) await db.settings.put({ id: HEAT_PERSONAL_KEY, key: HEAT_PERSONAL_KEY, value: file.data.heatPersonal })
     // pilihan tampilan: hanya dipulihkan bila perangkat belum memilih
     for (const [k, v] of [[HOME_VIEW_KEY, file.data.views?.home], [PLAN_VIEW_KEY, file.data.views?.plan]] as const)
       if (v && !(await db.settings.get(k))) await db.settings.put({ id: k, key: k, value: v })

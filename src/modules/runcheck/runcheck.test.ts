@@ -58,6 +58,16 @@ describe('Cek lari baru: simpan', () => {
     expect('shoeId' in b).toBe(false)
     expect(b.runType?.type).toBe('easy')
   })
+  it('0.11.7: suhu saat lari disimpan di aktivitas; undefined tidak mengubah, null mengosongkan', async () => {
+    await db.activities.put(act('h1', '2026-12-18'))
+    const base = { type: null, rpe: null, shoeId: undefined, feel: null, pain: [], notes: '' }
+    await saveRunCheck(db, 'h1', { ...base, heat: 2 }, NOW)
+    expect((await db.activities.get('h1'))!.heat).toBe(2)
+    await saveRunCheck(db, 'h1', base, NOW + 1)
+    expect((await db.activities.get('h1'))!.heat).toBe(2)
+    await saveRunCheck(db, 'h1', { ...base, heat: null }, NOW + 2)
+    expect('heat' in (await db.activities.get('h1'))!).toBe(false)
+  })
   it('tanpa jawaban: tidak membuat catatan Jurnal kosong; lewati menandai sudah dicek', async () => {
     await db.activities.bulkPut([act('r2', '2026-12-18'), act('r3', '2026-12-18')])
     await saveRunCheck(db, 'r2', { type: null, rpe: null, shoeId: undefined, feel: null, pain: [], notes: '  ' }, NOW)

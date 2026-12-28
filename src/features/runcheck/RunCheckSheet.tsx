@@ -6,7 +6,8 @@ import { formatPace } from '../../modules/journal'
 import { formatDuration } from '../../modules/plan'
 import { CHECK_PAIN_AREAS, CHECK_TYPES, FEEL_LABEL, FEELS, parseCondition, RPE_HINT, saveRunCheck, skipRunCheck, type Feel } from '../../modules/runcheck'
 import { PAIN_LABEL } from '../../modules/checkin'
-import { getDb } from '../../modules/storage'
+import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
+import { DAILY_HEAT_KEY, RUN_HEAT_LABEL, RUN_HEATS, validDailyHeat, type RunHeat } from '../../modules/heat'
 import type { Activity, PainArea, PerformanceJournalEntry, RunType } from '../../modules/storage/types'
 import { RUN_TYPE_LABEL } from '../../modules/streams'
 import { ShoeChoice } from '../shoes/ShoeChoice'
@@ -35,8 +36,16 @@ export function RunCheckSheet({ activity, guess, journal, step, onDone, onClose 
   const [pain, setPain] = useState<PainArea[]>(prev.pain)
   // teks kondisi lama yang bukan pilihan chip tetap dipertahankan di catatan agar tidak hilang
   const [notes, setNotes] = useState(journal?.notes ?? (journal?.bodyCondition && !prev.feel ? journal.bodyCondition : ''))
+  // 0.11.7: suhu saat lari — terisi dari pilihan "Suhu pagi ini" di tanggal yang sama bila belum pernah diisi
+  const morning = useLiveQuery(async () => {
+    const m = await getSetting<unknown>(getDb(), DAILY_HEAT_KEY, {})
+    return validDailyHeat(m) ? (m[activity.date] ?? null) : null
+  }, [activity.date])
+  const [heatPick, setHeatPick] = useState<RunHeat | null | undefined>(undefined)
+  const heat: RunHeat | null = heatPick !== undefined ? heatPick : (activity.heat ?? (morning.status === 'ready' ? morning.data : null))
+  const fromMorning = heatPick === undefined && activity.heat === undefined && heat !== null
   const save = async () => {
-    await saveRunCheck(getDb(), activity.id, { type, rpe, shoeId, feel, pain: feel === 'pain' ? pain : [], notes })
+    await saveRunCheck(getDb(), activity.id, { type, rpe, shoeId, feel, pain: feel === 'pain' ? pain : [], notes, heat })
     onDone()
   }
   const skip = async () => {
@@ -103,6 +112,23 @@ export function RunCheckSheet({ activity, guess, journal, step, onDone, onClose 
           </p>
         </div>
         <ShoeChoice date={activity.date} value={shoeId} onChange={setShoeId} />
+        <div data-check-heat={heat ?? 'none'}>
+          <p className="mb-1.5 text-xs text-ink-2">
+            Suhu saat lari <span className="text-ink-3">· opsional</span>
+          </p>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Suhu saat lari">
+            {RUN_HEATS.map((h) => (
+              <button key={h} type="button" role="radio" aria-checked={heat === h} onClick={() => setHeatPick(heat === h ? null : h)} className={chip(heat === h)} data-check-heat-choice={h}>
+                {RUN_HEAT_LABEL[String(h)]}
+              </button>
+            ))}
+          </div>
+          {fromMorning && (
+            <p className="mt-1 text-[11px] text-ink-3" data-check-heat-morning>
+              Terisi dari pilihan suhu pagi ini · boleh diubah atau dikosongkan
+            </p>
+          )}
+        </div>
         <div>
           <p className="mb-1.5 text-xs text-ink-2">
             Kondisi badan <span className="text-ink-3">· opsional</span>
