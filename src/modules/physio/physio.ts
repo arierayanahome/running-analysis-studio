@@ -459,7 +459,7 @@ export interface ZoneTime {
   highSec: number
 }
 
-const zoneMemo = memoCache<ZoneTime | null>()
+const zoneMemo = memoCache<ZoneTime | null>(3000, 'zones')
 
 /** Waktu per zona (di-cache per isi rekaman + batas zona + HR maks: dipakai kalender, beban, fisiologi). */
 export function timeInZones(s: ActivityStream, z: Zones, maxHr: number | null): ZoneTime | null {

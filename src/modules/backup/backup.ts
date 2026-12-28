@@ -6,6 +6,7 @@
  * - Import menggabungkan berdasarkan UUID: baris yang sudah ada dilewati (tidak ditimpa).
  * - Seluruh import dalam satu transaksi: gagal = tidak ada yang berubah.
  */
+import { clearDerived } from '../streams/derivedStore'
 import { appDate } from '../../lib/tz'
 import type { StudioDB } from '../storage/db'
 import { RUN_TYPES } from '../streams/classify'
@@ -713,6 +714,8 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
 
 /** Hapus seluruh data analisa & jurnal di perangkat. Model AI dihapus terpisah (opsional). */
 export async function clearAllData(db: StudioDB): Promise<void> {
+  // 0.11.16: cache hasil olahan GPX ikut dihapus
+  await clearDerived()
   await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.landmarks, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.crossSessions, db.battleProfiles, db.checkups, db.parq, db.injuries, db.settings], async () => {
     await Promise.all([
       db.sessions.clear(),

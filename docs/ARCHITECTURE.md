@@ -1603,3 +1603,13 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Simpan frame: tombol `data-save-frame-open` aktif saat dijeda → `SaveFrameSheet`. `modules/pose/frameImage.ts` menggambar frame video (resolusi asli, lebar maks 1080) + overlay yang menyala + keterangan opsional (IC, waktu, sudut kamera, angka keyakinan Tinggi/Sedang, nama aplikasi & tanggal; baris dipecah agar tidak terpotong). Nama file video hanya bila dipilih. Simpan lewat `a[download]`, Bagikan lewat `navigator.share` bila ada.
 - Uji `scripts/video5x-test.mjs`: video testsrc ffmpeg (tanpa orang) + `scripts/lib/fake-pose-worker.ts` (dibundel rolldown saat uji, dipasang dengan `context.route`, SW diblokir) yang mengirim landmark pelari sintetis. Worker uji tidak ikut ke aplikasi.
 
+## Simpan hasil olahan GPX (0.11.16)
+
+- Profil (1.000 lari + 400 rekaman sintetis, CPU 4×): tiap kali aplikasi dibuka, `HomeDataProvider` (jalan di semua halaman untuk header) menghitung ulang `analyzeStream`, `classifyRun` dan `timeInZones` untuk semua rekaman. Memo di memori (`memoCache`) hanya menolong dalam satu sesi.
+- `modules/streams/derivedStore.ts`: basis data IndexedDB terpisah `rt40-derived-cache` (store `kv`), bukan tabel Dexie: skema data utama tidak berubah, file cadangan tidak berubah, dan cache bisa hilang kapan saja tanpa akibat selain menghitung ulang.
+- `memoCache(max, persist)`: dengan nama `persist` (`analyze`, `classify`, `zones`), memo yang luput di memori mencari dulu di cache tersimpan; hasil baru dicatat dan ditulis bertahap (`bulkPut` per 1,5 dtk, juga saat `visibilitychange` hidden / `pagehide`).
+- Kunci = `${__APP_VERSION__}#${DERIVED_VERSION}|nama:kunci memo`. Kunci memo sudah memuat `streamSig` (isi rekaman) + parameter (acuan pace, batas zona, HR maks), jadi rekaman/parameter yang berubah otomatis dihitung ulang; versi aplikasi baru membuang semua entri lama saat dimuat. Batas 8.000 entri, yang paling lama ditulis dibuang.
+- `main.tsx`: `warmDerived()` (maks 1,5 dtk) dijalankan sebelum render, supaya memo sinkron langsung kena. Gagal membuka IndexedDB → cache mati untuk sesi itu, aplikasi jalan seperti biasa.
+- `clearAllData` juga menghapus `rt40-derived-cache`.
+- Hasil (CPU 4×, buka ke-2/3 dibanding `main`): `[data-home-readiness]` tampil ±3,1–3,4 → ±2,2–2,3 dtk; total long task ±3,4–3,6 → ±1,7–1,8 dtk. Buka pertama sama. Sisa waktu: `deepClone` Dexie atas hasil `toArray()` rekaman (±1 dtk) dan `loadHome`/`zoneContext`.
+- Uji: `derivedStore.test.ts` (simpan → sesi baru tanpa hitung ulang, memo tanpa persist tidak menulis, entri versi lain dibuang, hapus semua); `scripts/gpxcache-test.mjs` (150 rekaman sintetis: teks Beranda & Progres identik dengan hasil hitung ulang, long task turun, Hapus semua data mengosongkan cache).
