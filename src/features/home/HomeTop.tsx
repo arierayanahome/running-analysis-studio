@@ -301,12 +301,12 @@ export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput;
   const cal = monthCalendar(ym, input, today)
   const label = `${MONTH[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`
   const nav = (n: number, l: string) => (
-    <button type="button" aria-label={l} onClick={() => setYm(shiftMonth(ym, n))} className="grid size-7 place-items-center rounded-lg text-ink-2" data-cal-nav={n}>
+    <button type="button" aria-label={l} onClick={() => setYm(shiftMonth(ym, n))} className="grid size-11 place-items-center rounded-lg text-ink-2" data-cal-nav={n}>
       {n < 0 ? <ChevronLeft size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
     </button>
   )
   return (
-    <Card title={label} action={<span className="-my-1 flex">{nav(-1, 'Bulan sebelumnya')}{nav(1, 'Bulan berikutnya')}</span>}>
+    <Card title={label} action={<span className="-my-3 -mr-2 flex">{nav(-1, 'Bulan sebelumnya')}{nav(1, 'Bulan berikutnya')}</span>}>
       <div className="grid grid-cols-7 justify-items-center gap-y-0.5" data-calendar={ym}>
         {['S', 'S', 'R', 'K', 'J', 'S', 'M'].map((d, i) => (
           <span key={i} className="text-[9px] text-ink-3">

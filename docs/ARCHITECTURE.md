@@ -1586,3 +1586,7 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 ## Menu bawah (0.11.13)
 
 - `BottomNav`: tab aktif `text-volt` + kapsul `bg-volt/15` dan ikon berisi tipis; ikon Latihan `CalendarCheck` (tab dibuka ke Jadwal); lingkaran ＋ 48 px. Tinggi menu tetap 64 px, jadi bar lengket di atasnya tidak bergeser.
+
+## Area ketuk Beranda (0.11.14)
+
+- `data-today-schedule` dan `data-cal-nav` diperbesar ke ±44 px dengan padding/ukuran + margin negatif, jadi tinggi kepala kartu tidak berubah.

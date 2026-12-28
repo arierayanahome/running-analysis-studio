@@ -176,7 +176,7 @@ export function TodayCard({ zones = null, compact = false, loadRatio = null }: {
       title={todays.length ? 'Latihan hari ini' : actual ? 'Lari hari ini' : 'Latihan berikutnya'}
       icon={<CalendarDays size={14} aria-hidden />}
       action={
-        <a href={hrefFor('training', 'plan')} className={`text-xs font-medium text-volt${allDone ? ' mr-7' : ''}`} data-today-schedule>
+        <a href={hrefFor('training', 'plan')} className={`-my-3.5 py-3.5 text-xs font-medium text-volt${allDone ? ' mr-7' : ''}`} data-today-schedule>
           Lihat jadwal
         </a>
       }
