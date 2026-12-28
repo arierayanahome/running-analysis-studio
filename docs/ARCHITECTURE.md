@@ -1555,6 +1555,12 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
   - `HeatEffectCard` di Lari › Progres › Fisiologi & beban (`#runs/progress/panas`).
 - Tes: `modules/heat/heat.test.ts`, `runcheck.test.ts` (suhu), e2e `scripts/panas-test.mjs`.
 
+## Pencocokan sesi berat lintas hari (0.11.8)
+
+- `matchWorkouts` tahap 2 (15G, ±1 hari): sesi yang bentuk efektifnya `quality` hanya menerima lari dengan `runType` tempo/interval/fartlek (`canServe`). Tanpa `runType` (belum dikonfirmasi pengguna; saran otomatis tidak dipakai di sini) tetap boleh. Easy ↔ long dan pencocokan di tanggal yang sama tidak berubah.
+- Lari sebelum Senin minggu pertama program (`firstWeek`) tidak dipakai. Pemanggil yang hanya memberi satu minggu (`weekBasis`, `weekSignals`) mengirim `firstWeek(semua sesi)` supaya lari Minggu → sesi Senin di tengah program tetap cocok.
+- Tes: `modules/plan/crossday.test.ts`.
+
 ## Jadwal ringkas & Kelola program (0.11.9)
 
 - `PlanView` punya dua tampilan dengan state yang sama: Jadwal (`#training/plan`) dan Kelola program (`manage`, `#training/plan/program`). Tabel "Semua minggu" memilih minggu lalu kembali ke Jadwal.
