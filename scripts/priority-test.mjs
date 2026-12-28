@@ -114,6 +114,8 @@ check('lomba santai tanpa strength di H & H-1', funDays.every((d) => { const pre
 check('lomba santai tanpa fase taper/lomba', funDays.every((d) => !['taper', 'race'].includes(on(d).find((w) => w.kind === 'race').phase)))
 check('lomba PB: sesi kunci di fase lomba', ['2027-01-17', '2027-06-12', '2027-10-17'].every((d) => { const r = on(d).find((w) => w.kind === 'race'); return r && r.key && r.phase === 'race' }))
 check('program berjalan sampai lomba terakhir (Jekate)', wos.some((w) => w.date > '2027-11-15' && w.kind !== 'strength' && w.kind !== 'race'))
+await page.locator('[data-plan-manage]').click()
+await page.locator('[data-races]').waitFor()
 const badges = await page.locator('[data-races] [data-goal-badge]').evaluateAll((els) => els.map((e) => e.getAttribute('data-goal-badge')))
 check('Jadwal: badge PB/Santai per lomba', badges.join(',') === 'pb,fun,fun,pb,pb,fun', badges.join(','))
 await shot(page, '02-jadwal')
@@ -138,6 +140,7 @@ check('Progres: prediksi juga melewati lomba santai', /Prediksi Jakarta Internat
 await b.goto(`${BASE}/#training/plan`)
 await b.locator('[data-plan-view]').waitFor()
 const depokId = (await table(b, 'trainingPlans'))[0].races.find((r) => r.name.startsWith('Depok')).id
+await b.locator('[data-plan-manage]').click()
 await b.locator(`[data-race-link="${depokId}"]`).first().click()
 await b.locator(`[data-race-plan="${depokId}"]`).waitFor()
 check('halaman lomba santai: badge Santai', (await b.locator('[data-race-plan] h2 [data-goal-badge="fun"]').count()) === 1)

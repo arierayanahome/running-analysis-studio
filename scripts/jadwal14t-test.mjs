@@ -106,7 +106,7 @@ await seed(page)
 await page.goto(`${BASE}/#training/plan`)
 await page.reload()
 await page.locator('[data-plan-view]').waitFor()
-await page.locator('[data-program-progress]').waitFor()
+await page.locator('[data-progress-fold]').waitFor()
 await page.waitForTimeout(500)
 
 // 1) chip atas
@@ -117,18 +117,19 @@ check('Kesehatan & Jadwal lomba: 2 chip sebaris', (await chips.count()) === 2 &&
 // 2) urutan
 const y = async (q) => (await page.locator(q).first().boundingBox())?.y ?? -1
 const yWeek = await y('[data-week-label]')
-const yProg = await y('[data-program-progress]')
+const yProg = await y('[data-progress-fold]')
 const yMap = await y('[data-map-week], [data-next-race-map], section:has-text("Menuju")')
-const yProgram = await y('[data-season-link]')
-const yRules = await y('[data-plan-rules]')
+const yManage = await y('[data-plan-manage]')
 check('sesi minggu ini di layar pertama', yWeek > 0 && yWeek < 320, `y=${Math.round(yWeek)}`)
-check('urutan: minggu ini → progres & disiplin → peta → program → aturan', yWeek < yProg && yProg < yMap && yMap < yProgram && yProgram < yRules, [yWeek, yProg, yMap, yProgram, yRules].map(Math.round).join(','))
+check('urutan: minggu ini → progres & disiplin → peta → Kelola program', yWeek < yProg && yProg < yMap && yMap < yManage, [yWeek, yProg, yMap, yManage].map(Math.round).join(','))
 await page.screenshot({ path: `${outDir}/01-jadwal.png` })
 const H = await page.evaluate(() => document.documentElement.scrollHeight)
-check('halaman Jadwal lebih pendek (< 2.050 px; dulu ±2.580)', H < 2050, `${H} px`)
+check('halaman Jadwal lebih pendek (< 1.700 px; dulu ±2.050)', H < 1700, `${H} px`)
 
 // 3) Progres & disiplin satu kartu
-const pc = page.locator('section:has([data-program-progress])')
+const pc = page.locator('[data-progress-fold]')
+check('Progres & disiplin dilipat bawaan', (await pc.getAttribute('open')) === null)
+await pc.locator('> summary').click()
 check('satu kartu "Progres & disiplin" (tanpa kartu Skor disiplin terpisah)', /Progres & disiplin/i.test(await pc.innerText()) && !/Skor disiplin/i.test(await page.locator('[data-plan-view]').innerText()))
 check('skor minggu ini + sesi selesai di kartu yang sama', (await pc.locator('[data-discipline-current]').count()) === 1 && (await pc.locator('[data-progress-adherence]').count()) === 1)
 const boxes = pc.locator('[data-progress-week-box]')
@@ -139,7 +140,10 @@ await det.locator('summary').click()
 check('buka rincian: minggu lalu, total & cara hitung', (await pc.locator('[data-discipline-total]').isVisible()) && /50% sesi selesai/.test(await det.innerText()))
 await pc.screenshot({ path: `${outDir}/02-progres.png` })
 
-// 4) Cara program disusun dilipat
+// 4) Kelola program: cara program disusun dilipat
+await page.locator('[data-plan-manage]').click()
+await page.locator('[data-plan-manage-page]').waitFor()
+check('Kelola program: tautan musim & hapus ada di sini', (await page.locator('[data-season-link]').count()) === 1 && (await page.getByRole('button', { name: 'Hapus program' }).count()) === 1)
 const rules = page.locator('[data-plan-rules]')
 const rh = (await rules.boundingBox()).height
 check('"Cara program disusun" dilipat (< 60 px)', (await rules.getAttribute('open')) === null && rh < 60, `${Math.round(rh)} px`)

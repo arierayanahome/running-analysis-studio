@@ -1,7 +1,7 @@
 import { CalendarDays } from 'lucide-react'
 import { useToday } from '../../lib/today'
 import { useMemo, useState } from 'react'
-import { hrefFor } from '../../app/router'
+import { hrefFor, navigate } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { listActivities } from '../../modules/activities'
@@ -22,13 +22,15 @@ async function loadAll() {
 }
 
 /** Tab "Jadwal": buat program bila belum ada, selain itu tampilkan jadwal aktif. */
-export function PlanPanel() {
+export function PlanPanel({ manage = false }: { manage?: boolean }) {
   const q = useLiveQuery(loadAll, [])
   const today = useToday()
   const [editing, setEditing] = useState(false)
   const [creating, setCreating] = useState(false)
   // 12C: program cepat (langsung ke Cek coach)
   const [quick, setQuick] = useState<QuickId | null>(null)
+  // 0.11.9: form dibuka dari Kelola program → selesai kembali ke Jadwal
+  const toSchedule = () => manage && navigate('training', 'plan')
   const data = q.status === 'ready' ? q.data : null
   const acts = data?.activities
   const suggested = useMemo(() => startFromFitness(acts?.length ? summarizeFitness(acts, today) : null), [acts, today])
@@ -51,6 +53,7 @@ export function PlanPanel() {
         onDone={() => {
           setQuick(null)
           setCreating(false)
+          toSchedule()
         }}
       />
     )
@@ -118,7 +121,7 @@ export function PlanPanel() {
           ← Kembali ke program berjalan
         </button>
         <QuickPrograms onPick={setQuick} />
-        <PlanForm key="replace" today={today} suggestedStart={suggested} initial={null} existing={null} facts={facts} replacing onDone={() => setCreating(false)} />
+        <PlanForm key="replace" today={today} suggestedStart={suggested} initial={null} existing={null} facts={facts} replacing onDone={() => { setCreating(false); toSchedule() }} />
       </div>
     )
 
@@ -131,14 +134,14 @@ export function PlanPanel() {
         initial={{ races: active.plan.races, settings: active.plan.settings, start: suggested.source === 'strava' ? suggested : active.plan.start, goal: active.plan.goal }}
         facts={facts}
         existing={active.plan}
-        onDone={() => setEditing(false)}
+        onDone={() => { setEditing(false); toSchedule() }}
       />
     )
 
   return (
     <div className="space-y-3">
-      <PlanView plan={active.plan} workouts={active.workouts} activities={activities} strength={strength} today={today} onEdit={() => setEditing(true)} onNew={() => setCreating(true)} />
-      <PlanArchive />
+      <PlanView plan={active.plan} workouts={active.workouts} activities={activities} strength={strength} today={today} onEdit={() => setEditing(true)} onNew={() => setCreating(true)} manage={manage} />
+      {manage && <PlanArchive />}
     </div>
   )
 }

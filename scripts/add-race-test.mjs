@@ -43,6 +43,7 @@ await page.getByRole('button', { name: 'Simpan program' }).click()
 await page.locator('[data-plan-view]').waitFor()
 const plan0 = (await table('trainingPlans'))[0]
 const before = await table('planWorkouts')
+await page.locator('[data-plan-manage]').click() // 0.11.9: lomba & pengaturan ada di Kelola program
 
 await page.locator('[data-add-race-open]').click()
 await page.locator('[data-add-race]').waitFor()
@@ -76,7 +77,7 @@ check('sesi lomba santai di 9 Jan, bukan sesi kunci', raceW.length === 1 && race
 check('tidak ada lari lain di 9–10 Jan', !after.some((w) => (w.date === '2027-01-09' || w.date === '2027-01-10') && w.kind !== 'strength' && w.kind !== 'race'))
 const item = page.locator(`[data-race-link="${added.id}"]`)
 check('kartu Program menampilkan lomba tambahan (Santai)', (await item.count()) === 1 && /Fun 10K Kantor/.test(await item.innerText()))
-await page.locator('[data-plan-view]').screenshot({ path: `${outDir}/program.png` })
+await page.locator('[data-plan-manage-page]').screenshot({ path: `${outDir}/program.png` })
 
 // hapus → kembali persis
 await page.locator(`[data-race-added="${added.id}"] [data-race-remove]`).click()

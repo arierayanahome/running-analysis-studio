@@ -1560,3 +1560,10 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `matchWorkouts` tahap 2 (15G, ±1 hari): sesi yang bentuk efektifnya `quality` hanya menerima lari dengan `runType` tempo/interval/fartlek (`canServe`). Tanpa `runType` (belum dikonfirmasi pengguna; saran otomatis tidak dipakai di sini) tetap boleh. Easy ↔ long dan pencocokan di tanggal yang sama tidak berubah.
 - Lari sebelum Senin minggu pertama program (`firstWeek`) tidak dipakai. Pemanggil yang hanya memberi satu minggu (`weekBasis`, `weekSignals`) mengirim `firstWeek(semua sesi)` supaya lari Minggu → sesi Senin di tengah program tetap cocok.
 - Tes: `modules/plan/crossday.test.ts`.
+
+## Jadwal ringkas & Kelola program (0.11.9)
+
+- `PlanView` punya dua tampilan dengan state yang sama: Jadwal (`#training/plan`) dan Kelola program (`manage`, `#training/plan/program`). Tabel "Semua minggu" memilih minggu lalu kembali ke Jadwal.
+- Jadwal: penilaian `pending` (perlu dipilih) → sesi minggu ini → `LastWeekCard` (review + penilaian, lipat; sepanjang minggu, tidak hanya Senin) → Progres & disiplin (lipat; terbuka bila ada saran coach) → peta menuju lomba → baris `ManageLink`.
+- `hasPaceProposal` (paceBasis.ts) dipakai kartu usulan dan tanda "1 usulan pace" di `ManageLink`.
+- Menyimpan/membatalkan form dari Kelola program dan menghapus program kembali ke Jadwal.

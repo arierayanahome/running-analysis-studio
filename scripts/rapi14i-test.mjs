@@ -125,7 +125,7 @@ const ws = await idb(async (db) => {
 })
 check('pace easy mendatang lebih cepat mengikuti lari acuan baru', ws.w['w-easy'][0] < 595 && ws.repaced && ws.repaced.toP10 < ws.repaced.fromP10 && ws.ref.date > '2026-08-01', JSON.stringify(ws))
 check('sesi yang diubah manual & lomba ber-target tidak diubah', JSON.stringify(ws.w['w-edit']) === '[595,635]' && JSON.stringify(ws.w['w-race']) === '[350,370]')
-await page.goto(`${BASE}/#training/plan`)
+await page.goto(`${BASE}/#training/plan/program`)
 await page.locator('[data-plan-repaced]').waitFor()
 check('Jadwal: catatan "Pace diperbarui dari lari acuan …"', /^Pace diperbarui dari lari acuan .+ → .+ \(\d+ sesi mendatang/.test(await txt('[data-plan-repaced]')), await txt('[data-plan-repaced]'))
 await page.locator('[data-plan-repaced]').scrollIntoViewIfNeeded()

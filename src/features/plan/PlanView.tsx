@@ -1,6 +1,6 @@
-import { ArrowRight, BedDouble, Check, ChevronLeft, Dumbbell, Footprints, Mountain, Zap, ChevronRight, Flag, Info, ListChecks, Pencil, Plus, SkipForward, Target, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BedDouble, Check, ChevronLeft, Dumbbell, Footprints, Mountain, Zap, ChevronRight, Flag, Info, ListChecks, Pencil, Plus, SkipForward, Target, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
-import { hrefFor } from '../../app/router'
+import { hrefFor, navigate } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { clock, formatDate } from '../../lib/format'
@@ -44,13 +44,14 @@ import {
 } from '../../modules/plan'
 import { AddRaceSheet } from './AddRaceSheet'
 import { PaceBasisCard } from './PaceBasisCard'
-import { getDb } from '../../modules/storage'
+import { getDb, useLiveQuery } from '../../modules/storage'
 import { rowBadge, type RowBadge } from '../../modules/ringkas'
 import { SkipSheet } from './SkipSheet'
 import type { Activity, PlanGoal, PlanRace, PlanWorkout, StrengthSession, TrainingPlan } from '../../modules/storage/types'
 import { summaryLine, templateById, templateForPlace, templateSummary, withPlanSets } from '../../modules/strength'
 import { StrengthSessionSheet } from '../strength/StrengthSessionSheet'
-import { ProgramProgress } from './ProgramProgress'
+import { LastWeekCard, ProgramProgress } from './ProgramProgress'
+import { hasPaceProposal, loadPaceBasis } from './paceBasis'
 import { weekStart } from '../../modules/training'
 import { PHASE_TONE } from './PlanPreview'
 import { EditedBadge } from './EditedBadge'
@@ -67,6 +68,8 @@ interface Props {
   onEdit: () => void
   /** 12B: buat program baru (yang lama diarsipkan/dihapus di langkah terakhir) */
   onNew?: () => void
+  /** 0.11.9: halaman "Kelola program" (#training/plan/program) */
+  manage?: boolean
 }
 
 const km = (v: number) => `${v.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`
@@ -78,7 +81,7 @@ const STATUS: Record<EffectiveStatus, { label: string; tone: string }> = {
   planned: { label: 'Rencana', tone: 'bg-line text-ink-2' },
 }
 
-export function PlanView({ plan, workouts, activities, strength, today, onEdit, onNew }: Props) {
+export function PlanView({ plan, workouts, activities, strength, today, onEdit, onNew, manage = false }: Props) {
   const matches = useMemo(() => matchWorkouts(workouts, activities, strength), [workouts, activities, strength])
   const summaries = useMemo(() => weekSummaries(workouts, activities, matches, today), [workouts, activities, matches, today])
   const weeks = summaries.map((s) => s.week)
@@ -109,6 +112,8 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   // 15P tahap 2: catatan keputusan mingguan → VerdictCard; penahanan lama (tanpa verdict) tetap banner lama
   const holds = plan.holds.filter((h) => h.week === curWeek && !h.undone && !h.verdict)
   const verdict = plan.holds.find((h) => h.week === curWeek && h.verdict) ?? null
+  // menunggu pilihan pelari → tetap di atas jadwal; selebihnya di kartu lipat "Minggu lalu"
+  const pendingVerdict = verdict?.status === 'pending' ? verdict : null
   const recentDone = plan.races.filter((r) => r.date < today && daysBetween(r.date, today) <= 30).sort((a, b) => b.date.localeCompare(a.date))
   const goal = plan.goal && plan.goal.kind !== 'race' ? plan.goal : null
   const finished = goal ? !goal.endDate || goal.endDate < today : !upcoming.length
@@ -158,17 +163,159 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
       </li>
     )
   }
+  const openWeek = (k: number) => {
+    setIdx(k)
+    navigate('training', 'plan')
+  }
   const removeRace = async (id: string) => {
     const r = planRemoveRace(plan, workouts, id, today)
     setRemoving(null)
     if (r.ok) await removeRaceFromPlan(getDb(), plan, r, Date.now())
   }
 
+  if (manage)
+    return (
+      <div className="space-y-3" data-plan-manage-page>
+        <a href={hrefFor('training', 'plan')} className="inline-flex items-center gap-1 text-sm font-medium text-volt" data-plan-manage-back>
+          <ArrowLeft size={15} aria-hidden /> Jadwal
+        </a>
+        <h2 className="text-lg font-semibold text-ink">Kelola program</h2>
+        <Card
+          title="Program"
+          icon={<Flag size={14} aria-hidden />}
+          action={
+            <button type="button" onClick={onEdit} className="inline-flex items-center gap-1 text-xs font-medium text-volt">
+              <Pencil size={12} aria-hidden /> Ubah / susun ulang
+            </button>
+          }
+        >
+          <a href={hrefFor('training', 'plan', 'season')} className="mb-3 flex items-center justify-between rounded-xl border border-volt/40 px-3 py-2 text-sm font-medium text-volt" data-season-link>
+            <span>Timeline musim lomba</span>
+            <span aria-hidden>→</span>
+          </a>
+          {goal ? (
+            <>
+              <GoalSummary goal={goal} today={today} />
+              {upcoming.length > 0 && (
+                <ul className="mt-2 space-y-2" data-races>
+                  {upcoming.map(raceItem)}
+                </ul>
+              )}
+            </>
+          ) : finished ? (
+            <p className="text-sm text-ink-2">Semua lomba di program ini sudah lewat. Susun ulang dengan lomba baru, atau hapus program.</p>
+          ) : (
+            <ul className="space-y-2" data-races>
+              {upcoming.map(raceItem)}
+            </ul>
+          )}
+          {recentDone.length > 0 && (
+            <ul className="mt-2 space-y-1" data-races-done>
+              {recentDone.map((r) => (
+                <li key={r.id}>
+                  <a href={hrefFor('training', 'plan', 'race', r.id)} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 text-xs" data-race-link={r.id}>
+                    <span className="text-ink-2">
+                      {r.name} · {formatDate(r.date)} · selesai
+                    </span>
+                    <span className="font-medium text-volt">Hasil →</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {canAdd && (
+            <button type="button" onClick={() => setAdding(true)} className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-line text-xs font-medium text-ink" data-add-race-open>
+              <Plus size={13} aria-hidden /> Tambah lomba (tanpa ganti target)
+            </button>
+          )}
+          {adding && <AddRaceSheet plan={plan} workouts={workouts} today={today} onClose={closeAdd} />}
+          <p className="mt-2 text-xs text-ink-3">
+            Titik awal: {km(plan.start.weeklyKm)}/minggu, terpanjang {km(plan.start.longestKm)} ({plan.start.source === 'strava' ? 'dari Strava' : 'diisi manual'}).
+            {plan.paceMode === 'prediction' ? '' : plan.start.ref ? ` Acuan pace: ${km(plan.start.ref.distanceKm)} ${formatDuration(plan.start.ref.timeSec)} (${formatDate(plan.start.ref.date)}).` : ' Tanpa acuan pace — pakai panduan effort.'}
+          </p>
+          <PaceBasisCard plan={plan} workouts={workouts} today={today} />
+          {plan.repaced && (
+            <p className="mt-1 text-xs text-ok" data-plan-repaced>
+              {plan.repaced.source === 'prediction' ? `Pace diperbarui dari prediksi 10K (dasar ${formatDate(plan.repaced.refDate)})` : plan.repaced.source === 'ref' ? `Pace dikembalikan ke lari acuan ${formatDate(plan.repaced.refDate)}` : `Pace diperbarui dari lari acuan ${formatDate(plan.repaced.refDate)}`}: setara 10K {formatPaceRange([plan.repaced.fromP10, plan.repaced.fromP10])} → {formatPaceRange([plan.repaced.toP10, plan.repaced.toP10])} ({plan.repaced.count} sesi mendatang; sesi yang diubah manual tetap).
+            </p>
+          )}
+        </Card>
+
+        <Card title="Semua minggu" icon={<ListChecks size={14} aria-hidden />}>
+          <details>
+            <summary className="cursor-pointer text-sm text-ink-2">Rencana vs tercatat per minggu ({weeks.length})</summary>
+            <table className="mt-2 w-full text-xs tabular-nums" data-weeks-table>
+              <thead className="text-left text-ink-3">
+                <tr>
+                  <th className="py-1 font-normal">Minggu</th>
+                  <th className="font-normal">Fase</th>
+                  <th className="text-right font-normal">Rencana</th>
+                  <th className="text-right font-normal">Tercatat</th>
+                  <th className="text-right font-normal">Kunci</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {summaries.map((s, k) => (
+                  <tr key={s.week} className={s.week === curWeek ? 'text-volt' : 'text-ink-2'}>
+                    <td className="py-1.5">
+                      <button type="button" onClick={() => openWeek(k)} className="underline-offset-2 hover:underline">
+                        {formatDate(s.week)}
+                      </button>
+                    </td>
+                    <td>{PHASE_LABEL[s.phase]}</td>
+                    <td className="text-right">{s.plannedKm}</td>
+                    <td className="text-right">{s.week <= today ? s.actualKm : '—'}</td>
+                    <td className="text-right">
+                      {s.keyDone}/{s.keyPlanned}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </Card>
+
+        <details className="rounded-2xl border border-line bg-surface px-3 py-2.5" data-plan-rules>
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-ink-2">
+            <Info size={14} aria-hidden className="shrink-0" /> <span className="flex-1">Cara program disusun</span>
+            <span className="text-xs text-ink-3">aturan ▸</span>
+          </summary>
+          <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-ink-2">
+            <li>Volume naik paling banyak ±10% (atau 3 km) per minggu; tiap {plan.settings.recoveryEvery} minggu ada minggu ringan (±75%).</li>
+            <li>Long run maksimal ±⅓ volume mingguan dan naik ≤ 2 km per minggu. Sesi berat (tempo/interval/pace lomba) tidak bersebelahan dengan long run.</li>
+            <li>Menjelang lomba volume diturunkan (taper); setelah lomba ada minggu pemulihan.</li>
+            <li>Strength tidak dijadwalkan di hari atau sehari sebelum long run/sesi berat, dan dikurangi menjelang lomba.</li>
+            <li>Lari hasil import Strava di tanggal yang sama otomatis dianggap selesai. Bila minggu lalu tercatat &lt; 60% volume atau ≥ 2 sesi kunci terlewat, volume minggu ini ditahan — yang terlewat tidak dikejar.</li>
+            <li>Pace adalah perkiraan dari lari acuan. Bila badan terasa berat, sakit, atau nyeri: kurangi atau istirahat — jadwal bisa disusun ulang kapan saja.</li>
+            {plan.goal?.masters && <li>Pola 40+: 2 minggu naik, 1 minggu ringan; sesi berat diberi jarak minimal 2 hari santai.</li>}
+            {plan.goal?.conservative && <li>Mulai hati-hati: 3 minggu pertama run-walk tanpa sesi berat; volume naik murni ±10%.</li>}
+            {plan.goal?.checkpoints && <li>Checkpoint tiap 4 minggu: uji singkat untuk mengecek progres.</li>}
+            {plan.goal?.intensity === 'hr' && <li>Panduan HR: jaga rentang HR; pace hanya perkiraan (saat panas pace boleh melambat).</li>}
+          </ul>
+        </details>
+
+        {onNew && (
+          <button type="button" onClick={onNew} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-volt/50 py-2.5 text-sm font-medium text-volt" data-plan-new>
+            <Plus size={14} aria-hidden /> Buat program baru (asesmen coach)
+          </button>
+        )}
+        <button type="button" onClick={() => setDeleting(true)} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-2.5 text-sm text-ink-3">
+          <Trash2 size={14} aria-hidden /> Hapus program
+        </button>
+        <BottomSheet open={deleting} title="Hapus program?" onClose={closeDelete}>
+          <p className="text-sm text-ink-2">Seluruh jadwal & statusnya dihapus dari HP ini. Riwayat lari Strava dan sesi strength tidak tersentuh.</p>
+          <button type="button" onClick={() => void deletePlan(getDb(), plan.id).then(closeDelete).then(() => navigate('training', 'plan'))} className="mt-4 w-full rounded-lg bg-bad px-3 py-2.5 text-sm font-semibold text-white">
+            Hapus program
+          </button>
+        </BottomSheet>
+      </div>
+    )
+
   return (
     <div className="space-y-3" data-plan-view>
       <ProgramProgress plan={plan} today={today} part="alerts" />
-      {/* Paket T: sesi minggu ini paling atas → progres & disiplin → peta → daftar lomba → tabel minggu → cara disusun (dilipat) */}
-      {verdict && <VerdictCard h={verdict} workouts={workouts} today={today} />}
+      {/* 0.11.9: sesi minggu ini paling atas → minggu lalu & progres (dilipat) → peta → baris Kelola program */}
+      {pendingVerdict && <VerdictCard h={pendingVerdict} workouts={workouts} today={today} />}
       {holds.map((h) => (
         <p key={h.week} role="status" data-hold className="flex gap-2 rounded-xl bg-warn/10 p-3 text-sm text-ink">
           <TriangleAlert size={15} className="mt-0.5 shrink-0 text-warn" aria-hidden />
@@ -282,6 +429,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
         </Card>
       )}
 
+      <LastWeekCard plan={plan} verdict={pendingVerdict ? null : verdict} workouts={workouts} today={today} />
       <ProgramProgress plan={plan} today={today} part="progress" />
       {upcoming[0] && (
         <NextRaceMapCard
@@ -297,136 +445,26 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
         />
       )}
 
-      <Card
-        title="Program"
-        icon={<Flag size={14} aria-hidden />}
-        action={
-          <button type="button" onClick={onEdit} className="inline-flex items-center gap-1 text-xs font-medium text-volt">
-            <Pencil size={12} aria-hidden /> Ubah / susun ulang
-          </button>
-        }
-      >
-        <a href={hrefFor('training', 'plan', 'season')} className="mb-3 flex items-center justify-between rounded-xl border border-volt/40 px-3 py-2 text-sm font-medium text-volt" data-season-link>
-          <span>Timeline musim lomba</span>
-          <span aria-hidden>→</span>
-        </a>
-        {goal ? (
-          <>
-            <GoalSummary goal={goal} today={today} />
-            {upcoming.length > 0 && (
-              <ul className="mt-2 space-y-2" data-races>
-                {upcoming.map(raceItem)}
-              </ul>
-            )}
-          </>
-        ) : finished ? (
-          <p className="text-sm text-ink-2">Semua lomba di program ini sudah lewat. Susun ulang dengan lomba baru, atau hapus program.</p>
-        ) : (
-          <ul className="space-y-2" data-races>
-            {upcoming.map(raceItem)}
-          </ul>
-        )}
-        {recentDone.length > 0 && (
-          <ul className="mt-2 space-y-1" data-races-done>
-            {recentDone.map((r) => (
-              <li key={r.id}>
-                <a href={hrefFor('training', 'plan', 'race', r.id)} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 text-xs" data-race-link={r.id}>
-                  <span className="text-ink-2">
-                    {r.name} · {formatDate(r.date)} · selesai
-                  </span>
-                  <span className="font-medium text-volt">Hasil →</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-        {canAdd && (
-          <button type="button" onClick={() => setAdding(true)} className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-line text-xs font-medium text-ink" data-add-race-open>
-            <Plus size={13} aria-hidden /> Tambah lomba (tanpa ganti target)
-          </button>
-        )}
-        {adding && <AddRaceSheet plan={plan} workouts={workouts} today={today} onClose={closeAdd} />}
-        <p className="mt-2 text-xs text-ink-3">
-          Titik awal: {km(plan.start.weeklyKm)}/minggu, terpanjang {km(plan.start.longestKm)} ({plan.start.source === 'strava' ? 'dari Strava' : 'diisi manual'}).
-          {plan.paceMode === 'prediction' ? '' : plan.start.ref ? ` Acuan pace: ${km(plan.start.ref.distanceKm)} ${formatDuration(plan.start.ref.timeSec)} (${formatDate(plan.start.ref.date)}).` : ' Tanpa acuan pace — pakai panduan effort.'}
-        </p>
-        <PaceBasisCard plan={plan} workouts={workouts} today={today} />
-        {plan.repaced && (
-          <p className="mt-1 text-xs text-ok" data-plan-repaced>
-            {plan.repaced.source === 'prediction' ? `Pace diperbarui dari prediksi 10K (dasar ${formatDate(plan.repaced.refDate)})` : plan.repaced.source === 'ref' ? `Pace dikembalikan ke lari acuan ${formatDate(plan.repaced.refDate)}` : `Pace diperbarui dari lari acuan ${formatDate(plan.repaced.refDate)}`}: setara 10K {formatPaceRange([plan.repaced.fromP10, plan.repaced.fromP10])} → {formatPaceRange([plan.repaced.toP10, plan.repaced.toP10])} ({plan.repaced.count} sesi mendatang; sesi yang diubah manual tetap).
-          </p>
-        )}
-      </Card>
-
-      <Card title="Semua minggu" icon={<ListChecks size={14} aria-hidden />}>
-        <details>
-          <summary className="cursor-pointer text-sm text-ink-2">Rencana vs tercatat per minggu ({weeks.length})</summary>
-          <table className="mt-2 w-full text-xs tabular-nums" data-weeks-table>
-            <thead className="text-left text-ink-3">
-              <tr>
-                <th className="py-1 font-normal">Minggu</th>
-                <th className="font-normal">Fase</th>
-                <th className="text-right font-normal">Rencana</th>
-                <th className="text-right font-normal">Tercatat</th>
-                <th className="text-right font-normal">Kunci</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {summaries.map((s, k) => (
-                <tr key={s.week} className={s.week === curWeek ? 'text-volt' : 'text-ink-2'}>
-                  <td className="py-1.5">
-                    <button type="button" onClick={() => setIdx(k)} className="underline-offset-2 hover:underline">
-                      {formatDate(s.week)}
-                    </button>
-                  </td>
-                  <td>{PHASE_LABEL[s.phase]}</td>
-                  <td className="text-right">{s.plannedKm}</td>
-                  <td className="text-right">{s.week <= today ? s.actualKm : '—'}</td>
-                  <td className="text-right">
-                    {s.keyDone}/{s.keyPlanned}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
-      </Card>
-
-      <details className="rounded-2xl border border-line bg-surface px-3 py-2.5" data-plan-rules>
-        <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-ink-2">
-          <Info size={14} aria-hidden className="shrink-0" /> <span className="flex-1">Cara program disusun</span>
-          <span className="text-xs text-ink-3">aturan ▸</span>
-        </summary>
-        <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-ink-2">
-          <li>Volume naik paling banyak ±10% (atau 3 km) per minggu; tiap {plan.settings.recoveryEvery} minggu ada minggu ringan (±75%).</li>
-          <li>Long run maksimal ±⅓ volume mingguan dan naik ≤ 2 km per minggu. Sesi berat (tempo/interval/pace lomba) tidak bersebelahan dengan long run.</li>
-          <li>Menjelang lomba volume diturunkan (taper); setelah lomba ada minggu pemulihan.</li>
-          <li>Strength tidak dijadwalkan di hari atau sehari sebelum long run/sesi berat, dan dikurangi menjelang lomba.</li>
-          <li>Lari hasil import Strava di tanggal yang sama otomatis dianggap selesai. Bila minggu lalu tercatat &lt; 60% volume atau ≥ 2 sesi kunci terlewat, volume minggu ini ditahan — yang terlewat tidak dikejar.</li>
-          <li>Pace adalah perkiraan dari lari acuan. Bila badan terasa berat, sakit, atau nyeri: kurangi atau istirahat — jadwal bisa disusun ulang kapan saja.</li>
-          {plan.goal?.masters && <li>Pola 40+: 2 minggu naik, 1 minggu ringan; sesi berat diberi jarak minimal 2 hari santai.</li>}
-          {plan.goal?.conservative && <li>Mulai hati-hati: 3 minggu pertama run-walk tanpa sesi berat; volume naik murni ±10%.</li>}
-          {plan.goal?.checkpoints && <li>Checkpoint tiap 4 minggu: uji singkat untuk mengecek progres.</li>}
-          {plan.goal?.intensity === 'hr' && <li>Panduan HR: jaga rentang HR; pace hanya perkiraan (saat panas pace boleh melambat).</li>}
-        </ul>
-      </details>
-
-      {onNew && (
-        <button type="button" onClick={onNew} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-volt/50 py-2.5 text-sm font-medium text-volt" data-plan-new>
-          <Plus size={14} aria-hidden /> Buat program baru (asesmen coach)
-        </button>
-      )}
-      <button type="button" onClick={() => setDeleting(true)} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-2.5 text-sm text-ink-3">
-        <Trash2 size={14} aria-hidden /> Hapus program
-      </button>
+      <ManageLink plan={plan} today={today} sub={finished ? 'Program selesai — susun ulang atau buat baru' : goal ? `${GOAL_LABEL[goal.kind]}${goal.endDate ? ` · ${daysBetween(today, goal.endDate)} hari lagi` : ''}` : `${upcoming[0]!.name} · ${daysBetween(today, upcoming[0]!.date)} hari lagi`} />
       {editing && <WorkoutEditSheet key={editing.id} w={editing} week={workouts.filter((x) => x.week === editing.week)} ctx={ctx as EditCtx} today={today} now={nowMs} onClose={closeEdit} />}
-      <BottomSheet open={deleting} title="Hapus program?" onClose={closeDelete}>
-        <p className="text-sm text-ink-2">Seluruh jadwal & statusnya dihapus dari HP ini. Riwayat lari Strava dan sesi strength tidak tersentuh.</p>
-        <button type="button" onClick={() => void deletePlan(getDb(), plan.id).then(closeDelete)} className="mt-4 w-full rounded-lg bg-bad px-3 py-2.5 text-sm font-semibold text-white">
-          Hapus program
-        </button>
-      </BottomSheet>
     </div>
+  )
+}
+
+/** Baris ke halaman Kelola program; ditandai bila ada usulan dasar pace yang belum dipilih. */
+function ManageLink({ plan, today, sub }: { plan: TrainingPlan; today: string; sub: string }) {
+  const q = useLiveQuery(() => loadPaceBasis(today), [today, plan.updatedAt])
+  const proposal = q.status === 'ready' && hasPaceProposal(plan, q.data.ref)
+  return (
+    <a href={hrefFor('training', 'plan', 'program')} className="flex snap-start items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2.5" data-plan-manage={proposal ? 'proposal' : 'none'}>
+      <Flag size={16} className="shrink-0 text-volt" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-ink">Kelola program</span>
+        <span className="block truncate text-xs text-ink-3">{sub}</span>
+      </span>
+      {proposal && <span className="shrink-0 rounded-full bg-volt/15 px-2 py-0.5 text-[11px] font-semibold text-volt">1 usulan pace</span>}
+      <ChevronRight size={15} className="shrink-0 text-ink-3" aria-hidden />
+    </a>
   )
 }
 

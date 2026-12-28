@@ -10,7 +10,7 @@ import { formatPaceRange, pacesFrom, racePace, REPACE_MIN_SEC } from '../../modu
 import type { PlanRace, PlanWorkout, TrainingPlan } from '../../modules/storage/types'
 import { CONFIDENCE_LABEL } from '../../modules/streams/monthly'
 import { useLiveQuery } from '../../modules/storage/useLiveQuery'
-import { loadPaceBasis, paceAction, switchPace } from './paceBasis'
+import { hasPaceProposal, loadPaceBasis, paceAction, switchPace } from './paceBasis'
 
 const LEVEL: Record<EffortLevel, string> = { hard: 'usaha keras', moderate: 'usaha sedang', easy: 'santai' }
 const kmT = (v: number) => `${v.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`
@@ -62,7 +62,7 @@ export function PaceBasisCard({ plan, workouts, today }: { plan: TrainingPlan; w
       </button>
     )
 
-  if (Math.abs(delta) < REPACE_MIN_SEC) return null
+  if (!hasPaceProposal(plan, ref)) return null
   const { rp } = switchPace(plan, workouts, ref, 'prediction', today)
   const basis = pred.basis!
   const rows: [string, [number, number], [number, number]][] = [
