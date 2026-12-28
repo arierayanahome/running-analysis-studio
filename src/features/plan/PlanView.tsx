@@ -55,6 +55,7 @@ import { PHASE_TONE } from './PlanPreview'
 import { EditedBadge } from './EditedBadge'
 import { NextRaceMapCard } from '../trainingmap/MapCards'
 import { WorkoutEditSheet } from './WorkoutEditSheet'
+import { VerdictCard } from './VerdictCard'
 
 interface Props {
   plan: TrainingPlan
@@ -104,7 +105,9 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   const setMode = (m: WeekMode) => void saveWeekMode(m, days, today, ctx, doneIds)
   const clearMode = () => void saveWorkouts(getDb(), undoWeekMode(days))
   const upcoming = plan.races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))
-  const holds = plan.holds.filter((h) => h.week === curWeek && !h.undone)
+  // 15P tahap 2: catatan keputusan mingguan → VerdictCard; penahanan lama (tanpa verdict) tetap banner lama
+  const holds = plan.holds.filter((h) => h.week === curWeek && !h.undone && !h.verdict)
+  const verdict = plan.holds.find((h) => h.week === curWeek && h.verdict) ?? null
   const recentDone = plan.races.filter((r) => r.date < today && daysBetween(r.date, today) <= 30).sort((a, b) => b.date.localeCompare(a.date))
   const goal = plan.goal && plan.goal.kind !== 'race' ? plan.goal : null
   const finished = goal ? !goal.endDate || goal.endDate < today : !upcoming.length
@@ -164,6 +167,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
     <div className="space-y-3" data-plan-view>
       <ProgramProgress plan={plan} today={today} part="alerts" />
       {/* Paket T: sesi minggu ini paling atas → progres & disiplin → peta → daftar lomba → tabel minggu → cara disusun (dilipat) */}
+      {verdict && <VerdictCard h={verdict} workouts={workouts} today={today} />}
       {holds.map((h) => (
         <p key={h.week} role="status" data-hold className="flex gap-2 rounded-xl bg-warn/10 p-3 text-sm text-ink">
           <TriangleAlert size={15} className="mt-0.5 shrink-0 text-warn" aria-hidden />

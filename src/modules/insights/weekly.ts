@@ -6,6 +6,7 @@
  */
 import { painFlags, painLabel } from '../checkin/checkin'
 import { shoeTotals } from '../shoes/shoes'
+import { holdInEffect } from '../plan/verdict'
 import type { Activity, Checkin, PlanHold, PlanSettings, PlanWorkout, RunType, Shoe, StrengthSession } from '../storage/types'
 import { buildRecap, type TypeSource } from '../streams/recap'
 import type { Insight } from './home'
@@ -167,7 +168,8 @@ export function buildWeekly(input: WeeklyInput): WeeklyReport {
   const nextEnd = shift(next, 7)
   const nw = (plan?.workouts ?? []).filter((w) => w.date >= next && w.date < nextEnd)
   const nextRuns = nw.filter((w) => w.kind !== 'strength')
-  const hold = plan?.holds.find((h) => h.week === next) ?? null
+  // 15P tahap 2: catatan penilaian ada untuk tiap minggu — yang ditampilkan hanya bila volume benar-benar dikurangi
+  const hold = plan?.holds.find((h) => h.week === next && holdInEffect(h)) ?? null
   const fatigueHigh = recovery.enough && ((recovery.fatigueAvg ?? 0) >= 3.5 || (recovery.sorenessAvg ?? 0) >= 3.5)
   const sleepLow = recovery.enough && recovery.sleepAvg !== null && recovery.sleepAvg < 6
   const advice = flags.length

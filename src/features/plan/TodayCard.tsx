@@ -40,6 +40,8 @@ import { loadProgramStatus } from './programStatus'
 import { progressLine, skipText } from '../../modules/plan'
 import { ZONE_COLORS } from '../physio/zoneColors'
 import { readinessSummary } from '../../modules/readiness'
+import { weekStart } from '../../modules/training'
+import { VerdictPill, VerdictStrip } from './VerdictCard'
 import { analyzeStream } from '../../modules/streams'
 import type { StickerStats } from '../../modules/share'
 import { ShareSheet } from '../share/ShareSheet'
@@ -93,7 +95,11 @@ async function load(today: string, loadRatio: number | null) {
   const program = prog
     ? { line: progressLine(prog.progress), score: prog.discipline.current?.score ?? null, review: dayOfWeek(today) === 0 && prog.discipline.last?.score != null ? { score: prog.discipline.last.score, label: prog.discipline.last.label } : null }
     : null
-  return { oneOdd, todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits: splits?.length ? splits : null, race: raceInfo, program }
+  // 15P tahap 2: keputusan mingguan minggu ini (ditampilkan langsung di kartu)
+  const wk = weekStart(today)
+  const verdict = active.plan.holds.find((h) => h.week === wk && h.verdict && h.verdict !== 'skip') ?? null
+  const weekWorkouts = active.workouts.filter((w) => w.week === wk)
+  return { verdict, weekWorkouts, oneOdd, todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits: splits?.length ? splits : null, race: raceInfo, program }
 }
 
 /** Kotak saran penyesuaian (check-in hari ini atau masa pemulihan). Saran, bukan keharusan. */
@@ -138,7 +144,7 @@ export function TodayCard({ zones = null, compact = false, loadRatio = null }: {
   // 12C: lembar sesi strength (daftar gerakan + Mulai sesi)
   const [sheet, setSheet] = useState<PlanWorkout | null>(null)
   if (q.status !== 'ready' || !q.data) return null
-  const { oneOdd, todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race, program } = q.data
+  const { verdict, weekWorkouts, oneOdd, todays, nextDay, after, matches, suggestions, checkedIn, actual, hrStream, cad, eleGain, splits, race, program } = q.data
   const list = todays.length ? todays : nextDay
   const runPlan = todays.find((w) => w.kind !== 'strength' && w.adjustment?.decision !== 'applied' && !w.edit?.rest) ?? null
   const status = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), todays.length ? today : w.date)
@@ -242,6 +248,15 @@ export function TodayCard({ zones = null, compact = false, loadRatio = null }: {
                     </div>
                   )}
                 </div>}
+                {(() => {
+                  // 15P tahap 2: sesi yang diubah keputusan mingguan menyebut rencana awalnya
+                  const o = verdict?.status === 'applied' ? verdict.orig?.find((x) => x.id === w.id) : undefined
+                  return o ? (
+                    <p className="mt-1 text-[11px] text-warn" data-today-verdict-tag>
+                      Disesuaikan penilaian minggu · rencana awal {o.prev?.title ?? w.title} {o.km !== null ? `${o.km.toLocaleString('id-ID')} km` : ''}
+                    </p>
+                  ) : null
+                })()}
                 {sug && <SuggestBox w={w} sug={sug} />}
                 {/* 15P: satu angka pagi tidak biasa → catatan yang sama dengan Kesiapan pagi (tanpa mengganti sesi) */}
                 {!sug && !adj && oneOdd && w.date === today && HARD.has(w.kind) && st === 'planned' && (
@@ -291,8 +306,10 @@ export function TodayCard({ zones = null, compact = false, loadRatio = null }: {
           </div>
         )}
       </div>
-      {program && !compact && (
+      {verdict && !compact && <VerdictStrip h={verdict} workouts={weekWorkouts} today={today} />}
+      {program && !compact && verdict?.status !== 'pending' && (
         <a href={hrefFor('training', 'plan')} className="mt-3 block border-t border-line pt-2 text-xs text-ink-2" data-home-program>
+          {verdict?.verdict === 'go' && !verdict.status && <span className="mr-1.5 inline-block align-[1px]"><VerdictPill kind="go" /></span>}
           {program.line}
           {program.score !== null && (
             <>
