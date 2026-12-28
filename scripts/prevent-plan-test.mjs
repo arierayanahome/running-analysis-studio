@@ -76,6 +76,7 @@ check('popup: kartu pencegahan + nama program', /pencegahan/i.test(await card.in
 await closeDay(page)
 
 // ganti ke Tidak ada → sesi hilang
+await page.locator('[data-plan-manage]').click() // 0.11.9: Kelola program
 await page.getByRole('button', { name: /Ubah \/ susun ulang/ }).first().click()
 await form().waitFor()
 if (await page.locator('[data-plan-step-tab="3"]').count()) await toStep(3)
