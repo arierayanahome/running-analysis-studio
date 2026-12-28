@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Activity, RunType } from '../../modules/storage/types'
 import { RunCheckSheet } from '../runcheck/RunCheckSheet'
+import { RUN_HEAT_LABEL } from '../../modules/heat'
 
 /**
  * Detail lari (11C → Cek lari baru): rasa badan dari Jurnal untuk lari ini. "Isi sekarang"/"Ubah" membuka popup
@@ -13,7 +14,10 @@ export function RunFeelCard({ activity, guess }: { activity: Activity; guess: Ru
   const [open, setOpen] = useState(false)
   if (q.status !== 'ready') return null
   const e = q.data ?? null
-  const filled = !!e && (e.rpe !== null || !!e.bodyCondition || !!e.notes)
+  // 0.11.7: suhu saat lari tersimpan di aktivitas, ikut baris ini
+  const heat = activity.heat !== undefined ? RUN_HEAT_LABEL[String(activity.heat)] : null
+  const parts = [e && e.rpe !== null && `RPE ${e.rpe}`, e?.bodyCondition, heat && <span key="h" data-run-feel-heat>{heat}</span>].filter(Boolean)
+  const filled = (!!e && (e.rpe !== null || !!e.bodyCondition || !!e.notes)) || heat !== null
   return (
     <section className="snap-start rounded-2xl border border-line bg-surface px-3 py-2.5" data-run-feel={filled ? 'filled' : 'empty'}>
       <div className="flex items-center gap-2">
@@ -21,16 +25,16 @@ export function RunFeelCard({ activity, guess }: { activity: Activity; guess: Ru
         {filled ? (
           <p className="min-w-0 flex-1 text-sm text-ink">
             <span className="text-ink-3">Rasa badan: </span>
-            {[e.rpe !== null && `RPE ${e.rpe}`, e.bodyCondition].filter(Boolean).join(' · ') || 'tercatat'}
+            {parts.length ? parts.flatMap((x, i) => (i ? [' · ', x] : [x])) : 'tercatat'}
           </p>
         ) : (
-          <p className="min-w-0 flex-1 text-sm text-ink-2">Belum diisi — RPE, sepatu & kondisi badan.</p>
+          <p className="min-w-0 flex-1 text-sm text-ink-2">Belum diisi — RPE, sepatu, suhu & kondisi badan.</p>
         )}
         <button type="button" onClick={() => setOpen(true)} className="shrink-0 rounded-full border border-line px-3 py-1 text-xs text-ink" data-run-feel-edit>
           {filled ? 'Ubah' : 'Isi sekarang'}
         </button>
       </div>
-      {filled && e.notes && <p className="mt-1 line-clamp-2 pl-6 text-xs text-ink-3">{e.notes}</p>}
+      {filled && e?.notes && <p className="mt-1 line-clamp-2 pl-6 text-xs text-ink-3">{e.notes}</p>}
       {open && <RunCheckSheet activity={activity} guess={guess} journal={e} step={null} onDone={() => setOpen(false)} onClose={() => setOpen(false)} />}
     </section>
   )

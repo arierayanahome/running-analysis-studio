@@ -3,6 +3,7 @@
  * menanyakannya sekali (bisa dilewati). Jawaban disimpan ke tempat yang sudah ada: jenis lari & sepatu di
  * aktivitas, RPE/kondisi/catatan di Jurnal (terhubung lewat activityId). `checkedAt` menandai sudah dijawab/dilewati.
  */
+import type { RunHeat } from '../heat/heat'
 import { PAIN_LABEL } from '../checkin/checkin'
 import { newId, type StudioDB } from '../storage/db'
 import type { Activity, PainArea, PerformanceJournalEntry, RunType } from '../storage/types'
@@ -40,6 +41,8 @@ export interface RunCheckAnswers {
   feel: Feel | null
   pain: PainArea[]
   notes: string
+  /** 0.11.7: suhu saat lari — undefined = tidak diubah, null = dikosongkan */
+  heat?: RunHeat | null
 }
 
 /** Teks kondisi tubuh untuk Jurnal, mis. "Ada nyeri: Betis, Lutut". */
@@ -84,6 +87,9 @@ export async function saveRunCheck(db: StudioDB, activityId: string, ans: RunChe
     if (ans.type) next.runType = { type: ans.type, confirmedAt: now }
     if (ans.shoeId === undefined) delete next.shoeId
     else next.shoeId = ans.shoeId
+    // 0.11.7: suhu saat lari (undefined di jawaban = tidak diubah, null = dikosongkan)
+    if (ans.heat === null) delete next.heat
+    else if (ans.heat !== undefined) next.heat = ans.heat
     await db.activities.put(next)
     const condition = conditionText(ans.feel, ans.pain)
     const notes = ans.notes.trim().slice(0, 1000)
