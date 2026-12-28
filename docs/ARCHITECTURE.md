@@ -1567,3 +1567,7 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Jadwal: penilaian `pending` (perlu dipilih) → sesi minggu ini → `LastWeekCard` (review + penilaian, lipat; sepanjang minggu, tidak hanya Senin) → Progres & disiplin (lipat; terbuka bila ada saran coach) → peta menuju lomba → baris `ManageLink`.
 - `hasPaceProposal` (paceBasis.ts) dipakai kartu usulan dan tanda "1 usulan pace" di `ManageLink`.
 - Menyimpan/membatalkan form dari Kelola program dan menghapus program kembali ke Jadwal.
+
+## Versi di menu header (0.11.10)
+
+- `HeaderMenu`: baris `data-header-menu-version` (`v… · build …`) di bawah Setelan, membatalkan bagian "versi hanya di Setelan" dari 15A. Baris di Setelan tetap ada.

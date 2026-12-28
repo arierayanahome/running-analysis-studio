@@ -245,7 +245,9 @@ export function HeaderMenu({
               <Settings size={19} className="shrink-0 text-ink-2" aria-hidden />
               <span className="flex-1">Setelan</span>
             </a>
-            {/* 15A: versi hanya di Setelan */}
+            <p className="px-2.5 pb-1 pt-1.5 text-xs text-ink-3" data-header-menu-version>
+              {`v${__APP_VERSION__} · build ${__BUILD_ID__}`}
+            </p>
           </div>
         </div>,
         document.body,

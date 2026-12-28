@@ -1,7 +1,7 @@
 /**
  * Uji end-to-end Phase 15A — Menu header lebih jelas (Pixel 7, data SINTETIS):
  * badge hanya menghitung yang perlu perhatian, tanpa titik oranye, ikon ☰, popup Insight dikelompokkan
- * (Perlu perhatian · Info · Pengingat), pengingat setup satu baris dengan link, versi tidak di menu,
+ * (Perlu perhatian · Info · Pengingat), pengingat setup satu baris dengan link, versi di bawah menu (0.11.10),
  * pengguna baru melihat "Muncul setelah import lari".
  * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`
  * Jalankan:  NODE_PATH=$(npm root -g) node scripts/menu15a-test.mjs [outDir]
@@ -112,7 +112,7 @@ await openMenu()
 const subs = async () => page.locator('[data-menu-sub]').evaluateAll((e) => Object.fromEntries(e.map((x) => [x.dataset.menuSub, x.textContent.trim()])))
 const s0 = await subs()
 check('pengguna baru: Insight, Peta, Progres → "Muncul setelah import lari"', ['insight', 'peta', 'progress'].every((k) => s0[k] === 'Muncul setelah import lari'), JSON.stringify(s0))
-check('versi tidak lagi di menu', (await page.locator('[data-header-menu-version]').count()) === 0 && !/Versi/.test(await page.locator('[data-header-menu-panel]').innerText()))
+check('versi di bawah menu (0.11.10)', /^v\d+\.\d+\.\d+ · build \S+$/.test((await page.locator('[data-header-menu-version]').innerText()).trim()))
 await page.screenshot({ path: `${outDir}/01-baru.png` })
 await page.keyboard.press('Escape')
 
