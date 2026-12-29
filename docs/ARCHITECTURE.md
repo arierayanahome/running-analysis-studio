@@ -1662,3 +1662,19 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
   - `derivedStore.test.ts`: entri dari versi aplikasi lain dipakai bila sidik jari sama; sidik jari lain, nama memo lain, `DERIVED_VERSION` lain dan format lama dibuang.
   - `scripts/derivedkeep-test.mjs`: tiga build dari salinan kode, disajikan bergantian dari satu alamat (IndexedDB terbawa). B (versi lain + perubahan di luar pengolah): 284 entri sama persis, Beranda/Progres sama, long task Beranda ±0,48 dtk vs hitung ulang ±1,67 dtk (CPU 4×, sintetis). C (`analyze.ts` berubah): semua entri baru, hitung ulang. Di kode 0.11.19, B menghitung ulang (±1,65 dtk), 3 dari 9 cek gagal.
 
+## Suhu lari otomatis dari file impor (0.11.21)
+
+- Permintaan: suhu lari tidak perlu dipilih manual di Cek lari. Tanpa API cuaca: mengirim lokasi dan jam lari ke server luar melanggar aturan privasi. Sumbernya hanya file yang sudah di-import.
+- Data: `Activity.heatAuto?: { level: 0|1|2|3|'rain', tempC: number|null, source: 'strava'|'watch' }`, terpisah dari `heat` (pilihan manual). Ikut cadangan JSON (`validHeatAuto`, kunci ketat). Tidak ada perubahan skema Dexie (field opsional).
+- Sumber (`modules/heat/auto.ts`):
+  - `stravaHeat`: kolom `Weather Temperature` dan `Weather Condition` di `activities.csv` (tidak resmi didokumentasikan Strava, sering kosong). Angka > 45 dan ≤ 130 dianggap °F lalu dikonversi. Kondisi hujan/gerimis/badai → `'rain'`. Kosong → tidak ada suhu.
+  - `watchHeat`: median suhu sensor per titik rekaman. GPX: `<gpxtpx:atemp>` (juga `<temp>`/`<temperature>`), FIT: field 13 pesan record (sint8 °C). Butuh ≥ 3 titik dan ≥ 30 % titik bersuhu. Suhu sensor tidak disimpan di stream.
+  - `levelFromTempC`: dibulatkan dulu, lalu ≤ 22 → 0, ≤ 26 → 1, ≤ 29 → 2, selebihnya 3 (sama dengan pilihan di Cek lari).
+- Urutan: manual > Strava > sensor jam (`betterHeatAuto`, `runHeatOf`). `saveActivities` mengisi lari baru dan juga lari yang sudah ada bila belum punya suhu otomatis atau sumbernya lebih baik, jadi import ulang arsip Strava mengisi lari lama. `heat` manual tidak pernah disentuh; lari hasil gabung dilewati. Jumlahnya tampil di hasil import (`heatFilled`, `data-heat-filled`).
+- Cek lari: belum dipilih → isian awal dari suhu otomatis (sebelum suhu pagi ini), dengan catatan sumber (`data-check-heat-auto`). Disimpan tanpa diubah → tetap otomatis (`heat: undefined`). Ketuk pilihan (yang sama pun) → jadi pilihan manual.
+- Detail lari (`RunFeelCard`): suhu otomatis tampil sebagai "28,4°C (Strava)" atau "31°C (sensor jam)", tetapi tidak membuat kartu dianggap sudah diisi.
+- Pengaruh panas pribadi (`heatEffect` → `heatForEffect`): memakai manual dan Strava saja. Sensor jam tidak ikut karena sensor di pergelangan bisa lebih tinggi dari suhu udara.
+- Cache hasil olahan: `streams/gpx.ts` berubah, dan file itu ada di rantai sidik jari memo (0.11.20), jadi update ini menghitung ulang rekaman SEKALI.
+- Uji:
+  - `heat/auto.test.ts`: tingkat dari °C, °F, hujan, kosong, angka mustahil; median sensor dan ambang 30 %; urutan sumber; validasi cadangan; CSV/GPX/FIT sintetis; import ulang mengisi lari lama, Strava mengganti sensor jam, manual tetap, import ulang yang sama tidak mengubah apa pun; pengaruh panas tanpa sensor jam.
+  - `scripts/suhuauto-test.mjs` (GPX dan CSV sintetis): isian awal dan catatan di Cek lari, tetap otomatis bila tidak diubah, CSV menggantikan suhu sensor, lari lama hujan, label detail lari, konfirmasi jadi manual, import ulang tidak menimpa, tanpa koordinat di data lari, tanpa error. Di `main` 0.11.20 gagal di cek pertama.

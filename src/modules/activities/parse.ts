@@ -7,7 +7,8 @@ import { buildStream, streamTotals } from '../streams/build'
 import { parseGpxPoints } from '../streams/gpx'
 import { FIT_SPORT_RUN, FitError, parseFit, parseFitPoints } from '../streams/fit'
 import { isTcx, parseTcxPoints, tcxSport } from '../streams/tcx'
-import type { Activity, ActivitySport, ActivityStream } from '../storage/types'
+import type { Activity, ActivitySport, ActivityStream, HeatAuto } from '../storage/types'
+import { stravaHeat, watchHeat } from '../heat/auto'
 import { parseCsv } from './csv'
 import { STRAVA_CROSS, type CrossInput } from '../cross/cross'
 
@@ -16,10 +17,16 @@ export interface ParseIssue {
   where: string
   reason: string
 }
+/** Rekaman + (0.11.21) suhu sensor perangkat selama lari, bila file memuatnya. */
+export interface TrackStream {
+  dedupeKey: string
+  stream: ActivityStream
+  heat?: HeatAuto | null
+}
 export interface ParseResult {
   activities: ActivityInput[]
   /** Rekaman detail per lari (GPX), ditautkan lewat dedupeKey; activityId diisi saat disimpan. */
-  streams?: { dedupeKey: string; stream: ActivityStream }[]
+  streams?: TrackStream[]
   /** Aktivitas non-lari (sepeda, jalan, gym, …) yang dilewati. */
   nonRun: number
   /** 10K: file rekaman per lari di arsip Strava (kolom Filename activities.csv, mis. "activities/123.fit.gz"). */
@@ -99,6 +106,9 @@ export function parseStravaCsv(text: string): ParseResult {
   const cMaxHr = cols('Max Heart Rate')
   const [cAvgHr] = cols('Average Heart Rate')
   const [cFile] = cols('Filename')
+  // 0.11.21: cuaca yang Strava tempelkan ke aktivitas (boleh tidak ada / kosong)
+  const [cTemp] = cols('Weather Temperature')
+  const [cCond] = cols('Weather Condition')
   // Kolom "Distance" kedua di export Strava bersatuan meter; yang pertama mengikuti setelan unit akun.
   const distanceUnitAssumed = cDist.length < 2
 
@@ -142,6 +152,7 @@ export function parseStravaCsv(text: string): ParseResult {
     const elapsed = inRange(num(row[cElapsed[0]!]), 1, 7 * 86400)
     const moving = inRange(cMoving !== undefined ? num(row[cMoving]) : null, 1, 7 * 86400)
     const maxHr = inRange(cMaxHr.map((c) => num(row[c])).find((v) => v !== null && v > 0) ?? null, 30, 240)
+    const heatAuto = stravaHeat(cTemp !== undefined ? num(row[cTemp]) : null, cCond !== undefined ? row[cCond] : null)
     out.activities.push({
       source: 'strava',
       dedupeKey: `strava:${id}`,
@@ -156,6 +167,7 @@ export function parseStravaCsv(text: string): ParseResult {
       elevationGainM: inRange(cElev !== undefined ? num(row[cElev]) : null, 0, 20000),
       avgHr: inRange(cAvgHr !== undefined ? num(row[cAvgHr]) : null, 30, 240),
       maxHr,
+      ...(heatAuto ? { heatAuto } : {}),
     })
     const path = cFile !== undefined ? (row[cFile] ?? '').trim() : ''
     if (path) out.files!.push({ dedupeKey: `strava:${id}`, path })
@@ -185,11 +197,12 @@ export function parseTrackFile(name: string, bytes: Uint8Array): ParseResult {
       return out
     }
   }
-  const stream = streamFromTrackFile(name, bytes)
-  if (!stream) {
+  const track = trackFromFile(name, bytes)
+  if (!track) {
     out.issues.push({ where: name, reason: 'tidak ada titik rekaman dengan waktu' })
     return out
   }
+  const { stream, heat } = track
   const tot = streamTotals(stream)
   const dedupeKey = `track:${stream.startTime}:${Math.round(tot.distanceM)}`
   out.activities.push({
@@ -206,8 +219,9 @@ export function parseTrackFile(name: string, bytes: Uint8Array): ParseResult {
     elevationGainM: tot.elevationGainM,
     avgHr: tot.avgHr,
     maxHr: tot.maxHr,
+    ...(heat ? { heatAuto: heat } : {}),
   })
-  out.streams = [{ dedupeKey, stream }]
+  out.streams = [{ dedupeKey, stream, heat }]
   return out
 }
 
@@ -216,6 +230,11 @@ export function parseTrackFile(name: string, bytes: Uint8Array): ParseResult {
  * Melempar ActivityFormatError bila formatnya tidak dikenali.
  */
 export function streamFromTrackFile(name: string, bytes: Uint8Array): ActivityStream | null {
+  return trackFromFile(name, bytes)?.stream ?? null
+}
+
+/** 0.11.21: seperti streamFromTrackFile + suhu sensor perangkat (median selama lari) bila file memuatnya. */
+export function trackFromFile(name: string, bytes: Uint8Array): { stream: ActivityStream; heat: HeatAuto | null } | null {
   const base = name.toLowerCase().replace(/\.gz$/, '')
   const fileName = name.split('/').pop() ?? name
   let pts
@@ -231,7 +250,8 @@ export function streamFromTrackFile(name: string, bytes: Uint8Array): ActivitySt
     else if (/<gpx[\s>]/i.test(text)) pts = parseGpxPoints(text)
     else throw new ActivityFormatError('bukan GPX/TCX')
   } else throw new ActivityFormatError('format belum didukung')
-  return buildStream(pts, { activityId: '', fileName, importedAt: 0 })
+  const stream = buildStream(pts, { activityId: '', fileName, importedAt: 0 })
+  return stream ? { stream, heat: watchHeat(pts.map((p) => p.temp)) } : null
 }
 
 const NON_RUN_GPX = /bik|cycl|ride|walk|hik|swim|^1$/i
@@ -257,6 +277,7 @@ export function parseGpx(text: string, fileName = 'file.gpx'): ParseResult {
     return out
   }
   const tot = streamTotals(stream)
+  const heat = watchHeat(pts.map((p) => p.temp))
   const start = stream.startTime
   const dedupeKey = `gpx:${start}:${Math.round(tot.distanceM)}`
   out.activities.push({
@@ -273,7 +294,8 @@ export function parseGpx(text: string, fileName = 'file.gpx'): ParseResult {
     elevationGainM: tot.elevationGainM,
     avgHr: tot.avgHr,
     maxHr: tot.maxHr,
+    ...(heat ? { heatAuto: heat } : {}),
   })
-  out.streams = [...(out.streams ?? []), { dedupeKey, stream }]
+  out.streams = [...(out.streams ?? []), { dedupeKey, stream, heat }]
   return out
 }

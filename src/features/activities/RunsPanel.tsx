@@ -206,7 +206,7 @@ function ImportHelp({ busy, onPick }: { busy: boolean; onPick: () => void }) {
 }
 
 function ImportResult({ r, onClose }: { r: ImportReport; onClose: () => void }) {
-  const ok = r.added > 0 || r.duplicates > 0 || r.streamsAdded > 0 || r.crossAdded > 0
+  const ok = r.added > 0 || r.duplicates > 0 || r.streamsAdded > 0 || r.crossAdded > 0 || r.heatFilled > 0
   return (
     <div role="status" data-import-report className={`relative rounded-2xl p-3 pr-10 text-sm ${ok ? 'bg-ok/10 text-ink' : 'bg-warn/10 text-ink'}`}>
       <button type="button" aria-label="Tutup hasil import" onClick={onClose} className="absolute right-2 top-2 grid size-7 place-items-center rounded-lg text-ink-3">
@@ -218,6 +218,11 @@ function ImportResult({ r, onClose }: { r: ImportReport; onClose: () => void }) 
       {r.streamsAdded > 0 && (
         <p className="mt-1" data-streams-added>
           <b>{r.streamsAdded}</b> rekaman detail (HR/pace per detik) ditautkan — zona HR & analisa per lari kini terisi; buka larinya untuk melihat analisa & mengonfirmasi jenis lari (app memberi saran).
+        </p>
+      )}
+      {r.heatFilled > 0 && (
+        <p className="mt-1" data-heat-filled={r.heatFilled}>
+          <b>{r.heatFilled}</b> lari mendapat suhu otomatis dari file (cuaca Strava / sensor jam). Suhu yang Anda pilih sendiri tidak diubah.
         </p>
       )}
       {r.crossAdded > 0 && (

@@ -15,6 +15,8 @@ export interface GpxPoint {
   hr: number | null
   /** Nilai mentah dari file (bisa per kaki — lihat normalisasi di build.ts) */
   cad: number | null
+  /** 0.11.21: suhu sensor perangkat (°C) — GPX `atemp`, FIT field 13. Tidak disimpan di rekaman. */
+  temp?: number | null
 }
 
 const numOf = (body: string, re: RegExp) => {
@@ -28,6 +30,8 @@ const RE_TIME = /<time>([^<]+)<\/time>/i
 const RE_ELE = /<ele>([^<]+)<\/ele>/i
 const RE_HR = /<(?:\w+:)?(?:hr|heartrate)>\s*([\d.]+)\s*<\//i
 const RE_CAD = /<(?:\w+:)?(?:cad|cadence|runcadence)>\s*([\d.]+)\s*<\//i
+/** 0.11.21: suhu sensor (Garmin TrackPointExtension <gpxtpx:atemp>, juga <temp>/<temperature>) */
+const RE_TEMP = /<(?:\w+:)?(?:atemp|temp|temperature)>\s*(-?[\d.]+)\s*<\//i
 
 export function parseGpxPoints(text: string): GpxPoint[] {
   const trk = text.match(/<trk>([\s\S]*?)<\/trk>/i)?.[1] ?? text
@@ -41,6 +45,7 @@ export function parseGpxPoints(text: string): GpxPoint[] {
     const ele = numOf(body, RE_ELE)
     const hr = numOf(body, RE_HR)
     const cad = numOf(body, RE_CAD)
+    const temp = numOf(body, RE_TEMP)
     pts.push({
       t,
       lat,
@@ -48,6 +53,7 @@ export function parseGpxPoints(text: string): GpxPoint[] {
       ele: ele !== null && ele > -500 && ele < 9000 ? ele : null,
       hr: hr !== null && hr >= 30 && hr <= 240 ? Math.round(hr) : null,
       cad: cad !== null && cad > 0 && cad < 260 ? cad : null,
+      temp,
     })
   }
   // urut & buang waktu duplikat

@@ -21,6 +21,7 @@ import { FAMILY_KEY, mergeFamily, validFamily, type FamilyState } from '../famil
 import { BODY_KEY, validBody, type BodyProfile } from '../profile/body'
 import { PHYSIO_KEY, validPhysio, type PhysioSettings } from '../physio/physio'
 import { HEAT_PERSONAL_KEY, validHeatPersonal, validRunHeat, type HeatPersonal } from '../heat/heat'
+import { validHeatAuto } from '../heat/auto'
 import { HOME_LAYOUT_KEY, validHomeLayout, type HomeLayout } from '../layout/homeLayout'
 import { HOME_VIEW_KEY, PLAN_VIEW_KEY, validView, type ViewMode } from '../ringkas/ringkas'
 import { CHALLENGES_KEY, mergeStores, validStore, type ChallengeStore } from '../tantangan/tantangan'
@@ -249,6 +250,7 @@ export function validActivity(v: unknown): v is Activity {
     (v.shoeId === undefined || v.shoeId === null || id(v.shoeId)) &&
     (v.checkedAt === undefined || typeof v.checkedAt === 'number') &&
     (v.heat === undefined || validRunHeat(v.heat)) &&
+    (v.heatAuto === undefined || validHeatAuto(v.heatAuto)) &&
     (v.runType === undefined || (isObj(v.runType) && oneOf(v.runType.type, RUN_TYPES) && typeof v.runType.confirmedAt === 'number')) &&
     (v.merged === undefined || validMerge(v.merged, v.id))
   )

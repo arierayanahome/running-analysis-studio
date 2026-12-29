@@ -142,6 +142,7 @@ function pushRecord(v: DataView, p: number, def: MsgDef, pts: GpxPoint[], ts: nu
   let hr: number | null = null
   let cad: number | null = null
   let dist: number | null = null
+  let temp: number | null = null
   for (const f of def.fields) {
     const x = readField(v, o, f, def.little)
     o += f.size
@@ -153,6 +154,7 @@ function pushRecord(v: DataView, p: number, def: MsgDef, pts: GpxPoint[], ts: nu
     else if (f.num === 3) hr = x
     else if (f.num === 4) cad = x
     else if (f.num === 5) dist = x / 100
+    else if (f.num === 13) temp = x // 0.11.21: temperature (sint8, °C)
   }
   const okPos = lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat === 0 && lon === 0)
   pts.push({
@@ -163,5 +165,6 @@ function pushRecord(v: DataView, p: number, def: MsgDef, pts: GpxPoint[], ts: nu
     ele: alt !== null && alt > -500 && alt < 9000 ? alt : null,
     hr: hr !== null && hr >= 30 && hr <= 240 ? hr : null,
     cad: cad !== null && cad > 0 && cad < 260 ? cad : null,
+    temp,
   })
 }

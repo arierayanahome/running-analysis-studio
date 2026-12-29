@@ -6,6 +6,7 @@
  */
 import { HEAT_LABEL, HEAT_PCT, type HeatLevel } from '../race/race'
 import type { Activity, RunType } from '../storage/types'
+import { heatForEffect } from './auto'
 
 export { HEAT_LABEL, HEAT_PCT, type HeatLevel }
 export const HEAT_LEVELS: readonly HeatLevel[] = [0, 1, 2, 3]
@@ -96,8 +97,10 @@ export function heatEffect(activities: readonly Activity[], types: ReadonlyMap<s
   const runs = activities.flatMap((a) => {
     const t = types.get(a.id)
     const sec = a.movingSec ?? a.elapsedSec
-    if (a.sport !== 'run' || a.date < from || a.date > today || !t || !STEADY.has(t) || !validLevel(a.heat) || !a.avgHr || !sec || !a.distanceKm || a.distanceKm < 3) return []
-    return [{ heat: a.heat, hr: a.avgHr, pace: sec / a.distanceKm }]
+    // 0.11.21: suhu manual atau dari cuaca Strava; sensor jam tidak ikut (bisa lebih tinggi dari suhu udara)
+    const heat = heatForEffect(a)
+    if (a.sport !== 'run' || a.date < from || a.date > today || !t || !STEADY.has(t) || !validLevel(heat) || !a.avgHr || !sec || !a.distanceKm || a.distanceKm < 3) return []
+    return [{ heat, hr: a.avgHr, pace: sec / a.distanceKm }]
   })
   const empty: HeatCompare = { n: 0, pace: null, pct: null, sec: null, confidence: null }
   if (!runs.length) return { band: null, base: { n: 0, pace: null }, groups: { '2': empty, '3': empty }, tagged: 0 }
