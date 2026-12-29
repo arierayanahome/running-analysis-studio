@@ -5,6 +5,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { derivedFingerprints } from './scripts/derivedFingerprint.ts'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as {
   version: string
@@ -36,6 +37,8 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_ID__: JSON.stringify(buildId()),
     __MEDIAPIPE_VERSION__: JSON.stringify(mediapipe.version),
+    // 0.11.20: sidik jari kode pengolah GPX → cache hasil olahan bertahan antar-update selama rumusnya sama
+    __DERIVED_FP__: JSON.stringify(derivedFingerprints()),
   },
   plugins: [
     react(),
@@ -98,7 +101,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
     setupFiles: ['src/test/setup.ts'],
   },
 })

@@ -1648,3 +1648,17 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Paket: update versi kecil sesuai rentang `package.json` (vite 8.4.6, @vitejs/plugin-react 6.4, lucide-react 1.96, @anthropic-ai/sdk 1.25, typescript-eslint 8.79). `npm audit --omit=dev`: 0 celah. Sisa 4 celah sedang ada di alat build (workbox-build → glob/minimatch), tidak ikut ke aplikasi.
 - Uji: `scripts/textfit-test.mjs` (360 px, 60 lari sintetis): HR utuh dan tak ada bagian yang melewati kotak; baris yang tak muat turun ke baris kedua; tab Lari dan Latihan utuh; kotak Volume tanpa "mg"; chip utuh; tanpa error console. Di `main` 0.11.18, 5 dari 11 cek gagal.
 
+## Cache GPX bertahan setelah update (0.11.20)
+
+- Masalah: sejak 0.11.16 kunci cache hasil olahan (`rt40-derived-cache`) diawali versi aplikasi, sehingga buka pertama setelah SETIAP update menghitung ulang semua rekaman (audit 0.11.18: HP sibuk ±3 dtk, sintetis CPU 4×), walau rumusnya tidak berubah. Dari 29 merge terakhir hanya 6 yang menyentuh kode pengolah.
+- `scripts/derivedFingerprint.ts` (jalan saat build, dipanggil `vite.config.ts` → `define.__DERIVED_FP__`):
+  - per nama memo (`analyze` → `streams/analyze.ts`, `classify` → `streams/classify.ts`, `zones` → `physio/physio.ts`), kumpulkan rantai file: impor relatif rekursif (statis, re-export, efek samping, `import()`), kecuali `import type`/`export type`;
+  - sidik jari = SHA-256 (12 hex) dari path + isi tiap file dalam rantai + versi paket npm yang di-impor. Konservatif: komentar pun dihitung;
+  - impor relatif yang tak ditemukan → build gagal, supaya sidik jari tidak diam-diam salah.
+- `derivedStore.ts`: kunci tersimpan `v<DERIVED_VERSION>#<sidik jari>|<nama>:<kunci memo>` (`storeKey`). `warmDerived` hanya memuat entri yang versi bentuk dan sidik jarinya cocok untuk nama memo itu (`liveKey`); sisanya dihapus. Memo tanpa sidik jari memakai `app-<versi aplikasi>`, perilaku lama. Kunci format 0.11.16–0.11.19 dibuang, jadi update ke 0.11.20 masih menghitung ulang SEKALI.
+- Yang tetap memicu hitung ulang: perubahan isi rekaman atau parameter (sudah ada di kunci memo sejak 0.11.16), perubahan kode di rantai file memo itu, kenaikan `DERIVED_VERSION`. Fungsi yang di-cache murni: tanpa zona waktu, tanggal sekarang, atau setelan di luar kunci.
+- Uji:
+  - `scripts/derivedFingerprint.test.ts`: impor yang dihitung/diabaikan; rantai rekursif; sidik jari berubah bila file dalam rantai atau versi paket berubah, tetap bila file khusus tipe atau file di luar rantai berubah; impor hilang → error; nama memo cocok dengan `memoCache(…, '<nama>')` di file sumbernya.
+  - `derivedStore.test.ts`: entri dari versi aplikasi lain dipakai bila sidik jari sama; sidik jari lain, nama memo lain, `DERIVED_VERSION` lain dan format lama dibuang.
+  - `scripts/derivedkeep-test.mjs`: tiga build dari salinan kode, disajikan bergantian dari satu alamat (IndexedDB terbawa). B (versi lain + perubahan di luar pengolah): 284 entri sama persis, Beranda/Progres sama, long task Beranda ±0,48 dtk vs hitung ulang ±1,67 dtk (CPU 4×, sintetis). C (`analyze.ts` berubah): semua entri baru, hitung ulang. Di kode 0.11.19, B menghitung ulang (±1,65 dtk), 3 dari 9 cek gagal.
+
