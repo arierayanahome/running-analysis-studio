@@ -57,7 +57,7 @@ export function RaceCalendarShortcut({ chip = false }: { chip?: boolean }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] font-medium text-ink">Jadwal lomba</span>
-          <span className="block truncate text-[11px] text-ink-2">{next ? `${upcoming.length} lomba · H-${daysUntil(next.date, today)} ${next.name}` : 'Belum ada lomba'}</span>
+          <span className="line-clamp-2 text-[11px] leading-tight text-ink-2">{next ? `${upcoming.length} lomba · H-${daysUntil(next.date, today)} ${next.name}` : 'Belum ada lomba'}</span>
         </span>
       </a>
     )

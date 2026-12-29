@@ -1636,3 +1636,15 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Uji:
   - `allStreams.test.ts`: dipakai bersama + read-only; add/put/delete/clear langsung terbaca; basis data lain tidak tercampur; live query terpicu ulang; aman di dalam transaksi.
   - `scripts/streamread-test.mjs`: dua tab. Tampilan yang berubah sendiri harus sama persis dengan hasil reload setelah rekaman ditambah dari tab lain dan dihapus di tab yang sama. Tanpa pembuangan salinan, 2 cek gagal (sudah dicoba).
+
+## Rapikan hasil audit (0.11.19)
+
+- Asal: audit v0.11.18 (regresi 119 skrip lulus, privasi aman). Temuan kecil di layar 360 px dan satu tes yang kadang gagal sendiri.
+- Riwayat lari (`RunsPanel` → `RunRow`): ringkasan baris (`runMeta`) dipecah per bagian (`durasi · pace · HR`), tiap bagian `whitespace-nowrap`. Kotaknya tidak lagi `truncate`, jadi bagian yang tak muat pindah utuh ke baris kedua. Dulu lencana "Cek jenis" membuat ringkasan lari ≥ 1 jam terpotong jadi "HR 1…".
+- Tab (`components/ui/SubNav.tsx`, `subNavItemCls`): `flex-1` (lebar sama) → `flex-auto` (lebar mengikuti teks, sisa ruang dibagi rata). Berlaku di semua tab bergaya pil (Lari, Latihan). `truncate` tetap ada sebagai cadangan.
+- Chip Kesehatan (`HealthShortcut`) dan Jadwal lomba (`RaceCalendar`): teks kecil `line-clamp-2` (maks. 2 baris) menggantikan `truncate`.
+- Aturan UI "tanpa singkatan mg": label Progres, pratinjau Jadwal ("Puncak / minggu") dan Peta latihan ("minggu terberat (ke-N)") memakai kata "minggu". Kotak Volume kini "Volume / minggu" + keterangan "rata-rata 4 minggu". Satuan lab `mg/dL` tidak termasuk.
+- `scripts/ux11e-test.mjs`: pemeriksaan "tanpa GPS/HR/pace" di tautan Keluarga tidak lagi ikut memeriksa id acak (bisa memuat huruf "hr"), penyebab gagal sesekali.
+- Paket: update versi kecil sesuai rentang `package.json` (vite 8.4.6, @vitejs/plugin-react 6.4, lucide-react 1.96, @anthropic-ai/sdk 1.25, typescript-eslint 8.79). `npm audit --omit=dev`: 0 celah. Sisa 4 celah sedang ada di alat build (workbox-build → glob/minimatch), tidak ikut ke aplikasi.
+- Uji: `scripts/textfit-test.mjs` (360 px, 60 lari sintetis): HR utuh dan tak ada bagian yang melewati kotak; baris yang tak muat turun ke baris kedua; tab Lari dan Latihan utuh; kotak Volume tanpa "mg"; chip utuh; tanpa error console. Di `main` 0.11.18, 5 dari 11 cek gagal.
+

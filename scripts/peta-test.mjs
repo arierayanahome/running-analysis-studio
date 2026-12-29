@@ -121,7 +121,7 @@ const empties = await tm.locator('[data-map-week="3"] [data-kind]').evaluateAll(
 check('minggu tanpa lari: 7 titik, tanpa angka "0 km" di bulatan', empties.every((x) => x === 'empty:') && (await tm.locator('[data-map-week-km="3"]').innerText()) === '0 km', empties.join(','))
 check('angka di bulatan hanya untuk lari ≥ 10 km', (await cell(page, '2026-09-29').innerText()).trim() === '' && (await cell(page, '2026-10-04').innerText()).trim() === '10')
 const stats = await tm.locator('[data-map-stat]').allInnerTexts()
-check('3 angka: total, minggu terberat, lari terjauh', stats.length === 3 && stats[0].startsWith(`${recentKm} km`) && /terberat \(mg \d+\)/.test(stats[1]) && /^19 km/.test(stats[2]), stats.map((s) => s.replace(/\n/g, ' ')).join(' | '))
+check('3 angka: total, minggu terberat, lari terjauh', stats.length === 3 && stats[0].startsWith(`${recentKm} km`) && /terberat \(ke-\d+\)/.test(stats[1]) && /^19 km/.test(stats[2]), stats.map((s) => s.replace(/\n/g, ' ')).join(' | '))
 await page.screenshot({ path: `${outDir}/progres-terakhir.png`, fullPage: true })
 await tm.locator('[data-map-mode="next"]').click()
 check('mode Menuju lomba: BTN 5K + rencana', (await tm.locator('[data-map-title]').innerText()) === 'Menuju BTN 5K' && /rencana 4 lagi/.test(await tm.locator('[data-map-sub]').innerText()), await tm.locator('[data-map-sub]').innerText())

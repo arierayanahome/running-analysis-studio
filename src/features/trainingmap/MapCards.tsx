@@ -33,7 +33,7 @@ export function MapStats({ map }: { map: TrainingMap }) {
       </div>
       <div className={st} data-map-stat="heaviest">
         <b className="block text-[15px] tabular-nums text-ink">{map.heaviest ? `${n0(map.heaviest.km)} km` : '—'}</b>
-        <span className="text-[10.5px] text-ink-3">{map.heaviest ? `minggu terberat (mg ${map.heaviest.index + 1})` : 'minggu terberat'}</span>
+        <span className="text-[10.5px] text-ink-3">{map.heaviest ? `minggu terberat (ke-${map.heaviest.index + 1})` : 'minggu terberat'}</span>
       </div>
       <div className={st} data-map-stat="longest">
         <b className="block text-[15px] tabular-nums text-ink">{map.longestKm !== null ? `${map.longestKm.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km` : '—'}</b>
