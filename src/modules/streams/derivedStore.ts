@@ -3,8 +3,13 @@
  * dari nol setiap aplikasi dibuka. Basis data IndexedDB TERPISAH dari data utama (tidak ikut cadangan/ekspor,
  * tidak mengubah versi skema) dan murni cache: kalau hilang, semuanya dihitung ulang.
  *
- * Kunci = nama memo + tanda tangan isi rekaman (streamSig) + parameter, diawali versi aplikasi & DERIVED_VERSION:
- * rekaman yang berubah, rumus yang berubah (versi aplikasi naik) atau parameter lain → kunci lain → hitung ulang.
+ * Kunci = nama memo + tanda tangan isi rekaman (streamSig) + parameter, diawali DERIVED_VERSION & sidik jari kode:
+ * rekaman yang berubah, rumus yang berubah atau parameter lain → kunci lain → hitung ulang.
+ *
+ * 0.11.20: sidik jari = hash isi kode pengolah memo itu beserta semua file yang di-impor-nya, dihitung saat build
+ * (scripts/derivedFingerprint.ts → __DERIVED_FP__). Dulu awalannya versi aplikasi, sehingga setiap update
+ * menghitung ulang semua rekaman walau rumusnya tidak berubah. Memo tanpa sidik jari memakai versi aplikasi.
+ * Bentuk kunci tersimpan: `v<DERIVED_VERSION>#<sidik jari>|<nama>:<kunci memo>`.
  */
 
 export const DERIVED_DB = 'rt40-derived-cache'
@@ -15,7 +20,24 @@ export const DERIVED_VERSION = 1
 export const DERIVED_MAX = 8000
 const FLUSH_MS = 1500
 
-const prefix = () => `${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}#${DERIVED_VERSION}|`
+const appVersion = () => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev')
+/** Sidik jari kode pengolah untuk nama memo; tanpa sidik jari → versi aplikasi (konservatif). */
+export function derivedStamp(name: string): string {
+  const fp = typeof __DERIVED_FP__ === 'object' && __DERIVED_FP__ ? __DERIVED_FP__[name] : undefined
+  return fp ?? `app-${appVersion()}`
+}
+/** kunci memo `nama:…` → kunci tersimpan */
+export function storeKey(key: string): string {
+  const name = key.slice(0, Math.max(0, key.indexOf(':')))
+  return `v${DERIVED_VERSION}#${derivedStamp(name)}|${key}`
+}
+const STORED = /^v(\d+)#([^|]*)\|(([^:|]+):[\s\S]*)$/
+/** kunci tersimpan → kunci memo, atau null bila versi/sidik jari tidak cocok (entri usang) */
+export function liveKey(stored: string): string | null {
+  const m = STORED.exec(stored)
+  if (!m || Number(m[1]) !== DERIVED_VERSION || m[2] !== derivedStamp(m[4]!)) return null
+  return m[3]!
+}
 
 interface Row {
   v: unknown
@@ -47,7 +69,7 @@ const done = (tx: IDBTransaction) =>
   })
 
 /**
- * Muat cache ke memori (sekali per sesi). Entri versi lain dihapus; bila melebihi batas, yang paling lama dibuang.
+ * Muat cache ke memori (sekali per sesi). Entri dengan versi/sidik jari lain (rumus berubah) dihapus; bila melebihi batas, yang paling lama dibuang.
  * Gagal → cache dimatikan untuk sesi ini (aplikasi tetap jalan, hanya menghitung ulang).
  */
 export function warmDerived(): Promise<void> {
@@ -69,11 +91,10 @@ export function warmDerived(): Promise<void> {
           q.onerror = () => rej(q.error)
         }),
       ])
-      const p = prefix()
       const keep: { k: string; at: number }[] = []
       keys.forEach((k, i) => {
         const key = String(k)
-        if (!key.startsWith(p)) st.delete(k)
+        if (liveKey(key) === null) st.delete(k)
         else keep.push({ k: key, at: rows[i]?.at ?? 0 })
       })
       if (keep.length > DERIVED_MAX) {
@@ -83,7 +104,7 @@ export function warmDerived(): Promise<void> {
       const live = new Set(keep.map((x) => x.k))
       keys.forEach((k, i) => {
         const key = String(k)
-        if (live.has(key)) loaded.set(key.slice(p.length), rows[i]!.v)
+        if (live.has(key)) loaded.set(liveKey(key)!, rows[i]!.v)
       })
       await done(tx)
       db.close()
@@ -118,8 +139,7 @@ export async function flushDerived(): Promise<void> {
     const db = await openDb()
     const tx = db.transaction(STORE, 'readwrite')
     const st = tx.objectStore(STORE)
-    const p = prefix()
-    for (const [k, row] of batch) st.put(row, p + k)
+    for (const [k, row] of batch) st.put(row, storeKey(k))
     await done(tx)
     db.close()
   } catch {
