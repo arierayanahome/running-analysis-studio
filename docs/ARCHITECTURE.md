@@ -1613,3 +1613,11 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `clearAllData` juga menghapus `rt40-derived-cache`.
 - Hasil (CPU 4×, buka ke-2/3 dibanding `main`): `[data-home-readiness]` tampil ±3,1–3,4 → ±2,2–2,3 dtk; total long task ±3,4–3,6 → ±1,7–1,8 dtk. Buka pertama sama. Sisa waktu: `deepClone` Dexie atas hasil `toArray()` rekaman (±1 dtk) dan `loadHome`/`zoneContext`.
 - Uji: `derivedStore.test.ts` (simpan → sesi baru tanpa hitung ulang, memo tanpa persist tidak menulis, entri versi lain dibuang, hapus semua); `scripts/gpxcache-test.mjs` (150 rekaman sintetis: teks Beranda & Progres identik dengan hasil hitung ulang, long task turun, Hapus semua data mengosongkan cache).
+
+## Perbaikan gulir terkunci (0.11.17)
+
+- Laporan pengguna: semua halaman tidak bisa digulir, pindah halaman tetap bisa. Satu-satunya yang mengunci gulir halaman adalah `BottomSheet` (`document.body.style.overflow = 'hidden'`).
+- Penyebab yang ditemukan: tiap lembar menyimpan nilai `overflow` lama dan mengembalikannya saat ditutup. Bila lembar A lalu B terbuka, dan A tertutup lebih dulu (datanya berubah, Back/pindah halaman, atau React membersihkan induk sebelum anak saat keduanya dibongkar bersamaan), B mengembalikan `"hidden"` → terkunci sampai aplikasi dibuka ulang. Alur persis di HP pengguna belum terulang di uji otomatis: penjelajah Playwright membuka setiap tombol di 6 halaman + isi lembarnya, ditutup dengan Escape maupun Back, tanpa temuan.
+- `components/ui/scrollLock.ts`: `lockScroll()` memakai penghitung global. Kunci dipasang saat lembar pertama terbuka dan dilepas saat lembar terakhir tertutup, apa pun urutannya; pelepas aman dipanggil dua kali. `BottomSheet` memakainya.
+- Jaring pengaman `healScrollLock()` di `main.tsx`: 300 ms setelah `hashchange` dan saat aplikasi kembali terlihat, `overflow: hidden` tanpa lembar terbuka dibuka.
+- Uji: `scrollLock.test.ts` (urutan terbalik, tiga lembar acak, pelepas ganda, jaring pengaman); `scripts/scrolllock-test.mjs` (gulir dengan roda sungguhan; lembar mengunci/membuka; kunci tertinggal dibuka di 3 halaman, cek ini gagal di build sebelumnya; lembar terbuka tetap terkunci).

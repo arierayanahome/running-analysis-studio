@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { lockScroll } from './scrollLock'
 
 interface BottomSheetProps {
   open: boolean
@@ -28,12 +29,12 @@ export function BottomSheet({ open, title, onClose, children, titleAddon }: Bott
     stack.push(me)
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && stack[stack.length - 1] === me && onClose()
     window.addEventListener('keydown', onKey)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    // 0.11.17: penghitung, bukan simpan-kembalikan per lembar (lihat scrollLock.ts)
+    const unlock = lockScroll()
     return () => {
       window.removeEventListener('keydown', onKey)
       stack.splice(stack.indexOf(me), 1)
-      document.body.style.overflow = overflow
+      unlock()
       prevFocus?.focus?.()
     }
   }, [open, onClose])
