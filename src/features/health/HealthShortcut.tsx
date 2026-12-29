@@ -38,7 +38,7 @@ export function HealthShortcut({ chip = false }: { chip?: boolean }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] font-medium text-ink">Kesehatan</span>
-          <span className="block truncate text-[11px] text-ink-2">{active > 0 ? `${active} cedera aktif` : checkup.replace('Checkup: ', 'Checkup ')}</span>
+          <span className="line-clamp-2 text-[11px] leading-tight text-ink-2">{active > 0 ? `${active} cedera aktif` : checkup.replace('Checkup: ', 'Checkup ')}</span>
         </span>
       </a>
     )

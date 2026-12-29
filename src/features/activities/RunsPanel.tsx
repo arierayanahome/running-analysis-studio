@@ -4,7 +4,7 @@ import { ImportWidgetSend } from '../widget/SendToWidget'
 import { ImportFamilySend } from '../family/FamilyShare'
 import { ChevronRight, FileUp, Plus, Search, X } from 'lucide-react'
 import { useToday } from '../../lib/today'
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { StickySubNav, subNavCls, subNavItemCls } from '../../components/ui/SubNav'
@@ -262,8 +262,16 @@ function RunRow({ a, stream, dateStyle }: { a: Activity; stream: boolean; dateSt
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm text-ink">{name}</span>
-          <span className="block truncate text-xs tabular-nums text-ink-2" data-run-meta>
-            {runMeta(a, name, pace)}
+          {/* 0.11.19: bagian yang tak muat pindah utuh ke baris berikut (dulu terpotong jadi "HR 1…") */}
+          <span className="block text-xs tabular-nums text-ink-2" data-run-meta>
+            {runMeta(a, name, pace)
+              .split(' · ')
+              .map((part, i) => (
+                <Fragment key={i}>
+                  {i > 0 && ' · '}
+                  <span className="whitespace-nowrap">{part}</span>
+                </Fragment>
+              ))}
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-0.5">

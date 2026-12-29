@@ -14,7 +14,7 @@ export function StickySubNav({ children, className }: { children: ReactNode; cla
 }
 
 export const subNavCls = 'flex min-w-0 flex-1 rounded-full border border-line bg-bg p-0.5 text-sm'
-export const subNavItemCls = (on: boolean) => cn('min-w-0 flex-1 truncate rounded-full px-1 py-1.5 text-center', on ? 'bg-surface-2 font-medium text-ink' : 'text-ink-3')
+export const subNavItemCls = (on: boolean) => cn('min-w-0 flex-auto truncate whitespace-nowrap rounded-full px-1.5 py-1.5 text-center', on ? 'bg-surface-2 font-medium text-ink' : 'text-ink-3')
 
 /** Versi tab (role="tab") untuk bagian yang berganti di halaman yang sama (Latihan). */
 export function PillTabs<K extends string>({ items, value, onChange, label }: { items: { key: K; label: string }[]; value: K; onChange: (k: K) => void; label: string }) {

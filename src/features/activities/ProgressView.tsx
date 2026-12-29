@@ -232,14 +232,15 @@ function KeyNumbers({ summary }: { summary: FitnessSummary }) {
           value={pr ? `${formatRaceTime(pr[0])}–${formatRaceTime(pr[1])}` : '—'}
           delta={rp?.target ? (rp.target.status === 'behind' ? 'di belakang target' : 'sesuai/di depan target') : null}
           good={rp?.target ? rp.target.status !== 'behind' : null}
-          sub={pr ? `keyakinan ${CONFIDENCE_LABEL[rp!.prediction.confidence].toLowerCase()}` : 'butuh lari cepat 6 mg terakhir'}
+          sub={pr ? `keyakinan ${CONFIDENCE_LABEL[rp!.prediction.confidence].toLowerCase()}` : 'butuh lari cepat 6 minggu terakhir'}
           extra={{ 'data-confidence': rp?.prediction.confidence ?? 'none', ...(rp?.target ? { 'data-prediction-target': rp.target.status } : {}) }}
         />
         <Tile
           data="volume"
-          label="Volume / minggu (4 mg)"
+          label="Volume / minggu"
+          sub="rata-rata 4 minggu"
           value={km(summary.avg4Km)}
-          delta={ch === null ? null : ch === 0 ? 'sama dgn 4 mg sebelumnya' : `${ch > 0 ? '+' : '−'}${Math.abs(ch)}% vs 4 mg sebelumnya`}
+          delta={ch === null ? null : ch === 0 ? 'sama dgn 4 minggu sebelumnya' : `${ch > 0 ? '+' : '−'}${Math.abs(ch)}% vs 4 minggu sebelumnya`}
           good={null}
         />
       </div>
@@ -264,10 +265,10 @@ function FitnessCard({ s }: { s: FitnessSummary }) {
   return (
     <Card title="Kebiasaan lari" icon={<Gauge size={14} aria-hidden />}>
       <div data-fitness className="grid grid-cols-2 gap-2">
-        <Stat label="Rata-rata / minggu (4 mg)" value={km(s.avg4Km)} hint={s.avg8Km !== null ? `8 minggu: ${km(s.avg8Km)}` : undefined} />
-        <Stat label="Lari / minggu (4 mg)" value={s.runsPerWeek4 === null ? '—' : `${s.runsPerWeek4.toLocaleString('id-ID')}×`} hint={s.activeWeeks8 !== null ? `${s.activeWeeks8} dari 8 minggu ada lari` : undefined} />
-        <Stat label="Terpanjang (8 mg)" value={km(s.longest8?.km ?? null)} hint={s.longest8 ? formatDate(s.longest8.date) : undefined} />
-        <Stat label="Pace tipikal (8 mg)" value={s.typicalPaceSec === null ? '—' : `${formatPace(s.typicalPaceSec)} /km`} hint={s.typicalPaceSec !== null ? `median ${s.typicalPaceRuns} lari ≥ 3 km` : undefined} />
+        <Stat label="Rata-rata / minggu (4 minggu)" value={km(s.avg4Km)} hint={s.avg8Km !== null ? `8 minggu: ${km(s.avg8Km)}` : undefined} />
+        <Stat label="Lari / minggu (4 minggu)" value={s.runsPerWeek4 === null ? '—' : `${s.runsPerWeek4.toLocaleString('id-ID')}×`} hint={s.activeWeeks8 !== null ? `${s.activeWeeks8} dari 8 minggu ada lari` : undefined} />
+        <Stat label="Terpanjang (8 minggu)" value={km(s.longest8?.km ?? null)} hint={s.longest8 ? formatDate(s.longest8.date) : undefined} />
+        <Stat label="Pace tipikal (8 minggu)" value={s.typicalPaceSec === null ? '—' : `${formatPace(s.typicalPaceSec)} /km`} hint={s.typicalPaceSec !== null ? `median ${s.typicalPaceRuns} lari ≥ 3 km` : undefined} />
       </div>
       {s.notes.length > 0 && (
         <ul className="mt-3 space-y-1.5">

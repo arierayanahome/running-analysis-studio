@@ -32,7 +32,7 @@ export function PlanPreview({ assessment, weeks, workouts }: { assessment: PlanA
           <p className="text-lg font-semibold tabular-nums">{weeks.length}</p>
         </div>
         <div className="rounded-xl bg-surface-2 p-2">
-          <p className="text-xs text-ink-3">Puncak / mg</p>
+          <p className="text-xs text-ink-3">Puncak / minggu</p>
           <p className="text-lg font-semibold tabular-nums">{assessment.peakWeekKm.toLocaleString('id-ID')} km</p>
         </div>
         <div className="rounded-xl bg-surface-2 p-2">

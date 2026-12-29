@@ -72,7 +72,7 @@ const textA = await shared(A)
 const linkA = linkOf(textA)
 check('pesan WhatsApp: ringkasan + tautan #dashboard/family/RAF1…', !!linkA && /^Progres lari Ayah: [\d,]+ km di Desember, minggu ini \d\/5 lari/.test(textA), textA.slice(0, 90))
 const pA = payload(linkA)
-check('isi tautan hanya ringkasan umum (11 isian, tanpa GPS/HR/pace)', pA.length === 11 && pA[2] === 'Ayah' && !/lat|lon|hr|pace/i.test(JSON.stringify(pA)) && linkA.length < 600, `${linkA.length} karakter`)
+check('isi tautan hanya ringkasan umum (11 isian, tanpa GPS/HR/pace)', pA.length === 11 && pA[2] === 'Ayah' && !/lat|lon|hr|pace/i.test(JSON.stringify(pA.filter((_, i) => i !== 1))) /* isian ke-2 = id acak (bisa memuat huruf "hr") */ && linkA.length < 600, `${linkA.length} karakter`)
 check('pesan hasil "Terkirim"', (await A.locator('[data-family-msg]').getAttribute('data-family-msg')) === 'shared')
 
 // 2) Bunda (HP lain) membuka tautan → kartu Ayah tersimpan di HP Bunda
