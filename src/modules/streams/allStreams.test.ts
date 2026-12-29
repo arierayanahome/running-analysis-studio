@@ -8,7 +8,7 @@ import { allStreams } from './repo'
 const st = (id: string, km = 5): ActivityStream =>
   ({ activityId: id, version: 1, source: 'gpx', fileName: `${id}.gpx`, startTime: 1, t: [0, 1], d: [0, km * 1000], moving: [true, true], ele: null, hr: null, cad: null, quality: { points: 2, medianSampleSec: 1, gaps: 0, jumps: 0, cadDoubled: false }, importedAt: 1 }) as never
 
-describe('allStreams (0.11.17)', () => {
+describe('allStreams (0.11.18)', () => {
   it('dibaca sekali dan dipakai bersama; salinan array boleh diurutkan; objek read-only', async () => {
     const db = new StudioDB(`s-${Math.random()}`)
     await db.activityStreams.bulkAdd([st('b'), st('a')])

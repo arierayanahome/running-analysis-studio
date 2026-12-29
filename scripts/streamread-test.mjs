@@ -1,5 +1,5 @@
 /**
- * Uji end-to-end 0.11.17 — rekaman dibaca sekali dan dipakai bersama (allStreams).
+ * Uji end-to-end 0.11.18 — rekaman dibaca sekali dan dipakai bersama (allStreams).
  * Tampilan yang ikut berubah sendiri harus SAMA PERSIS dengan hasil reload, setelah rekaman:
  * ditambah dari tab lain, dihapus di tab yang sama. Fixture GPX/ZIP sintetis di tests/fixtures.
  * Prasyarat: `npm run build` lalu `npx vite preview --port 4173`

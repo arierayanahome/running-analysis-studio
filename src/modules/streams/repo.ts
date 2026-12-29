@@ -20,7 +20,7 @@ export async function deleteStream(db: StudioDB, activityId: string): Promise<vo
 }
 
 /*
- * 0.11.17: semua rekaman dibaca SEKALI lalu dipakai bersama oleh semua kartu/loader.
+ * 0.11.18: semua rekaman dibaca SEKALI lalu dipakai bersama oleh semua kartu/loader.
  * Sebelumnya ±20 loader masing-masing memanggil `activityStreams.toArray()`, dan Dexie menyalin ulang
  * (deepClone) seluruh titik rekaman di setiap pembacaan dalam live query.
  * - Dibaca langsung dengan getAll IndexedDB (tanpa salinan kedua Dexie).
