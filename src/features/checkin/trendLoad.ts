@@ -7,13 +7,14 @@ import { getActivePlan } from '../../modules/plan'
 import { getDb, getSetting } from '../../modules/storage'
 import { addDays } from '../../lib/dates'
 import { runTypes } from '../home/runTypes'
+import { allStreams } from '../../modules/streams/repo'
 
 export async function loadCheckinTrend(today: string) {
   const db = getDb()
   const [checkins, all, streams, active, physioRaw, journal] = await Promise.all([
     listCheckins(db, addDays(today, -260)),
     db.activities.toArray(),
-    db.activityStreams.toArray(),
+    allStreams(db),
     getActivePlan(db),
     getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
     db.performanceJournal.toArray(),

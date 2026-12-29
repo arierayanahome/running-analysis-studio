@@ -8,6 +8,7 @@ import { analyzeStream, buildMonthly, comparable, paceOf } from '../../modules/s
 import { confFromN, trendPeriods, type TrendConf, type TrendGrain, type TrendMetric, type TrendPoint } from '../../modules/widget'
 import { runTypes } from '../home/runTypes'
 import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
+import { allStreams } from '../../modules/streams/repo'
 
 const median = (xs: number[]) => {
   if (!xs.length) return null
@@ -30,7 +31,7 @@ export interface TrendData {
  */
 export async function loadTrend(metric: TrendMetric, grain: TrendGrain, today: string): Promise<TrendData> {
   const db = getDb()
-  const [all, streams, active, physioRaw, checkins] = await Promise.all([db.activities.toArray(), db.activityStreams.toArray(), getActivePlan(db), getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO), rhrCheckins(db, today)])
+  const [all, streams, active, physioRaw, checkins] = await Promise.all([db.activities.toArray(), allStreams(db), getActivePlan(db), getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO), rhrCheckins(db, today)])
   const activities = all.filter((a) => a.date <= today)
   const physio = { ...EMPTY_PHYSIO, ...physioRaw }
   const { types } = runTypes(activities, streams, active, Date.now())

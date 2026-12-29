@@ -25,6 +25,7 @@ import { CHALLENGES_KEY } from '../../modules/tantangan'
 import { challengeRuns, monthItems, readStore } from '../tantangan/load'
 import { monthlyVolume, summarizeFitness, weeklyVolume, yearlyVolume } from '../../modules/training'
 import { buildMonthly, type MonthlyReport } from '../../modules/streams'
+import { allStreams } from '../../modules/streams/repo'
 
 /** Setelan: Senin minggu yang ringkasannya sudah ditutup di Beranda. */
 export const WEEKLY_DISMISSED_KEY = 'weeklyDismissed'
@@ -37,7 +38,7 @@ export async function loadHome(today: string) {
   const since28 = new Date(Date.parse(`${today}T00:00:00Z`) - (PREVENT_WINDOW - 1) * 86_400_000).toISOString().slice(0, 10)
   const [activities, streams, active, strength, checkins28, lastBackupAt, otherData, shoes, weeklyDismissed, physio, journal, cross, profileName, checkups, parq, injuries, layoutRaw, calendarRaw, racePlansRaw, program, rekapSeenRaw, challengesRaw] = await Promise.all([
     db.activities.toArray(),
-    db.activityStreams.toArray(),
+    allStreams(db),
     getActivePlan(db),
     listStrength(db),
     listCheckins(db, since28),

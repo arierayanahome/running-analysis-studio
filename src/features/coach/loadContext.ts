@@ -15,6 +15,7 @@ import { runTypes } from '../home/runTypes'
 import { listStrength } from '../../modules/strength'
 import { summarizeFitness } from '../../modules/training'
 import { loadProgramStatus } from '../plan/programStatus'
+import { allStreams } from '../../modules/streams/repo'
 
 export async function loadCoachContext(now = Date.now()): Promise<string> {
   const db = getDb()
@@ -22,7 +23,7 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 20 * 86_400_000).toISOString().slice(0, 10)
   const [activities, streams, active, strength, checkins, physio, journal, cross] = await Promise.all([
     db.activities.toArray(),
-    db.activityStreams.toArray(),
+    allStreams(db),
     getActivePlan(db),
     listStrength(db),
     listCheckins(db, since),

@@ -14,6 +14,7 @@ import { buildMonthly, shiftMonth } from '../../modules/streams'
 import { listStrength } from '../../modules/strength'
 import { runTypes } from '../home/runTypes'
 import { DAY_MS as DAY } from '../../lib/dates'
+import { allStreams } from '../../modules/streams/repo'
 
 
 export interface RaporData {
@@ -26,7 +27,7 @@ export async function loadRapor(ym: string, today: string): Promise<RaporData> {
   const db = getDb()
   const [all, streams, active, strength, cross, shoes, checkins, cal, physio] = await Promise.all([
     db.activities.toArray(),
-    db.activityStreams.toArray(),
+    allStreams(db),
     getActivePlan(db),
     listStrength(db),
     listCross(db, `${ym}-01`),

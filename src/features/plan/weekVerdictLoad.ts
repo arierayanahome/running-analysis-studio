@@ -7,13 +7,14 @@ import { evaluateWeek, type HoldResult } from '../../modules/plan'
 import { getDb, getSetting } from '../../modules/storage'
 import { addDays } from '../../lib/dates'
 import { runTypes } from '../home/runTypes'
+import { allStreams } from '../../modules/streams/repo'
 
 export async function loadWeekVerdict(plan: TrainingPlan, workouts: readonly PlanWorkout[], strength: readonly StrengthSession[], today: string): Promise<HoldResult | null> {
   const db = getDb()
   const [checkins, all, streams, physioRaw, journal] = await Promise.all([
     listCheckins(db, addDays(today, -90)),
     db.activities.toArray(),
-    db.activityStreams.toArray(),
+    allStreams(db),
     getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
     db.performanceJournal.toArray(),
   ])

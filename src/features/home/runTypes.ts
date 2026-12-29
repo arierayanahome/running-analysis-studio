@@ -2,6 +2,7 @@ import { getActivePlan, pacesFrom } from '../../modules/plan'
 import type { StudioDB } from '../../modules/storage/db'
 import type { Activity, ActivityStream, PlanStart, RunType } from '../../modules/storage/types'
 import { classifyRun, paceReference, type PaceRef, type RunClassification, type TypeSource } from '../../modules/streams'
+import { allStreams } from '../../modules/streams/repo'
 
 /** Cukup acuan pace program (getActivePlan, atau rencana yang sedang dihitung). */
 type Active = { plan: { start: Pick<PlanStart, 'ref'> } } | null
@@ -47,6 +48,6 @@ export function runTypes(activities: readonly Activity[], streams: readonly Acti
 }
 
 export async function loadRunBasics(db: StudioDB) {
-  const [activities, streams, active] = await Promise.all([db.activities.toArray(), db.activityStreams.toArray(), getActivePlan(db)])
+  const [activities, streams, active] = await Promise.all([db.activities.toArray(), allStreams(db), getActivePlan(db)])
   return { activities, streams, active }
 }

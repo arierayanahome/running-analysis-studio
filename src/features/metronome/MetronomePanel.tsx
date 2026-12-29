@@ -7,6 +7,7 @@ import { cn } from '../../lib/cn'
 import { AUTO_STOP, BPM_MAX, BPM_MIN, cadenceReference, clampBpm, ENGINE_LABEL, SOUND_LABEL, type Accent, type Engine, type MetroSettings, type Sound } from '../../modules/metronome'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import { metroDebug, readMetro, start, stop, update, useMetroState } from './engine'
+import { allStreams } from '../../modules/streams/repo'
 
 if (typeof window !== 'undefined') (window as unknown as { __metro: typeof metroDebug }).__metro = metroDebug
 
@@ -49,7 +50,7 @@ export function MetronomePanel() {
 
   const refQ = useLiveQuery(async () => {
     const db = getDb()
-    const [acts, streams] = await Promise.all([db.activities.toArray(), db.activityStreams.toArray()])
+    const [acts, streams] = await Promise.all([db.activities.toArray(), allStreams(db)])
     const date = new Map(acts.map((a) => [a.id, a.date]))
     return cadenceReference(
       streams.flatMap((x) => (date.has(x.activityId) ? [{ date: date.get(x.activityId)!, stream: x }] : [])),

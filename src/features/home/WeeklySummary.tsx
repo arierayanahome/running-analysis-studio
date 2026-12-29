@@ -14,6 +14,7 @@ import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import { runTypes } from './runTypes'
 import { listStrength } from '../../modules/strength'
 import { addDays as shift } from '../../lib/dates'
+import { allStreams } from '../../modules/streams/repo'
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const DAY_S = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
@@ -28,7 +29,7 @@ export async function loadWeeklyInput(today: string) {
   const db = getDb()
   const [activities, streams, active, strength, checkins, shoes, physio, journal] = await Promise.all([
     db.activities.toArray(),
-    db.activityStreams.toArray(),
+    allStreams(db),
     getActivePlan(db),
     listStrength(db),
     listCheckins(db),

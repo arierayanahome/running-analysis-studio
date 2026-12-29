@@ -7,10 +7,11 @@ import { getActivePlan } from '../../modules/plan'
 import { getDb, getSetting, setSetting, useLiveQuery } from '../../modules/storage'
 import { CONFIDENCE_LABEL } from '../../modules/streams'
 import { plainRunTypes } from '../home/runTypes'
+import { allStreams } from '../../modules/streams/repo'
 
 async function load(today: string) {
   const db = getDb()
-  const [activities, streams, active, personal] = await Promise.all([db.activities.toArray(), db.activityStreams.toArray(), getActivePlan(db), getSetting<unknown>(db, HEAT_PERSONAL_KEY, {})])
+  const [activities, streams, active, personal] = await Promise.all([db.activities.toArray(), allStreams(db), getActivePlan(db), getSetting<unknown>(db, HEAT_PERSONAL_KEY, {})])
   return { effect: heatEffect(activities, plainRunTypes(activities, streams, active, Date.now()), today), personal: validHeatPersonal(personal) ? personal : ({} as HeatPersonal) }
 }
 
