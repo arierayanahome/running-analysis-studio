@@ -80,7 +80,7 @@ export function HeatEffectCard() {
         )}
         {missing.length > 0 && (
           <p className="mt-1.5 text-xs text-ink-3" data-heat-missing>
-            Butuh ≥ {HEAT_MIN_RUNS} lari easy/long bertanda suhu di tiap kelompok (sekarang: {missing.join(' · ')}). Isi suhu di Cek lari baru.
+            Butuh ≥ {HEAT_MIN_RUNS} lari easy/long bertanda suhu di tiap kelompok (sekarang: {missing.join(' · ')}). Isi suhu di Cek lari baru, atau import ulang arsip Strava (suhu dari cuaca Strava terisi otomatis; suhu sensor jam perlu dikonfirmasi di Cek lari).
           </p>
         )}
         {(['2', '3'] as const).map((k) => {

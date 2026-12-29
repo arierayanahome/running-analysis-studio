@@ -7,7 +7,7 @@ import { formatDuration } from '../../modules/plan'
 import { CHECK_PAIN_AREAS, CHECK_TYPES, FEEL_LABEL, FEELS, parseCondition, RPE_HINT, saveRunCheck, skipRunCheck, type Feel } from '../../modules/runcheck'
 import { PAIN_LABEL } from '../../modules/checkin'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
-import { DAILY_HEAT_KEY, RUN_HEAT_LABEL, RUN_HEATS, validDailyHeat, type RunHeat } from '../../modules/heat'
+import { DAILY_HEAT_KEY, HEAT_SOURCE_LABEL, RUN_HEAT_LABEL, RUN_HEATS, tempText, validDailyHeat, type RunHeat } from '../../modules/heat'
 import type { Activity, PainArea, PerformanceJournalEntry, RunType } from '../../modules/storage/types'
 import { RUN_TYPE_LABEL } from '../../modules/streams'
 import { ShoeChoice } from '../shoes/ShoeChoice'
@@ -42,10 +42,13 @@ export function RunCheckSheet({ activity, guess, journal, step, onDone, onClose 
     return validDailyHeat(m) ? (m[activity.date] ?? null) : null
   }, [activity.date])
   const [heatPick, setHeatPick] = useState<RunHeat | null | undefined>(undefined)
-  const heat: RunHeat | null = heatPick !== undefined ? heatPick : (activity.heat ?? (morning.status === 'ready' ? morning.data : null))
-  const fromMorning = heatPick === undefined && activity.heat === undefined && heat !== null
+  // 0.11.21: belum dipilih sendiri → suhu otomatis dari file (Strava / sensor jam), baru suhu pagi ini
+  const auto = heatPick === undefined && activity.heat === undefined ? (activity.heatAuto ?? null) : null
+  const heat: RunHeat | null = heatPick !== undefined ? heatPick : (activity.heat ?? auto?.level ?? (morning.status === 'ready' ? morning.data : null))
+  const fromMorning = heatPick === undefined && activity.heat === undefined && !auto && heat !== null
   const save = async () => {
-    await saveRunCheck(getDb(), activity.id, { type, rpe, shoeId, feel, pain: feel === 'pain' ? pain : [], notes, heat })
+    // suhu otomatis yang tidak diubah tetap tercatat sebagai otomatis (tidak dijadikan pilihan manual)
+    await saveRunCheck(getDb(), activity.id, { type, rpe, shoeId, feel, pain: feel === 'pain' ? pain : [], notes, heat: auto ? undefined : heat })
     onDone()
   }
   const skip = async () => {
@@ -118,11 +121,18 @@ export function RunCheckSheet({ activity, guess, journal, step, onDone, onClose 
           </p>
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Suhu saat lari">
             {RUN_HEATS.map((h) => (
-              <button key={h} type="button" role="radio" aria-checked={heat === h} onClick={() => setHeatPick(heat === h ? null : h)} className={chip(heat === h)} data-check-heat-choice={h}>
+              <button key={h} type="button" role="radio" aria-checked={heat === h} onClick={() => setHeatPick(heat === h && !auto ? null : h)} className={chip(heat === h)} data-check-heat-choice={h}>
                 {RUN_HEAT_LABEL[String(h)]}
               </button>
             ))}
           </div>
+          {auto && (
+            <p className="mt-1 text-[11px] text-ink-3" data-check-heat-auto={auto.source}>
+              Otomatis dari {HEAT_SOURCE_LABEL[auto.source]}
+              {auto.tempC !== null && ` · ${tempText(auto.tempC)}`}
+              {auto.source === 'watch' && ' (sensor di pergelangan bisa lebih tinggi dari suhu udara)'} · ketuk pilihan untuk mengonfirmasi atau mengganti
+            </p>
+          )}
           {fromMorning && (
             <p className="mt-1 text-[11px] text-ink-3" data-check-heat-morning>
               Terisi dari pilihan suhu pagi ini · boleh diubah atau dikosongkan

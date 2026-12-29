@@ -218,8 +218,21 @@ export interface Activity {
   checkedAt?: number
   /** 0.11.7: suhu saat lari (0 ≤ 22°C · 1 23–26 · 2 27–29 · 3 ≥ 30, atau 'rain'). Tidak ada = tidak dicatat. */
   heat?: 0 | 1 | 2 | 3 | 'rain'
+  /**
+   * 0.11.21: suhu otomatis dari file impor (kolom cuaca activities.csv Strava, atau sensor suhu jam di GPX/FIT).
+   * Pilihan manual (`heat`) selalu diutamakan. Lihat modules/heat (`runHeatOf`).
+   */
+  heatAuto?: HeatAuto
   /** Lari gabungan (v0.10.48): beberapa lari di hari yang sama digabung manual jadi satu sesi. Lari asli tersimpan di sini untuk "Pisahkan lagi". */
   merged?: ActivityMerge
+}
+
+/** 0.11.21: suhu dari file impor. `tempC` dibulatkan 0,1; null bila hanya kondisi (mis. hujan) yang diketahui. */
+export interface HeatAuto {
+  level: 0 | 1 | 2 | 3 | 'rain'
+  tempC: number | null
+  /** strava = cuaca di activities.csv; watch = sensor suhu jam (bisa lebih tinggi dari suhu udara) */
+  source: 'strava' | 'watch'
 }
 
 /** Rekaman satu bagian di dalam rekaman gabungan: indeks titik [from, to) + metadata aslinya. */

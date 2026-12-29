@@ -1,6 +1,7 @@
 import { newId, type StudioDB } from '../storage/db'
-import type { Activity, ActivityStream, RunType } from '../storage/types'
-import { ActivityFormatError, localDate, parseGpx, parseStravaCsv, parseTrackFile, streamFromTrackFile, type ActivityInput, type ParseIssue, type ParseResult } from './parse'
+import type { Activity, RunType } from '../storage/types'
+import { ActivityFormatError, localDate, parseGpx, parseStravaCsv, parseTrackFile, trackFromFile, type ActivityInput, type ParseIssue, type ParseResult, type TrackStream } from './parse'
+import { betterHeatAuto } from '../heat/auto'
 import { gunzip, listZip, readZipBytes, readZipText, ZipError, type ZipEntry } from './zip'
 import { saveCrossInputs, type CrossInput } from '../cross/cross'
 
@@ -16,6 +17,8 @@ export interface ImportReport {
   streamsAdded: number
   /** Olahraga lain (badminton) yang baru disimpan untuk kalender */
   crossAdded: number
+  /** 0.11.21: lari (baru atau lama) yang suhunya terisi otomatis dari file */
+  heatFilled: number
 }
 
 /** Lari yang sama dari sumber berbeda (mis. GPX Zepp & Strava): mulai ≤ 2 menit & jarak selisih ≤ 5 %. */
@@ -29,13 +32,15 @@ export function sameRun(a: Pick<Activity, 'startTime' | 'distanceKm'>, b: Pick<A
  * Simpan hasil parse; duplikat dilewati, tidak menimpa. Satu transaksi.
  * Rekaman detail (GPX) ditautkan ke lari baru ATAU ke lari yang sama yang sudah ada (mis. dari arsip Strava),
  * kecuali lari itu sudah punya rekaman.
+ * 0.11.21: suhu otomatis (`heatAuto`) juga diisikan ke lari yang SUDAH ada bila belum punya suhu otomatis atau
+ * sumbernya lebih baik (cuaca Strava > sensor jam). Pilihan manual (`heat`) tidak pernah disentuh.
  */
 export async function saveActivities(
   db: StudioDB,
   inputs: readonly ActivityInput[],
   now = Date.now(),
-  streams: readonly { dedupeKey: string; stream: ActivityStream }[] = [],
-): Promise<{ added: number; duplicates: number; streamsAdded: number }> {
+  streams: readonly TrackStream[] = [],
+): Promise<{ added: number; duplicates: number; streamsAdded: number; heatFilled: number }> {
   return db.transaction('rw', [db.activities, db.activityStreams], async () => {
     const existing = await db.activities.toArray()
     const keys = new Map(existing.map((a) => [a.dedupeKey, a.id]))
@@ -49,12 +54,20 @@ export async function saveActivities(
     const mergedIds = new Set(existing.filter((a) => a.merged).map((a) => a.id))
     const rows: Activity[] = []
     const idOf = new Map<string, string>()
+    const byId = new Map(existing.map((a) => [a.id, a]))
+    /** suhu otomatis baru per id lari yang sudah ada */
+    const heatFor = new Map<string, NonNullable<Activity['heatAuto']>>()
+    const offerHeat = (id: string, h: Activity['heatAuto'] | null | undefined) => {
+      const cur = heatFor.get(id) ?? byId.get(id)?.heatAuto
+      if (!mergedIds.has(id) && byId.has(id) && betterHeatAuto(cur, h)) heatFor.set(id, h)
+    }
     let duplicates = 0
     for (const a of inputs) {
       const match = keys.get(a.dedupeKey) ?? pool.find((b) => sameRun(a, b))?.id
       if (match) {
         duplicates++
         idOf.set(a.dedupeKey, match)
+        offerHeat(match, a.heatAuto)
         continue
       }
       const id = newId()
@@ -63,7 +76,23 @@ export async function saveActivities(
       pool.push({ id, startTime: a.startTime, distanceKm: a.distanceKm })
       rows.push({ ...a, id, importedAt: now })
     }
+    // suhu sensor dari rekaman: untuk lari baru yang belum punya suhu Strava, dan lari lama (lihat offerHeat)
+    const rowById = new Map(rows.map((r) => [r.id, r]))
+    let heatFilled = rows.filter((r) => r.heatAuto).length
+    for (const { dedupeKey, heat } of streams) {
+      const activityId = idOf.get(dedupeKey)
+      if (!activityId || !heat) continue
+      const row = rowById.get(activityId)
+      if (row) {
+        if (betterHeatAuto(row.heatAuto, heat)) {
+          if (!row.heatAuto) heatFilled++
+          row.heatAuto = heat
+        }
+      } else offerHeat(activityId, heat)
+    }
     if (rows.length) await db.activities.bulkAdd(rows)
+    for (const [id, heatAuto] of heatFor) await db.activities.update(id, { heatAuto })
+    heatFilled += heatFor.size
     let streamsAdded = 0
     for (const { dedupeKey, stream } of streams) {
       const activityId = idOf.get(dedupeKey)
@@ -71,7 +100,7 @@ export async function saveActivities(
       await db.activityStreams.add({ ...stream, activityId, importedAt: now })
       streamsAdded++
     }
-    return { added: rows.length, duplicates, streamsAdded }
+    return { added: rows.length, duplicates, streamsAdded, heatFilled }
   })
 }
 
@@ -137,8 +166,8 @@ async function readZipTracks(file: File, entries: readonly ZipEntry[], csvName: 
     try {
       let bytes = await readZipBytes(file, entry, MAX_GPX_BYTES)
       if (/\.gz$/i.test(entry.name)) bytes = await gunzip(bytes)
-      const stream = streamFromTrackFile(entry.name, bytes)
-      if (stream) r.streams.push({ dedupeKey: f.dedupeKey, stream })
+      const track = trackFromFile(entry.name, bytes)
+      if (track) r.streams.push({ dedupeKey: f.dedupeKey, stream: track.stream, heat: track.heat })
       else r.issues.push({ where: f.path, reason: 'rekaman tanpa titik berwaktu' })
     } catch (e) {
       r.issues.push({ where: f.path, reason: e instanceof Error ? e.message : String(e) })
@@ -148,10 +177,10 @@ async function readZipTracks(file: File, entries: readonly ZipEntry[], csvName: 
 }
 
 export async function importActivityFiles(db: StudioDB, files: readonly File[], onProgress?: ImportOptions['onProgress']): Promise<ImportReport> {
-  const report: ImportReport = { files: files.length, added: 0, duplicates: 0, nonRun: 0, issues: [], distanceUnitAssumed: false, streamsAdded: 0, crossAdded: 0 }
+  const report: ImportReport = { files: files.length, added: 0, duplicates: 0, nonRun: 0, issues: [], distanceUnitAssumed: false, streamsAdded: 0, crossAdded: 0, heatFilled: 0 }
   const all: ActivityInput[] = []
   const cross: CrossInput[] = []
-  const streams: { dedupeKey: string; stream: ActivityStream }[] = []
+  const streams: TrackStream[] = []
   // lari yang sudah punya rekaman: file rekamannya di arsip tidak perlu dibaca ulang (impor ulang ZIP yang sama cepat)
   const withStream = new Set((await db.activityStreams.toCollection().primaryKeys()) as string[])
   const haveStream = new Set((await db.activities.toArray()).filter((a) => withStream.has(a.id)).map((a) => a.dedupeKey))
@@ -173,6 +202,7 @@ export async function importActivityFiles(db: StudioDB, files: readonly File[], 
   report.added = saved.added
   report.duplicates = saved.duplicates
   report.streamsAdded = saved.streamsAdded
+  report.heatFilled = saved.heatFilled
   if (cross.length) report.crossAdded = (await saveCrossInputs(db, cross)).added
   return report
 }
