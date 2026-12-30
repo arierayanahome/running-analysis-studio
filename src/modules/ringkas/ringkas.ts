@@ -152,7 +152,7 @@ export function rowBadge(w: PlanWorkout, match: WorkoutMatch | undefined, today:
   const note = from ? `Dipindah dari ${dayName(from)}` : null
   if (st === 'done') return { badge: { kind: 'done', label: 'Selesai' }, note }
   if (st === 'skipped') return { badge: { kind: 'skipped', label: w.skip ? `Dilewati · ${skipLabel(w.skip.reason)}` : 'Dilewati' }, note }
-  if (st === 'missed') return { badge: { kind: 'missed', label: 'Belum tercatat' }, note }
+  if (st === 'missed') return { badge: { kind: 'missed', label: 'Terlewat' }, note }
   if (st === 'adjusted') return { badge: { kind: 'rest', label: 'Istirahat' }, note }
   if (w.date === today) return { badge: { kind: 'today', label: 'Hari ini' }, note }
   if (from) return { badge: { kind: 'moved', label: 'Dipindah' }, note }

@@ -94,7 +94,7 @@ check('angka tidak menempel cincin (sisa ≥ 8 px di dalam cincin)', gap.every((
 
 // 3) kartu minggu tanpa legenda, bentuk beda
 const wk = v.locator('[data-ringkas-week]')
-check('kartu minggu tanpa legenda', !/selesai|istirahat|rencana lari|belum tercatat/.test(await wk.innerText()))
+check('kartu minggu tanpa legenda', !/selesai|istirahat|rencana lari|terlewat/.test(await wk.innerText()))
 const look = await wk.locator('[data-ringkas-day]').evaluateAll((els) => Object.fromEntries(els.map((e) => { const c = getComputedStyle(e.firstElementChild); return [e.getAttribute('data-status'), `${c.borderTopStyle}/${c.borderTopWidth}/${c.backgroundColor}`] })))
 check('istirahat: isi abu tanpa garis', /^(none|solid)\/0px\/rgb\(23, 30, 39\)$/.test(look.rest ?? ''), JSON.stringify(look))
 check('rencana: garis tegas (bukan putus-putus)', /^solid\/2px/.test(look.planned ?? ''))
