@@ -137,6 +137,19 @@ describe('12A ubah sesi', () => {
     expect(undone.find((x) => x.id === 'e2')).toEqual(WEEKWS[3]) // yang belum pernah diubah → rencana awal
   })
 
+  it('digeser lalu digeser balik: kedua sesi kembali tanpa tanda edit; yang isinya diubah tetap bertanda', () => {
+    const e2 = WEEKWS[3]!
+    const l = WEEKWS[4]!
+    const swapped = moveSession(e2, l.date, WEEKWS, 1)
+    expect(swapped.every((x) => x.edit)).toBe(true)
+    const week = WEEKWS.map((x) => swapped.find((y) => y.id === x.id) ?? x)
+    expect(moveSession(swapped[0], e2.date, week, 2)).toEqual([e2, l])
+    const shorter = buildEdit(e2, 'easy', 3, null, CTX, 1)
+    expect(moveTo(moveTo(shorter, d(4), 2), e2.date, 3).edit!.original.distanceKm).toBe(5)
+    const rest = buildEdit(e2, 'rest', null, null, CTX, 1)
+    expect(moveTo(moveTo(rest, d(4), 2), e2.date, 3).edit!.rest).toBe(true)
+  })
+
   it('mode sakit: sisa minggu istirahat; liburan: berat jadi easy, strength core', () => {
     const sick = applyWeekMode('sick', WEEKWS, d(2), CTX, 1)
     expect(sick.map((x) => x.id)).toEqual(['s', 'e2', 'l'])

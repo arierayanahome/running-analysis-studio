@@ -111,9 +111,10 @@ export function buildEdit(w: PlanWorkout, kind: EditKind, km: number | null, dur
   }
 }
 
-/** Pindah ke tanggal lain (tetap di minggu yang sama). */
+/** Pindah ke tanggal lain (tetap di minggu yang sama). Kembali persis ke rencana awal = tanda edit hilang. */
 export function moveTo(w: PlanWorkout, date: string, now: number, reason: EditReason = 'manual'): PlanWorkout {
-  return withEdit(w, { ...w, date }, reason, isRest(w), now)
+  const moved = withEdit(w, { ...w, date }, reason, isRest(w), now)
+  return JSON.stringify(snapshot(moved)) === JSON.stringify(moved.edit!.original) ? restoreOriginal(moved) : moved
 }
 
 /**
