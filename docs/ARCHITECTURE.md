@@ -1696,3 +1696,4 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `useDragDays` (pointer events): sentuh = tahan 400 ms, bergerak > 8 px sebelum itu = scroll biasa; mouse = langsung geser. Selama terangkat `touchmove` dibatalkan, dan `touchend` serta klik sesudahnya ditelan (tidak pindah menu, popup tidak terbuka).
 - Dekat header / menu bawah halaman bergulir sendiri; `useCardSnap` diam selama ada `[data-dragging]`.
 - `moveSession` (`plan/edit.ts`) dipakai geseran dan layar Ubah/Pindah hari. Urungkan (8 detik) menulis kembali sesi sebelum dipindah.
+- `moveTo` menghapus `edit` bila sesi kembali sama persis dengan `edit.original` (0.11.25), supaya sesi itu ikut penyesuaian pemulihan lagi.
