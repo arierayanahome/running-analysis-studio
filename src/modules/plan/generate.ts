@@ -118,6 +118,11 @@ export function upcomingRaces(races: PlanRace[], today: string) {
   return races.filter((r) => r.date >= today && r.distanceKm > 0).sort((a, b) => a.date.localeCompare(b.date))
 }
 
+/** Porsi long run maksimal untuk half/full marathon (5K/10K: 33%, atau 40% bila ≤ 3 hari lari). */
+export const LONG_SHARE_ENDURANCE = 0.4
+/** Batas bawah long run (lari terpanjang 8 minggu) tidak boleh melebihi porsi ini dari volume minggu itu. */
+export const LONG_FLOOR_MAX = 0.5
+
 export function buildFrames(input: PlanInput): WeekFrame[] {
   const { settings, start, today } = input
   const cautious = !!input.goal?.conservative
@@ -153,6 +158,11 @@ export function buildFrames(input: PlanInput): WeekFrame[] {
     const peakN = buildN >= 6 ? Math.min(3, Math.floor(buildN / 4)) : buildN >= 3 ? 1 : 0
     const baseN = Math.round((buildN - peakN) * (first ? 0.45 : 0.25))
     const peakVol = Math.max(start.weeklyKm, Math.min(rule.peak, runs * 12))
+    // audit program 31 Des nomor 5: HM/FM — long run boleh 40% volume (dulu 33% → marathon mentok ±21 km) dan di minggu
+    // bangun tidak turun di bawah lari terpanjang 8 minggu terakhir (tetap ≤ batas jarak & ≤ 50% volume minggu itu).
+    const endurance = cls === 'HM' || cls === 'FM'
+    const sh = endurance ? Math.max(share, LONG_SHARE_ENDURANCE) : share
+    const longFloor = (lv: number) => (endurance ? Math.min(rule.longCap, start.longestKm, lv * LONG_FLOOR_MAX) : 0)
     let i = 0
 
     rec.forEach((f, k) => {
@@ -172,13 +182,13 @@ export function buildFrames(input: PlanInput): WeekFrame[] {
       const easyWeek = since === settings.recoveryEvery && b < buildN - 1
       if (easyWeek) {
         since = 0
-        frames.push({ week: weeks[i++]!, phase, race, easyWeek, volKm: r1(level * 0.75), longKm: r1(Math.min(long * 0.75, level * 0.75 * share)), phaseWeek, afterRace: null })
+        frames.push({ week: weeks[i++]!, phase, race, easyWeek, volKm: r1(level * 0.75), longKm: r1(Math.min(long * 0.75, level * 0.75 * sh)), phaseWeek, afterRace: null })
         continue
       }
       // 12B mode hati-hati: naik murni ±10% (min. 1 km), tanpa lompatan 3 km
       if (!first && level < peakVol) level = Math.min(peakVol, level + (cautious ? Math.max(level * 0.1, 1) : Math.max(level * 0.1, 3)))
       first = false
-      long = Math.min(rule.longCap, level * share, long + 2)
+      long = Math.max(longFloor(level), Math.min(rule.longCap, level * sh, long + 2))
       frames.push({ week: weeks[i++]!, phase, race, easyWeek, volKm: r1(level), longKm: r1(long), phaseWeek, afterRace: null })
     }
     first = false

@@ -1767,3 +1767,14 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Batasan: error di handler tombol atau proses async tidak lewat ErrorBoundary (aturan React); itu tetap ditangani tiap fitur.
 - Uji: `scripts/pengaman-test.mjs` (baru, juga di CI), tanpa kode khusus uji di aplikasi. (A) file halaman Latihan diblokir → pesan di isi halaman, menu tetap, Ke Beranda pulih. (B) format angka/tanggal dipaksa gagal dari skrip uji → pesan seluruh layar, Muat ulang pulih setelah gangguan hilang. Di 0.11.30 hanya 2 dari 9 cek lulus. Belum dicoba di HP pengguna.
 
+## Long run half/full marathon (0.11.32)
+
+- Asal: `docs/AUDIT-PROGRAM-2026-12-31.md` nomor 5, opsi (a). Dulu long run = `min(longCap, 33% volume, long + 2)` untuk semua jarak (40% bila ≤ 3 hari lari). Volume puncak FM maksimal 65 km, jadi long run marathon mentok ±21,5 km dan cek realistis sendiri memperingatkan "biasanya 28–32 km". Long run juga bisa turun di bawah kebiasaan (rutin 22 km → minggu 1 16,5 km).
+- `buildFrames` (`modules/plan/generate.ts`), khusus HM/FM:
+  - porsi `sh = max(share, LONG_SHARE_ENDURANCE)` dengan `LONG_SHARE_ENDURANCE = 0.4`, dipakai di minggu normal dan minggu ringan;
+  - `longFloor(level) = min(longCap, start.longestKm, level × LONG_FLOOR_MAX)` dengan `LONG_FLOOR_MAX = 0.5`, berlaku di minggu bangun normal (bukan minggu ringan/taper). Aturan naik ≤ 2 km tetap berlaku di atas batas bawah ini.
+  - 5K/10K tidak berubah.
+- Pelari sintetis, sebelum → sesudah: FM 6 hari 21,5 → 26 km, 5 hari 20 → 24 km, 4 hari 16 → 19 km; minggu 1 dengan kebiasaan 22 km 16,5 → 22 km. HM tetap mentok di batas jarak 19 km.
+- `assessPlan`: pesan long run HM < 15 km / FM < 28 km kini menjelaskan batas ±40% volume mingguan dan menyebut volume puncak program.
+- Uji: `plan/auditProgram.test.ts` (+6). Di 0.11.31 tiga tes (puncak FM, minggu 1, kebiasaan 28 km) dan tes teks cek realistis gagal; dua tes pengaman (batas 50% volume, 10K tetap 33%) memastikan perubahan tidak melebar. Belum dicoba di HP pengguna.
+
