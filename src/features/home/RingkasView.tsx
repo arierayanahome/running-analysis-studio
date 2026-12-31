@@ -78,7 +78,7 @@ const CIRCLE: Record<DayStatus, string> = {
   rest: 'bg-surface-2 text-ink-3',
   none: 'text-ink-3',
 }
-const STATUS_TEXT: Record<DayStatus, string> = { done: 'selesai', planned: 'rencana lari', missed: 'belum tercatat', skipped: 'dilewati', rest: 'istirahat', none: 'tanpa lari' }
+const STATUS_TEXT: Record<DayStatus, string> = { done: 'selesai', planned: 'rencana lari', missed: 'terlewat', skipped: 'dilewati', rest: 'istirahat', none: 'tanpa lari' }
 
 /** Kartu minggu: minggu ke-n · fase · hari ke lomba + 7 hari. */
 export function WeekStripCard({ w, onDay }: { w: RingkasWeek; onDay: (date: string) => void }) {

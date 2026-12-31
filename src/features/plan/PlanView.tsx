@@ -77,7 +77,7 @@ const STATUS: Record<EffectiveStatus, { label: string; tone: string }> = {
   done: { label: 'Selesai', tone: 'bg-ok/15 text-ok' },
   skipped: { label: 'Dilewati', tone: 'bg-line text-ink-2' },
   adjusted: { label: 'Disesuaikan', tone: 'bg-line text-ink-2' },
-  missed: { label: 'Belum tercatat', tone: 'bg-warn/15 text-warn' },
+  missed: { label: 'Terlewat', tone: 'bg-warn/15 text-warn' },
   planned: { label: 'Rencana', tone: 'bg-line text-ink-2' },
 }
 

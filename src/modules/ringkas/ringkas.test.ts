@@ -54,7 +54,7 @@ describe('badge Jadwal ringkas', () => {
   const lbl = (r: string) => (r === 'sick' ? 'sakit' : r)
   it('urutan badge & catatan pindah', () => {
     expect(rowBadge(wo('2026-12-21'), { by: 'activity', km: 6, label: 'x' }, '2026-12-24', day, lbl).badge.kind).toBe('done')
-    expect(rowBadge(wo('2026-12-23'), undefined, '2026-12-24', day, lbl).badge).toEqual({ kind: 'missed', label: 'Belum tercatat' })
+    expect(rowBadge(wo('2026-12-23'), undefined, '2026-12-24', day, lbl).badge).toEqual({ kind: 'missed', label: 'Terlewat' })
     expect(rowBadge(wo('2026-12-22', { status: 'skipped', skip: { reason: 'sick' } as never }), undefined, '2026-12-24', day, lbl).badge.label).toBe('Dilewati · sakit')
     expect(rowBadge(wo('2026-12-24'), undefined, '2026-12-24', day, lbl).badge.kind).toBe('today')
     const moved = wo('2026-12-27', { edit: { original: { date: '2026-12-25' } as never, reason: 'moved', rest: false, at: 1 } })

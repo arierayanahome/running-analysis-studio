@@ -86,7 +86,7 @@ export default function RunDetail({ id, from }: { id: string; from?: string }) {
       {activity.merged && <MergedParts activity={activity} />}
       {/* 14U: jenis lari jadi banner 1 baris; Ringkasan (jarak, pace, waktu, HR) langsung di bawahnya */}
       <RunTypeCard activity={activity} cls={cls} planned={planned} />
-      {an && <Summary an={an} />}
+      {an && <Summary an={an} avgHr={activity.avgHr} />}
       <RunFeelCard activity={activity} guess={cls?.type ?? null} />
       {!an ? (
         <Card>
@@ -145,14 +145,16 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   )
 }
 
-function Summary({ an }: { an: StreamAnalysis }) {
+function Summary({ an, avgHr }: { an: StreamAnalysis; avgHr: number | null }) {
+  // HR tersimpan didahulukan supaya sama dengan daftar lari
+  const hr = avgHr ?? an.hr?.avg
   return (
     <Card title="Ringkasan" icon={<Gauge size={14} aria-hidden />} action={<ConfidenceBadge level={an.confidence} lang="id" />}>
       <div className="grid grid-cols-2 gap-2" data-run-summary>
         <Stat label="Jarak" value={km(an.distanceM)} />
         <Stat label="Pace rata-rata" value={an.avgPaceSec ? `${formatPace(an.avgPaceSec)} /km` : '—'} hint="dari waktu bergerak" />
         <Stat label="Waktu bergerak" value={formatDuration(an.movingSec)} hint={an.stoppedSec > 0 ? `berhenti ${formatDuration(an.stoppedSec)}` : undefined} />
-        <Stat label="HR rata-rata" value={an.hr ? `${an.hr.avg}` : '—'} hint={an.hr ? `maks ${an.hr.max} · data ${an.hr.coveragePct}%` : 'tidak ada di file'} />
+        <Stat label="HR rata-rata" value={hr ? `${hr}` : '—'} hint={an.hr ? `maks ${an.hr.max} · data ${an.hr.coveragePct}%` : 'tidak ada di file'} />
         <Stat label="Cadence" value={an.cad ? `${an.cad.avg} spm` : '—'} hint={an.cad ? `data ${an.cad.coveragePct}%` : 'tidak ada di file'} />
         <Stat label="Naik / turun" value={an.ele ? `${an.ele.gain} / ${an.ele.loss} m` : '—'} hint={an.ele ? `${an.ele.min}–${an.ele.max} m dpl` : 'tidak ada di file'} />
       </div>

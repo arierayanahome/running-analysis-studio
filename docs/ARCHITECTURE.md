@@ -1026,7 +1026,7 @@ Ringkas hanyalah **tampilan lain dari data yang sama** — tidak ada perhitungan
   - `raceChips(planRaces, calendar, today)` — lomba program + Jadwal lomba yang belum lewat, tanpa dobel (`sameRace`: tanggal sama & jarak ±0,5 km), terdekat dulu. Status daftar dari Jadwal lomba (`null` bila lomba program tak ada di Jadwal lomba).
   - `ringkasWeek({today, activities, workouts, matches, planRaces})` — 7 hari Senin–Minggu. Status hari: lari tercatat / sesi cocok = `done`, lalu `skipped`, `missed` (`effectiveStatus`), `planned`, `rest`. Strength & sesi yang diubah jadi istirahat tidak dihitung sebagai sesi lari. Minggu n/N & fase dari `week` jadwal, km rencana = `runKm` (sama dengan kolom "Rencana" Jadwal, termasuk sesudah volume ditahan). Lomba utama = lomba Kejar PB/target terdekat, kalau tidak ada lomba apa pun.
   - Tanpa program: `header = null`, status hanya `done`/`none` (tidak ada "terlewat"), tanpa target km/sesi → kotak tanpa cincin.
-  - `rowBadge(w, match, today, …)` — badge baris Jadwal Ringkas: Selesai → Dilewati · alasan → Belum tercatat → Istirahat → Hari ini → Dipindah → Diubah. Catatan "Dipindah dari <hari>" dari `edit.original.date`.
+  - `rowBadge(w, match, today, …)` — badge baris Jadwal Ringkas: Selesai → Dilewati · alasan → Terlewat → Istirahat → Hari ini → Dipindah → Diubah. Catatan "Dipindah dari <hari>" dari `edit.original.date`.
 - **Setting** `homeView` & `planView` (`'full' | 'compact'`, default `full`). Ikut backup JSON (`views`), dipulihkan hanya bila perangkat belum memilih.
 - **UI**: `features/home/RingkasView.tsx` (`ViewSwitch`, `RaceChipsRow`, `WeekStripCard`, `WeekTiles`). Beranda: alert (start, review lomba, pemulihan, cedera, widget) tetap di atas pada kedua tampilan. Tap hari → `DaySheet` yang sama. Jadwal: `CompactRow` di `PlanView.tsx`; tap → `DayCard` lengkap di tempat (semua tombol: Ubah, Selesai, Lewati, pindah).
 - **Font**: Barlow Condensed 700/800 subset latin dari `@fontsource/barlow-condensed` (OFL), dibundel & di-precache service worker — dipakai hanya lewat kelas `font-display` untuk angka besar/judul Ringkas.
@@ -1678,3 +1678,9 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Uji:
   - `heat/auto.test.ts`: tingkat dari °C, °F, hujan, kosong, angka mustahil; median sensor dan ambang 30 %; urutan sumber; validasi cadangan; CSV/GPX/FIT sintetis; import ulang mengisi lari lama, Strava mengganti sensor jam, manual tetap, import ulang yang sama tidak mengubah apa pun; pengaruh panas tanpa sensor jam.
   - `scripts/suhuauto-test.mjs` (GPX dan CSV sintetis): isian awal dan catatan di Cek lari, tetap otomatis bila tidak diubah, CSV menggantikan suhu sensor, lari lama hujan, label detail lari, konfirmasi jadi manual, import ulang tidak menimpa, tanpa koordinat di data lari, tanpa error. Di `main` 0.11.20 gagal di cek pertama.
+
+## HR rata-rata & status sesi seragam (0.11.22)
+
+- HR rata-rata yang tampil = `activity.avgHr` (tersimpan saat impor), baru `analyzeStream().hr.avg` bila kosong: `RunDetail`, `DaySheet`, `RunCompare`. Keduanya bisa beda ±1 bpm karena hasil analisa dibobot waktu bergerak.
+- Status `missed` berlabel "Terlewat" di Jadwal dan Ringkas, sama dengan Rekap latihan dan Peta latihan.
+- `derivedFingerprint.test.ts` menyamakan pemisah path supaya lolos juga di Windows.

@@ -313,7 +313,7 @@ function RunStats({ a, data, time = null, dupe = false }: { a: Activity; data: D
   const km = an ? an.distanceM / 1000 : a.distanceKm
   const moving = an?.movingSec ?? a.movingSec
   const pace = an?.avgPaceSec ?? (a.distanceKm && a.movingSec ? a.movingSec / a.distanceKm : null)
-  const avgHr = an?.hr?.avg ?? a.avgHr
+  const avgHr = a.avgHr ?? an?.hr?.avg
   const maxHr = an?.hr?.max ?? a.maxHr
   const gain = an?.ele?.gain ?? a.elevationGainM
   const splits = an?.splits ?? []

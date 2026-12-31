@@ -108,6 +108,8 @@ function Caveats({ c }: { c: RunComparison }) {
 function SummaryTable({ c }: { c: RunComparison }) {
   const A = c.a.an
   const B = c.b.an
+  const hrA = c.a.activity.avgHr ?? A.hr?.avg
+  const hrB = c.b.activity.avgHr ?? B.hr?.avg
   const steady = (t: RunType) => STEADY_TYPES.has(t)
   const decA = steady(c.a.type) ? (A.decoupling?.pct ?? null) : null
   const decB = steady(c.b.type) ? (B.decoupling?.pct ?? null) : null
@@ -116,7 +118,7 @@ function SummaryTable({ c }: { c: RunComparison }) {
     ['Jarak', `${(A.distanceM / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} km`, `${(B.distanceM / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} km`, dNum(A.distanceM / 1000, B.distanceM / 1000, ' km', 2)],
     ['Pace rata-rata', A.avgPaceSec ? formatPace(A.avgPaceSec) : '—', B.avgPaceSec ? formatPace(B.avgPaceSec) : '—', dPace(A.avgPaceSec, B.avgPaceSec)],
     ['Waktu bergerak', formatDuration(A.movingSec), formatDuration(B.movingSec), `${sign(B.movingSec - A.movingSec)}${formatDuration(Math.abs(B.movingSec - A.movingSec))}`],
-    ['HR rata-rata', A.hr ? `${A.hr.avg}` : '—', B.hr ? `${B.hr.avg}` : '—', dNum(A.hr?.avg, B.hr?.avg)],
+    ['HR rata-rata', hrA ? `${hrA}` : '—', hrB ? `${hrB}` : '—', dNum(hrA, hrB)],
     ['HR maks', A.hr ? `${A.hr.max}` : '—', B.hr ? `${B.hr.max}` : '—', dNum(A.hr?.max, B.hr?.max)],
     ['Cadence', A.cad ? `${A.cad.avg}` : '—', B.cad ? `${B.cad.avg}` : '—', dNum(A.cad?.avg, B.cad?.avg, ' spm')],
     ['Naik', A.ele ? `${A.ele.gain} m` : '—', B.ele ? `${B.ele.gain} m` : '—', dNum(A.ele?.gain, B.ele?.gain, ' m')],

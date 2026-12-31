@@ -30,7 +30,7 @@ describe('sidik jari kode pengolah GPX (0.11.20)', () => {
   it('rantai file mengikuti impor rekursif; file khusus tipe tidak ikut', () => {
     setup()
     const { files, packages } = sourceClosure([join(dir, 'src/a.ts')])
-    expect(files.map((f) => f.slice(dir.length + 1)).sort()).toEqual(['src/a.ts', 'src/b.ts', 'src/dinamis.ts', 'src/efek.ts', 'src/lib/index.ts', 'src/x.ts'])
+    expect(files.map((f) => f.slice(dir.length + 1).replaceAll('\\', '/')).sort()).toEqual(['src/a.ts', 'src/b.ts', 'src/dinamis.ts', 'src/efek.ts', 'src/lib/index.ts', 'src/x.ts'])
     expect(packages).toEqual(['paket-uji'])
   })
 
