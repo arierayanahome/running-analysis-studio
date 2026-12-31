@@ -1697,3 +1697,10 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Dekat header / menu bawah halaman bergulir sendiri; `useCardSnap` diam selama ada `[data-dragging]`.
 - `moveSession` (`plan/edit.ts`) dipakai geseran dan layar Ubah/Pindah hari. Urungkan (8 detik) menulis kembali sesi sebelum dipindah.
 - `moveTo` menghapus `edit` bila sesi kembali sama persis dengan `edit.original` (0.11.25), supaya sesi itu ikut penyesuaian pemulihan lagi.
+
+## Pergantian tahun (0.11.26)
+
+- Tantangan `weeks`: batas akhir = Minggu dari minggu terakhir milik bulan itu (Des 2026: 3 Jan), jadi lari 1–3 Jan ikut dihitung dan statusnya "Berjalan" sampai minggu itu selesai. Berlaku di setiap akhir bulan. Jenis lain tetap berhenti di akhir bulan.
+- Rapor bulanan memakai `challengeRuns` (sama dengan halaman Tantangan); sebelumnya tantangan `quality` selalu 0.
+- Rekap tahunan: ‹ › mencari tahun lebih lama/baru di daftar, jadi tahun bawaan Januari tanpa lari tidak lagi mengunci kedua tombol. `rekapSeen` hanya ditulis selama ajakan Beranda berlaku (20 Des – 31 Jan).
+- Uji: `tantangan.test.ts` (+1), `scripts/pergantiantahun-test.mjs` (di 0.11.25 gagal 5 dari 25 cek).
