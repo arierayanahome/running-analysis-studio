@@ -7,7 +7,7 @@ lomba 5K/10K/HM/FM, pola 40+. Belum ada yang dicek di HP asli.
 - **Terbukti** = sudah diulang pakai probe (vitest/Playwright) dan hasilnya keluar persis seperti yang ditulis.
 - **Dari kode** = baru dari baca kode, belum diulang.
 
-**Status:** nomor 1, 3, 4 diperbaiki di 0.11.30, nomor 2 di 0.11.31. Nomor 5–8 belum. Belum dicek di HP asli.
+**Status:** nomor 1, 3, 4 diperbaiki di 0.11.30, nomor 2 di 0.11.31, nomor 5 di 0.11.32. Nomor 6–8 belum. Belum dicek di HP asli.
 
 Aturan perbaikan sama dengan audit sebelumnya: perubahan sekecil mungkin, tiap perbaikan punya tes yang gagal dulu sebelum
 diperbaiki, data palsu saja, `npm run check` sebelum push, dan tidak di-merge ke main tanpa OK pemilik.
@@ -20,7 +20,7 @@ diperbaiki, data palsu saja, `npm run check` sebelum push, dan tidak di-merge ke
 | 2 | Tidak ada pengaman error: satu crash = seluruh aplikasi hilang | Sedang | ✅ Diperbaiki 0.11.31 |
 | 3 | Lari lebih cepat malah bikin keyakinan prediksi turun jadi Rendah | Sedang | ✅ Diperbaiki 0.11.30 (opsi a) |
 | 4 | Status target beda antara Progres dan Prediksi | Sedang | ✅ Diperbaiki 0.11.30 |
-| 5 | Long run marathon mentok ±21–23 km, dan bisa turun di bawah kebiasaan | Sedang (keputusan desain) | Terbukti (unit) |
+| 5 | Long run marathon mentok ±21–23 km, dan bisa turun di bawah kebiasaan | Sedang (keputusan desain) | ✅ Diperbaiki 0.11.32 (opsi a) |
 | 6 | Minggu ringan nyaris tidak ringan kalau volume kecil + banyak hari lari | Rendah | Terbukti (unit) |
 | 7 | Volume terjadwal bisa naik lebih dari aturan karena pembulatan | Rendah | Terbukti (unit) |
 | 8 | Waktu setara VDOT dipatok maksimal 6 jam | Rendah | Dari kode |
@@ -92,7 +92,7 @@ Data dan lombanya sama, tapi labelnya berlawanan.
 sudah memuat keyakinan, lalu tampilkan selisih detiknya di halaman Prediksi.
 
 ### 5. Long run marathon mentok ±21–23 km — **Sedang, keputusan desain, terbukti**
-- [ ] Belum diputuskan
+- [x] Diperbaiki di 0.11.32 (opsi a). FM 6 hari: puncak 21,5 → 26 km; 5 hari: 20 → 24 km; 4 hari: 16 → 19 km; kebiasaan 22 km: minggu 1 16,5 → 22 km.
 
 Long run dibatasi `min(32, 33% volume, naik 2 km)`, sedangkan volume puncak FM maksimal 65 km/minggu. Akibatnya:
 

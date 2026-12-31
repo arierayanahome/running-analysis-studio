@@ -19,7 +19,7 @@ UI: `src/features/plan`.
 | Kelas jarak | ≤ 7 km 5K · ≤ 15 km 10K · ≤ 30 km HM · lebih jauh FM |
 | Volume puncak | 5K 30 · 10K 40 · HM 50 · FM 65 km, dibatasi hari lari × 12 km, tidak di bawah volume awal |
 | Kenaikan | maks. max(10%, 3 km)/minggu; minggu ringan ×0,75 tiap N minggu |
-| Long run | ≤ 33% volume (40% bila ≤ 3 lari/minggu), naik ≤ 2 km/minggu, maks. 12/16/19/32 km |
+| Long run | ≤ 33% volume (40% bila ≤ 3 lari/minggu; half/full marathon selalu ≤ 40%), naik ≤ 2 km/minggu, maks. 12/16/19/32 km. Half/full marathon: di minggu bangun tidak di bawah lari terpanjang 8 minggu terakhir (tetap ≤ batas jarak dan ≤ 50% volume minggu itu) |
 | Sesi berat | 1 (≤ 3 lari/minggu) atau 2; tidak bersebelahan dengan long run atau satu sama lain; fase Dasar = easy + strides |
 | Easy run | ≥ 3 km, ≤ 80% long run, dibulatkan 0,5 km |
 | Fase | Dasar → Bangun → Puncak → Taper → Lomba; taper: 10K/5K minggu lomba saja, HM +1, FM +2 minggu |

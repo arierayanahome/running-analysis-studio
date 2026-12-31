@@ -102,8 +102,10 @@ export function assessPlan(input: PlanInput, workouts: readonly Pick<PlanWorkout
         else messages.push(`Target masih dalam jangkauan perkiraan saat ini (${formatDuration(predictedSec)}).`)
       }
     } else if (predictedSec) messages.push(`Perkiraan dari lari acuan: ${formatDuration(predictedSec)} (bukan target, belum memperhitungkan hasil latihan).`)
-    if (cls === 'HM' && maxLongKm > 0 && maxLongKm < 15) messages.push(`Long run tertinggi di program ${maxLongKm} km; untuk half marathon biasanya ±16–19 km.`)
-    if (cls === 'FM' && maxLongKm > 0 && maxLongKm < 28) messages.push(`Long run tertinggi di program ${maxLongKm} km; untuk marathon biasanya ±28–32 km. Waktu persiapan mungkin kurang.`)
+    // audit program 31 Des nomor 5: jelaskan kenapa long run lebih pendek — dibatasi ±40% volume mingguan
+    const capNote = `Long run dibatasi ±40% volume mingguan (puncak program ${peakWeekKm.toLocaleString('id-ID')} km) agar tidak terlalu berat dibanding total latihan; lebih banyak hari lari atau volume lebih tinggi membuat long run lebih panjang.`
+    if (cls === 'HM' && maxLongKm > 0 && maxLongKm < 15) messages.push(`Long run tertinggi di program ${maxLongKm.toLocaleString('id-ID')} km; untuk half marathon biasanya ±16–19 km. ${capNote}`)
+    if (cls === 'FM' && maxLongKm > 0 && maxLongKm < 28) messages.push(`Long run tertinggi di program ${maxLongKm.toLocaleString('id-ID')} km; banyak program marathon memuncak di ±28–32 km. ${capNote}`)
     prev = race.date
     return { race, cls, weeks, minWeeks, predictedSec, verdict, suggested, messages }
   })
