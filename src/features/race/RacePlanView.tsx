@@ -38,10 +38,13 @@ import {
   STRATEGY_LABEL,
   type RacePlans,
   type RacePlanState,
+  type RacePlanPatch,
+  toggleChecked,
+  updateRacePlan,
   type RaceStrategy,
 } from '../../modules/race'
 import { listShoes, raceShoe, shoeTotals, shoeUsage } from '../../modules/shoes'
-import { getDb, getSetting, setSetting, useLiveQuery } from '../../modules/storage'
+import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import { analyzeStream, CONFIDENCE_LABEL } from '../../modules/streams'
 import { CONF_TONE } from '../home/PredictionCard'
 import { loadPhysioBase } from '../physio/load'
@@ -138,7 +141,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
 
   const { race, state, prediction } = d
   const { goal, rows, days, checklist, result, compare, recovery, insights, broke, official } = view
-  const save = (next: Partial<RacePlanState>) => void setSetting(getDb(), RACE_PLANS_KEY, { ...d.plans, [race.id]: { ...state, ...next } })
+  const save = (next: RacePlanPatch) => void updateRacePlan(getDb(), race.id, next)
   const done = days <= 0
   const fun = race.goal === 'fun'
   const hrFrom = Math.ceil(race.distanceKm * 0.85)
@@ -283,7 +286,7 @@ export function RacePlanView({ raceId }: { raceId: string }) {
                     role="checkbox"
                     aria-checked={checked}
                     aria-label={c.title}
-                    onClick={() => save({ checked: checked ? state.checked.filter((x) => x !== c.id) : [...state.checked, c.id] })}
+                    onClick={() => save(toggleChecked(c.id))}
                     className={cn('mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border', checked ? 'border-volt bg-volt text-volt-ink' : 'border-line-strong')}
                   >
                     {checked && <Check size={13} aria-hidden />}

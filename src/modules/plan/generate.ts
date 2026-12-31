@@ -11,7 +11,7 @@
 import { weekStart } from '../training/fitness'
 import type { PlanGoal, PlanPhase, PlanRace, PlanSettings, PlanStart, PlanWorkout, PlanWorkoutKind } from '../storage/types'
 import { templateForPlace } from '../strength/templates'
-import { addDays, dayMs as toUtc, daysBetween } from '../../lib/dates'
+import { addDays, daysBetween, weekdayOf } from '../../lib/dates'
 export { addDays, daysBetween }
 
 export interface PlanInput {
@@ -68,7 +68,7 @@ const MIN_EASY = 3
 
 // ---------- tanggal ----------
 /** 0 = Senin … 6 = Minggu */
-export const dayOfWeek = (iso: string) => (new Date(toUtc(iso)).getUTCDay() + 6) % 7
+export const dayOfWeek = (iso: string) => weekdayOf(iso)
 
 export const round05 = (v: number) => Math.round(v * 2) / 2
 const r1 = (v: number) => Math.round(v * 10) / 10

@@ -14,7 +14,7 @@ import type { Activity, PlanPhase, PlanWorkout, RunType } from '../storage/types
 import { STEADY_TYPES } from './classify'
 import { effectiveAll } from '../plan/effective'
 import { INTENSITY_OF } from './recap'
-import { DAY_MS as DAY, dayMs, isoOfMs as isoUtc } from '../../lib/dates'
+import { DAY_MS as DAY, dayMs, isoOfMs as isoUtc, mondayOf } from '../../lib/dates'
 
 export type Confidence = 'high' | 'medium' | 'low'
 export type LoadStatus = 'down' | 'stable' | 'up' | 'spike'
@@ -189,10 +189,6 @@ export function shiftMonth(ym: string, by: number): string {
   return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`
 }
 const daysIn = (ym: string) => new Date(Date.UTC(num(ym.slice(0, 4)), num(ym.slice(5, 7)), 0)).getUTCDate()
-const mondayOf = (iso: string) => {
-  const ms = dayMs(iso)
-  return isoUtc(ms - ((new Date(ms).getUTCDay() + 6) % 7) * DAY)
-}
 
 const km = (a: Activity) => a.distanceKm ?? 0
 export const paceOf = (a: Activity) => (a.distanceKm && a.movingSec ? a.movingSec / a.distanceKm : null)

@@ -15,7 +15,7 @@ concurrency:
 jobs:
   cek:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,3 +27,19 @@ jobs:
       - run: npm test
       # build sudah termasuk typecheck (tsc -b)
       - run: npm run build
+      # 0.11.28 (audit 31 Des nomor 10): beberapa uji e2e penting ikut dicek di PR.
+      # Data tiruan saja; skrip video (butuh rekaman pribadi) tidak ikut.
+      - name: Pasang Playwright + Chromium
+        run: |
+          npm i -g playwright@1.63.0
+          npx -y playwright@1.63.0 install --with-deps chromium
+      - name: Uji e2e penting
+        run: |
+          npx vite preview --port 4173 --strictPort > /dev/null 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:4173/ && break; sleep 1; done
+          export NODE_PATH="$(npm root -g)"
+          for t in tautanrusak audit711 suhuauto cekLari battle; do
+            echo "::group::$t"
+            node "scripts/$t-test.mjs" "$RUNNER_TEMP/e2e/$t"
+            echo "::endgroup::"
+          done

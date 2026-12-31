@@ -12,7 +12,7 @@ import type { Activity, Checkin, PlanHold, PlanSettings, PlanWorkout, RunType, S
 import { buildRecap, type TypeSource } from '../streams/recap'
 import type { Insight } from './home'
 import { shoeInsights } from './recovery'
-import { DAY_MS as DAY, addDays as shift, dayMs as dms } from '../../lib/dates'
+import { addDays as shift, addDays, mondayOf, weekdayOf } from '../../lib/dates'
 
 const r1 = (v: number) => Math.round(v * 10) / 10
 const avg = (xs: number[]) => (xs.length ? r1(xs.reduce((s, x) => s + x, 0) / xs.length) : null)
@@ -199,12 +199,10 @@ const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 
 
 /** Senin minggu lalu (yang dirangkum di Beranda). */
 export function lastWeekOf(today: string): string {
-  const t = dms(today)
-  const monday = t - ((new Date(t).getUTCDay() + 6) % 7) * DAY
-  return new Date(monday - 7 * DAY).toISOString().slice(0, 10)
+  return addDays(mondayOf(today), -7)
 }
 
 /** Senin–Rabu: kartu ringkasan minggu lalu tampil di Beranda. */
 export function showWeeklyOnHome(today: string): boolean {
-  return (new Date(dms(today)).getUTCDay() + 6) % 7 <= 2
+  return weekdayOf(today) <= 2
 }

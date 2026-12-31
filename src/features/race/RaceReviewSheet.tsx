@@ -5,10 +5,10 @@ import { formatDate } from '../../lib/format'
 import { setRunType } from '../../modules/activities'
 import { formatRaceTime } from '../../modules/insights'
 import { parseDuration } from '../../modules/plan'
-import { RACE_PLANS_KEY, type RaceAnswers, type RacePlans, type RaceRun } from '../../modules/race'
+import { updateRacePlan, type RaceAnswers, type RacePlanPatch, type RaceRun } from '../../modules/race'
 import { setActivityShoe } from '../../modules/shoes'
 import { ShoeChoice } from '../shoes/ShoeChoice'
-import { getDb, getSetting, setSetting } from '../../modules/storage'
+import { getDb } from '../../modules/storage'
 
 type Opt<T extends string> = { v: T; l: string }
 const WEATHER: Opt<NonNullable<RaceAnswers['weather']>>[] = [
@@ -32,12 +32,7 @@ const PAIN: Opt<NonNullable<RaceAnswers['pain']>>[] = [
   { v: 'bad', l: 'Mengganggu' },
 ]
 
-async function savePlan(raceId: string, patch: Record<string, unknown>) {
-  const db = getDb()
-  const plans = await getSetting<RacePlans>(db, RACE_PLANS_KEY, {})
-  const cur = plans[raceId] ?? { strategy: 'conservative', checked: [], activityId: null }
-  await setSetting(db, RACE_PLANS_KEY, { ...plans, [raceId]: { ...cur, ...patch } })
-}
+const savePlan = (raceId: string, patch: RacePlanPatch) => updateRacePlan(getDb(), raceId, patch)
 
 function Chips<T extends string>({ name, opts, value, onPick }: { name: string; opts: Opt<T>[]; value: T | null; onPick: (v: T | null) => void }) {
   return (

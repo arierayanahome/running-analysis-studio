@@ -5,6 +5,7 @@
  */
 import type { Activity, CrossSession, PlanWorkout, StrengthSession } from '../storage/types'
 import type { DayIntensity, DayMark } from './intensity'
+import { weekdayOf, isoOfMs } from '../../lib/dates'
 
 export type DotKind = 'run' | 'badminton' | 'strength'
 export interface CalendarDay {
@@ -45,7 +46,7 @@ export const shiftMonth = (ym: string, n: number) => {
 export function monthCalendar(ym: string, input: CalendarInput, today: string): MonthCalendar {
   const [y, m] = ym.split('-').map(Number) as [number, number]
   const n = new Date(Date.UTC(y, m, 0)).getUTCDate()
-  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7
+  const lead = weekdayOf(isoOfMs(Date.UTC(y, m - 1, 1)))
   const kinds = new Map<string, Set<DotKind>>()
   const add = (date: string, k: DotKind) => {
     if (!date.startsWith(ym)) return

@@ -16,7 +16,7 @@ import type { BestEffort } from '../streams/analyze'
 import { checkTarget, formatRaceTime, predict, type Prediction, type TargetCheck } from './predict'
 import { raceTiles, type RaceTile } from './tiles'
 import { daysUntil, nextRace, raceReminder, type CalendarRace, type NextRace } from '../race/calendar'
-import { DAY_MS as DAY, dayMs as dms, isoOfMs as iso } from '../../lib/dates'
+import { DAY_MS as DAY, dayMs as dms, isoOfMs as iso, mondayOf, weekdayOf } from '../../lib/dates'
 
 export type InsightTone = 'warn' | 'info' | 'ok'
 export interface Insight {
@@ -103,10 +103,7 @@ export interface HomeReport {
   daysSinceRun: number | null
 }
 
-export function mondayOf(d: string): string {
-  const t = dms(d)
-  return iso(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY)
-}
+export { mondayOf }
 const TONE_RANK: Record<InsightTone, number> = { warn: 0, info: 1, ok: 2 }
 const CONF_RANK: Record<Confidence, number> = { high: 0, medium: 1, low: 2 }
 
@@ -220,7 +217,7 @@ export function buildHome(input: HomeInput): HomeReport {
 
   // strength
   if (strengthTarget && strengthDone < strengthTarget) {
-    const dow = (new Date(dms(today)).getUTCDay() + 6) % 7 // 0 = Senin
+    const dow = weekdayOf(today) // 0 = Senin
     if (dow >= 3) // Kamis ke atas: sisa hari mulai sempit
       out.push({ id: 'strength', tone: 'info', title: `Strength minggu ini ${strengthDone} dari ${strengthTarget}`, text: 'Target strength mingguan dari program belum tercapai.', confidence: 'high', advice: null, to: ['training', 'strength'] })
   }

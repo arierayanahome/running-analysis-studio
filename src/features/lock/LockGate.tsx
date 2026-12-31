@@ -44,10 +44,14 @@ const writeFails = (f: Fails) => {
  * yang sedang berjalan tidak hilang) dan dibuat `inert` supaya tidak bisa disentuh/difokus.
  */
 export function LockGate({ children }: { children: ReactNode }) {
-  const q = useLiveQuery(async () => validLock(await getSetting<unknown>(getDb(), LOCK_KEY, null)), [])
-  const lock = q.status === 'ready' ? q.data : q.status === 'error' ? null : undefined
+  const [attempt, setAttempt] = useState(0)
+  const q = useLiveQuery(async () => validLock(await getSetting<unknown>(getDb(), LOCK_KEY, null)), [attempt])
+  // 0.11.28 (audit 31 Des nomor 8): setelan kunci GAGAL dibaca ≠ tanpa kunci. Dulu error dianggap "tanpa kunci"
+  // sehingga aplikasi terbuka tanpa PIN. Kini hanya sesi yang sudah terbuka (11H) yang tetap terbuka.
   // 11H: muat ulang dalam sesi yang sama (tarik-untuk-refresh, Perbarui) tidak minta PIN lagi
   const [unlocked, setUnlocked] = useState(() => stillUnlocked(session(), Date.now()))
+  // gagal dibaca: hanya sesi yang sudah terbuka diperlakukan seperti tanpa kunci; selain itu layar error (di bawah)
+  const lock = q.status === 'ready' ? q.data : q.status === 'error' && unlocked ? null : undefined
   const [mounted, setMounted] = useState(unlocked)
   const unlockedRef = useRef(unlocked)
   useEffect(() => {
@@ -104,6 +108,7 @@ export function LockGate({ children }: { children: ReactNode }) {
     setUnlocked(true)
     setMounted(true)
   }
+  if (q.status === 'error' && !unlocked) return <LockReadError onRetry={() => setAttempt((n) => n + 1)} />
   if (lock === undefined) return <div className="min-h-dvh bg-bg" />
   const locked = !!lock && !unlocked
   const showContent = !lock || mounted
@@ -116,6 +121,20 @@ export function LockGate({ children }: { children: ReactNode }) {
       )}
       {(locked || fading) && lock && <LockScreen lock={lock} leaving={!locked} onOpen={open} onGone={() => setFading(false)} />}
     </>
+  )
+}
+
+/** Setelan kunci tidak bisa dibaca: aplikasi tidak dibuka (bisa saja ada PIN). */
+function LockReadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-bg px-6 text-center" role="alert" data-lock-error>
+      <Lock size={28} className="text-ink-3" aria-hidden />
+      <p className="text-base font-semibold text-ink">Pengaturan kunci tidak dapat dibaca</p>
+      <p className="max-w-xs text-sm text-ink-2">Demi keamanan, aplikasi tidak dibuka sebelum pengaturan PIN terbaca. Data Anda tidak diubah. Coba lagi, atau tutup lalu buka kembali aplikasinya.</p>
+      <button type="button" onClick={onRetry} className="mt-2 h-11 rounded-xl bg-volt px-6 text-sm font-semibold text-volt-ink" data-lock-retry>
+        Coba lagi
+      </button>
+    </div>
   )
 }
 

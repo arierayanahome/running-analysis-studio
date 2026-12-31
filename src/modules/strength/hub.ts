@@ -7,6 +7,7 @@ import { parseCondition } from '../runcheck/runcheck'
 import type { PainArea, PerformanceJournalEntry, PlanWorkout, StrengthSession } from '../storage/types'
 import { exerciseById } from './exercises'
 import type { SessionTemplate } from './types'
+import { weekdayOf } from '../../lib/dates'
 
 /** Catatan pencegahan menyarankan 2× seminggu. */
 export const STRENGTH_WEEK_TARGET = 2
@@ -22,7 +23,7 @@ const toDate = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 /** Senin–Minggu minggu ini: hari mana ada sesi strength selesai. */
 export function weekStrength(history: readonly StrengthSession[], today: string): { days: boolean[]; count: number; todayIdx: number } {
   const t = toMs(today)
-  const todayIdx = (new Date(t).getUTCDay() + 6) % 7
+  const todayIdx = weekdayOf(today)
   const monday = t - todayIdx * dayMs
   const days = Array.from({ length: 7 }, () => false)
   for (const s of history) {
