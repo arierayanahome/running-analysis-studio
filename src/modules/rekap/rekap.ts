@@ -3,7 +3,7 @@
  * Rekor = segmen GPS tercepat atau hasil lomba (sumber selalu disebut). Kebugaran hanya bila keyakinannya bukan rendah.
  */
 import type { Confidence } from '../streams/monthly'
-import { DAY_MS as DAY, dayMs as dms, isoOfMs as iso } from '../../lib/dates'
+import { DAY_MS as DAY, dayMs as dms, mondayOf } from '../../lib/dates'
 
 export const REKAP_SEEN_KEY = 'rekapSeen'
 export type BestKey = '1k' | '5k' | '10k' | 'half'
@@ -52,7 +52,7 @@ export interface Rekap {
   health: { days: number; sleepHours: number | null; rhr: number | null }
 }
 
-const monday = (d: string) => iso(dms(d) - ((new Date(dms(d)).getUTCDay() + 6) % 7) * DAY)
+const monday = mondayOf
 const r1 = (v: number) => Math.round(v * 10) / 10
 const km = (r: RekapRun) => (r.distanceKm && r.distanceKm > 0 ? r.distanceKm : 0)
 const avg = (xs: readonly (number | null | undefined)[], dp = 0) => {

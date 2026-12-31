@@ -1719,3 +1719,16 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Uji:
   - `backup/audit.test.ts` (nomor 1–4), `plan/edit.test.ts` (+1, nomor 5), `app/router.test.ts` (+1, nomor 6). Di 0.11.26 keenam tes gagal.
   - `scripts/tautanrusak-test.mjs`: buka tautan rusak langsung dan saat aplikasi terbuka → Beranda, tautan normal sesudahnya jalan, tanpa error. Di 0.11.26 0 dari 5 cek lulus.
+
+## Perbaikan audit 31 Des, nomor 7–11 (0.11.28)
+
+- Asal: `docs/AUDIT-2026-12-31.md` nomor 7–11 (sebelumnya "dari kode"; kini dibuktikan dengan data tiruan, dan tiap perbaikan punya tes yang gagal di 0.11.27).
+- **7.** Batas file cadangan pindah ke `MAX_BACKUP_BYTES` (`modules/backup/share.ts`), dipakai Import dan Export. `oversizeNote(size, landmarks)` memberi teks peringatan untuk file di atas 200 MB. `DataCard` tetap mengunduh/membagikan file itu, tetapi pesannya bertanda `bad`, menyarankan mematikan "Sertakan landmark per frame" bila menyala, dan `markDone` tidak mencatatnya sebagai cadangan terakhir (file itu tidak bisa dipulihkan lewat Import JSON).
+- **8.** `LockGate`: setelan kunci yang GAGAL dibaca tidak lagi dianggap "tanpa kunci". Sesi yang belum terbuka melihat `LockReadError` ("Pengaturan kunci tidak dapat dibaca") dengan tombol Coba lagi, yang menjalankan ulang query (`attempt` masuk dependensi `useLiveQuery`). Sesi yang sudah terbuka (11H, muat ulang di tab yang sama) tetap terbuka seperti sebelumnya.
+- **9.** `updateRacePlan(db, raceId, patch)` (`modules/race/store.ts`) membaca `racePlans` terbaru dan menulis dalam satu transaksi `rw`. `patch` boleh berupa fungsi dari keadaan terbaru; `toggleChecked(id)` dipakai checklist. `RacePlanView` (strategi, panas, checklist, lari lomba) dan `RaceReviewSheet` memakainya. Dulu tampilan menyimpan dari salinan saat render, sehingga ketukan kedua sebelum tampilan diperbarui menimpa yang pertama.
+- **10.** Job `cek` (`.github/workflows/cek-pr.yml`) memasang Playwright 1.63.0 + Chromium, menjalankan `vite preview`, lalu 5 uji e2e: `tautanrusak`, `audit711`, `suhuauto`, `cekLari`, `battle` (impor/ekspor cadangan). Semuanya memakai data tiruan dan selesai sekitar 25 detik secara lokal. Skrip video tidak ikut karena butuh rekaman pribadi yang tidak ada di repo.
+- **11.** `weekdayOf(iso)` (0 = Senin … 6 = Minggu) di `lib/dates.ts` adalah satu-satunya tempat rumus `(getUTCDay() + 6) % 7`; `mondayOf` memakainya. 15 file lain (fitness, strength hub, plan generate, rekap, tantangan, rapor, family, widget trend/summary, streams monthly, battle, calendar, insights home/weekly, WeeklySummary) kini memakai `mondayOf`/`weekdayOf`. Hasilnya sama; family kini membandingkan tanggal ISO, bukan milidetik.
+- Uji:
+  - `lib/dates.test.ts` (+2: `weekdayOf`, dan pemindai sumber yang gagal bila rumusnya disalin lagi), `backup/share.test.ts` (+1, nomor 7), `race/store.test.ts` (baru, nomor 9).
+  - `scripts/audit711-test.mjs` (9 cek, Pixel 7): ukuran file disimulasikan 250 MB, kegagalan baca IndexedDB untuk `appLock` disimulasikan, dan dua ketukan checklist dalam satu giliran. Di 0.11.27 hanya 3 dari 9 cek lulus.
+  - Belum dicoba di HP pengguna.

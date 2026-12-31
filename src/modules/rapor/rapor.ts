@@ -9,7 +9,7 @@
  * - Tanpa nama, rute, GPS, atau catatan.
  */
 import type { Confidence, LoadStatus, MonthlyReport } from '../streams/monthly'
-import { addDays as shift, dayMs as dms, isoOfMs as iso } from '../../lib/dates'
+import { addDays as shift, isoOfMs as iso, mondayOf } from '../../lib/dates'
 
 export const RAPOR_WEEK_TARGET = 5
 
@@ -106,7 +106,7 @@ export interface Rapor {
   watch?: { vo2: [number, number] | null; ltHr: [number, number] | null; ltPace: [number, number] | null } | null
 }
 
-const monday = (d: string) => shift(d, -((new Date(dms(d)).getUTCDay() + 6) % 7))
+const monday = mondayOf
 const r1 = (v: number) => Math.round(v * 10) / 10
 
 export function monthEnd(ym: string): string {

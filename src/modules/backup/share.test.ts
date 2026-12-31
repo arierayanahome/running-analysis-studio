@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { _setOffsetForTest } from '../../lib/tz'
-import { backupToFile, canShareFiles, lastBackupText, shareFile, validBackupVia, type ShareNav } from './share'
+import { backupToFile, canShareFiles, lastBackupText, MAX_BACKUP_BYTES, oversizeNote, shareFile, validBackupVia, type ShareNav } from './share'
 import type { BackupFile } from './backup'
 
 const data = { app: 'running-analysis-studio', format: 1, dbVersion: 9, exportedAt: '2026-12-18T00:00:00.000Z', includesLandmarks: false, counts: {}, data: {} } as unknown as BackupFile
@@ -43,5 +43,15 @@ describe('9C share cadangan', () => {
     expect(lastBackupText(now - 5 * 86_400_000, 'x', now)).toMatch(/5 hari lalu \(dibuat\)/)
     expect(validBackupVia('share')).toBe(true)
     expect(validBackupVia('drive')).toBe(false)
+  })
+})
+
+describe('audit 31 Des nomor 7 (0.11.28): ekspor di atas batas impor', () => {
+  it('≤ 200 MB aman; di atasnya ada peringatan + saran sesuai landmark', () => {
+    expect(oversizeNote(MAX_BACKUP_BYTES, false)).toBeNull()
+    const big = oversizeNote(MAX_BACKUP_BYTES + 1, true)!
+    expect(big).toMatch(/201 MB melebihi batas Import 200 MB/)
+    expect(big).toMatch(/Matikan "Sertakan landmark per frame"/)
+    expect(oversizeNote(250 * 1024 * 1024, false)).toMatch(/jangan hapus data di HP/)
   })
 })

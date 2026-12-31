@@ -3,7 +3,7 @@
  * Fungsi murni: periode, rata-rata per periode, ringkasan arah. Hitungan estimasi (VDOT, VO2max, prediksi)
  * memakai fungsi yang sama dengan kartu, dijalankan "per tanggal akhir periode" di features/widget/trend.
  */
-import { DAY_MS as DAY, dayMs as ms, isoOfMs as iso } from '../../lib/dates'
+import { DAY_MS as DAY, dayMs as ms, isoOfMs as iso, weekdayOf } from '../../lib/dates'
 export type TrendGrain = 'week' | 'month'
 export type TrendMetric = 'vo2' | 'vdot' | 'lt' | 'hr' | 'cad' | 'easy' | 'p5'
 export type TrendConf = 'high' | 'medium' | 'low'
@@ -30,7 +30,7 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt
 export function trendPeriods(grain: TrendGrain, today: string, n = 12): TrendPeriod[] {
   const out: TrendPeriod[] = []
   if (grain === 'week') {
-    const dow = (new Date(ms(today)).getUTCDay() + 6) % 7
+    const dow = weekdayOf(today)
     const mon0 = ms(today) - dow * DAY
     for (let i = n - 1; i >= 0; i--) {
       const from = iso(mon0 - i * 7 * DAY)

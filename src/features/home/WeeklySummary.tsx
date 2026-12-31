@@ -13,13 +13,13 @@ import { listShoes } from '../../modules/shoes'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import { runTypes } from './runTypes'
 import { listStrength } from '../../modules/strength'
-import { addDays as shift } from '../../lib/dates'
+import { addDays as shift, weekdayOf } from '../../lib/dates'
 import { allStreams } from '../../modules/streams/repo'
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const DAY_S = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 const dd = (d: string) => `${Number(d.slice(8, 10))} ${SHORT[Number(d.slice(5, 7)) - 1]}`
-const dow = (d: string) => DAY_S[(new Date(Date.parse(`${d}T00:00:00Z`)).getUTCDay() + 6) % 7]
+const dow = (d: string) => DAY_S[weekdayOf(d)]
 const fmt = (n: number, d = 1) => n.toLocaleString('id-ID', { maximumFractionDigits: d })
 export const weekRange = (week: string) => `${dd(week)}–${dd(shift(week, 6))}`
 const TONE_DOT = { warn: 'bg-warn', info: 'bg-ink-3', ok: 'bg-ok' } as const

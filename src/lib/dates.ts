@@ -16,5 +16,8 @@ export const addDays = (iso: string, n: number): string => isoOfMs(dayMs(iso) + 
 /** Jumlah hari dari a ke b (b − a). */
 export const daysBetween = (a: string, b: string): number => Math.round((dayMs(b) - dayMs(a)) / DAY_MS)
 
+/** Urutan hari dalam minggu Senin–Minggu: 0 = Senin … 6 = Minggu. Satu-satunya tempat rumus ini (audit 31 Des, 0.11.28). */
+export const weekdayOf = (iso: string): number => (new Date(dayMs(iso)).getUTCDay() + 6) % 7
+
 /** Senin minggu itu (minggu Senin–Minggu). */
-export const mondayOf = (iso: string): string => addDays(iso, -((new Date(dayMs(iso)).getUTCDay() + 6) % 7))
+export const mondayOf = (iso: string): string => addDays(iso, -weekdayOf(iso))

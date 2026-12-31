@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { coachStore } from '../coach/store'
-import { backupJsonFile, backupToFile, BackupError, buildBackup, canShareFiles, clearAllData, importBackup, LAST_BACKUP_VIA_KEY, lastBackupText, shareFile, validBackupVia, TABLE_LABEL, TABLES, type BackupFile, type BackupVia, type ImportReport } from '../../modules/backup'
+import { backupJsonFile, backupToFile, BackupError, buildBackup, canShareFiles, clearAllData, importBackup, LAST_BACKUP_VIA_KEY, lastBackupText, MAX_BACKUP_BYTES, oversizeNote, shareFile, validBackupVia, TABLE_LABEL, TABLES, type BackupFile, type BackupVia, type ImportReport } from '../../modules/backup'
 import { formatBytes } from '../../lib/format'
 import { AI_TOTAL_APPROX_BYTES } from '../../modules/pose/assets'
 import { ai } from '../ai/aiStore'
@@ -17,7 +17,6 @@ async function readLast() {
   return { at, via, now: Date.now() }
 }
 
-const MAX_IMPORT_BYTES = 200 * 1024 * 1024
 
 /** Export / Import JSON & hapus semua data lokal (Setelan). */
 export function DataCard() {
@@ -46,7 +45,9 @@ export function DataCard() {
     return `${c.sessions} sesi, ${c.analysisResults} metrik, ${c.performanceJournal} jurnal, ${c.activities} lari, ${c.strengthSessions} sesi strength, ${c.trainingPlans} program, ${c.activityStreams} rekaman detail lari, ${c.checkins} check-in, ${c.crossSessions} badminton, ${c.shoes} sepatu${c.checkups ? `, ${c.checkups} medical checkup` : ''}${c.parq ? `, ${c.parq} PAR-Q+` : ''}${c.injuries ? `, ${c.injuries} catatan cedera` : ''}${c.checkups || c.parq || c.injuries ? ' (data kesehatan — bagikan dengan hati-hati)' : ''}${landmarks ? `, ${c.landmarks} frame landmark` : ''} (${(size / 1024).toFixed(0)} KB). Video tidak ikut.`
   }
 
-  const markDone = async (via: BackupVia) => {
+  /** file di atas batas impor tidak dihitung sebagai cadangan (tidak bisa dipulihkan) */
+  const markDone = async (via: BackupVia, size: number) => {
+    if (size > MAX_BACKUP_BYTES) return
     const db = getDb()
     await setSetting(db, LAST_BACKUP_KEY, Date.now())
     await setSetting(db, LAST_BACKUP_VIA_KEY, via)
@@ -78,8 +79,9 @@ export function DataCard() {
       const { data } = await prepare()
       const file = backupJsonFile(data)
       download(file)
-      await markDone('download')
-      setMsg({ tone: 'ok', text: `Cadangan diunduh: ${summary(data, file.size)}` })
+      await markDone('download', file.size)
+      const big = oversizeNote(file.size, landmarks)
+      setMsg(big ? { tone: 'bad', text: big } : { tone: 'ok', text: `Cadangan diunduh: ${summary(data, file.size)}` })
     } catch (e) {
       setMsg({ tone: 'bad', text: e instanceof Error ? e.message : 'Export gagal.' })
     } finally {
@@ -91,8 +93,9 @@ export function DataCard() {
     const r = await shareFile(navigator, file)
     if (r === 'shared') {
       setPending(null)
-      await markDone('share')
-      setMsg({ tone: 'ok', text: `Cadangan dibagikan: ${summary(data, file.size)} Pastikan memilih Drive (atau tujuan aman lain) lalu tekan Simpan/Upload di sana.` })
+      await markDone('share', file.size)
+      const big = oversizeNote(file.size, landmarks)
+      setMsg(big ? { tone: 'bad', text: big } : { tone: 'ok', text: `Cadangan dibagikan: ${summary(data, file.size)} Pastikan memilih Drive (atau tujuan aman lain) lalu tekan Simpan/Upload di sana.` })
     } else if (r === 'cancelled') {
       setPending(null)
       setMsg({ tone: 'bad', text: 'Menu share ditutup — cadangan belum disimpan ke mana pun.' })
@@ -102,8 +105,9 @@ export function DataCard() {
     } else {
       setPending(null)
       download(backupJsonFile(data))
-      await markDone('download')
-      setMsg({ tone: 'ok', text: `Menu share tidak tersedia, cadangan diunduh: ${summary(data, file.size)} Unggah file dari folder Download ke Drive secara manual.` })
+      await markDone('download', file.size)
+      const big = oversizeNote(file.size, landmarks)
+      setMsg(big ? { tone: 'bad', text: big } : { tone: 'ok', text: `Menu share tidak tersedia, cadangan diunduh: ${summary(data, file.size)} Unggah file dari folder Download ke Drive secara manual.` })
     }
   }
 
@@ -130,7 +134,7 @@ export function DataCard() {
     setMsg(null)
     setReport(null)
     try {
-      if (file.size > MAX_IMPORT_BYTES) throw new BackupError('File terlalu besar (> 200 MB).')
+      if (file.size > MAX_BACKUP_BYTES) throw new BackupError('File terlalu besar (> 200 MB).')
       const r = await importBackup(getDb(), await file.text())
       setReport(r)
     } catch (e) {
@@ -207,7 +211,7 @@ export function DataCard() {
         {canShare ? 'Pulihkan: Import JSON → di pemilih file, buka Drive lalu pilih file cadangan.' : 'Menu share file tidak tersedia di browser ini — pakai Export JSON lalu unggah file ke Drive secara manual.'}
       </p>
       {msg && (
-        <p role="status" className={msg.tone === 'ok' ? 'mt-3 rounded-lg bg-ok/10 p-3 text-xs text-ok' : 'mt-3 rounded-lg bg-bad/10 p-3 text-xs text-bad'}>
+        <p role="status" data-backup-msg={msg.tone} className={msg.tone === 'ok' ? 'mt-3 rounded-lg bg-ok/10 p-3 text-xs text-ok' : 'mt-3 rounded-lg bg-bad/10 p-3 text-xs text-bad'}>
           {msg.text}
         </p>
       )}

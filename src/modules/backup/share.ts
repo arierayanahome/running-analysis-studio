@@ -22,6 +22,19 @@ export interface ShareNav {
  * (text/plain); isinya tetap JSON yang sama dan Import menerima `.txt` maupun `.json`.
  */
 /** File unduhan biasa (Export JSON / cadangan bila share gagal) — tetap `.json`. */
+/** Batas ukuran file cadangan yang bisa di-Import JSON (dipakai Export juga). */
+export const MAX_BACKUP_BYTES = 200 * 1024 * 1024
+
+/**
+ * 0.11.28 (audit 31 Des nomor 7): file cadangan di atas batas impor tidak bisa dipulihkan lewat Import JSON.
+ * null = ukuran aman. Teks dipakai Export/Bagikan; tanggal "cadangan terakhir" tidak diperbarui untuk file ini.
+ */
+export function oversizeNote(size: number, landmarks: boolean): string | null {
+  if (size <= MAX_BACKUP_BYTES) return null
+  const mb = Math.ceil(size / 1024 / 1024)
+  return `File cadangan ${mb} MB melebihi batas Import 200 MB, jadi tidak bisa dipulihkan lewat Import JSON. ${landmarks ? 'Matikan "Sertakan landmark per frame" lalu buat cadangan lagi.' : 'Simpan file ini, tetapi jangan hapus data di HP karena file ini belum bisa dipakai untuk memulihkan.'} Tanggal cadangan terakhir tidak diperbarui.`
+}
+
 export function backupJsonFile(data: BackupFile, d = new Date()): File {
   return new File([JSON.stringify(data)], backupFileName(d), { type: 'application/json' })
 }
