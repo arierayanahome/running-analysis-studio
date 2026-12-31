@@ -37,3 +37,12 @@ describe('router', () => {
     expect(parseHash(hrefFor('history', 'a b'))).toEqual({ name: 'history', params: ['a b'] })
   })
 })
+
+describe('audit 31 Des (0.11.27)', () => {
+  it('tautan rusak (%) tidak melempar URIError → Beranda', () => {
+    expect(() => parseHash('#runs/100%')).not.toThrow()
+    expect(parseHash('#runs/100%')).toEqual({ name: 'dashboard', params: [] })
+    expect(parseHash('#runs/%E2%82')).toEqual({ name: 'dashboard', params: [] })
+    expect(parseHash('#runs/a%20b')).toEqual({ name: 'runs', params: ['a b'] })
+  })
+})

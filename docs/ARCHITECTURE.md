@@ -1704,3 +1704,18 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Rapor bulanan memakai `challengeRuns` (sama dengan halaman Tantangan); sebelumnya tantangan `quality` selalu 0.
 - Rekap tahunan: ‹ › mencari tahun lebih lama/baru di daftar, jadi tahun bawaan Januari tanpa lari tidak lagi mengunci kedua tombol. `rekapSeen` hanya ditulis selama ajakan Beranda berlaku (20 Des – 31 Jan).
 - Uji: `tantangan.test.ts` (+1), `scripts/pergantiantahun-test.mjs` (di 0.11.25 gagal 5 dari 25 cek).
+
+## Perbaikan audit 31 Des (0.11.27)
+
+- Asal: `docs/AUDIT-2026-12-31.md` nomor 1–6 (semua dibuktikan dengan data tiruan; tiap perbaikan punya tes yang gagal di 0.11.26).
+- `importBackup` (`modules/backup/backup.ts`):
+  - **1.** `planWorkouts` hanya masuk untuk program yang BARU ditambahkan oleh impor itu. Program yang sudah ada bisa sudah disusun ulang (`rebuildPlan` memberi ID baru), jadi sesi lama dari cadangan dulu masuk lagi (60 → 120). Sesi program yang sudah ada dihitung "dilewati"; program tak dikenal tetap "tidak valid".
+  - **2.** Lari di cadangan yang sudah ada di HP dengan ID lain dipetakan (`idMap`) ke lari di HP: jurnal (`activityId`), rencana lomba (`racePlans[].activityId`), rekaman detail, dan tautan lari sesi video yang baru masuk ikut memakai ID baru. Isian pengguna yang masih kosong di lari HP (`shoeId`, `runType`, `heat`, `checkedAt`; `heatAuto` bila sumbernya lebih baik) diisi dari cadangan; yang sudah ada tidak ditimpa. Lari gabungan tidak diisi (isian per lari asli tidak bisa dipindahkan).
+  - **4.** Pencocokan lari memakai `sameRun` (waktu ±2 menit, jarak ±5 %) seperti impor biasa, termasuk lari asli di dalam lari gabungan, selain `dedupeKey`. Versi GPX di cadangan + versi Strava di HP kini tetap 1 lari.
+  - Urutan di transaksi: riwayat lari kini diproses sebelum jurnal supaya pemetaan ID tersedia.
+- **3.** `saveActivities` (`modules/activities/repo.ts`): setelah lari baru disimpan, jurnal yang `activityId`-nya menunjuk lari yang sudah tidak ada disambungkan lagi ke lari di tanggal yang sama, hanya bila tepat satu lari cocok (jarak ikut dicek bila jurnal menyimpannya; jurnal yang tertaut lari biasanya tidak). Bila jurnal yatim di satu tanggal dulu menunjuk lari yang berbeda-beda, tidak ditebak. Teks konfirmasi "Hapus riwayat lari" (`DataCard`) kini menyebut bahwa jenis lari, sepatu, dan suhu per lari ikut terhapus.
+- **5.** `undoWeekMode` (`modules/plan/edit.ts`): saat memakai `edit.prev` (keadaan sebelum mode), status dan alasan lewati yang dicatat SETELAH mode dipertahankan (`withLatestStatus`). Dulu sesi yang dipindah lalu ditandai selesai saat minggu sibuk kembali `planned` setelah mode dibatalkan.
+- **6.** `parseHash` (`app/router.ts`): `decodeURIComponent` yang gagal (mis. `#runs/100%`) → Beranda. Dulu `URIError` saat render tanpa ErrorBoundary membuat layar hitam kosong (dilihat di 0.11.26).
+- Uji:
+  - `backup/audit.test.ts` (nomor 1–4), `plan/edit.test.ts` (+1, nomor 5), `app/router.test.ts` (+1, nomor 6). Di 0.11.26 keenam tes gagal.
+  - `scripts/tautanrusak-test.mjs`: buka tautan rusak langsung dan saat aplikasi terbuka → Beranda, tautan normal sesudahnya jalan, tanpa error. Di 0.11.26 0 dari 5 cek lulus.

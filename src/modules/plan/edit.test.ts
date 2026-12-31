@@ -137,6 +137,22 @@ describe('12A ubah sesi', () => {
     expect(undone.find((x) => x.id === 'e2')).toEqual(WEEKWS[3]) // yang belum pernah diubah → rencana awal
   })
 
+  it('audit 31 Des: pindah → minggu sibuk → tandai selesai → batalkan mode: status selesai tetap', () => {
+    const movedL = moveTo(WEEKWS[4]!, d(6), 1, 'moved')
+    const week = WEEKWS.map((x) => (x.id === 'l' ? movedL : x))
+    const busy = applyWeekMode('busy', week, d(0), CTX, 2)
+    const l = busy.find((x) => x.id === 'l')!
+    expect(l.edit!.prev).toEqual(movedL)
+    const done = { ...l, status: 'done' as const }
+    const skipped = { ...busy.find((x) => x.id === 'e1')!, status: 'skipped' as const, skip: { reason: 'tired' as const, at: 3 } }
+    const after = week.map((x) => (x.id === 'l' ? done : x.id === 'e1' ? skipped : (busy.find((y) => y.id === x.id) ?? x)))
+    const undone = undoWeekMode(after)
+    const ul = undone.find((x) => x.id === 'l')!
+    expect(ul).toMatchObject({ date: d(6), status: 'done' }) // tetap di hari pindahan & tetap selesai
+    expect(ul.edit!.reason).toBe('moved')
+    expect(undone.find((x) => x.id === 'e1')).toMatchObject({ status: 'skipped', skip: { reason: 'tired' } })
+  })
+
   it('digeser lalu digeser balik: kedua sesi kembali tanpa tanda edit; yang isinya diubah tetap bertanda', () => {
     const e2 = WEEKWS[3]!
     const l = WEEKWS[4]!

@@ -285,7 +285,7 @@ function ClearRuns({ onDone }: { onDone: (text: string) => void }) {
         <Trash2 size={15} aria-hidden /> Hapus riwayat lari saja ({n})
       </button>
       <BottomSheet open={open} title="Hapus semua riwayat lari?" onClose={close}>
-        <p className="text-sm text-ink-2">Semua lari hasil import (termasuk rekaman detail) dihapus dari HP ini. Jurnal, sesi analisa video, dan file asli tidak tersentuh. Bisa import ulang kapan saja.</p>
+        <p className="text-sm text-ink-2">Semua lari hasil import dihapus dari HP ini, termasuk rekaman detail serta jenis lari, sepatu, dan suhu yang dicatat per lari. Import ulang tidak mengembalikan isian itu (kecuali dari file cadangan). Jurnal, sesi analisa video, dan file asli tidak tersentuh; jurnal disambungkan lagi ke larinya bila tanggalnya cocok dengan tepat satu lari.</p>
         <button
           type="button"
           onClick={() =>
