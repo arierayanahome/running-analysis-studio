@@ -264,7 +264,14 @@ export function activeWeekMode(week: readonly PlanWorkout[]): WeekMode | null {
 
 /** Batalkan mode minggu: kembalikan sesi yang diubah oleh mode itu — ke keadaan sebelum mode (pindahan/ubahan manual tetap). */
 export function undoWeekMode(week: readonly PlanWorkout[]): PlanWorkout[] {
-  return week.filter((w) => w.edit && (w.edit.reason === 'busy' || w.edit.reason === 'sick' || w.edit.reason === 'holiday')).map((w) => w.edit!.prev ?? restoreOriginal(w))
+  return week.filter((w) => w.edit && (w.edit.reason === 'busy' || w.edit.reason === 'sick' || w.edit.reason === 'holiday')).map((w) => (w.edit!.prev ? withLatestStatus(w.edit!.prev, w) : restoreOriginal(w)))
+}
+
+/** 0.11.27: keadaan sebelum mode dipakai lagi, tapi status (selesai/lewati) yang dicatat SETELAH mode tetap. */
+function withLatestStatus(prev: PlanWorkout, now: PlanWorkout): PlanWorkout {
+  const { skip: _s, ...rest } = prev
+  void _s
+  return { ...rest, status: now.status, ...(now.skip ? { skip: now.skip } : {}) }
 }
 
 export interface CoachNoteSession {

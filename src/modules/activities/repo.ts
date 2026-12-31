@@ -41,7 +41,7 @@ export async function saveActivities(
   now = Date.now(),
   streams: readonly TrackStream[] = [],
 ): Promise<{ added: number; duplicates: number; streamsAdded: number; heatFilled: number }> {
-  return db.transaction('rw', [db.activities, db.activityStreams], async () => {
+  return db.transaction('rw', [db.activities, db.activityStreams, db.performanceJournal], async () => {
     const existing = await db.activities.toArray()
     const keys = new Map(existing.map((a) => [a.dedupeKey, a.id]))
     const pool: Pick<Activity, 'id' | 'startTime' | 'distanceKm'>[] = [...existing]
@@ -90,7 +90,10 @@ export async function saveActivities(
         }
       } else offerHeat(activityId, heat)
     }
-    if (rows.length) await db.activities.bulkAdd(rows)
+    if (rows.length) {
+      await db.activities.bulkAdd(rows)
+      await relinkOrphanJournal(db, [...existing, ...rows])
+    }
     for (const [id, heatAuto] of heatFor) await db.activities.update(id, { heatAuto })
     heatFilled += heatFor.size
     let streamsAdded = 0
@@ -102,6 +105,25 @@ export async function saveActivities(
     }
     return { added: rows.length, duplicates, streamsAdded, heatFilled }
   })
+}
+
+/**
+ * 0.11.27: jurnal yang menunjuk lari yang sudah tidak ada (riwayat lari dihapus lalu di-import ulang → ID baru)
+ * disambungkan lagi ke lari di tanggal yang sama, HANYA bila tepat satu lari cocok (jarak juga dicek bila jurnal
+ * menyimpannya; jurnal yang tertaut lari biasanya tidak). Jurnal yatim di satu tanggal yang dulu menunjuk lari
+ * berbeda-beda dibiarkan: tidak bisa dipastikan mana yang mana.
+ */
+async function relinkOrphanJournal(db: StudioDB, runs: readonly Activity[]): Promise<void> {
+  const ids = new Set(runs.map((a) => a.id))
+  const orphans = (await db.performanceJournal.toArray()).filter((j) => j.activityId && !ids.has(j.activityId))
+  if (!orphans.length) return
+  const oldIdsOn = new Map<string, Set<string>>()
+  for (const j of orphans) oldIdsOn.set(j.date, (oldIdsOn.get(j.date) ?? new Set()).add(j.activityId!))
+  for (const j of orphans) {
+    if (oldIdsOn.get(j.date)!.size > 1) continue
+    const cands = runs.filter((a) => a.date === j.date && (j.distance === null || (a.distanceKm !== null && Math.abs(a.distanceKm - j.distance) <= 0.05 * Math.max(a.distanceKm, j.distance))))
+    if (cands.length === 1) await db.performanceJournal.update(j.id, { activityId: cands[0]!.id })
+  }
 }
 
 const MAX_CSV_BYTES = 64 * 1024 * 1024

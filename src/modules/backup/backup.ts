@@ -21,7 +21,8 @@ import { FAMILY_KEY, mergeFamily, validFamily, type FamilyState } from '../famil
 import { BODY_KEY, validBody, type BodyProfile } from '../profile/body'
 import { PHYSIO_KEY, validPhysio, type PhysioSettings } from '../physio/physio'
 import { HEAT_PERSONAL_KEY, validHeatPersonal, validRunHeat, type HeatPersonal } from '../heat/heat'
-import { validHeatAuto } from '../heat/auto'
+import { betterHeatAuto, validHeatAuto } from '../heat/auto'
+import { sameRun } from '../activities/repo'
 import { HOME_LAYOUT_KEY, validHomeLayout, type HomeLayout } from '../layout/homeLayout'
 import { HOME_VIEW_KEY, PLAN_VIEW_KEY, validView, type ViewMode } from '../ringkas/ringkas'
 import { CHALLENGES_KEY, mergeStores, validStore, type ChallengeStore } from '../tantangan/tantangan'
@@ -553,20 +554,58 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
     await db.analysisResults.bulkAdd(resultsOk)
     added.analysisResults = resultsOk.length
 
+    // Riwayat lari: UUID baru tapi lari yang sama (dedupeKey, atau waktu & jarak seperti impor biasa) sudah ada
+    // → dilewati, bukan error. 0.11.27: ID lari di cadangan dipetakan ke lari yang sudah ada (jurnal, rekaman,
+    // rencana lomba, sesi video ikut), dan isian pengguna yang masih kosong di lari itu diisi dari cadangan.
+    const acts = await newRows('activities', file.data.activities ?? [], db.activities)
+    const idMap = new Map<string, string>()
+    // lari gabungan membawa kunci & waktu lari aslinya juga
+    const keysOf = (a: Activity) => [a.dedupeKey, ...(a.merged?.parts.map((p) => p.activity.dedupeKey) ?? [])]
+    const timesOf = (a: Activity) => [a, ...(a.merged?.parts.map((p) => p.activity) ?? [])]
+    const onDevice = await db.activities.toArray()
+    const keyId = new Map(onDevice.flatMap((a) => keysOf(a).map((k) => [k, a.id] as const)))
+    const pool = onDevice.flatMap((a) => timesOf(a).map((t) => ({ id: a.id, startTime: t.startTime, distanceKm: t.distanceKm })))
+    const rowOf = new Map(onDevice.map((a) => [a.id, a]))
+    const actsOk: Activity[] = []
+    const fills = new Map<string, Partial<Activity>>()
+    for (const a of acts) {
+      const match = keysOf(a).map((k) => keyId.get(k)).find(Boolean) ?? timesOf(a).flatMap((t) => pool.filter((b) => sameRun(t, b)).map((b) => b.id))[0]
+      if (!match) {
+        actsOk.push(a)
+        for (const k of keysOf(a)) keyId.set(k, a.id)
+        for (const t of timesOf(a)) pool.push({ id: a.id, startTime: t.startTime, distanceKm: t.distanceKm })
+        rowOf.set(a.id, a)
+        continue
+      }
+      idMap.set(a.id, match)
+      const m = { ...rowOf.get(match)!, ...fills.get(match) }
+      if (m.merged || a.merged) continue // lari gabungan: isian per lari asli tidak dipindahkan
+      const f: Partial<Activity> = { ...fills.get(match) }
+      if (m.shoeId === undefined && a.shoeId !== undefined) f.shoeId = a.shoeId
+      if (!m.runType && a.runType) f.runType = a.runType
+      if (m.heat === undefined && a.heat !== undefined) f.heat = a.heat
+      if (m.checkedAt === undefined && a.checkedAt !== undefined) f.checkedAt = a.checkedAt
+      if (betterHeatAuto(m.heatAuto, a.heatAuto)) f.heatAuto = a.heatAuto
+      if (Object.keys(f).length) fills.set(match, f)
+    }
+    skipped.activities += acts.length - actsOk.length
+    // lari baru dari cadangan yang ditimpa isian lari lain di cadangan yang sama (duplikat di dalam cadangan)
+    await db.activities.bulkAdd(actsOk.map((a) => ({ ...a, ...fills.get(a.id) })))
+    for (const [id, f] of fills) if (!actsOk.some((a) => a.id === id)) await db.activities.update(id, f)
+    added.activities = actsOk.length
+    const mapRun = (id: string | null | undefined) => (id ? (idMap.get(id) ?? id) : id)
+
     const journal = await newRows('performanceJournal', file.data.performanceJournal, db.performanceJournal)
     const okJ = await known(journal.flatMap((j) => (j.sessionId ? [j.sessionId] : [])))
-    await db.performanceJournal.bulkAdd(journal.map((j) => (j.sessionId && !okJ.has(j.sessionId) ? { ...j, sessionId: null } : j)))
+    await db.performanceJournal.bulkAdd(
+      journal.map((j) => {
+        const k = j.sessionId && !okJ.has(j.sessionId) ? { ...j, sessionId: null } : j
+        return k.activityId ? { ...k, activityId: mapRun(k.activityId) } : k
+      }),
+    )
     added.performanceJournal = journal.length
-
-    // Riwayat lari: UUID baru tapi lari yang sama (dedupeKey) sudah ada → dilewati, bukan error.
-    const acts = await newRows('activities', file.data.activities ?? [], db.activities)
-    // lari gabungan membawa kunci lari aslinya juga
-    const keysOf = (a: Activity) => [a.dedupeKey, ...(a.merged?.parts.map((p) => p.activity.dedupeKey) ?? [])]
-    const keys = new Set((await db.activities.toArray()).flatMap(keysOf))
-    const actsOk = acts.filter((a) => keysOf(a).every((k) => !keys.has(k)) && keysOf(a).every((k) => keys.add(k)))
-    skipped.activities += acts.length - actsOk.length
-    await db.activities.bulkAdd(actsOk)
-    added.activities = actsOk.length
+    // sesi video yang baru masuk dari cadangan: tautan lari ikut dipetakan
+    for (const s of sessions) if (s.run && idMap.has(s.run.activityId)) await db.sessions.update(s.id, { run: { ...s.run, activityId: idMap.get(s.run.activityId)! } })
 
     const strength = await newRows('strengthSessions', file.data.strengthSessions ?? [], db.strengthSessions)
     await db.strengthSessions.bulkAdd(strength)
@@ -578,10 +617,15 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
     const hasActive = (await db.trainingPlans.where('status').equals('active').count()) > 0
     await db.trainingPlans.bulkAdd(plans.map((p) => (hasActive ? { ...p, status: 'archived' as const } : p)))
     added.trainingPlans = plans.length
+    // 0.11.27: sesi hanya untuk program yang BARU ditambahkan impor ini. Program yang sudah ada mungkin sudah
+    // disusun ulang (sesi ber-ID baru), jadi sesi lama dari cadangan akan menggandakan jadwal.
+    const newPlanIds = new Set(plans.map((p) => p.id))
     const planIds = new Set((await db.trainingPlans.toCollection().primaryKeys()) as string[])
     const pws = await newRows('planWorkouts', file.data.planWorkouts ?? [], db.planWorkouts)
-    const pwsOk = pws.filter((w) => planIds.has(w.planId))
-    invalid.planWorkouts += pws.length - pwsOk.length
+    const pwsOk = pws.filter((w) => newPlanIds.has(w.planId))
+    const pwsKept = pws.filter((w) => !newPlanIds.has(w.planId) && planIds.has(w.planId)).length
+    skipped.planWorkouts += pwsKept
+    invalid.planWorkouts += pws.length - pwsOk.length - pwsKept
     await db.planWorkouts.bulkAdd(pwsOk)
     added.planWorkouts = pwsOk.length
 
@@ -594,7 +638,7 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
       const known = new Set(idOfKey.values())
       const ok: ActivityStream[] = []
       for (const x of streams) {
-        const target = known.has(x.activityId) ? x.activityId : idOfKey.get(keyOfBackup.get(x.activityId) ?? '')
+        const target = idMap.get(x.activityId) ?? (known.has(x.activityId) ? x.activityId : idOfKey.get(keyOfBackup.get(x.activityId) ?? ''))
         if (!target) {
           invalid.activityStreams++
           continue
@@ -667,7 +711,8 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
     if (file.data.racePlans) {
       const cur = (await db.settings.get(RACE_PLANS_KEY))?.value
       const have: RacePlans = validRacePlans(cur) ? cur : {}
-      await db.settings.put({ id: RACE_PLANS_KEY, key: RACE_PLANS_KEY, value: { ...file.data.racePlans, ...have } })
+      const fromFile = Object.fromEntries(Object.entries(file.data.racePlans).map(([k, v]) => [k, v.activityId ? { ...v, activityId: mapRun(v.activityId)! } : v]))
+      await db.settings.put({ id: RACE_PLANS_KEY, key: RACE_PLANS_KEY, value: { ...fromFile, ...have } })
     }
 
     // jadwal lomba: gabung per id, yang sudah ada di perangkat tidak ditimpa

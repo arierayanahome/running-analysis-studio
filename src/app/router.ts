@@ -16,7 +16,13 @@ export interface Route {
 }
 
 export function parseHash(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
+  let parts: string[]
+  try {
+    parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
+  } catch {
+    // 0.11.27: tautan rusak (mis. "#runs/100%") dulu melempar URIError saat render → aplikasi gagal tampil
+    return { name: 'dashboard', params: [] }
+  }
   const [head, ...params] = parts
   // Tautan lama (sebelum Phase 7): #journal → tab Jurnal di halaman Latihan.
   if (head === 'journal') return { name: 'training', params: ['journal', ...params] }
