@@ -128,6 +128,18 @@ export function moveDays(w: PlanWorkout, week: readonly PlanWorkout[], today: st
   })
 }
 
+/** Lari lain di `date` yang akan bertukar hari bila `w` dipindah ke sana. */
+export const swapPartner = (w: PlanWorkout, date: string, week: readonly PlanWorkout[]) => (w.kind === 'strength' ? undefined : week.find((x) => x.id !== w.id && x.date === date && isRun(x)))
+
+/** Pindahkan sesi (dan tukar bila hari itu sudah berisi lari). Sesi yang dilewati jadi rencana lagi. Hasil: [sesi, ...yang ikut berubah]. */
+export function moveSession(w: PlanWorkout, date: string, week: readonly PlanWorkout[], now: number): [PlanWorkout, ...PlanWorkout[]] {
+  const { skip: _skip, ...rest } = w
+  void _skip
+  const me = moveTo(w.status === 'skipped' ? { ...rest, status: 'planned' } : w, date, now)
+  const other = swapPartner(w, date, week)
+  return other ? [me, moveTo(other, w.date, now)] : [me]
+}
+
 /** Tawarkan "Pindah hari"? Lomba & istirahat tidak; sesi yang dilewati boleh. */
 export const canMove = (w: PlanWorkout, week: readonly PlanWorkout[], today: string) => w.kind !== 'race' && !isRest(w) && w.status !== 'done' && moveDays(w, week, today).length > 0
 

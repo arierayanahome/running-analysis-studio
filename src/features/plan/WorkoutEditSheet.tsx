@@ -14,6 +14,7 @@ import {
   formatPaceRange,
   isHard,
   moveDays,
+  moveSession,
   moveTo,
   restoreOriginal,
   saveWorkouts,
@@ -63,18 +64,9 @@ export function WorkoutEditSheet({ w, week, ctx, today, now, moveOnly = false, o
     const sameKind = kind === editKindOf(w)
     const sameAmount = (w.distanceKm ?? null) === km && (km !== null || (w.durationMin ?? null) === min)
     let me: PlanWorkout = moveOnly || (sameKind && sameAmount) ? w : buildEdit(w, kind, km, min, ctx, 0)
-    const changed: PlanWorkout[] = []
-    if (date !== w.date) {
-      me = moveTo(me, date, 0)
-      const other = week.find((x) => x.id !== w.id && x.date === date && x.kind !== 'strength' && w.kind !== 'strength' && !x.edit?.rest)
-      if (other) changed.push(moveTo(other, w.date, 0))
-    }
+    let changed: PlanWorkout[] = []
+    if (date !== w.date) [me, ...changed] = moveSession(me, date, week, 0)
     const unchanged = me === w
-    if (moveOnly && !unchanged && me.status === 'skipped') {
-      const { skip: _skip, ...rest } = me
-      void _skip
-      me = { ...rest, status: 'planned' }
-    }
     const nextWeek = week.map((x) => (x.id === me.id ? me : (changed.find((c) => c.id === x.id) ?? x)))
     return { me, changed, unchanged, warnings: weekWarnings(nextWeek), swapWith: changed[0] ? week.find((x) => x.id === changed[0]!.id) : null }
   }, [kind, kmText, minText, date, w, week, ctx, isRun, moveOnly])

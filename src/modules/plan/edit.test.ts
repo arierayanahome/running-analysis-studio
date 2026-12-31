@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanWorkout } from '../storage/types'
-import { activeWeekMode, applyWeekMode, buildEdit, canMove, editKindOf, effectiveStatus, isHard, missedMoveDay, moveDays, moveTo, pacesFrom, restoreOriginal, sessionNote, suggestMoveDay, undoWeekMode, weekWarnings, type EditCtx } from '.'
+import { activeWeekMode, applyWeekMode, buildEdit, canMove, editKindOf, effectiveStatus, isHard, missedMoveDay, moveDays, moveSession, moveTo, pacesFrom, restoreOriginal, sessionNote, suggestMoveDay, undoWeekMode, weekWarnings, type EditCtx } from '.'
 
 const WEEK = '2026-12-21' // Senin
 const d = (n: number) => `2026-12-${String(21 + n).padStart(2, '0')}`
@@ -97,6 +97,17 @@ describe('12A ubah sesi', () => {
     expect(canMove({ ...e2, status: 'skipped' }, WEEKWS, d(3))).toBe(true)
     expect(canMove(e2, WEEKWS, d(7))).toBe(false) // minggunya sudah habis
     expect(canMove(buildEdit(e2, 'rest', null, null, CTX, 1), WEEKWS, d(3))).toBe(false)
+  })
+
+  it('pindah sesi: tukar bila hari itu berisi lari, yang dilewati jadi rencana lagi', () => {
+    const [e1, , s, e2, l] = WEEKWS as [PlanWorkout, PlanWorkout, PlanWorkout, PlanWorkout, PlanWorkout]
+    expect(moveSession(e2, d(5), WEEKWS, 1).map((x) => [x.id, x.date])).toEqual([['e2', d(5)], ['l', d(3)]])
+    expect(moveSession(e2, d(2), WEEKWS, 1).map((x) => [x.id, x.date])).toEqual([['e2', d(2)]]) // Rabu hanya strength
+    expect(moveSession(s, d(5), WEEKWS, 1)).toHaveLength(1)
+    const [m] = moveSession({ ...e1, status: 'skipped', skip: { reason: 'tired', at: 1 } }, d(4), WEEKWS, 2)
+    expect(m).toMatchObject({ date: d(4), status: 'planned', edit: { original: { date: d(0) } } })
+    expect(m).not.toHaveProperty('skip')
+    expect(moveSession(l, d(6), WEEKWS, 1)[0].distanceKm).toBe(l.distanceKm)
   })
 
   it('mode minggu sibuk: 1 sesi berat, easy −40%, long −30%, strength maks 1', () => {
