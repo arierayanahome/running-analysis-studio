@@ -30,6 +30,7 @@ page.on('pageerror', (e) => errors.push(String(e)))
 
 let mode = 'ok'
 let posts = 0
+const sentModels = []
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-expose-headers': '*' }
 const sse = (events) => events.map(([type, data]) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`).join('')
 await context.route('https://api.anthropic.com/**', async (route) => {
@@ -38,6 +39,7 @@ await context.route('https://api.anthropic.com/**', async (route) => {
   posts++
   if (mode === 'fail') return route.fulfill({ status: 529, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }) })
   const model = JSON.parse(req.postData()).model
+  sentModels.push(model)
   const body = sse([
     ['message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 3500, output_tokens: 1 } } }],
     ['content_block_start', { index: 0, content_block: { type: 'text', text: '' } }],
@@ -74,6 +76,7 @@ check('"Buka Setelan" → Setelan › Tanya AI terbuka', await page.locator('[da
 
 // 2) aktifkan langsung (setelan + kunci di localStorage, seperti setelah persetujuan)
 await page.evaluate((k) => {
+  // pilihan lama (sebelum 0.11.29) → harus terkirim sebagai penerusnya, Opus 5.6 (audit 31 Des nomor 14)
   localStorage.setItem('rt40-coach', JSON.stringify({ enabled: true, consentAt: Date.now(), model: 'claude-opus-5-5' }))
   localStorage.setItem('rt40-coach-key', k)
 }, FAKE_KEY)
@@ -125,6 +128,7 @@ check('Coba lagi mengirim ulang pertanyaan yang sama, tanpa duplikat & tanpa pes
 await page.screenshot({ path: `${outDir}/03-chat.png` })
 
 await context.close()
+check('pilihan lama Opus 5.5 terkirim sebagai claude-opus-5-6', sentModels.length > 0 && sentModels.every((m) => m === 'claude-opus-5-6'), sentModels.join(','))
 check('tanpa error halaman', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()
 const passed = results.filter(Boolean).length

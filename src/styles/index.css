@@ -75,7 +75,7 @@ html[data-theme='light'] {
     color: var(--color-ink);
     -webkit-tap-highlight-color: transparent;
     text-size-adjust: 100%;
-    /* 11D: terasa seperti aplikasi — tanpa zoom ketuk-dua-kali (pinch dikunci lewat meta viewport) */
+    /* 11D: tanpa zoom ketuk-dua-kali. Cubit-zoom dibuka lagi di 0.11.29 (audit 31 Des nomor 15, aksesibilitas). */
     touch-action: manipulation;
   }
 

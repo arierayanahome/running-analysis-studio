@@ -10,6 +10,7 @@ import {
   coachReady,
   contextText,
   DEFAULT_COACH,
+  MODELS,
   estimateCostUsd,
   formatUsd,
   keyShapeError,
@@ -98,7 +99,7 @@ describe('settings', () => {
   it('parseCoach: bawaan mati & aman untuk data rusak', () => {
     expect(parseCoach(null)).toEqual(DEFAULT_COACH)
     expect(parseCoach('{rusak')).toEqual(DEFAULT_COACH)
-    expect(parseCoach(JSON.stringify({ enabled: true, consentAt: 5, model: 'gpt-x' }))).toEqual({ enabled: true, consentAt: 5, model: 'claude-opus-5-5' })
+    expect(parseCoach(JSON.stringify({ enabled: true, consentAt: 5, model: 'gpt-x' }))).toEqual({ enabled: true, consentAt: 5, model: 'claude-opus-5-6' })
     expect(parseCoach(JSON.stringify({ enabled: 'ya', model: 'claude-haiku-5-5' }))).toEqual({ enabled: false, consentAt: null, model: 'claude-haiku-5-5' })
   })
   it('coachReady butuh nyala + setuju + kunci', () => {
@@ -142,12 +143,26 @@ describe('chat', () => {
     expect(out.at(-1)).toEqual({ role: 'user', content: 'akhir' })
   })
   it('estimateCostUsd memakai harga model & cache', () => {
-    expect(estimateCostUsd({ input_tokens: 1_000_000, output_tokens: 0 }, 'claude-opus-5-5')).toBeCloseTo(4)
-    expect(estimateCostUsd({ input_tokens: 0, output_tokens: 1_000_000 }, 'claude-sonnet-5-5')).toBeCloseTo(10)
-    expect(estimateCostUsd({ input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1_000_000 }, 'claude-opus-5-5')).toBeCloseTo(0.4)
-    expect(estimateCostUsd({ input_tokens: 3500, output_tokens: 500 }, 'claude-opus-5-5')).toBeCloseTo(0.024)
+    expect(estimateCostUsd({ input_tokens: 1_000_000, output_tokens: 0 }, 'claude-opus-5-6')).toBeCloseTo(4)
+    expect(estimateCostUsd({ input_tokens: 0, output_tokens: 1_000_000 }, 'claude-sonnet-5-6')).toBeCloseTo(10)
+    expect(estimateCostUsd({ input_tokens: 3500, output_tokens: 500 }, 'claude-opus-5-6')).toBeCloseTo(0.024)
     expect(formatUsd(0.024)).toBe('≈ $0,024')
     expect(formatUsd(0.0004)).toBe('< $0,001')
+  })
+  it('audit 31 Des nomor 13: baca cache Opus/Sonnet 5.6 0,05×, Haiku 0,1×; Haiku > 100 rb token harga panjang', () => {
+    const read = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1_000_000 }
+    expect(estimateCostUsd(read, 'claude-opus-5-6')).toBeCloseTo(0.2)
+    expect(estimateCostUsd(read, 'claude-sonnet-5-6')).toBeCloseTo(0.1)
+    expect(estimateCostUsd({ input_tokens: 50_000, output_tokens: 0, cache_read_input_tokens: 40_000 }, 'claude-haiku-5-5')).toBeCloseTo((50_000 * 0.1 + 40_000 * 0.01) / 1e6, 8)
+    // prompt 150 rb token (termasuk cache) → harga 5×: input $0,50, baca cache $0,05, output $2,50 per juta
+    expect(estimateCostUsd({ input_tokens: 100_000, output_tokens: 1000, cache_read_input_tokens: 50_000 }, 'claude-haiku-5-5')).toBeCloseTo((100_000 * 0.5 + 50_000 * 0.05 + 1000 * 2.5) / 1e6, 8)
+    expect(estimateCostUsd({ input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 1_000_000 }, 'claude-opus-5-6')).toBeCloseTo(5)
+  })
+  it('audit 31 Des nomor 14: pilihan lama Opus/Sonnet 5.5 pindah ke 5.6; Haiku tetap', () => {
+    expect(parseCoach(JSON.stringify({ enabled: true, consentAt: 5, model: 'claude-opus-5-5' })).model).toBe('claude-opus-5-6')
+    expect(parseCoach(JSON.stringify({ enabled: true, consentAt: 5, model: 'claude-sonnet-5-5' })).model).toBe('claude-sonnet-5-6')
+    expect(parseCoach(JSON.stringify({ model: 'claude-haiku-5-5' })).model).toBe('claude-haiku-5-5')
+    expect(MODELS.map((m) => m.id)).toEqual(['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'])
   })
 })
 

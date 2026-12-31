@@ -1,12 +1,10 @@
 /**
- * "Farm data": tren antar sesi dari rekaman detail. Hanya menampilkan data & perbandingan faktual;
- * kesimpulan arah hanya bila cukup banyak sesi yang sebanding, dan selalu dengan catatan faktor lain.
+ * "Farm data": satu titik per lari dari rekaman detail (dipakai tren progres). Hanya data faktual;
+ * `comparable` menandai lari usaha rata yang layak dibandingkan untuk efisiensi.
  */
-import type { Activity, ActivityStream } from '../storage/types'
-import { analyzeStream, type StreamAnalysis } from './analyze'
-import { classifyRun, STEADY_TYPES } from './classify'
-import type { RunType } from '../storage/types'
-import { DAY_MS as DAY } from '../../lib/dates'
+import type { Activity, RunType } from '../storage/types'
+import type { StreamAnalysis } from './analyze'
+import { STEADY_TYPES } from './classify'
 
 export interface RunPoint {
   activityId: string
@@ -25,19 +23,6 @@ export interface RunPoint {
   decouplingPct: number | null
   best1k: number | null
   best5k: number | null
-}
-
-export interface StreamTrends {
-  runs: RunPoint[]
-  efNote: string
-  /** Perubahan median EF 3 lari sebanding terakhir vs 3 pertama (%) — null bila belum cukup */
-  efChangePct: number | null
-}
-
-const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b)
-  const m = s.length >> 1
-  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2
 }
 
 /** type: jenis efektif (dikonfirmasi atau saran). Fartlek/interval/tempo/progresif/lari-jalan tidak dibandingkan untuk EF. */
@@ -59,25 +44,5 @@ export function runPoint(a: Activity, an: StreamAnalysis, type: RunType = a.runT
     decouplingPct: an.decoupling?.pct ?? null,
     best1k: an.best.find((b) => b.distM === 1000)?.timeSec ?? null,
     best5k: an.best.find((b) => b.distM === 5000)?.timeSec ?? null,
-  }
-}
-
-export function streamTrends(pairs: readonly { activity: Activity; stream: ActivityStream }[]): StreamTrends {
-  const runs = pairs.map((p) => runPoint(p.activity, analyzeStream(p.stream), p.activity.runType?.type ?? classifyRun(p.stream, null).type)).sort((a, b) => a.date.localeCompare(b.date))
-  const comp = runs.filter((r) => r.comparable && r.ef !== null)
-  const span = comp.length ? (Date.parse(comp.at(-1)!.date) - Date.parse(comp[0]!.date)) / DAY : 0
-  if (comp.length < 6 || span < 28)
-    return {
-      runs,
-      efChangePct: null,
-      efNote: `Butuh ≥ 6 lari sebanding (≥ 3 km, usaha rata — bukan fartlek/interval/tempo/progresif — dan HR lengkap) dalam rentang ≥ 4 minggu untuk melihat arah. Saat ini: ${comp.length} lari${comp.length ? `, rentang ${Math.round(span)} hari` : ''}.`,
-    }
-  const first = median(comp.slice(0, 3).map((r) => r.ef!))
-  const last = median(comp.slice(-3).map((r) => r.ef!))
-  const pct = Math.round(((last - first) / first) * 1000) / 10
-  return {
-    runs,
-    efChangePct: pct,
-    efNote: `Median efisiensi 3 lari sebanding terakhir ${pct > 0 ? 'lebih tinggi' : pct < 0 ? 'lebih rendah' : 'sama dengan'} ${Math.abs(pct)}% dibanding 3 pertama. Suhu, rute, tidur, dan kelelahan ikut memengaruhi — lihat sebagai gambaran, bukan kesimpulan.`,
   }
 }

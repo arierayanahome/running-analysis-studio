@@ -3,7 +3,7 @@ import { importActivityFiles, parseGpx, saveActivities, setRunType } from '../ac
 import { buildBackup, importBackup, validActivity } from '../backup'
 import { newId, StudioDB } from '../storage/db'
 import type { Activity, RunType } from '../storage/types'
-import { analyzeStream, bandOptions, compareRuns, bestSeries, buildStream, cadAtPace, classifyRun, comparePlan, decouplingSeries, elevationGainLoss, getStream, hrAtPace, listStreamRuns, paceAtHr, paceReference, parseGpxPoints, progressRuns, recordsOf, streamTrends, trendOf, type PaceRef } from '.'
+import { analyzeStream, bandOptions, compareRuns, bestSeries, buildStream, cadAtPace, classifyRun, comparePlan, decouplingSeries, elevationGainLoss, getStream, hrAtPace, listStreamRuns, paceAtHr, paceReference, parseGpxPoints, progressRuns, recordsOf, runPoint, trendOf, type PaceRef } from '.'
 
 const M_PER_DEG = 111_195 // meter per derajat lintang
 
@@ -167,15 +167,14 @@ describe('analisa', () => {
 describe('tren', () => {
   const act = (date: string): Activity => ({ id: newId(), source: 'gpx', dedupeKey: date, name: 'Lari', sport: 'run', sportRaw: 'running', startTime: Date.parse(date), date, distanceKm: 6, movingSec: 2160, elapsedSec: 2160, elevationGainM: null, avgHr: 145, maxHr: 150, importedAt: 1 })
   const run = (date: string, hr: number) => ({ activity: act(date), stream: buildStream(parseGpxPoints(makeGpx({ segments: [[2160, 360]], hr: () => hr })), { activityId: 'x', fileName: 'x', importedAt: 1 })! })
-  it('butuh ≥ 6 lari sebanding dalam ≥ 4 minggu', () => {
-    const few = streamTrends([run('2026-11-01', 150), run('2026-11-08', 148)])
-    expect(few.efChangePct).toBeNull()
-    expect(few.efNote).toMatch(/Saat ini: 2 lari/)
-    const dates = ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05']
-    const many = streamTrends(dates.map((d, i) => run(d, 155 - i * 2)))
-    expect(many.runs.every((r) => r.comparable)).toBe(true)
-    expect(many.efChangePct).toBeGreaterThan(0)
-    expect(many.efNote).toMatch(/bukan kesimpulan/)
+  it('runPoint: lari rata dengan HR lengkap sebanding; fartlek tidak (audit 31 Des nomor 12: streamTrends dihapus)', () => {
+    const r = run('2026-11-01', 150)
+    const an = analyzeStream(r.stream)
+    const easy = runPoint(r.activity, an, 'easy')
+    expect(easy.comparable).toBe(true)
+    expect(easy.ef).toBeGreaterThan(0)
+    expect(easy.distanceKm).toBeCloseTo(6, 0)
+    expect(runPoint(r.activity, an, 'fartlek').comparable).toBe(false)
   })
 })
 

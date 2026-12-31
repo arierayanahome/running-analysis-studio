@@ -11,7 +11,6 @@ import type { ConfidenceLevel } from '../storage/types'
 
 const ORDER: ConfidenceLevel[] = ['insufficient', 'low', 'medium', 'high']
 export const rank = (l: ConfidenceLevel) => ORDER.indexOf(l)
-export const minLevel = (a: ConfidenceLevel, b: ConfidenceLevel) => (rank(a) <= rank(b) ? a : b)
 
 export const VIS_LEVEL = { high: 0.85, medium: 0.7 } as const
 

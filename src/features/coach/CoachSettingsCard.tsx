@@ -81,7 +81,7 @@ export function CoachSettingsCard() {
             <p className="font-medium text-bad">Tidak pernah dikirim</p>
             <ul className="list-disc pl-4 text-ink-2">{NOT_SENT.map((s) => <li key={s}>{s}</li>)}</ul>
           </div>
-          <p className="text-ink-2">Perkiraan biaya: Opus 5.5 ±$0,02 per pertanyaan (±Rp 350), ditagih ke akun pemilik kunci. Jawaban AI bisa keliru dan bukan diagnosis medis.</p>
+          <p className="text-ink-2">Perkiraan biaya: Opus 5.6 ±$0,02 per pertanyaan (±Rp 350), ditagih ke akun pemilik kunci. Jawaban AI bisa keliru dan bukan diagnosis medis.</p>
           <button type="button" onClick={() => setPreview(true)} className="inline-flex items-center gap-1 font-medium text-volt">
             <Eye size={12} aria-hidden /> Lihat data yang akan dikirim
           </button>
