@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BedDouble, Check, ChevronLeft, Dumbbell, Footprints, Mountain, Zap, ChevronRight, Flag, Info, ListChecks, Pencil, Plus, SkipForward, Target, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BedDouble, CalendarClock, Check, ChevronLeft, Dumbbell, Footprints, Mountain, Zap, ChevronRight, Flag, Info, ListChecks, Pencil, Plus, SkipForward, Target, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { hrefFor, navigate } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
@@ -20,6 +20,7 @@ import {
   activeWeekMode,
   applyWeekMode,
   editContext,
+  canMove,
   missedMoveDay,
   moveTo,
   saveWorkouts,
@@ -100,6 +101,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   // 12A: ubah sesi & mode minggu
   const ctx = useMemo(() => editContext(plan, today), [plan, today])
   const [editing, setEditing] = useState<PlanWorkout | null>(null)
+  const [moveOnly, setMoveOnly] = useState(false)
   // Paket G: daftar hari selalu ringkas; ketuk baris → popup kartu lengkap
   const [detailId, setDetailId] = useState<string | null>(null)
   const closeEdit = useCallback(() => setEditing(null), [])
@@ -416,8 +418,9 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
                       today={today}
                       goal={plan.goal}
                       week={days}
-                      onEdit={(x) => {
+                      onEdit={(x, move = false) => {
                         setDetailId(null)
+                        setMoveOnly(move)
                         setEditing(x)
                       }}
                     />
@@ -446,7 +449,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
       )}
 
       <ManageLink plan={plan} today={today} sub={finished ? 'Program selesai — susun ulang atau buat baru' : goal ? `${GOAL_LABEL[goal.kind]}${goal.endDate ? ` · ${daysBetween(today, goal.endDate)} hari lagi` : ''}` : `${upcoming[0]!.name} · ${daysBetween(today, upcoming[0]!.date)} hari lagi`} />
-      {editing && <WorkoutEditSheet key={editing.id} w={editing} week={workouts.filter((x) => x.week === editing.week)} ctx={ctx as EditCtx} today={today} now={nowMs} onClose={closeEdit} />}
+      {editing && <WorkoutEditSheet key={editing.id} w={editing} week={workouts.filter((x) => x.week === editing.week)} ctx={ctx as EditCtx} today={today} now={nowMs} moveOnly={moveOnly} onClose={closeEdit} />}
     </div>
   )
 }
@@ -509,8 +512,9 @@ function GoalSummary({ goal, today }: { goal: PlanGoal; today: string }) {
   )
 }
 
-function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; match: WorkoutMatch | undefined; today: string; goal?: PlanGoal; week: readonly PlanWorkout[]; onEdit: (w: PlanWorkout) => void }) {
+function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; match: WorkoutMatch | undefined; today: string; goal?: PlanGoal; week: readonly PlanWorkout[]; onEdit: (w: PlanWorkout, move?: boolean) => void }) {
   const moveDay = effectiveStatus(w, match, today) === 'missed' ? missedMoveDay(w, week, today) : null
+  const movable = !match && canMove(w, week, today)
   const note = sessionNote(w)
   const o = w.edit?.original
   const st = effectiveStatus(w, match, today)
@@ -626,6 +630,11 @@ function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; matc
             <ArrowRight size={12} aria-hidden /> Pindah ke {DAY_LONG[dayOfWeek(moveDay)]}
           </button>
         )}
+        {movable && !moveDay && (
+          <button type="button" onClick={() => onEdit(w, true)} className="inline-flex items-center gap-1 rounded-lg border border-volt/60 px-2.5 py-1.5 text-xs font-medium text-volt" data-move-open>
+            <CalendarClock size={12} aria-hidden /> Pindah hari
+          </button>
+        )}
         {w.status === 'planned' && !match && (
           <>
             <button type="button" onClick={() => set('done')} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink">
@@ -647,7 +656,7 @@ function DayCard({ w, match, today, goal, week, onEdit }: { w: PlanWorkout; matc
           Alasan: {w.skip.note}
         </p>
       )}
-      {skipping && <SkipSheet w={w} onClose={() => setSkipping(false)} />}
+      {skipping && <SkipSheet w={w} onMove={movable ? () => onEdit(w, true) : undefined} onClose={() => setSkipping(false)} />}
       {sheet && <StrengthSessionSheet open templateId={w.strengthTemplateId} note={w.description} done={st === 'done'} onClose={() => setSheet(false)} />}
     </li>
   )
