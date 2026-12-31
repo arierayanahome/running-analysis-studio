@@ -1119,7 +1119,7 @@ Halaman **Lari › Progres › Prediksi waktu lomba** dirombak tanpa rumus baru:
 
 - **Modul `src/modules/insights/predictor.ts`**
   - `seasonRaces(planRaces, calendar, today)` — lomba mendatang dari program aktif + Jadwal lomba; lomba yang sama (`sameRace`: tanggal & jarak) hanya sekali, data program didahulukan, target kalender mengisi bila program kosong. Maksimal 8.
-  - `targetGap(prediction, targetSec)` — `ahead` / `close` (di depan target < 5%) / `behind` / `unsure` (keyakinan rendah atau belum ada prediksi — tidak dibandingkan) / `none` (tanpa target). Memberi selisih detik, pace target & pace prediksi (dtk/km) serta VDOT setara keduanya (`vdotOf`).
+  - `targetGap(prediction, targetSec)` — `ahead` (target lebih lambat dari rentang prediksi) / `close` (target di dalam rentang; sejak 0.11.30, dulu "di depan < 5%") / `behind` (target lebih cepat dari rentang) / `unsure` (keyakinan rendah atau belum ada prediksi — tidak dibandingkan) / `none` (tanpa target). Memberi selisih detik, pace target & pace prediksi (dtk/km) serta VDOT setara keduanya (`vdotOf`).
   - `confidenceTip(prediction, longestKm)` — data apa yang membuat prediksi lebih yakin (lari ≥ 16 km untuk 21K, lari keras/time trial dengan jarak yang dekat). Bukan resep latihan; tidak tampil bila keyakinan sudah tinggi.
   - `predictionSeries` kini juga mengembalikan `range` per bulan untuk pita grafik.
 - **UI `PredictionPanel.tsx`** — empat kartu:
@@ -1745,3 +1745,15 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
   - `scripts/zoom-test.mjs` (baru, juga di CI): meta viewport mengizinkan zoom, ketuk-dua-kali tanpa zoom, dan 11 halaman tidak lebih lebar dari layar di 412 dan 360 dp. Halaman yang lebih lebar dari layar akan dikecilkan Chrome begitu zoom diizinkan; pendeteksinya sudah dicoba dengan elemen 600 px. Di 0.11.28 cek meta viewport gagal.
   - `coach-test` dan `ux11d-test` disesuaikan; `coach15b-test` kini memeriksa pilihan lama Opus 5.5 terkirim sebagai `claude-opus-5-6`.
   - Belum dicoba di HP pengguna, termasuk zoom dan geseran.
+
+## Perbaikan audit program & prediksi, nomor 1, 3, 4 (0.11.30)
+
+- Asal: `docs/AUDIT-PROGRAM-2026-12-31.md`. Diuji dengan pelari sintetis; tiap perbaikan punya tes yang gagal di 0.11.29.
+- **1.** `buildFrames` (`modules/plan/generate.ts`): jumlah minggu taper dihitung dulu (`taperN`); bila 0, taper kosong. Dulu `slice(-0)` mengembalikan seluruh daftar taper, sehingga HM/FM di minggu ini atau lomba kedua yang terlalu dekat setelah HM/FM (HM→HM 2 minggu, FM→HM 3 minggu) membuat jumlah minggu melebihi yang ada → `RangeError: Invalid time value` di pratinjau PlanForm → seluruh aplikasi hitam (belum ada ErrorBoundary, audit nomor 2 masih terbuka).
+- **3.** `predict` (`modules/insights/predict.ts`): waktu tetap dari usaha tercepat (11L), tetapi keyakinan boleh ditopang usaha keras/sedang yang `equivSec`-nya ≤ `SUPPORT_PCT` (3%) lebih lambat. Catatan "Keyakinan mengikuti …" menyebut usaha penopang. Dulu satu lari cepat tanpa jenis/HR (terbaca santai) menurunkan keyakinan Tinggi → Rendah, menyembunyikan perbandingan target, dan `paceBasisFrom` menjadi null. Usaha santai yang > 3% lebih cepat tetap memberi keyakinan rendah.
+- **4.** `targetPosition(p, targetSec)` (`predict.ts`) = satu aturan posisi target terhadap rentang prediksi. `checkTarget` (Beranda, Progres, ubin) dan `targetGap` (`predictor.ts`, halaman Prediksi) memakainya: di dalam rentang = `within`/`close` (sesuai jalur/mepet), lebih lambat dari rentang = `ahead`, lebih cepat dari rentang = `behind`. `CLOSE_PCT` dihapus. Teks "mepet" di `PredictionPanel` kini juga menangani prediksi sedikit lebih lambat dari target (▼, "masih terjangkau").
+- Uji:
+  - `plan/auditProgram.test.ts` (baru, 5 tes, nomor 1), `insights/predict.test.ts` (+3, nomor 3), `insights/predictor.test.ts` (+1 dan kasus "mepet" disesuaikan, nomor 4). Di 0.11.29 tujuh tes gagal.
+  - `scripts/auditprogram-test.mjs` (baru, juga di CI): HM lalu FM di minggu ini — form & pratinjau tetap tampil, tanpa error halaman. Di 0.11.29 layar hitam.
+  - Belum dicoba di HP pengguna.
+

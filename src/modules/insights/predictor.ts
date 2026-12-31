@@ -7,7 +7,7 @@ import { vdotOf } from '../physio/physio'
 import type { CalendarRace } from '../race/calendar'
 import { sameRace } from '../race/calendar'
 import type { PlanRace } from '../storage/types'
-import type { Prediction } from './predict'
+import { targetPosition, type Prediction } from './predict'
 
 export interface SeasonRace {
   id: string
@@ -21,8 +21,6 @@ export interface SeasonRace {
 }
 
 export const SEASON_MAX = 8
-/** Selisih < ini (fraksi target) dianggap "mepet" walau di depan target. */
-export const CLOSE_PCT = 0.05
 
 /** Lomba mendatang dari program & Jadwal lomba; lomba yang sama (tanggal & jarak) hanya sekali, data program didahulukan. */
 export function seasonRaces(plan: readonly PlanRace[], calendar: readonly CalendarRace[], today: string): SeasonRace[] {
@@ -61,7 +59,9 @@ export function targetGap(p: Prediction, targetSec: number | null): TargetGap {
   if (p.timeSec === null || p.confidence === 'low') return { status: 'unsure', ...empty }
   const D = p.distanceKm
   const gapSec = Math.round(targetSec - p.timeSec)
-  const status: GapStatus = gapSec < 0 ? 'behind' : gapSec < targetSec * CLOSE_PCT ? 'close' : 'ahead'
+  // audit program 31 Des: aturan sama dengan Beranda/Progres (targetPosition) — target di dalam rentang prediksi = mepet
+  const pos = targetPosition(p, targetSec)
+  const status: GapStatus = pos === 'behind' ? 'behind' : pos === 'ahead' ? 'ahead' : 'close'
   const r1 = (v: number) => Math.round(v * 10) / 10
   return { status, gapSec, needPace: Math.round(targetSec / D), nowPace: Math.round(p.timeSec / D), vdotNow: r1(vdotOf(D * 1000, p.timeSec)), vdotNeed: r1(vdotOf(D * 1000, targetSec)) }
 }

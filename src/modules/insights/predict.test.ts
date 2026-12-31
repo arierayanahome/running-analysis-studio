@@ -115,3 +115,25 @@ describe('badge target kartu lomba (10J)', () => {
     expect(p.timeSec).toBeLessThan(1900)
   })
 })
+
+describe('audit program 31 Des: keyakinan & target', () => {
+  // nomor 3: lari cepat tanpa data usaha tidak boleh menurunkan keyakinan yang sudah didukung lomba
+  const race10 = { ...run('2027-01-10', 10, 300, 172), id: 'lomba' }
+  const easy = [run('2027-01-12', 8, 380, 140), run('2027-01-14', 6, 385, 138)]
+  const types = new Map<string, RunType>([['lomba', 'race']])
+  const base = { types, segments: noSeg, asOf: '2027-01-20', distanceKm: 10, maxHr: 185 }
+  it('lomba 10K saja → keyakinan tinggi', () => {
+    expect(predict({ ...base, activities: [race10, ...easy] }).confidence).toBe('high')
+  })
+  it('ditambah lari 5 km sedikit lebih cepat tanpa HR → waktu ikut yang tercepat, keyakinan tetap tinggi + catatan', () => {
+    const p = predict({ ...base, activities: [race10, ...easy, { ...run('2027-01-17', 5, 285, null), id: 'cepat' }] })
+    expect(p.basis?.activityId).toBe('cepat')
+    expect(p.timeSec).toBeLessThan(3000)
+    expect(p.confidence).toBe('high')
+    expect(p.notes.join(' ')).toMatch(/Keyakinan mengikuti/)
+  })
+  it('lari santai jauh lebih cepat (> 3%) → keyakinan tetap dari dasarnya (rendah)', () => {
+    const p = predict({ ...base, activities: [race10, ...easy, { ...run('2027-01-17', 5, 270, null), id: 'cepat' }] })
+    expect(p.confidence).toBe('low')
+  })
+})

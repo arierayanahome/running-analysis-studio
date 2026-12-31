@@ -128,6 +128,9 @@ const fmt = (sec: number) => {
 }
 export const formatRaceTime = fmt
 
+/** Selisih maksimal (fraksi) agar usaha keras/sedang boleh menopang keyakinan dasar yang lebih cepat. */
+export const SUPPORT_PCT = 0.03
+
 export function predict(input: PredictInput): Prediction {
   const efforts = effortsFor(input)
   const D = input.distanceKm
@@ -137,27 +140,44 @@ export function predict(input: PredictInput): Prediction {
   // seri → utamakan yang lebih keras, lalu terbaru. Dulu usaha keras selalu didahulukan walau lebih lambat.
   const rank = (l: EffortLevel) => (l === 'hard' ? 0 : l === 'moderate' ? 1 : 2)
   const basis = [...efforts].sort((a, b) => Math.round(a.equivSec) - Math.round(b.equivSec) || rank(a.level) - rank(b.level) || b.date.localeCompare(a.date))[0]!
-  const ratio = D / basis.km
-  const near = ratio >= 0.5 && ratio <= 2.1
-  const confidence: Confidence = basis.level === 'hard' ? (near ? 'high' : 'medium') : basis.level === 'moderate' && near ? 'medium' : 'low'
+  const near = (e: Effort) => D / e.km >= 0.5 && D / e.km <= 2.1
+  const confOf = (e: Effort): Confidence => (e.level === 'hard' ? (near(e) ? 'high' : 'medium') : e.level === 'moderate' && near(e) ? 'medium' : 'low')
+  const CONF_RANK: Record<Confidence, number> = { low: 0, medium: 1, high: 2 }
+  // audit program 31 Des: lari cepat tanpa data usaha tidak lagi menurunkan keyakinan. Bila usaha keras/sedang yang
+  // selisihnya ≤ 3% dari dasar memberi keyakinan lebih tinggi, keyakinan mengikuti usaha itu (waktu tetap dari yang tercepat).
+  const support = efforts
+    .filter((e) => e.level !== 'easy' && e.equivSec <= basis.equivSec * (1 + SUPPORT_PCT) && CONF_RANK[confOf(e)] > CONF_RANK[confOf(basis)])
+    .sort((a, b) => CONF_RANK[confOf(b)] - CONF_RANK[confOf(a)] || a.equivSec - b.equivSec)[0]
+  const confidence: Confidence = support ? confOf(support) : confOf(basis)
   const t = basis.equivSec
   // santai → kemampuan sebenarnya kemungkinan lebih cepat: rentang condong ke cepat
   const range: [number, number] =
     confidence === 'high' ? [t * 0.98, t * 1.02] : confidence === 'medium' ? [t * 0.96, t * 1.04] : basis.level === 'easy' ? [t * 0.9, t * 1.01] : [t * 0.94, t * 1.05]
   const notes: string[] = []
+  if (support) notes.push(`Keyakinan mengikuti ${support.kind === 'segment' ? 'segmen' : 'lari'} ${support.name} (${fmt(support.timeSec)} untuk ${support.km.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km) yang hasilnya hampir sama (selisih ≤ ${SUPPORT_PCT * 100}%).`)
   if (basis.level === 'easy') notes.push('Dasarnya lari santai / tanpa data usaha — kemampuan lomba kemungkinan lebih cepat dari ini. Lari tempo atau lomba tes akan mempertajam prediksi.')
-  if (!near) notes.push(`Dikonversi dari ${basis.km.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km ke ${D.toLocaleString('id-ID')} km — makin jauh jaraknya, makin kasar perkiraannya.`)
+  if (!near(basis)) notes.push(`Dikonversi dari ${basis.km.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km ke ${D.toLocaleString('id-ID')} km — makin jauh jaraknya, makin kasar perkiraannya.`)
   if (D >= 21 && basis.km < 15) notes.push('Untuk half/full marathon, daya tahan (long run) sangat menentukan — rumus dari jarak pendek cenderung terlalu optimis.')
   notes.push('Perkiraan, bukan janji hasil lomba: cuaca, rute, taper & strategi pacing ikut menentukan.')
   return { distanceKm: D, timeSec: Math.round(t), range: [Math.round(range[0]), Math.round(range[1])], confidence, basis, considered: efforts.length, notes }
 }
 
 /** Target vs prediksi — hanya bermakna bila keyakinan bukan rendah (pemanggil yang memutuskan menampilkan). */
-export function checkTarget(p: Prediction, targetSec: number): TargetCheck | null {
+/**
+ * audit program 31 Des: SATU aturan posisi target untuk semua layar (Beranda, Progres, Prediksi): dibanding rentang prediksi.
+ * Dulu halaman Prediksi memakai aturan lain (selisih < 5% = mepet) sehingga label bisa berlawanan dengan Beranda.
+ */
+export function targetPosition(p: Pick<Prediction, 'range' | 'timeSec'>, targetSec: number): 'within' | 'ahead' | 'behind' | null {
   if (!p.range || p.timeSec === null) return null
   const [lo, hi] = p.range
-  if (targetSec >= lo && targetSec <= hi) return { targetSec, status: 'within', needSecPerKm: null, text: `Target ${fmt(targetSec)} ada di dalam rentang prediksi — sesuai jalur.` }
-  if (targetSec > hi) return { targetSec, status: 'ahead', needSecPerKm: null, text: `Prediksi sudah lebih cepat dari target ${fmt(targetSec)}.` }
+  return targetSec < lo ? 'behind' : targetSec > hi ? 'ahead' : 'within'
+}
+
+export function checkTarget(p: Prediction, targetSec: number): TargetCheck | null {
+  const pos = targetPosition(p, targetSec)
+  if (!pos || p.timeSec === null) return null
+  if (pos === 'within') return { targetSec, status: 'within', needSecPerKm: null, text: `Target ${fmt(targetSec)} ada di dalam rentang prediksi — sesuai jalur.` }
+  if (pos === 'ahead') return { targetSec, status: 'ahead', needSecPerKm: null, text: `Prediksi sudah lebih cepat dari target ${fmt(targetSec)}.` }
   const need = Math.round((p.timeSec - targetSec) / p.distanceKm)
   return { targetSec, status: 'behind', needSecPerKm: need, text: `Target ${fmt(targetSec)} butuh ±${need} dtk/km lebih cepat dari prediksi saat ini.` }
 }

@@ -190,7 +190,9 @@ function TargetBlock({ p, gap, targetSec }: { p: Prediction; gap: TargetGap; tar
     gap.status === 'ahead'
       ? { t: `▲ ${abs} lebih cepat dari target ${formatRaceTime(targetSec)}`, s: '— masih ada ruang kalau hari H kurang ideal.' }
       : gap.status === 'close'
-        ? { t: `▲ ${abs} lebih cepat dari target ${formatRaceTime(targetSec)}`, s: '— mepet, cuaca atau pacing bisa membuat meleset.' }
+        ? gap.gapSec! >= 0
+          ? { t: `▲ ${abs} lebih cepat dari target ${formatRaceTime(targetSec)}`, s: '— mepet: target ada di dalam rentang prediksi, cuaca atau pacing bisa membuat meleset.' }
+          : { t: `▼ ${abs} lebih lambat dari target ${formatRaceTime(targetSec)}`, s: '— mepet: target masih di dalam rentang prediksi, jadi masih terjangkau.' }
         : { t: `▼ ${abs} lebih lambat dari target ${formatRaceTime(targetSec)}`, s: `— butuh ±${gap.nowPace! - gap.needPace!} dtk/km lebih cepat.` }
   return (
     <div className="rounded-xl bg-surface-2 p-3" data-prediction-target={gap.status === 'behind' ? 'behind' : 'ahead'} data-prediction-gap={gap.status}>
@@ -217,7 +219,7 @@ const CHIP: Record<string, string> = { ahead: 'bg-ok/15 text-ok', close: 'bg-war
 function SeasonRow({ r, p, g }: { r: SeasonRace; p: Prediction; g: TargetGap }) {
   const chip =
     g.status === 'ahead' || g.status === 'close'
-      ? `▲ ${formatRaceTime(g.gapSec!)}${g.status === 'close' ? ' mepet' : ''}`
+      ? `${g.gapSec! >= 0 ? '▲' : '▼'} ${formatRaceTime(Math.abs(g.gapSec!))}${g.status === 'close' ? ' mepet' : ''}`
       : g.status === 'behind'
         ? `▼ ${formatRaceTime(-g.gapSec!)}`
         : g.status === 'unsure'
