@@ -4,6 +4,7 @@ import { App } from './app/App'
 import { onTzChange } from './lib/tz'
 import { realignActivityDates } from './modules/activities'
 import { LockGate } from './features/lock/LockGate'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { requestPersistenceIfInstalled } from './modules/pwa/storage'
 import { deleteStaleProcessing, getDb } from './modules/storage'
 import { initTheme } from './modules/theme'
@@ -21,9 +22,11 @@ initTheme()
 const render = () =>
   createRoot(root).render(
     <StrictMode>
-      <LockGate>
-        <App />
-      </LockGate>
+      <ErrorBoundary variant="app">
+        <LockGate>
+          <App />
+        </LockGate>
+      </ErrorBoundary>
     </StrictMode>,
   )
 void Promise.race([warmDerived(), new Promise((r) => setTimeout(r, 1500))]).then(render, render)

@@ -1757,3 +1757,13 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
   - `scripts/auditprogram-test.mjs` (baru, juga di CI): HM lalu FM di minggu ini — form & pratinjau tetap tampil, tanpa error halaman. Di 0.11.29 layar hitam.
   - Belum dicoba di HP pengguna.
 
+## Pengaman error tampilan (0.11.31)
+
+- Asal: `docs/AUDIT-PROGRAM-2026-12-31.md` nomor 2. Satu error saat menggambar (mis. audit 31 Des nomor 6 dan audit program nomor 1) dulu menghapus seluruh `#root`: layar hitam, menu ikut hilang, pengguna bisa mengira datanya hilang.
+- `components/ErrorBoundary.tsx` (class component, satu-satunya di aplikasi), dua lapis:
+  - `variant="page"` di `App.tsx`, membungkus `Suspense` + halaman, `resetKey = routeKey`. Header dan menu bawah tetap tampil; berganti rute (termasuk sub-rute) membuang error dan menggambar ulang.
+  - `variant="app"` di `main.tsx`, paling luar (di luar `LockGate`): jaring terakhir bila header/kerangka ikut error. Tampilannya tidak memuat data apa pun, jadi aman walau di luar kunci PIN.
+- `ErrorFallback`: "Halaman ini gagal ditampilkan" (atau "Bagian aplikasi belum termuat" untuk file halaman yang gagal diunduh, mis. setelah pembaruan saat sinyal lemah), kalimat bahwa data tetap tersimpan dan tidak perlu menghapus data situs, tombol Muat ulang (`location.reload`) dan Ke Beranda, serta "Detail teknis" (nama + pesan error) untuk dilaporkan. Atribut uji: `data-error-boundary`, `data-error-reload`, `data-error-home`, `data-error-message`.
+- Batasan: error di handler tombol atau proses async tidak lewat ErrorBoundary (aturan React); itu tetap ditangani tiap fitur.
+- Uji: `scripts/pengaman-test.mjs` (baru, juga di CI), tanpa kode khusus uji di aplikasi. (A) file halaman Latihan diblokir → pesan di isi halaman, menu tetap, Ke Beranda pulih. (B) format angka/tanggal dipaksa gagal dari skrip uji → pesan seluruh layar, Muat ulang pulih setelah gangguan hilang. Di 0.11.30 hanya 2 dari 9 cek lulus. Belum dicoba di HP pengguna.
+
