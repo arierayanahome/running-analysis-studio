@@ -12,8 +12,8 @@ Akurasi dan kejujuran data di atas jumlah fitur: nilai yang tidak diketahui dita
 src/
   app/            App shell, router hash, BottomNav
   pages/          Dashboard (Beranda), Runs (Lari), Training (Jadwal/Strength/Jurnal), History + NewAnalysis (Video), Settings (lazy-load kecuali Dashboard)
-  components/     Komponen bersama (BrandMark, SessionList, OfflineReadinessCard)
-    ui/           Primitif UI: Card, StatTile, StatusBadge, ConfidenceBadge, QualityBadge, ...
+  components/     Komponen bersama (OfflineReadinessCard, …)
+    ui/           Primitif UI: Card, StatusBadge, ConfidenceBadge, QualityBadge, ...
   modules/
     storage/      Local Storage Engine — Dexie (IndexedDB), schema, repositori, useLiveQuery
     pwa/          PWA & Offline Manager — readiness, storage persist, update prompt
@@ -757,7 +757,7 @@ Tahap pertama dari audit UX halaman selain Beranda (3 tahap, satu PR per tahap).
 - **Kartu "Progres lari"** (`features/home/ProgressDashCard.tsx`, id tata letak `dash`). Datanya sama dengan baris RAS1 untuk widget (`loadWidgetSummary` lewat `useWidgetLine`): km bulan berjalan vs bulan lalu (persen) + batang km 6 bulan, lalu baris VO2max (+ kelas), VDOT (+ kelas age-grade), lactate threshold (pace & HR), HR rata-rata per sesi (+ zona), cadence, HR di pace easy, dan prediksi 5K (+ target). Baris tanpa data tidak tampil. Hijau = membaik, oranye = menurun (pace, HR, dan waktu: turun = membaik). Di bawahnya minggu ini Sen–Min (km per hari, cincin oranye = intensitas tinggi), target lari per minggu, dan streak. Tautan Detail ke Lari › Progres.
 - **Tata letak.** `dash` tepat setelah `today` (Latihan hari ini) di urutan bawaan — tidak paling atas supaya layar pertama tetap ringkas; pengguna bisa memindahnya ke atas. "Progres bulanan" (`month`) tersembunyi bawaan, dan "Kembalikan ke bawaan" juga menyembunyikannya lagi. Tata letak tersimpan yang belum punya `dash` mendapat kartu itu setelah `today` dan `month` disembunyikan sekali (`SUPERSEDES` di `modules/layout/homeLayout.ts`); setelah disimpan, pilihan pengguna dipertahankan.
 - **Label.** Kartu Kondisi lari di Beranda tanpa keterangan "(4 mg)/(8 mg)".
-- **Tanpa zoom.** `index.html`: `maximum-scale=1, user-scalable=no`; `html { touch-action: manipulation }` mematikan zoom ketuk-dua-kali. (Android dengan setelan aksesibilitas "paksa zoom" tetap bisa zoom.)
+- **Tanpa zoom.** `index.html`: `maximum-scale=1, user-scalable=no`; `html { touch-action: manipulation }` mematikan zoom ketuk-dua-kali. (Android dengan setelan aksesibilitas "paksa zoom" tetap bisa zoom.) *(Diubah di 0.11.29: cubit-zoom dibuka lagi, lihat "Perbaikan audit 31 Des, nomor 12–15".)*
 - **Pembaruan data.** Semua data Beranda berasal dari `useLiveQuery` (Dexie liveQuery), jadi otomatis dihitung ulang begitu tabel berubah, termasuk setelah import GPX, tanpa muat ulang. Tombol ↻ di header (10P) mengecek ulang tanggal dan menjalankan ulang semua query. Widget Android tetap perlu "Kirim ke widget".
 
 ## Keluarga — saling lihat progres umum (Phase 11E)
@@ -1537,7 +1537,7 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
   - `refActivities` opsional: rentang sebagian (Rekap) tetap memakai median dari semua lari.
 - Pemakai: Beranda (homeData, WeeklySummary), Bulanan, Rekap, Prediksi, Profil fisiologis, Tanya AI, Detail lari, Bandingkan, popup cek lari, Progres, verdict minggu.
 - Perbaikan: Progres (`ProgressCard`) dulu memanggil `classifyRun(stream, null)`, jadi lari rata selalu easy/long; tempo rata ikut tren pace@HR dan decoupling. Kini memakai acuan yang sama.
-- Masih memanggil `classifyRun` langsung: `RunDetail` (butuh alasan lengkap, acuan dari `runTypeRef`) dan `streamTrends` (hanya dipakai tes).
+- Masih memanggil `classifyRun` langsung: `RunDetail` (butuh alasan lengkap, acuan dari `runTypeRef`). (`streamTrends` dihapus di 0.11.29.)
 - Tes: `features/home/runTypes.test.ts`.
 
 ## Pace latihan & panas (0.11.7)
@@ -1732,3 +1732,16 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
   - `lib/dates.test.ts` (+2: `weekdayOf`, dan pemindai sumber yang gagal bila rumusnya disalin lagi), `backup/share.test.ts` (+1, nomor 7), `race/store.test.ts` (baru, nomor 9).
   - `scripts/audit711-test.mjs` (9 cek, Pixel 7): ukuran file disimulasikan 250 MB, kegagalan baca IndexedDB untuk `appLock` disimulasikan, dan dua ketukan checklist dalam satu giliran. Di 0.11.27 hanya 3 dari 9 cek lulus.
   - Belum dicoba di HP pengguna.
+
+## Perbaikan audit 31 Des, nomor 12–15 (0.11.29)
+
+- Asal: `docs/AUDIT-2026-12-31.md` nomor 12–15. Tiap perbaikan punya tes yang gagal di 0.11.28.
+- **12.** Dihapus karena tidak dipakai: komponen `BrandMark`, `SessionList`, `PhaseNotice`, `StatTile` (file-nya), serta `deleteStream`, `minLevel`, `medianOf`, `racePaceFromVdot`, `easyPaceFromVdot`, dan `streamTrends` (+ tipe `StreamTrends`; hanya dipakai tes). `runPoint` tetap (dipakai tren progres) dan kini diuji langsung. `lib/deadcode.test.ts` gagal bila salah satu nama itu dideklarasikan lagi. Export lain yang hanya dipakai tes (mis. `_setOffsetForTest`) sengaja dibiarkan.
+- **13.** `estimateCostUsd` (`modules/coach/settings.ts`): baca cache memakai `cacheReadMul` per model, yaitu 0,05× untuk Opus/Sonnet 5.6 dan 0,1× untuk Haiku 5.5 (dulu 0,1× untuk semua, jadi biaya Opus/Sonnet sedikit terlalu tinggi). Haiku 5.5 dengan prompt > 100.000 token (input + tulis + baca cache) memakai harga 5×. Tulis cache tetap 1,25×. Sumber: halaman harga Anthropic (`platform.claude.com/docs/en/about-claude/pricing`), dibaca 31 Des 2026.
+- **14.** Pilihan model Tanya AI: `claude-opus-5-6` (bawaan) dan `claude-sonnet-5-6`, harga sama dengan 5.5. Haiku 5.5 belum punya penerus. `parseCoach` memindahkan pilihan lama `claude-opus-5-5`/`claude-sonnet-5-5` ke penerusnya, jadi tidak perlu memilih ulang. Fallback server (`fallbacks: "default"`) tetap dipakai karena didukung kedua model 5.6. Riwayat yang dikirim hanya teks (tanpa blok thinking), jadi perubahan pemeriksaan riwayat di 5.6 tidak berpengaruh.
+- **15.** `index.html`: `maximum-scale=1.0, user-scalable=no` dihapus, sehingga layar bisa dicubit-zoom (aksesibilitas). `html { touch-action: manipulation }` tetap mematikan zoom ketuk-dua-kali. Seret sesi di Jadwal tetap memblokir gerakan sentuh hanya selama sesi terangkat.
+- Uji:
+  - `coach.test.ts` (+2, nomor 13–14), `streams.test.ts` (`runPoint` menggantikan uji `streamTrends`), `lib/deadcode.test.ts` (baru, nomor 12).
+  - `scripts/zoom-test.mjs` (baru, juga di CI): meta viewport mengizinkan zoom, ketuk-dua-kali tanpa zoom, dan 11 halaman tidak lebih lebar dari layar di 412 dan 360 dp. Halaman yang lebih lebar dari layar akan dikecilkan Chrome begitu zoom diizinkan; pendeteksinya sudah dicoba dengan elemen 600 px. Di 0.11.28 cek meta viewport gagal.
+  - `coach-test` dan `ux11d-test` disesuaikan; `coach15b-test` kini memeriksa pilihan lama Opus 5.5 terkirim sebagai `claude-opus-5-6`.
+  - Belum dicoba di HP pengguna, termasuk zoom dan geseran.

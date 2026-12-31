@@ -30,10 +30,10 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && !/sw\.js|service worker|ERR_FILE_NOT_FOUND|ERR_INTERNET_DISCONNECTED/i.test(m.text()) && errors.push(m.text()))
 const gpx = (n) => resolve(`tests/fixtures/gpx/${n}.gpx`)
 
-// 0) zoom dikunci
+// 0) zoom: cubit boleh, ketuk-dua-kali tidak
 await page.goto(`${BASE}/#dashboard`)
 const vp = await page.locator('meta[name="viewport"]').getAttribute('content')
-check('viewport: tanpa pinch-zoom (user-scalable=no, maximum-scale=1)', /user-scalable=no/.test(vp) && /maximum-scale=1/.test(vp), vp)
+check('viewport: cubit-zoom diizinkan (0.11.29, audit 31 Des nomor 15)', !/user-scalable=no/.test(vp) && !/maximum-scale/.test(vp), vp)
 check('tanpa zoom ketuk-dua-kali (touch-action: manipulation)', (await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)) === 'manipulation')
 check('tanpa lari: dashboard belum tampil', (await page.locator('[data-progress-dash]').count()) === 0)
 

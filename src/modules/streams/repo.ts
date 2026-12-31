@@ -15,9 +15,6 @@ export async function listStreamRuns(db: StudioDB): Promise<{ activity: Activity
   const acts = await db.activities.bulkGet(streams.map((s) => s.activityId))
   return streams.flatMap((stream, i) => (acts[i] ? [{ activity: acts[i]!, stream }] : []))
 }
-export async function deleteStream(db: StudioDB, activityId: string): Promise<void> {
-  await db.activityStreams.delete(activityId)
-}
 
 /*
  * 0.11.18: semua rekaman dibaca SEKALI lalu dipakai bersama oleh semua kartu/loader.

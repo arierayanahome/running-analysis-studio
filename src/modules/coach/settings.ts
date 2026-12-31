@@ -8,7 +8,7 @@ export const COACH_KEY = 'rt40-coach'
 export const COACH_API_KEY = 'rt40-coach-key'
 export const COACH_CHAT_KEY = 'rt40-coach-chat'
 
-export type CoachModel = 'claude-opus-5-5' | 'claude-sonnet-5-5' | 'claude-haiku-5-5'
+export type CoachModel = 'claude-opus-5-6' | 'claude-sonnet-5-6' | 'claude-haiku-5-5'
 
 export interface ModelInfo {
   id: CoachModel
@@ -17,16 +17,22 @@ export interface ModelInfo {
   /** USD per 1 juta token */
   inUsd: number
   outUsd: number
+  /** pengali harga input untuk token cache yang dibaca (Opus/Sonnet 5.6: 0,05×; lainnya 0,1×) */
+  cacheReadMul: number
+  /** Haiku 5.5: prompt di atas batas ini (token, termasuk cache) memakai harga panjang */
+  longPrompt?: { above: number; mul: number }
   /** fallback otomatis di server bila pertanyaan ditolak filter keamanan */
   fallback: boolean
 }
 
 export const MODELS: readonly ModelInfo[] = [
-  { id: 'claude-opus-5-5', label: 'Opus 5.5', hint: 'Paling cermat (bawaan)', inUsd: 4, outUsd: 20, fallback: true },
-  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', hint: 'Lebih hemat', inUsd: 2, outUsd: 10, fallback: true },
-  { id: 'claude-haiku-5-5', label: 'Haiku 5.5', hint: 'Paling hemat', inUsd: 0.1, outUsd: 0.5, fallback: false },
+  { id: 'claude-opus-5-6', label: 'Opus 5.6', hint: 'Paling cermat (bawaan)', inUsd: 4, outUsd: 20, cacheReadMul: 0.05, fallback: true },
+  { id: 'claude-sonnet-5-6', label: 'Sonnet 5.6', hint: 'Lebih hemat', inUsd: 2, outUsd: 10, cacheReadMul: 0.05, fallback: true },
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5', hint: 'Paling hemat', inUsd: 0.1, outUsd: 0.5, cacheReadMul: 0.1, longPrompt: { above: 100_000, mul: 5 }, fallback: false },
 ]
-export const DEFAULT_MODEL: CoachModel = 'claude-opus-5-5'
+export const DEFAULT_MODEL: CoachModel = 'claude-opus-5-6'
+/** 0.11.29 (audit 31 Des nomor 14): pilihan lama pengguna pindah ke penerus dengan harga sama. */
+const LEGACY_MODEL: Readonly<Record<string, CoachModel>> = { 'claude-opus-5-5': 'claude-opus-5-6', 'claude-sonnet-5-5': 'claude-sonnet-5-6' }
 export const modelInfo = (id: CoachModel): ModelInfo => MODELS.find((m) => m.id === id) ?? MODELS[0]!
 
 export interface CoachSettings {
@@ -44,7 +50,7 @@ export function parseCoach(raw: string | null): CoachSettings {
     return {
       enabled: v.enabled === true,
       consentAt: typeof v.consentAt === 'number' && Number.isFinite(v.consentAt) ? v.consentAt : null,
-      model: MODELS.some((m) => m.id === v.model) ? (v.model as CoachModel) : DEFAULT_MODEL,
+      model: MODELS.some((m) => m.id === v.model) ? (v.model as CoachModel) : (typeof v.model === 'string' && LEGACY_MODEL[v.model]) || DEFAULT_MODEL,
     }
   } catch {
     return DEFAULT_COACH
@@ -116,14 +122,20 @@ export function toApiMessages(chat: readonly ChatMsg[], maxTurns = 10): { role: 
   return keep
 }
 
-/** Perkiraan biaya (USD) dari usage API. Token cache dibaca dihitung 10% harga input. */
+/**
+ * Perkiraan biaya (USD) dari usage API. Tulis cache 5 menit 1,25× harga input; baca cache memakai pengali
+ * per model (0.11.29, audit 31 Des nomor 13: dulu 0,1× untuk semua, padahal Opus/Sonnet 0,05×).
+ */
 export function estimateCostUsd(
   usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null },
   model: CoachModel,
 ): number {
   const m = modelInfo(model)
-  const input = usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) * 1.25 + (usage.cache_read_input_tokens ?? 0) * 0.1
-  return (input * m.inUsd + usage.output_tokens * m.outUsd) / 1_000_000
+  const write = usage.cache_creation_input_tokens ?? 0
+  const read = usage.cache_read_input_tokens ?? 0
+  const input = usage.input_tokens + write * 1.25 + read * m.cacheReadMul
+  const long = m.longPrompt && usage.input_tokens + write + read > m.longPrompt.above ? m.longPrompt.mul : 1
+  return ((input * m.inUsd + usage.output_tokens * m.outUsd) * long) / 1_000_000
 }
 
 export const formatUsd = (v: number): string => (v < 0.001 ? '< $0,001' : `≈ $${v.toFixed(v < 0.1 ? 3 : 2).replace('.', ',')}`)

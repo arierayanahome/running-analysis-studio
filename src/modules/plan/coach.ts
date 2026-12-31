@@ -4,7 +4,7 @@
  * Semua aturan sederhana & bisa dijelaskan. Perkiraan kenaikan VDOT memakai patokan kasar
  * (pemula ±1,5 / 4 minggu, cukup terlatih ±1, rutin ±0,6; 40+ ×0,8) — ini perkiraan, bukan janji hasil.
  */
-import { paceAt, timeAtVdot, vdotOf } from '../physio/physio'
+import { timeAtVdot, vdotOf } from '../physio/physio'
 import type { GoalKind, PlanGoal, PlanSettings, PlanStart } from '../storage/types'
 import { formatDuration } from './defaults'
 import { weekStart } from '../training/fitness'
@@ -189,10 +189,6 @@ export function coachReview({ today, goal, settings, endDate, facts }: ReviewInp
 
 const fmtPace = clock // m:ss — total detik dibulatkan dulu (tidak lagi "5:60")
 
-/** Pace target dari VDOT (dipakai sebagai saran awal di form): pace setara lomba di jarak km. */
-export const racePaceFromVdot = (vdot: number, km: number) => paceForVdot(vdot, km)
-/** Easy pace dari VDOT (±70% VDOT). */
-export const easyPaceFromVdot = (vdot: number) => paceAt(vdot, 0.7)
 
 /** Default tujuan baru. */
 export function defaultGoal(today: string, facts: Pick<CoachFacts, 'age' | 'injuries' | 'parqYes' | 'zoneBounds'>, longRunDay: number): PlanGoal {

@@ -13,7 +13,6 @@
 import { L } from '../pose/landmarks'
 import { midpoint } from './geometry'
 import type { PFrame } from './frames'
-import { median } from './stats'
 import type { GaitEvent, Side } from './types'
 
 export interface Sample {
@@ -214,8 +213,6 @@ export function timing(events: readonly GaitEvent[]): Timing {
   }
   return { steps, strides, contacts, flights }
 }
-
-export const medianOf = (xs: number[]) => median(xs)
 
 export type GaitPhase = 'loading' | 'midstance' | 'swing'
 
