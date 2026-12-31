@@ -1690,3 +1690,9 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `WorkoutEditSheet moveOnly`: hanya pilihan hari, dibuka dari `data-move-open` (detail sesi) dan `data-skip-move` (layar Lewati). Sesi yang dilewati kembali jadi `planned` dan alasannya dihapus.
 - `moveDays` (`plan/edit.ts`) menentukan hari yang bisa dipilih, juga di layar Ubah: mulai hari ini, bukan hari lomba atau lari yang sudah selesai; sesi yang sudah lewat tidak bisa ditukar karena lari penggantinya akan pindah ke masa lalu.
 - Popup hari memakai `runDisplayName`.
+
+## Geser jadwal (0.11.24)
+
+- `useDragDays` (pointer events): sentuh = tahan 400 ms, bergerak > 8 px sebelum itu = scroll biasa; mouse = langsung geser. Selama terangkat `touchmove` dibatalkan, dan `touchend` serta klik sesudahnya ditelan (tidak pindah menu, popup tidak terbuka).
+- Dekat header / menu bawah halaman bergulir sendiri; `useCardSnap` diam selama ada `[data-dragging]`.
+- `moveSession` (`plan/edit.ts`) dipakai geseran dan layar Ubah/Pindah hari. Urungkan (8 detik) menulis kembali sesi sebelum dipindah.

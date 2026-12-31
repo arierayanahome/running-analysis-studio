@@ -19,7 +19,8 @@ export function useCardSnap(enabled: boolean) {
       user = true
     }
     const settle = () => {
-      if (!user) return
+      // sesi Jadwal sedang digeser: jangan tarik halaman dari bawah jari
+      if (!user || document.querySelector('[data-dragging]')) return
       user = false
       const header = document.querySelector<HTMLElement>('[data-app-header]')
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
