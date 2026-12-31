@@ -7,7 +7,7 @@ lomba 5K/10K/HM/FM, pola 40+. Belum ada yang dicek di HP asli.
 - **Terbukti** = sudah diulang pakai probe (vitest/Playwright) dan hasilnya keluar persis seperti yang ditulis.
 - **Dari kode** = baru dari baca kode, belum diulang.
 
-**Status:** nomor 1, 3, 4 diperbaiki di 0.11.30. Nomor 2, 5–8 belum. Belum dicek di HP asli.
+**Status:** nomor 1, 3, 4 diperbaiki di 0.11.30, nomor 2 di 0.11.31. Nomor 5–8 belum. Belum dicek di HP asli.
 
 Aturan perbaikan sama dengan audit sebelumnya: perubahan sekecil mungkin, tiap perbaikan punya tes yang gagal dulu sebelum
 diperbaiki, data palsu saja, `npm run check` sebelum push, dan tidak di-merge ke main tanpa OK pemilik.
@@ -17,7 +17,7 @@ diperbaiki, data palsu saja, `npm run check` sebelum push, dan tidak di-merge ke
 | # | Temuan | Tingkat | Status |
 |---|---|---|---|
 | 1 | Bikin/ubah program bisa crash → layar hitam | Tinggi | ✅ Diperbaiki 0.11.30 |
-| 2 | Tidak ada pengaman error: satu crash = seluruh aplikasi hilang | Sedang | Terbukti (e2e) |
+| 2 | Tidak ada pengaman error: satu crash = seluruh aplikasi hilang | Sedang | ✅ Diperbaiki 0.11.31 |
 | 3 | Lari lebih cepat malah bikin keyakinan prediksi turun jadi Rendah | Sedang | ✅ Diperbaiki 0.11.30 (opsi a) |
 | 4 | Status target beda antara Progres dan Prediksi | Sedang | ✅ Diperbaiki 0.11.30 |
 | 5 | Long run marathon mentok ±21–23 km, dan bisa turun di bawah kebiasaan | Sedang (keputusan desain) | Terbukti (unit) |
@@ -47,7 +47,7 @@ yang ada, lalu `weeks[i++]` jadi `undefined`.
 **Usul perbaikan:** kalau sisa minggu ≤ 0, taper = `[]`. Tambah tes untuk keempat skenario di atas.
 
 ### 2. Tidak ada pengaman error — **Sedang, terbukti**
-- [ ] Belum diperbaiki
+- [x] Diperbaiki di 0.11.31
 
 Aplikasi tidak punya *error boundary*. Satu error saat menggambar layar (seperti nomor 1) menghapus seluruh tampilan, termasuk menu.
 Pengguna bisa mengira datanya hilang, lalu tergoda menghapus data situs Chrome. Itu justru yang harus dihindari.

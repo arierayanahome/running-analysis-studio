@@ -11,6 +11,7 @@ import { useAutoRepace } from '../features/plan/useAutoRepace'
 import { RaceReviewPrompt } from '../features/race/RaceReviewPrompt'
 import { setHealthOrigin } from '../features/health/origin'
 import { RunCheckPrompt } from '../features/runcheck/RunCheckPrompt'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 
 // Dashboard dimuat langsung (halaman awal); halaman lain di-lazy-load.
 const PAGES: Record<RouteName, ComponentType | LazyExoticComponent<ComponentType>> = {
@@ -78,9 +79,11 @@ export function App() {
           className={enterFrom === 1 ? 'enter-from-right' : enterFrom === -1 ? 'enter-from-left' : undefined}
           onAnimationEnd={() => setEnterFrom(0)}
         >
-          <Suspense fallback={<PageFallback />}>
-            <Page />
-          </Suspense>
+          <ErrorBoundary variant="page" resetKey={routeKey}>
+            <Suspense fallback={<PageFallback />}>
+              <Page />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       </main>
       <UpdatePrompt />
