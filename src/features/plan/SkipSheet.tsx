@@ -1,4 +1,4 @@
-import { SkipForward } from 'lucide-react'
+import { CalendarClock, SkipForward } from 'lucide-react'
 import { useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { buildSkip, canSubmitSkip, DAY_LONG, dayOfWeek, SKIP_NOTE_MAX, SKIP_REASONS, skipWorkout } from '../../modules/plan'
@@ -9,7 +9,7 @@ const chip = (on: boolean) => `rounded-lg border px-2 py-2 text-xs ${on ? 'borde
 const nowMs = () => Date.now()
 
 /** Lewati sesi: alasan wajib dipilih dulu ("Lainnya" wajib diisi keterangan), baru bisa disimpan. */
-export function SkipSheet({ w, onClose }: { w: PlanWorkout; onClose: () => void }) {
+export function SkipSheet({ w, onMove, onClose }: { w: PlanWorkout; onMove?: () => void; onClose: () => void }) {
   const [reason, setReason] = useState<SkipReason | null>(null)
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
@@ -24,6 +24,11 @@ export function SkipSheet({ w, onClose }: { w: PlanWorkout; onClose: () => void 
     <BottomSheet open title={`Lewati sesi · ${DAY_LONG[dayOfWeek(w.date)]}`} onClose={onClose}>
       <div className="space-y-3" data-skip-sheet>
         <p className="text-sm text-ink">{w.title}</p>
+        {onMove && (
+          <button type="button" onClick={onMove} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-volt/60 py-2.5 text-sm font-medium text-volt" data-skip-move>
+            <CalendarClock size={14} aria-hidden /> Pindah ke hari lain saja
+          </button>
+        )}
         <div>
           <p className="text-xs text-ink-2">Alasan (wajib)</p>
           <div className="mt-1 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Alasan melewati sesi">

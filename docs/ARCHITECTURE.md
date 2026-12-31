@@ -1684,3 +1684,9 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - HR rata-rata yang tampil = `activity.avgHr` (tersimpan saat impor), baru `analyzeStream().hr.avg` bila kosong: `RunDetail`, `DaySheet`, `RunCompare`. Keduanya bisa beda ±1 bpm karena hasil analisa dibobot waktu bergerak.
 - Status `missed` berlabel "Terlewat" di Jadwal dan Ringkas, sama dengan Rekap latihan dan Peta latihan.
 - `derivedFingerprint.test.ts` menyamakan pemisah path supaya lolos juga di Windows.
+
+## Pindah hari (0.11.23)
+
+- `WorkoutEditSheet moveOnly`: hanya pilihan hari, dibuka dari `data-move-open` (detail sesi) dan `data-skip-move` (layar Lewati). Sesi yang dilewati kembali jadi `planned` dan alasannya dihapus.
+- `moveDays` (`plan/edit.ts`) menentukan hari yang bisa dipilih, juga di layar Ubah: mulai hari ini, bukan hari lomba atau lari yang sudah selesai; sesi yang sudah lewat tidak bisa ditukar karena lari penggantinya akan pindah ke masa lalu.
+- Popup hari memakai `runDisplayName`.

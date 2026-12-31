@@ -116,6 +116,21 @@ export function moveTo(w: PlanWorkout, date: string, now: number, reason: EditRe
   return withEdit(w, { ...w, date }, reason, isRest(w), now)
 }
 
+/**
+ * Hari di minggunya yang bisa dipilih untuk memindah `w`: mulai hari ini, bukan hari lomba.
+ * Hari yang sudah berisi lari = tukar, jadi hanya bila `w` belum lewat (kalau tidak, lari itu terlempar ke masa lalu).
+ */
+export function moveDays(w: PlanWorkout, week: readonly PlanWorkout[], today: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(w.week, i)).filter((d) => {
+    if (d < today || d === w.date) return false
+    const runs = w.kind === 'strength' ? [] : week.filter((x) => x.id !== w.id && x.date === d && isRun(x))
+    return !runs.length || (w.date >= today && runs.every((x) => x.kind !== 'race' && x.status !== 'done'))
+  })
+}
+
+/** Tawarkan "Pindah hari"? Lomba & istirahat tidak; sesi yang dilewati boleh. */
+export const canMove = (w: PlanWorkout, week: readonly PlanWorkout[], today: string) => w.kind !== 'race' && !isRest(w) && w.status !== 'done' && moveDays(w, week, today).length > 0
+
 /** Kembalikan ke rencana awal. */
 export function restoreOriginal(w: PlanWorkout): PlanWorkout {
   if (!w.edit) return w

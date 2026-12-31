@@ -10,7 +10,7 @@ import { getDb } from '../../modules/storage'
 import { useLiveQuery } from '../../modules/storage/useLiveQuery'
 import { analyzeStream } from '../../modules/streams'
 import type { Activity, CrossSession, PlanWorkout, RunType, StrengthSession } from '../../modules/storage/types'
-import { dataStatus, dataStatusText, deleteActivity, overlappingIds, runWindow, setRunType, type StreamChannels } from '../../modules/activities'
+import { dataStatus, dataStatusText, deleteActivity, overlappingIds, runDisplayName, runWindow, setRunType, type StreamChannels } from '../../modules/activities'
 import { appTime } from '../../lib/tz'
 import { effectiveStatus, matchWorkouts } from '../../modules/plan/track'
 import type { TypeSource } from '../../modules/streams'
@@ -151,7 +151,7 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
   const movedIn = data.workouts.filter((w) => w.date !== date && matches.get(w.id)?.runDate === date)
   const empty = !runs.length && !cross.length && !str.length && !plan.length && !missed.length && !movedOut.length
   const mark = runs.length ? (data.intensity?.get(date) ?? null) : null
-  const names = new Map(runs.map((a) => [a.id, a.name]))
+  const names = new Map(runs.map((a) => [a.id, runDisplayName(a)]))
   // 15E: lari yang jamnya tumpang tindih → kemungkinan dobel (mis. Zepp & Strava untuk lari yang sama)
   const dupes = runs.length > 1 ? overlappingIds(runs) : new Set<string>()
   const span = (a: Activity) => {
@@ -326,7 +326,7 @@ function RunStats({ a, data, time = null, dupe = false }: { a: Activity; data: D
       <div className="flex items-center gap-1">
         <a href={hrefFor('runs', a.id)} className="flex min-w-0 flex-1 items-center gap-2" data-day-run-link>
           <Dot c={DOT_COLOR.run} />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{a.name}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{runDisplayName(a)}</span>
           <span className="flex shrink-0 items-center text-xs text-volt">
             Detail <ChevronRight size={14} aria-hidden />
           </span>
