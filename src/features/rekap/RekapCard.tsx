@@ -4,7 +4,7 @@ import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { useToday } from '../../lib/today'
 import { confidenceText } from '../../modules/rapor'
-import { dayLabel, drawStory, fmtNum, fmtTime, heroKm, monthLabel, REKAP_SEEN_KEY, STORY_H, STORY_THEMES, STORY_W, storyFileName, type Rekap, type StoryTheme } from '../../modules/rekap'
+import { dayLabel, drawStory, fmtNum, fmtTime, heroKm, monthLabel, REKAP_SEEN_KEY, rekapChipYear, STORY_H, STORY_THEMES, STORY_W, storyFileName, type Rekap, type StoryTheme } from '../../modules/rekap'
 import { getDb, getSetting, setSetting, useLiveQuery } from '../../modules/storage'
 import { loadRekap } from './load'
 
@@ -31,24 +31,27 @@ export function RekapCard() {
   const data = q.status === 'ready' ? q.data : null
   // data tahun sebelumnya tidak ditampilkan di bawah label tahun yang baru dipilih
   const r = data && data.rekap.year === year ? data.rekap : null
+  // hanya selama ajakan Beranda berlaku; membuka rekap di tengah tahun tidak menghilangkan ajakan akhir tahun
   useEffect(() => {
-    void markSeen(year)
-  }, [year])
+    if (rekapChipYear(today, []) === year) void markSeen(year)
+  }, [year, today])
   const years = data?.years ?? []
-  const i = years.indexOf(year)
+  // tahun yang dibuka bisa tidak ada di daftar (Januari: tahun lalu tanpa lari)
+  const older = years.find((y) => y < year)
+  const newer = years.filter((y) => y > year).at(-1)
 
   return (
     <Card title="Rekap tahunan" icon={<CalendarRange size={14} aria-hidden />}>
       <div data-rekap={year}>
         <div className="flex items-center justify-between">
-          <button type="button" aria-label="Tahun sebelumnya" disabled={i < 0 || i >= years.length - 1} onClick={() => setYear(years[i + 1]!)} className="grid size-8 place-items-center rounded-lg text-ink-2 disabled:opacity-30" data-rekap-prev>
+          <button type="button" aria-label="Tahun sebelumnya" disabled={!older} onClick={() => older && setYear(older)} className="grid size-8 place-items-center rounded-lg text-ink-2 disabled:opacity-30" data-rekap-prev>
             <ChevronLeft size={16} aria-hidden />
           </button>
           <p className="text-sm font-medium text-ink" data-rekap-label>
             Rekap {year}
             {r?.partial && <span className="text-ink-3"> · s.d. {dayLabel(r.until)}</span>}
           </p>
-          <button type="button" aria-label="Tahun berikutnya" disabled={i <= 0} onClick={() => setYear(years[i - 1]!)} className="grid size-8 place-items-center rounded-lg text-ink-2 disabled:opacity-30" data-rekap-next>
+          <button type="button" aria-label="Tahun berikutnya" disabled={!newer} onClick={() => newer && setYear(newer)} className="grid size-8 place-items-center rounded-lg text-ink-2 disabled:opacity-30" data-rekap-next>
             <ChevronRight size={16} aria-hidden />
           </button>
         </div>

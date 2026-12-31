@@ -165,6 +165,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | HR & status seragam | HR rata-rata di detail lari, popup hari, dan Bandingkan sama dengan daftar lari; sesi yang lewat tanpa lari disebut "Terlewat" di semua halaman. Versi 0.11.22 | ✅ Selesai |
 | Pindah hari | Tombol "Pindah hari" di detail sesi Jadwal dan di layar Lewati, juga untuk sesi yang sudah dilewati. Tetap di minggu yang sama; hari yang sudah berisi lari = tukar. Nama lari di popup hari sama dengan daftar lari. Versi 0.11.23 | ✅ Selesai |
 | Geser jadwal | Di Jadwal, tahan sesi lalu geser ke hari lain (mouse: langsung geser). Aturannya sama dengan Pindah hari, hari kosong muncul selama menggeser, dan ada tombol Urungkan. Sesi yang digeser balik ke rencana awal tidak lagi bertanda "Diubah" (0.11.25). Versi 0.11.24 | ✅ Selesai |
+| Pergantian tahun | Tantangan "minggu konsisten" menghitung minggu terakhir sampai selesai (28 Des – 3 Jan), Rapor bulanan menghitung tantangan interval/tempo dengan benar, rekap tahunan bisa dibuka walau lari pertama baru di Januari, dan ajakan "Rekap siap" tidak hilang karena rekap dibuka di tengah tahun. Versi 0.11.26 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").

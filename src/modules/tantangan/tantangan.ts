@@ -130,30 +130,24 @@ function valueOf(c: Challenge, ym: string, runs: ProgressInput['runs'], strength
       })
       return best
     }
-    case 'weeks': {
-      const last = runs.reduce((m, r) => (r.date > m ? r.date : m), '')
-      return monthMondays(ym).filter((mon) => {
-        const end = addDays(mon, 6)
-        if (mon > last) return false
-        return allRuns.filter((r) => r.date >= mon && r.date <= end && r.date <= last).length >= (c.perWeek ?? 1)
-      }).length
-    }
+    case 'weeks':
+      return monthMondays(ym).filter((mon) => allRuns.filter((r) => r.date >= mon && r.date <= addDays(mon, 6)).length >= (c.perWeek ?? 1)).length
   }
 }
 
 export function challengeProgress(c: Challenge, x: ProgressInput): ChallengeProgress {
-  const end = monthEnd(x.ym)
+  // minggu milik bulan ini = Senin di bulan ini, jadi minggu terakhirnya boleh selesai di bulan berikutnya
+  const end = c.kind === 'weeks' ? addDays(monthMondays(x.ym).at(-1)!, 6) : monthEnd(x.ym)
   const until = x.today < end ? x.today : end
   const closed = x.today > end
   const inM = (d: string) => d.startsWith(x.ym) && d <= until
   const runs = x.runs.filter((r) => inM(r.date) && km(r) > 0)
   const strength = x.strength.filter((s) => inM(s.date))
-  // lari minggu terakhir boleh lewat akhir bulan (minggu milik bulan ini = Senin di bulan ini)
-  const weekRuns = x.runs.filter((r) => r.date >= `${x.ym}-01` && r.date <= addDays(end, 6) && r.date <= x.today && km(r) > 0)
+  const weekRuns = x.runs.filter((r) => r.date >= `${x.ym}-01` && r.date <= until && km(r) > 0)
   const value = valueOf(c, x.ym, runs, strength, weekRuns)
   let doneOn: string | null = null
   if (value >= c.target) {
-    for (let d = `${x.ym}-01`; d <= addDays(until, c.kind === 'weeks' ? 6 : 0) && d <= x.today; d = addDays(d, 1)) {
+    for (let d = `${x.ym}-01`; d <= until; d = addDays(d, 1)) {
       const upto = (r: { date: string }) => r.date <= d
       if (valueOf(c, x.ym, runs.filter(upto), strength.filter(upto), weekRuns.filter(upto)) >= c.target) {
         doneOn = d

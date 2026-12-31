@@ -29,6 +29,19 @@ describe('progres per jenis', () => {
     expect(challengeProgress(ch({ kind: 'weeks', target: 4, perWeek: 3 }), x()).value).toBe(1)
     expect(challengeProgress(ch({ kind: 'weeks', target: 4, perWeek: 1 }), x()).value).toBe(2)
   })
+  it('minggu konsisten: minggu terakhir (28 Des – 3 Jan) selesai di tahun baru', () => {
+    const c = ch({ kind: 'weeks', target: 1, perWeek: 2 })
+    const runs = [r('2026-12-28', 5)]
+    // 31 Des & 1 Jan: minggunya masih berjalan, belum "belum tercapai"
+    expect(challengeProgress(c, x({ today: '2026-12-31', runs }))).toMatchObject({ value: 0, closed: false, daysLeft: 4 })
+    expect(progressLine(c, challengeProgress(c, x({ today: '2027-01-01', runs })))).toBe('0/1 minggu · 3 hari lagi')
+    // lari 2 Jan melengkapi minggu itu
+    expect(challengeProgress(c, x({ today: '2027-01-02', runs: [...runs, r('2027-01-02', 5)] }))).toMatchObject({ value: 1, done: true, doneOn: '2027-01-02' })
+    // lari 4 Jan sudah minggu berikutnya
+    expect(challengeProgress(c, x({ today: '2027-01-04', runs: [...runs, r('2027-01-04', 5)] }))).toMatchObject({ value: 0, done: false, closed: true, daysLeft: 0 })
+    // jenis lain tetap berhenti di akhir bulan
+    expect(challengeProgress(ch({ target: 10 }), x({ today: '2027-01-02', runs: [...runs, r('2027-01-02', 5)] }))).toMatchObject({ value: 5, closed: true })
+  })
   it('bulan lewat: ditutup, belum tercapai', () => {
     const p = challengeProgress(ch({}), x({ today: '2027-01-05' }))
     expect(p).toMatchObject({ value: 61, closed: true, daysLeft: 0, perDay: null })
