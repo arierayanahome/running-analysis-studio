@@ -7,6 +7,8 @@ lomba 5K/10K/HM/FM, pola 40+. Belum ada yang dicek di HP asli.
 - **Terbukti** = sudah diulang pakai probe (vitest/Playwright) dan hasilnya keluar persis seperti yang ditulis.
 - **Dari kode** = baru dari baca kode, belum diulang.
 
+**Status:** nomor 1, 3, 4 diperbaiki di 0.11.30. Nomor 2, 5–8 belum. Belum dicek di HP asli.
+
 Aturan perbaikan sama dengan audit sebelumnya: perubahan sekecil mungkin, tiap perbaikan punya tes yang gagal dulu sebelum
 diperbaiki, data palsu saja, `npm run check` sebelum push, dan tidak di-merge ke main tanpa OK pemilik.
 
@@ -14,10 +16,10 @@ diperbaiki, data palsu saja, `npm run check` sebelum push, dan tidak di-merge ke
 
 | # | Temuan | Tingkat | Status |
 |---|---|---|---|
-| 1 | Bikin/ubah program bisa crash → layar hitam | Tinggi | Terbukti (unit + e2e) |
+| 1 | Bikin/ubah program bisa crash → layar hitam | Tinggi | ✅ Diperbaiki 0.11.30 |
 | 2 | Tidak ada pengaman error: satu crash = seluruh aplikasi hilang | Sedang | Terbukti (e2e) |
-| 3 | Lari lebih cepat malah bikin keyakinan prediksi turun jadi Rendah | Sedang | Terbukti (unit) |
-| 4 | Status target beda antara Progres dan Prediksi | Sedang | Terbukti (unit) |
+| 3 | Lari lebih cepat malah bikin keyakinan prediksi turun jadi Rendah | Sedang | ✅ Diperbaiki 0.11.30 (opsi a) |
+| 4 | Status target beda antara Progres dan Prediksi | Sedang | ✅ Diperbaiki 0.11.30 |
 | 5 | Long run marathon mentok ±21–23 km, dan bisa turun di bawah kebiasaan | Sedang (keputusan desain) | Terbukti (unit) |
 | 6 | Minggu ringan nyaris tidak ringan kalau volume kecil + banyak hari lari | Rendah | Terbukti (unit) |
 | 7 | Volume terjadwal bisa naik lebih dari aturan karena pembulatan | Rendah | Terbukti (unit) |
@@ -26,7 +28,7 @@ diperbaiki, data palsu saja, `npm run check` sebelum push, dan tidak di-merge ke
 ## Temuan
 
 ### 1. Bikin/ubah program bisa crash → layar hitam — **Tinggi, terbukti**
-- [ ] Belum diperbaiki
+- [x] Diperbaiki di 0.11.30
 
 **Kapan terjadi** (probe `generatePlan`, `RangeError: Invalid time value`):
 - Half/full marathon **di minggu ini**. Contoh: hari ini Rabu, HM hari Minggu.
@@ -54,7 +56,7 @@ Pengguna bisa mengira datanya hilang, lalu tergoda menghapus data situs Chrome. 
 tersimpan aman di perangkat.", tombol "Muat ulang", dan tombol "Ke Beranda". Ini menambah UI baru, jadi perlu OK.
 
 ### 3. Lari lebih cepat malah menurunkan keyakinan prediksi — **Sedang, terbukti**
-- [ ] Belum diperbaiki
+- [x] Diperbaiki di 0.11.30
 
 **Probe** (HR maks 185):
 
@@ -73,7 +75,7 @@ itu. Lari cepat tanpa jenis/HR terbaca "santai", jadi keyakinan anjlok. Akibat b
 - (b) Dasar = usaha tercepat dari tingkat paling keras yang ada; lari santai yang lebih cepat cuma jadi catatan.
 
 ### 4. Status target beda antar layar — **Sedang, terbukti**
-- [ ] Belum diperbaiki
+- [x] Diperbaiki di 0.11.30
 
 Prediksi 10K 50:00, keyakinan Tinggi, rentang ±2% (49:00–51:00):
 

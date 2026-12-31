@@ -24,9 +24,10 @@ describe('Paket K: race predictor musim lomba', () => {
       ['JIM 10K', 3600, false, 'calendar'],
     ])
   })
-  it('selisih vs target: di depan, mepet (<5%), di bawah; pace & VDOT', () => {
+  it('selisih vs target: di depan, mepet (target di dalam rentang), di bawah; pace & VDOT', () => {
     expect(targetGap(pred(5, 1650), 1800)).toMatchObject({ status: 'ahead', gapSec: 150, needPace: 360, nowPace: 330 })
-    expect(targetGap(pred(10, 3440), 3600).status).toBe('close')
+    expect(targetGap(pred(10, 3440), 3480).status).toBe('close') // rentang 3371–3509
+    expect(targetGap(pred(10, 3440), 3600).status).toBe('ahead') // dulu "mepet" (< 5%), tapi di luar rentang
     const b = targetGap(pred(10, 3440), 3000)
     expect(b).toMatchObject({ status: 'behind', gapSec: -440, needPace: 300, nowPace: 344 })
     expect(b.vdotNeed!).toBeGreaterThan(b.vdotNow!)
@@ -46,5 +47,16 @@ describe('Paket K: race predictor musim lomba', () => {
     const a = [{ date: '2026-11-01', distanceKm: 20 }, { date: '2026-12-01', distanceKm: 12 }, { date: '2026-12-10', distanceKm: null }]
     expect(longestRecentKm(a, '2026-12-19', '2026-11-07')).toBe(12)
     expect(longestRecentKm([], '2026-12-19', '2026-11-07')).toBeNull()
+  })
+})
+
+describe('audit program 31 Des, nomor 4: status target sama di semua layar', () => {
+  it('checkTarget (Beranda/Progres) & targetGap (Prediksi) sepakat: di dalam rentang = sesuai jalur/mepet', async () => {
+    const { checkTarget } = await import('./predict')
+    const p = pred(10, 3000) // rentang 2940–3060
+    const map = { within: 'close', ahead: 'ahead', behind: 'behind' } as const
+    for (const target of [2900, 2950, 2990, 3000, 3030, 3060, 3100]) expect(targetGap(p, target).status).toBe(map[checkTarget(p, target)!.status])
+    expect(targetGap(p, 2950)).toMatchObject({ status: 'close', gapSec: -50 })
+    expect(targetGap(p, 3100).status).toBe('ahead')
   })
 })

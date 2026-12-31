@@ -146,7 +146,9 @@ export function buildFrames(input: PlanInput): WeekFrame[] {
     for (let w = cursor; w <= raceWeek; w = addDays(w, 7)) weeks.push(w)
     const n = weeks.length
     const rec = recover.slice(0, Math.max(0, n - 1))
-    const taper = fun ? [] : TAPER_FACTORS[cls].slice(-Math.max(0, Math.min(TAPER_FACTORS[cls].length, n - rec.length - 1)))
+    // audit program 31 Des: sisa 0 minggu → tanpa taper. Dulu slice(-0) = seluruh daftar → minggu melebihi yang ada → crash (layar hitam).
+    const taperN = Math.max(0, Math.min(TAPER_FACTORS[cls].length, n - rec.length - 1))
+    const taper = fun || taperN === 0 ? [] : TAPER_FACTORS[cls].slice(-taperN)
     const buildN = n - rec.length - taper.length - (fun ? 0 : 1)
     const peakN = buildN >= 6 ? Math.min(3, Math.floor(buildN / 4)) : buildN >= 3 ? 1 : 0
     const baseN = Math.round((buildN - peakN) * (first ? 0.45 : 0.25))
