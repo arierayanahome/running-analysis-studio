@@ -7,7 +7,7 @@ lomba 5K/10K/HM/FM, pola 40+. Belum ada yang dicek di HP asli.
 - **Terbukti** = sudah diulang pakai probe (vitest/Playwright) dan hasilnya keluar persis seperti yang ditulis.
 - **Dari kode** = baru dari baca kode, belum diulang.
 
-**Status:** nomor 1, 3, 4 diperbaiki di 0.11.30, nomor 2 di 0.11.31, nomor 5 di 0.11.32. Nomor 6–8 belum. Belum dicek di HP asli.
+**Status:** nomor 1, 3, 4 diperbaiki di 0.11.30, nomor 2 di 0.11.31, nomor 5 di 0.11.32, nomor 6–8 di 0.11.33. Semua nomor sudah ditangani. Belum dicek di HP asli.
 
 Aturan perbaikan sama dengan audit sebelumnya: perubahan sekecil mungkin, tiap perbaikan punya tes yang gagal dulu sebelum
 diperbaiki, data palsu saja, `npm run check` sebelum push, dan tidak di-merge ke main tanpa OK pemilik.
@@ -21,9 +21,9 @@ diperbaiki, data palsu saja, `npm run check` sebelum push, dan tidak di-merge ke
 | 3 | Lari lebih cepat malah bikin keyakinan prediksi turun jadi Rendah | Sedang | ✅ Diperbaiki 0.11.30 (opsi a) |
 | 4 | Status target beda antara Progres dan Prediksi | Sedang | ✅ Diperbaiki 0.11.30 |
 | 5 | Long run marathon mentok ±21–23 km, dan bisa turun di bawah kebiasaan | Sedang (keputusan desain) | ✅ Diperbaiki 0.11.32 (opsi a) |
-| 6 | Minggu ringan nyaris tidak ringan kalau volume kecil + banyak hari lari | Rendah | Terbukti (unit) |
-| 7 | Volume terjadwal bisa naik lebih dari aturan karena pembulatan | Rendah | Terbukti (unit) |
-| 8 | Waktu setara VDOT dipatok maksimal 6 jam | Rendah | Dari kode |
+| 6 | Minggu ringan nyaris tidak ringan kalau volume kecil + banyak hari lari | Rendah | ✅ Diperbaiki 0.11.33 |
+| 7 | Volume terjadwal bisa naik lebih dari aturan karena pembulatan | Rendah | ✅ Diperbaiki 0.11.33 |
+| 8 | Waktu setara VDOT dipatok maksimal 6 jam | Rendah | ✅ Diperbaiki 0.11.33 |
 
 ## Temuan
 
@@ -115,7 +115,7 @@ Long run dibatasi `min(32, 33% volume, naik 2 km)`, sedangkan volume puncak FM m
 - (b) Aturan tetap, hanya teks peringatan diperjelas bahwa long run dibatasi porsi volume.
 
 ### 6. Minggu ringan nyaris tidak ringan di volume kecil — **Rendah, terbukti**
-- [ ] Belum diperbaiki
+- [x] Diperbaiki di 0.11.33. Pelari 0 km 6 hari: minggu ringan kini ≤ rencana + 0,5 km (easy run dipotong, lalu dijadikan istirahat bila perlu).
 
 Pelari mulai dari 0 km dengan 6 hari lari:
 - Minggu ringan direncanakan 15,8 km, tapi jadwalnya 20 km. Minggu sebelumnya 22 km, jadi turunnya cuma ±9%, bukan 25%.
@@ -126,7 +126,7 @@ Penyebabnya easy run minimal 3 km di 5 hari. Coach sudah memperingatkan loncatan
 **Usul:** di minggu ringan, kalau batas 3 km membuat volume lewat rencana, satu easy run dijadikan istirahat.
 
 ### 7. Volume terjadwal naik lebih dari aturan — **Rendah, terbukti**
-- [ ] Belum diperbaiki
+- [x] Diperbaiki di 0.11.33. Easy run dipotong 0,5 km per langkah. Sisa: minggu normal dengan banyak hari lari di volume kecil tetap di atas rencana karena hari lari tidak dihapus (semua easy run sudah 3 km); dari 377 minggu lewat rencana di 320 skenario sintetis tinggal 180, hampir semuanya 6–7 hari lari.
 
 Aturannya naik maksimal `max(10%, 3 km)`, tapi pembulatan 0,5 km dan batas minimal sesi (easy 3 km, sesi berat 5 km) bikin angka
 terjadwal lewat. Contoh: 24,5 → 29 km (+18%) dan 23 → 29 km (+26%), dengan rencana di kerangka masing-masing 28 dan 27 km.
@@ -135,7 +135,7 @@ Kecil, tapi angka di jadwal tidak cocok dengan janji di dokumentasi.
 **Usul:** setelah sesi disusun, kurangi easy run 0,5 km per langkah sampai total ≤ rencana + 0,5 km.
 
 ### 8. Waktu setara VDOT dipatok 6 jam — **Rendah, dari kode**
-- [ ] Belum diperbaiki
+- [x] Diperbaiki di 0.11.33. Batas atas 10 jam.
 
 `timeAtVdot` mencari jawaban di antara 1 menit dan 6 jam. VDOT ≤ ±23 untuk marathon selalu keluar 6:00:00. Ini hanya kena ke tujuan
 pace dengan jarak 42,2 km (saran pace coach). Prediksi lomba tidak terdampak karena memakai Riegel.

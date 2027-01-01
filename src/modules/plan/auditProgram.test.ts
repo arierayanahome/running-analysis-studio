@@ -67,3 +67,46 @@ describe('audit program 5: long run half/full marathon', () => {
     expect(a.races[0]!.messages.join(' ')).toMatch(/dibatasi ±40% volume mingguan/)
   })
 })
+
+/** Audit program 31 Des, nomor 6–7: pembulatan 0,5 km & batas minimal sesi membuat total minggu lewat rencana. */
+describe('audit program 6–7: total jadwal mingguan tidak lewat rencana', () => {
+  const runKm = (r: ReturnType<typeof generatePlan>, week: string) =>
+    r.workouts.filter((w) => w.week === week && w.kind !== 'strength' && w.kind !== 'race').reduce((a, w) => a + (w.distanceKm ?? 0), 0)
+  const plan = (days: number[], weeklyKm: number, longestKm: number, km = 21.1, date = '2027-05-02') =>
+    generatePlan({ today: '2027-01-04', races: [race('r', date, km)], settings: { ...DEFAULT_SETTINGS, runDays: days, longRunDay: 6 }, start: { ...START, weeklyKm, longestKm, ref: null } })
+
+  it('nomor 6: minggu ringan pelari 0 km, 6 hari lari, tidak lewat rencana (dulu 20 km vs 15,8)', () => {
+    const r = plan([0, 1, 2, 3, 4, 6], 0, 0)
+    const easy = r.frames.filter((f) => f.easyWeek)
+    expect(easy.length).toBeGreaterThan(0)
+    for (const f of easy) expect(runKm(r, f.week)).toBeLessThanOrEqual(f.volKm + 0.5)
+  })
+  it('nomor 6: 7 hari lari, minggu ringan boleh kehilangan easy run, tapi tetap ada long run', () => {
+    const r = plan([0, 1, 2, 3, 4, 5, 6], 10, 5)
+    for (const f of r.frames.filter((x) => x.easyWeek)) {
+      expect(runKm(r, f.week)).toBeLessThanOrEqual(f.volKm + 0.5)
+      expect(r.workouts.some((w) => w.week === f.week && w.kind === 'long')).toBe(true)
+    }
+  })
+  it('nomor 7: minggu bangun dengan 4–5 hari lari tidak lewat rencana lebih dari 0,5 km', () => {
+    for (const days of [[1, 3, 5, 6], [0, 1, 3, 4, 6]])
+      for (const [wk, lg] of [[10, 5], [25, 10], [50, 22]] as const) {
+        const r = plan(days, wk, lg)
+        for (const f of r.frames) {
+          if (f.phase !== 'base' && f.phase !== 'build' && f.phase !== 'peak') continue
+          // lewat rencana hanya boleh bila semua easy run sudah di batas minimal 3 km (hari lari tidak dihapus di minggu normal)
+          const easyKm = r.workouts.filter((w) => w.week === f.week && (w.kind === 'easy' || w.kind === 'strides')).map((w) => w.distanceKm)
+          if (runKm(r, f.week) > f.volKm + 0.5) expect(easyKm.every((k) => k === 3), `${days.length} hari, ${wk} km, ${f.week}`).toBe(true)
+        }
+      }
+  })
+  it('nomor 7: pelari 25 km, 5 hari — tiap minggu bangun ≤ rencana + 0,5 km (dulu sampai +4,5 km)', () => {
+    const r = plan([0, 1, 3, 4, 6], 25, 10)
+    for (const f of r.frames) if (f.phase === 'base' || f.phase === 'build' || f.phase === 'peak') expect(runKm(r, f.week), f.week).toBeLessThanOrEqual(f.volKm + 0.5)
+  })
+  it('nomor 7: minggu normal tidak menghapus hari lari (jumlah sesi lari tetap sesuai hari lari)', () => {
+    const r = plan([0, 1, 3, 4, 6], 25, 10)
+    for (const f of r.frames) if (!f.easyWeek && (f.phase === 'base' || f.phase === 'build' || f.phase === 'peak'))
+      expect(r.workouts.filter((w) => w.week === f.week && w.kind !== 'strength').length).toBe(5)
+  })
+})
