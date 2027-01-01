@@ -5,7 +5,7 @@
 import { weekStart } from '../training/fitness'
 import type { Activity, PlanWorkout, StrengthSession, TrainingPlan } from '../storage/types'
 import { effectiveAll, effectiveWorkout, isRestLike } from './effective'
-import { addDays, round05, runKm } from './generate'
+import { addDays, runKm, shortenKm } from './generate'
 
 export interface WorkoutMatch {
   by: 'activity' | 'strength'
@@ -179,7 +179,8 @@ export function scaleTo(adjustable: readonly PlanWorkout[], planned: number, tar
   const adjKm = runKm(adjustable)
   if (adjKm <= 0) return []
   const factor = Math.max(0, target - (planned - adjKm)) / adjKm
-  return adjustable.map((w) => ({ ...w, distanceKm: Math.max(3, round05((w.distanceKm ?? 0) * factor)) }))
+  // sesi berbasis menit (tanpa km) tidak diubah
+  return adjustable.map((w) => (w.distanceKm === null ? w : { ...w, distanceKm: shortenKm(w.distanceKm, factor) }))
 }
 
 export type WeekBasis =

@@ -16,7 +16,7 @@ import type { Activity, Checkin, PlanHold, PlanWorkout, StrengthSession, Trainin
 import { weekStart } from '../training/fitness'
 import { DAY_SHORT } from './defaults'
 import { effectiveAll, isRestLike } from './effective'
-import { addDays, dayOfWeek, EFFORT, round05, runKm } from './generate'
+import { addDays, dayOfWeek, EFFORT, round05, shortenKm, runKm } from './generate'
 import { firstWeek, lowReason, markWeek, matchWorkouts, scaleTo, weekBasis, type HoldResult } from './track'
 
 /** Ambang sinyal (berat bila …) */
@@ -171,7 +171,7 @@ export function evaluateWeek(x: WeekVerdictInput): HoldResult | null {
   const toEasy: PlanWorkout[] = kind === 'down' ? qualities(adjustable) : kind === 'hold' && effortKind === 'hold' ? qualities(adjustable).slice(0, 1) : []
   const target = kind === 'down' ? round05(planned * VERDICT_RULES.downFactor) : kind === 'hold' ? Math.min(planned, base) : kind === 'go' ? Math.max(base * 1.1, base + 3) : planned
   const easyIds = new Set(toEasy.map((w) => w.id))
-  const eased = toEasy.map((w) => ({ ...w, distanceKm: Math.max(3, round05((w.distanceKm ?? 0) * VERDICT_RULES.easyFactor)) }))
+  const eased = toEasy.map((w) => ({ ...w, distanceKm: w.distanceKm === null ? null : shortenKm(w.distanceKm, VERDICT_RULES.easyFactor) }))
   const afterEase = planned - runKm(toEasy) + runKm(eased)
   const rest = adjustable.filter((w) => !easyIds.has(w.id))
   const scaled = afterEase > target + 0.5 ? scaleTo(rest, afterEase, target) : []

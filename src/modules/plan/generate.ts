@@ -71,6 +71,8 @@ const MIN_EASY = 3
 export const dayOfWeek = (iso: string) => weekdayOf(iso)
 
 export const round05 = (v: number) => Math.round(v * 2) / 2
+/** 0.11.38: jarak dipendekkan ke `f`, minimal 3 km — tapi tidak pernah lebih jauh dari jarak semula. */
+export const shortenKm = (km: number, f: number) => Math.min(km, Math.max(3, round05(km * f)))
 const r1 = (v: number) => Math.round(v * 10) / 10
 
 // ---------- pace ----------

@@ -48,6 +48,12 @@ check('Hapus sesi strength: 1 ketuk belum menghapus', (await count('strengthSess
 await p.locator('[data-strength-delete]').click()
 await p.waitForTimeout(500)
 check('Hapus sesi strength: terhapus setelah konfirmasi', (await count('strengthSessions')).length === 0 && (await p.locator('[data-strength-delete]').count()) === 0)
+// 0.11.38: tren Jurnal dari lari yang ditautkan; kalender & centang Beranda di hari istirahat
+await go('training/journal')
+const tren = await txt('[data-journal-trend]')
+check('Jurnal: tren pace, HR & jarak dari lari import', /Pace 6:40/.test(tren) && /HR rata-rata 140/.test(tren) && /Jarak 5 km/.test(tren), tren)
+await go('dashboard')
+check('Beranda: lari selesai + strength diistirahatkan = hari ini selesai', (await p.locator('[data-today-badge]').count()) === 1)
 // susun ulang lewat form: sesi hari ini selesai + sesi tambahan Minggu tetap
 await p.evaluate(() => new Promise((r) => { const q = indexedDB.open('running-analysis-studio'); q.onsuccess = () => { const t = q.result.transaction('planWorkouts', 'readwrite'), s = t.objectStore('planWorkouts'); const g = s.getAll(); g.onsuccess = () => { const a = g.result; const f = a.find((w) => w.id === 'fri'); s.put({ ...f, status: 'done' }); s.delete('sun'); s.delete('sat'); const o = a.find((w) => w.id === 'tue'); s.put({ ...o, id: 'mine', date: '2027-01-02', added: true, edit: { original: { ...o, title: 'Istirahat', distanceKm: null }, reason: 'manual', rest: false, at: 1 } }) }; t.oncomplete = () => { q.result.close(); r() } } }))
 await go('training/plan/program')

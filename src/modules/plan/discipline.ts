@@ -2,7 +2,7 @@
  * 12C — skor disiplin mingguan (0–100). Aturannya sederhana dan bisa dijelaskan:
  *  50% sesi selesai (sesi kunci bobot 2×)
  *  25% sesuai resep (easy/long terlalu cepat, atau jarak < 70% → setengah)
- *  15% ketepatan hari (dipindah di minggu yang sama → setengah)
+ *  15% ketepatan hari (dipindah dengan cara apa pun, atau dijalani di hari sebelah → setengah)
  *  10% strength + check-in
  * Disesuaikan jadi istirahat lewat check-in = dihitung selesai. Sesi yang diubah jadi istirahat (sakit, sibuk, liburan,
  * manual) tidak dihitung sama sekali. Lari tambahan netral, tetapi volume > 110% diberi peringatan.
@@ -89,9 +89,16 @@ export function weekDiscipline(week: string, x: DisciplineInput): WeekDiscipline
   const total = judged.reduce((s, w) => s + weight(w), 0)
   const doneW = judged.filter(isDone).reduce((s, w) => s + weight(w), 0)
   const doneList = judged.filter((w) => status(w) === 'done')
-  const runsOn = (d: string) => x.activities.filter((a) => a.date === d)
-  const prescription = doneList.length ? doneList.reduce((s, w) => s + prescriptionOf(w, x.matches.has(w.id) ? runsOn(w.date) : []), 0) / doneList.length : 1
-  const accuracy = doneList.length ? doneList.reduce((s, w) => s + (w.edit?.reason === 'moved' ? 0.5 : 1), 0) / doneList.length : 1
+  // 0.11.38: lari sesi ini — termasuk yang dijalani di hari sebelah; lari yang dipakai sesi lain tidak ikut dihitung
+  const usedBy = new Set([...x.matches.values()].flatMap((m) => (m.activityId ? [m.activityId] : [])))
+  const runsOf = (w: PlanWorkout) => {
+    const m = x.matches.get(w.id)
+    if (!m) return []
+    return x.activities.filter((a) => (m.runDate ? a.id === m.activityId : a.date === w.date && !usedBy.has(a.id)))
+  }
+  const onDay = (w: PlanWorkout) => !x.matches.get(w.id)?.runDate && (!w.edit || w.edit.original.date === w.date)
+  const prescription = doneList.length ? doneList.reduce((s, w) => s + prescriptionOf(w, runsOf(w)), 0) / doneList.length : 1
+  const accuracy = doneList.length ? doneList.reduce((s, w) => s + (onDay(w) ? 1 : 0.5), 0) / doneList.length : 1
   const strs = judged.filter((w) => w.kind === 'strength')
   const strPart = strs.length ? strs.filter(isDone).length / strs.length : 1
   const days = complete ? 7 : Math.max(1, Math.round((Date.parse(`${x.today}T00:00:00Z`) - Date.parse(`${week}T00:00:00Z`)) / 86_400_000) + 1)
