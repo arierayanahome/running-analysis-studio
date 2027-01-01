@@ -70,6 +70,7 @@ check('GPX jam: Cek lari terisi ≥ 30°C dari sensor jam (33°C) + peringatan s
 await heatBox.screenshot({ path: `${outDir}/a-cek-lari-jam.png` })
 await sheet.locator('[data-check-save]').click()
 await sheet.waitFor({ state: 'detached', timeout: 10000 })
+await page.locator('[data-summary-done]').click() // 0.11.42: ringkasan lari muncul setelah Simpan
 let [r1] = await runs()
 check('disimpan tanpa diubah → tetap otomatis (bukan pilihan manual)', r1.heat === undefined && r1.heatAuto?.source === 'watch' && r1.heatAuto?.tempC === 33, JSON.stringify(r1.heatAuto))
 check('hasil import: 1 lari mendapat suhu otomatis', (await page.locator('[data-heat-filled]').getAttribute('data-heat-filled').catch(() => null)) === '1')

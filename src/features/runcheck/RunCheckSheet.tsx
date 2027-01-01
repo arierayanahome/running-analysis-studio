@@ -25,7 +25,8 @@ export function RunCheckSheet({ activity, guess, journal, step, onDone, onClose 
   journal: PerformanceJournalEntry | null
   /** "Lari 1 dari 2" (null = dibuka manual dari detail lari) */
   step: { i: number; n: number } | null
-  onDone: () => void
+  /** saved = disimpan, false = dilewati */
+  onDone: (saved: boolean) => void
   onClose: () => void
 }) {
   const prev = parseCondition(journal?.bodyCondition ?? '')
@@ -49,11 +50,11 @@ export function RunCheckSheet({ activity, guess, journal, step, onDone, onClose 
   const save = async () => {
     // suhu otomatis yang tidak diubah tetap tercatat sebagai otomatis (tidak dijadikan pilihan manual)
     await saveRunCheck(getDb(), activity.id, { type, rpe, shoeId, feel, pain: feel === 'pain' ? pain : [], notes, heat: auto ? undefined : heat })
-    onDone()
+    onDone(true)
   }
   const skip = async () => {
     await skipRunCheck(getDb(), activity.id)
-    onDone()
+    onDone(false)
   }
   const sec = activity.movingSec ?? activity.elapsedSec
   const pace = sec && activity.distanceKm ? sec / activity.distanceKm : null

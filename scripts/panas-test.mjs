@@ -115,6 +115,7 @@ check('Cek lari baru: suhu terisi dari pilihan pagi (27–29°C)', (await sheet.
 await sheet.locator('[data-check-heat]').screenshot({ path: `${outDir}/c-cek-lari.png` })
 await sheet.locator('[data-check-save]').click()
 await sheet.waitFor({ state: 'detached', timeout: 10000 })
+await p.locator('[data-summary-done]').click() // 0.11.42: ringkasan lari muncul setelah Simpan
 d = await readDb()
 check('suhu tersimpan di lari', d.run.heat === 2)
 check('hasil ringkas di baris target', /✓ masuk/.test(await block.locator('[data-heat-result="in"]').innerText()))
