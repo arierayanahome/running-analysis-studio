@@ -1,5 +1,5 @@
 /** 12A: ubah satu sesi — jenis, jarak/durasi, hari (pindah / tukar), dengan peringatan & tawaran coach. */
-import { ArrowRightLeft, RotateCcw, TriangleAlert, Wand2 } from 'lucide-react'
+import { ArrowRightLeft, RotateCcw, Trash2, TriangleAlert, Wand2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import {
@@ -7,6 +7,8 @@ import {
   buildEdit,
   DAY_SHORT,
   DAY_LONG,
+  deleteAddedWorkout,
+  easyKmOf,
   dayOfWeek,
   EDIT_KINDS,
   EDIT_LABEL,
@@ -42,13 +44,18 @@ interface Props {
   now: () => number
   /** hanya pilih hari; sesi yang dilewati jadi rencana lagi */
   moveOnly?: boolean
+  /** 0.11.36: `w` = calon sesi di hari kosong (`blankSession`, belum tersimpan); harinya sudah dipilih */
+  adding?: boolean
   onClose: () => void
 }
 
 /** Sheet ubah sesi. Dipasang ulang (key) tiap sesi dibuka, jadi state awal = isi sesi. */
-export function WorkoutEditSheet({ w, week, ctx, today, now, moveOnly = false, onClose }: Props) {
-  const [kind, setKind] = useState<EditKind>(editKindOf(w))
-  const [kmText, setKmText] = useState(w.distanceKm ? String(w.distanceKm).replace('.', ',') : '')
+export function WorkoutEditSheet({ w, week, ctx, today, now, moveOnly = false, adding = false, onClose }: Props) {
+  const [kind, setKind] = useState<EditKind>(adding ? 'easy' : editKindOf(w))
+  const [kmText, setKmText] = useState(() => {
+    const km = adding ? easyKmOf(week) : w.distanceKm
+    return km ? String(km).replace('.', ',') : ''
+  })
   const [minText, setMinText] = useState(w.durationMin ? String(w.durationMin) : '')
   const [date, setDate] = useState(() => (moveOnly ? suggestMoveDay(w, week, today, addDays(w.date, 1)) : null) ?? w.date)
   const [saving, setSaving] = useState(false)
@@ -89,16 +96,22 @@ export function WorkoutEditSheet({ w, week, ctx, today, now, moveOnly = false, o
     setSaving(false)
     onClose()
   }
+  const remove = async () => {
+    setSaving(true)
+    await deleteAddedWorkout(getDb(), w.id)
+    setSaving(false)
+    onClose()
+  }
   const applyMove = (day: string) => void save([moveTo(w, day, 0)])
 
   return (
-    <BottomSheet open title={`${moveOnly ? 'Pindah hari' : 'Ubah sesi'} · ${DAY_LONG[dayOfWeek(w.date)]}`} onClose={onClose}>
-      <div className="space-y-3" data-edit-sheet>
+    <BottomSheet open title={`${adding ? 'Tambah sesi' : moveOnly ? 'Pindah hari' : 'Ubah sesi'} · ${DAY_LONG[dayOfWeek(w.date)]}`} onClose={onClose}>
+      <div className="space-y-3" data-edit-sheet={adding ? 'add' : 'edit'}>
         {moveOnly && <p className="text-sm text-ink">{w.title}{w.distanceKm !== null ? ` · ${w.distanceKm.toLocaleString('id-ID')} km` : ''}</p>}
         {!moveOnly && <div>
           <p className="text-xs text-ink-2">Jenis</p>
           <div className="mt-1 grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Jenis sesi">
-            {EDIT_KINDS.map((k) => (
+            {EDIT_KINDS.filter((k) => !adding || k !== 'rest').map((k) => (
               <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)} className={chip(kind === k)} data-edit-kind={k}>
                 {EDIT_LABEL[k]}
               </button>
@@ -123,7 +136,7 @@ export function WorkoutEditSheet({ w, week, ctx, today, now, moveOnly = false, o
             {draft.me.paceSec ? `${formatPaceRange(draft.me.paceSec)} (perkiraan)` : 'panduan effort'} · {draft.me.effort.replace(/^HR [^·]+· /, '')}
           </p>
         )}
-        <div>
+        {!adding && <div>
           <p className="text-xs text-ink-2">Hari (minggu ini)</p>
           <div className="mt-1 grid grid-cols-7 gap-1" role="radiogroup" aria-label="Hari sesi">
             {days.map((d, i) => {
@@ -141,7 +154,7 @@ export function WorkoutEditSheet({ w, week, ctx, today, now, moveOnly = false, o
               <ArrowRightLeft size={12} aria-hidden /> Tukar dengan {draft.swapWith.title} ({DAY_LONG[dayOfWeek(draft.swapWith.date)]}) — sesi itu pindah ke {DAY_LONG[dayOfWeek(w.date)]}.
             </p>
           )}
-        </div>
+        </div>}
         {offer && (
           <div className="rounded-lg bg-surface-2 p-2 text-xs text-ink" data-edit-offer>
             <p className="flex gap-1.5">
@@ -163,13 +176,18 @@ export function WorkoutEditSheet({ w, week, ctx, today, now, moveOnly = false, o
           </ul>
         )}
         <div className="flex gap-2">
-          {w.edit && (
+          {w.added && !adding && (
+            <button type="button" disabled={saving} onClick={() => void remove()} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-line py-2.5 text-xs text-bad" data-edit-delete>
+              <Trash2 size={13} aria-hidden /> Hapus sesi
+            </button>
+          )}
+          {w.edit && !w.added && (
             <button type="button" disabled={saving} onClick={() => void save([restoreOriginal(w)])} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-line py-2.5 text-xs text-ink-2" data-edit-restore>
               <RotateCcw size={13} aria-hidden /> Kembalikan ke rencana awal
             </button>
           )}
           <button type="button" disabled={saving || draft.unchanged || (!moveOnly && isRun && num(kmText) === null && num(minText) === null)} onClick={() => void save([draft.me, ...draft.changed])} className="flex-[2] rounded-lg bg-volt py-2.5 text-sm font-semibold text-volt-ink disabled:opacity-50" data-edit-save>
-            {!moveOnly ? 'Simpan perubahan' : date === w.date ? 'Pilih hari dulu' : `Pindah ke ${DAY_LONG[dayOfWeek(date)]}`}
+            {adding ? 'Tambah ke jadwal' : !moveOnly ? 'Simpan perubahan' : date === w.date ? 'Pilih hari dulu' : `Pindah ke ${DAY_LONG[dayOfWeek(date)]}`}
           </button>
         </div>
       </div>

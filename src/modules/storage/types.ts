@@ -476,6 +476,8 @@ export interface PlanWorkout {
   strengthPlace?: 'home' | 'gym'
   /** 12A: diubah manual / pindah / mode minggu sibuk-sakit-liburan; rencana awal tersimpan untuk "Kembalikan" */
   edit?: WorkoutEdit
+  /** 0.11.36: ditambahkan pelari di hari kosong; rencana awalnya istirahat, jadi bisa dihapus lagi */
+  added?: true
   /** Alasan saat sesi ditandai "Lewati" (wajib di UI sejak v0.10.43; data lama tanpa alasan tetap valid) */
   skip?: WorkoutSkip
   /** 15G: pengguna membatalkan pencocokan lintas hari — sesi ini tidak lagi dicocokkan otomatis ke lari di hari lain */

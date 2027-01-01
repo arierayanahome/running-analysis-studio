@@ -24,6 +24,7 @@ import {
   moveDays,
   moveSession,
   swapPartner,
+  blankSession,
   daysWithout,
   visibleRows,
   missedMoveDay,
@@ -50,7 +51,7 @@ import {
 } from '../../modules/plan'
 import { AddRaceSheet } from './AddRaceSheet'
 import { PaceBasisCard } from './PaceBasisCard'
-import { getDb, useLiveQuery } from '../../modules/storage'
+import { getDb, newId, useLiveQuery } from '../../modules/storage'
 import { rowBadge, type RowBadge } from '../../modules/ringkas'
 import { SkipSheet } from './SkipSheet'
 import { useDragDays } from './useDragDays'
@@ -108,6 +109,13 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   const ctx = useMemo(() => editContext(plan, today), [plan, today])
   const [editing, setEditing] = useState<PlanWorkout | null>(null)
   const [moveOnly, setMoveOnly] = useState(false)
+  // 0.11.36: ketuk hari kosong → tambah sesi
+  const [newSession, setNewSession] = useState<PlanWorkout | null>(null)
+  const closeNew = useCallback(() => setNewSession(null), [])
+  const addOn = (date: string) => {
+    setUndo(null)
+    setNewSession(blankSession(newId(), date, days))
+  }
   // Paket G: daftar hari selalu ringkas; ketuk baris → popup kartu lengkap
   const [detailId, setDetailId] = useState<string | null>(null)
   const closeEdit = useCallback(() => setEditing(null), [])
@@ -437,7 +445,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
             {rows.flatMap((w, i) => {
               const prev = i === 0 ? '' : rows[i - 1]!.date
               return [
-                ...emptyDays.filter((d) => d > prev && d < w.date).map((d) => <EmptyDay key={d} date={d} today={today} dragging={!!drag} tone={dropTone(d)} />),
+                ...emptyDays.filter((d) => d > prev && d < w.date).map((d) => <EmptyDay key={d} date={d} today={today} dragging={!!drag} tone={dropTone(d)} onAdd={addOn} />),
                 <CompactRow
                   key={w.id}
                   w={w}
@@ -452,7 +460,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
                 />,
               ]
             })}
-            {emptyDays.filter((d) => d > (rows.at(-1)?.date ?? '')).map((d) => <EmptyDay key={d} date={d} today={today} dragging={!!drag} tone={dropTone(d)} />)}
+            {emptyDays.filter((d) => d > (rows.at(-1)?.date ?? '')).map((d) => <EmptyDay key={d} date={d} today={today} dragging={!!drag} tone={dropTone(d)} onAdd={addOn} />)}
           </ul>
           {drag && dragged && (
             <div className="pointer-events-none fixed inset-x-0 z-40 mx-auto max-w-xs -translate-y-[130%] rounded-2xl border border-volt bg-surface px-4 py-2.5 text-center shadow-xl" style={{ top: drag.y }} data-drag-ghost>
@@ -514,6 +522,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
       )}
 
       <ManageLink plan={plan} today={today} sub={finished ? 'Program selesai — susun ulang atau buat baru' : goal ? `${GOAL_LABEL[goal.kind]}${goal.endDate ? ` · ${daysBetween(today, goal.endDate)} hari lagi` : ''}` : `${upcoming[0]!.name} · ${daysBetween(today, upcoming[0]!.date)} hari lagi`} />
+      {newSession && <WorkoutEditSheet key={newSession.id} w={newSession} week={[...workouts.filter((x) => x.week === newSession.week), newSession]} ctx={ctx as EditCtx} today={today} now={nowMs} adding onClose={closeNew} />}
       {editing && <WorkoutEditSheet key={editing.id} w={editing} week={workouts.filter((x) => x.week === editing.week)} ctx={ctx as EditCtx} today={today} now={nowMs} moveOnly={moveOnly} onClose={closeEdit} />}
     </div>
   )
@@ -748,12 +757,18 @@ const BADGE_TONE: Record<RowBadge['kind'], string> = {
   planned: '',
 }
 
-/** Hari tanpa sesi: tampil sebagai istirahat; selama menggeser jadi tujuan kosong (tinggi baris sama, daftar tidak melompat). */
-function EmptyDay({ date, today, dragging, tone }: { date: string; today: string; dragging: boolean; tone: string }) {
+/** Hari tanpa sesi: tampil sebagai istirahat (hari ini & ke depan: ketuk = tambah sesi); selama menggeser jadi tujuan kosong (tinggi baris sama, daftar tidak melompat). */
+function EmptyDay({ date, today, dragging, tone, onAdd }: { date: string; today: string; dragging: boolean; tone: string; onAdd: (date: string) => void }) {
   const isToday = date === today
   return (
     <li data-drop-day={date} data-empty-day className={tone}>
-      <div className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${isToday ? 'border-volt/60' : 'border-line'} ${dragging ? 'border-dashed' : 'bg-surface-2 opacity-60'}`}>
+      <button
+        type="button"
+        disabled={date < today}
+        onClick={() => onAdd(date)}
+        className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left ${isToday ? 'border-volt/60' : 'border-line'} ${dragging ? 'border-dashed' : `bg-surface-2 ${date < today ? 'opacity-60' : ''}`}`}
+        data-add-session={date}
+      >
         <span className="w-9 shrink-0 text-center">
           <span className={`block text-[10px] font-semibold tracking-wide ${isToday ? 'text-volt' : 'text-ink-3'}`}>{DOW3[dayOfWeek(date)]}</span>
           <span className="font-display block text-2xl font-extrabold leading-none text-ink">{Number(date.slice(8))}</span>
@@ -763,9 +778,10 @@ function EmptyDay({ date, today, dragging, tone }: { date: string; today: string
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-ink">{dragging ? 'Kosong' : 'Istirahat'}</span>
-          <span className="block truncate text-xs text-ink-2">{dragging ? 'bisa diisi sesi' : 'tanpa sesi'}</span>
+          <span className="block truncate text-xs text-ink-2">{dragging ? 'bisa diisi sesi' : date < today ? 'tanpa sesi' : 'ketuk untuk tambah sesi'}</span>
         </span>
-      </div>
+        {!dragging && date >= today && <Plus size={18} className="shrink-0 text-volt" aria-hidden />}
+      </button>
     </li>
   )
 }

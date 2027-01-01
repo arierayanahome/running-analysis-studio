@@ -155,6 +155,22 @@ export const visibleRows = (week: readonly PlanWorkout[]): PlanWorkout[] =>
 export const daysWithout = (monday: string, week: readonly PlanWorkout[], start: string): string[] =>
   Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter((d) => d >= start && !week.some((w) => w.date === d))
 
+/**
+ * 0.11.36: calon sesi di hari kosong = istirahat yang bisa diubah (rencana awal: istirahat, 0 km).
+ * Dengan begitu peringatan volume, tanda "Diubah", dan penyesuaian otomatis berlaku seperti sesi yang diubah manual.
+ */
+export function blankSession(id: string, date: string, week: readonly PlanWorkout[]): PlanWorkout {
+  const ref = week.find((w) => w.kind !== 'strength') ?? week[0]!
+  const base: PlanWorkout = { id, planId: ref.planId, date, week: ref.week, phase: ref.phase, kind: 'easy', title: 'Istirahat', distanceKm: null, durationMin: null, paceSec: null, effort: 'Istirahat', description: '', key: false, strengthTemplateId: null, status: 'planned', added: true }
+  return withEdit(base, base, 'manual', true, 0)
+}
+
+/** Jarak awal untuk easy tambahan: easy terpendek minggu itu, atau 3 km. */
+export function easyKmOf(week: readonly PlanWorkout[]): number {
+  const kms = week.flatMap((w) => ((w.kind === 'easy' || w.kind === 'strides') && !isRest(w) && w.distanceKm ? [w.distanceKm] : []))
+  return kms.length ? Math.min(...kms) : MIN_KM
+}
+
 /** Kembalikan ke rencana awal. */
 export function restoreOriginal(w: PlanWorkout): PlanWorkout {
   if (!w.edit) return w

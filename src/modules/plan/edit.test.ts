@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanWorkout } from '../storage/types'
-import { activeWeekMode, applyWeekMode, buildEdit, canMove, daysWithout, editKindOf, effectiveStatus, isHard, missedMoveDay, moveDays, moveSession, moveTo, pacesFrom, restoreOriginal, sessionNote, suggestMoveDay, undoWeekMode, visibleRows, weekWarnings, type EditCtx } from '.'
+import { activeWeekMode, applyWeekMode, buildEdit, blankSession, canMove, daysWithout, easyKmOf, editKindOf, effectiveStatus, isHard, missedMoveDay, moveDays, moveSession, moveTo, pacesFrom, restoreOriginal, sessionNote, suggestMoveDay, undoWeekMode, visibleRows, weekWarnings, type EditCtx } from '.'
 
 const WEEK = '2026-12-21' // Senin
 const d = (n: number) => `2026-12-${String(21 + n).padStart(2, '0')}`
@@ -131,6 +131,16 @@ describe('12A ubah sesi', () => {
     expect(visibleRows([...week, w('s9', 6, 'strength', null)]).map((x) => x.id)).toContain('r')
     // sudah ditandai pengguna → tetap tampil
     expect(visibleRows(after.map((x) => (x.id === 'r' ? { ...x, status: 'done' as const } : x))).map((x) => x.id)).toContain('r')
+  })
+
+  it('0.11.36: sesi tambahan di hari kosong: rencana awal istirahat, volume dihitung sebagai tambahan', () => {
+    const blank = blankSession('n', d(6), WEEKWS)
+    expect(blank).toMatchObject({ date: d(6), week: WEEK, planId: 'p', added: true, edit: { rest: true } })
+    const easy = buildEdit(blank, 'easy', easyKmOf(WEEKWS), null, CTX, 1)
+    expect(easy).toMatchObject({ kind: 'easy', title: 'Easy run', distanceKm: 5, added: true, edit: { rest: false, original: { title: 'Istirahat', distanceKm: null } } })
+    expect(effectiveStatus(easy, undefined, d(0))).toBe('planned')
+    expect(weekWarnings([...WEEKWS, easy]).map((x) => x.id)).toContain('volume')
+    expect(easyKmOf([])).toBe(3)
   })
 
   it('mode minggu sibuk: 1 sesi berat, easy −40%, long −30%, strength maks 1', () => {
