@@ -179,6 +179,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Kartu Latihan hari ini lebih ringkas | Target pace dan suhu pagi jadi satu baris. Ketuk tombol suhu untuk pilihan suhu dan semua keterangannya; menutup sendiri setelah dipilih. Setelah lari, hasilnya jadi label pendek. Peringatan ≥ 30°C untuk sesi keras tetap tampil. Versi 0.11.38 | ✅ Selesai |
 | Pemberitahuan sesi strength belum ditutup | Lembar sesi strength dari jadwal memberi tahu bila masih ada sesi lama yang belum ditutup (nama, tanggal, set selesai), dan tombolnya menyebut sesi lama itu yang dibuka. Versi 0.11.39 | ✅ Selesai |
 | Warna bar Jarak & Cadence di Latihan hari ini | Jarak yang melewati rencana beda warna setelah garis target: hijau muda sampai 10% lebih, oranye di atasnya, dengan angka kelebihannya (+2,5 km). Cadence: hijau terang sampai rata-rata, hijau redup sampai tertinggi. Versi 0.11.39 | ✅ Selesai |
+| Bagikan file lari ke aplikasi & Riwayat lebih ringan | Di Android, file GPX/FIT/TCX/ZIP bisa dibagikan langsung ke RT40 Studio dan otomatis diimpor (aplikasi harus terpasang; perlu dicoba per aplikasi asal). Riwayat lari hanya menyiapkan bulan yang dibuka. Versi 0.11.40 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").

@@ -4,13 +4,14 @@ import { ImportWidgetSend } from '../widget/SendToWidget'
 import { ImportFamilySend } from '../family/FamilyShare'
 import { ChevronRight, FileUp, Plus, Search, X } from 'lucide-react'
 import { useToday } from '../../lib/today'
-import { Fragment, lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { StickySubNav, subNavCls, subNavItemCls } from '../../components/ui/SubNav'
 import { Card } from '../../components/ui/Card'
 import { activityPace, importActivityFiles, matchRun, runMeta, listActivities, runDisplayName, type ImportReport } from '../../modules/activities'
 import { DAY_SHORT, dayOfWeek } from '../../modules/plan'
+import { takeSharedFiles } from '../../modules/pwa/sharedFiles'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Activity, RunType } from '../../modules/storage/types'
 import { RUN_TYPE_LABEL, RUN_TYPES, streamIds } from '../../modules/streams'
@@ -42,13 +43,13 @@ const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'S
  * Tab "Lari": Ringkasan (rekap, kondisi, lari terakhir) · Riwayat (per bulan + filter) · Progres (tren, tercepat, volume) · Battle (9F).
  * Import lewat tombol "+ Import" (panel bawah); bila belum ada data, kartu import tampil penuh.
  */
-export function RunsPanel({ view = 'summary', filter, openImport = false }: { view?: RunsView; filter?: string; openImport?: boolean }) {
+export function RunsPanel({ view = 'summary', filter, openImport = false, shared = false }: { view?: RunsView; filter?: string; openImport?: boolean; shared?: boolean }) {
   const q = useLiveQuery(async () => ({ list: await listActivities(getDb()), streams: await streamIds(getDb()) }), [])
   const list = useMemo(() => (q.status === 'ready' ? q.data.list : []), [q])
   const streams = useMemo(() => (q.status === 'ready' ? q.data.streams : new Set<string>()), [q])
   const today = useToday()
   const summary = useMemo(() => summarizeFitness(list, today), [list, today])
-  const imp = useImport()
+  const imp = useImport(shared)
   const [sheet, setSheet] = useState(openImport)
   const closeSheet = useCallback(() => setSheet(false), [])
   const pending = list.filter((a) => streams.has(a.id) && !a.runType).length
@@ -135,14 +136,14 @@ export function RunsPanel({ view = 'summary', filter, openImport = false }: { vi
 
 // ---------- import ----------
 
-function useImport() {
+function useImport(shared: boolean) {
   const ref = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [report, setReport] = useState<ImportReport | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
-  const onFiles = async (files: FileList | null) => {
-    if (!files?.length) return
+  const onFiles = async (files: Iterable<File> & { length: number }) => {
+    if (!files.length) return
     setBusy(true)
     setReport(null)
     setError(null)
@@ -156,6 +157,23 @@ function useImport() {
       if (ref.current) ref.current.value = ''
     }
   }
+  // 0.11.40: file dari menu Bagikan Android — diimpor sekali, lalu alamat kembali ke #runs agar muat ulang tidak mengulang
+  const taken = useRef(false)
+  const fromShare = useEffectEvent(async () => {
+    try {
+      const files = await takeSharedFiles()
+      if (files.length) await onFiles(files)
+      else setError('Tidak ada file yang diterima. Coba bagikan lagi, atau pilih filenya lewat tombol Import.')
+    } catch (e) {
+      setError(`File yang dibagikan tidak bisa dibaca. ${e instanceof Error ? e.message : ''}`)
+    }
+    window.location.replace(hrefFor('runs'))
+  })
+  useEffect(() => {
+    if (!shared || taken.current) return
+    taken.current = true
+    void fromShare()
+  }, [shared])
   const input = (
     <input
       ref={ref}
@@ -164,7 +182,7 @@ function useImport() {
       multiple
       accept=".zip,.csv,.gpx,.fit,.tcx,.gz,application/zip,text/csv,application/gpx+xml,application/gzip,application/octet-stream"
       className="hidden"
-      onChange={(e) => void onFiles(e.target.files)}
+      onChange={(e) => e.target.files && void onFiles(e.target.files)}
     />
   )
   // 10K: arsip Strava besar bisa berisi ratusan file rekaman — tampilkan kemajuan
@@ -299,6 +317,29 @@ function RunRow({ a, stream, dateStyle }: { a: Activity; stream: boolean; dateSt
 
 // ---------- riwayat ----------
 
+/** 0.11.40: daftar lari satu bulan baru disiapkan saat bulannya dibuka (dulu semua bulan sekaligus). */
+function MonthGroup({ ym, runs, streams, initialOpen }: { ym: string; runs: Activity[]; streams: Set<string>; initialOpen: boolean }) {
+  const [ready, setReady] = useState(initialOpen)
+  return (
+    <details open={initialOpen} onToggle={(e) => e.currentTarget.open && setReady(true)} className="rounded-2xl border border-line bg-surface px-3 py-2" data-month={ym}>
+      <summary className="flex cursor-pointer list-none items-center justify-between py-1">
+        <span className="text-sm font-medium text-ink">
+          {MONTHS[Number(ym.slice(5, 7)) - 1]} {ym.slice(0, 4)}
+        </span>
+        <span className="text-xs tabular-nums text-ink-2">
+          {runs.length} lari · {km(Math.round(runs.reduce((t, a) => t + (a.distanceKm ?? 0), 0) * 10) / 10)}
+        </span>
+      </summary>
+      {ready && (
+        <ul className="-mx-1 mt-1 divide-y divide-line">
+          {runs.map((a) => (
+            <RunRow key={a.id} a={a} stream={streams.has(a.id)} dateStyle="day" />
+          ))}
+        </ul>
+      )}
+    </details>
+  )
+}
 
 function History({ list, streams, filter }: { list: Activity[]; streams: Set<string>; filter: string }) {
   const [query, setQuery] = useState('')
@@ -349,21 +390,13 @@ function History({ list, streams, filter }: { list: Activity[]; streams: Set<str
       ) : (
         <div className="space-y-2" data-history>
           {months.map(([ym, runs], i) => (
-            <details key={`${filter}-${query.trim() ? 'q' : ''}-${ym}`} open={i === 0 || filter !== 'all' || !!query.trim()} className="rounded-2xl border border-line bg-surface px-3 py-2" data-month={ym}>
-              <summary className="flex cursor-pointer list-none items-center justify-between py-1">
-                <span className="text-sm font-medium text-ink">
-                  {MONTHS[Number(ym.slice(5, 7)) - 1]} {ym.slice(0, 4)}
-                </span>
-                <span className="text-xs tabular-nums text-ink-2">
-                  {runs.length} lari · {km(Math.round(runs.reduce((t, a) => t + (a.distanceKm ?? 0), 0) * 10) / 10)}
-                </span>
-              </summary>
-              <ul className="-mx-1 mt-1 divide-y divide-line">
-                {runs.map((a) => (
-                  <RunRow key={a.id} a={a} stream={streams.has(a.id)} dateStyle="day" />
-                ))}
-              </ul>
-            </details>
+            <MonthGroup
+              key={`${filter}-${query.trim() ? 'q' : ''}-${ym}`}
+              ym={ym}
+              runs={runs}
+              streams={streams}
+              initialOpen={i === 0 || filter !== 'all' || !!query.trim()}
+            />
           ))}
         </div>
       )}

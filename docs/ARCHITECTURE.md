@@ -1829,3 +1829,10 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 ### Warna bar Latihan hari ini (0.11.39)
 
 - `distOver` (`plan/actual.ts`): kelebihan jarak dari rencana; `much` di atas 110%, sama dengan `overVolume` mingguan. Cadence tidak punya target, jadi hanya dibedakan rata-rata dan tertinggi. Tes: `plan/actual.test.ts`, `scripts/warnabar-test.mjs`.
+
+### Bagikan file ke aplikasi & Riwayat lebih ringan (0.11.40)
+
+- `share_target` (manifest, POST) → `public/share-target.js` (diimpor `sw.js` lewat `workbox.importScripts`) menitipkan file di cache `rt40-shared-files` → `#runs/shared` → `takeSharedFiles` membaca, menghapus cache, lalu memakai `importActivityFiles` yang sama dengan tombol Import. Duplikat ditangani impor biasa.
+- File tanpa akhiran dikenali dari isinya (`nameFromContent`). Tidak ada file yang diunggah.
+- `MonthGroup` (`RunsPanel.tsx`): baris lari dibuat saat bulannya dibuka. Cari/filter tetap membuka semua bulan hasil.
+- Tes: `pwa/sharedFiles.test.ts`, `scripts/bagikan-test.mjs`, `scripts/strava-test.mjs`.
