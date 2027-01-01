@@ -1820,3 +1820,4 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `shortenKm` (`plan/generate.ts`): satu rumus pemendekan, minimal 3 km tapi tidak pernah di atas jarak semula. Sesi tanpa km dilewati oleh `scaleTo`; mode minggu memendekkan menitnya.
 - `journalNumbers` (`journal/trend.ts`): angka tren dari lari yang ditautkan, atau isian manual.
 - Tes: `plan/auditLatihan2.test.ts`.
+- `HeatBlock`: satu baris (`data-heat-toggle`), rincian di `data-heat-detail` (tertutup saat dibuka, tidak disimpan). `data-heat-hard` di luar rincian agar tetap terlihat. "Jadikan easy" memakai `shortenKm`.
