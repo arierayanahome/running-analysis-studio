@@ -1,4 +1,4 @@
-import { Check, Copy, Eye, Loader2, MessageCircle, RotateCcw, Send, Settings, Square, Trash2, WifiOff } from 'lucide-react'
+import { Brain, Check, Copy, Eye, Loader2, MessageCircle, RotateCcw, Send, Settings, Square, Trash2, WifiOff } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { hrefFor } from '../app/router'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -6,9 +6,14 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { cn } from '../lib/cn'
 import { CoachError, streamCoach } from '../features/coach/client'
 import { DataPreviewSheet } from '../features/coach/DataPreviewSheet'
-import { loadCoachContext } from '../features/coach/loadContext'
+import { loadCoachContext, loadHistory } from '../features/coach/loadContext'
+import { MemoryConsent } from '../features/coach/MemoryConsent'
+import { MemorySheet } from '../features/coach/MemorySheet'
 import { coachStore, useCoach } from '../features/coach/store'
-import { formatUsd, modelInfo, SUGGESTIONS, toApiMessages, type ChatMsg } from '../modules/coach'
+import { archiveChat, canUndo, formatUsd, KIND_LABEL, listMemories, loadMemoryBlock, modelInfo, runTool, SUGGESTIONS, toApiMessages, TOOL_LABEL, undoMemory, type ChatMsg, type MemoryOp } from '../modules/coach'
+import { getDb } from '../modules/storage'
+import type { AiMemory } from '../modules/storage/types'
+import { useLiveQuery } from '../modules/storage/useLiveQuery'
 import { useOnlineStatus } from '../modules/pwa/useOnlineStatus'
 
 const nowMs = () => Date.now()
@@ -50,6 +55,10 @@ export default function CoachPage() {
   const [input, setInput] = useState('')
   const [live, setLive] = useState<string | null>(null)
   const [preview, setPreview] = useState(false)
+  const [memOpen, setMemOpen] = useState(false)
+  const [tool, setTool] = useState<string | null>(null)
+  const memoryOn = settings.memory === true
+  const mems = useLiveQuery(() => listMemories(getDb()), []).data
   const [confirmClear, setConfirmClear] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
@@ -59,6 +68,10 @@ export default function CoachPage() {
     endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [chat.length, live])
   useEffect(() => () => abortRef.current?.abort(), [])
+  // riwayat layar yang sudah ada sebelum Memori AI menyala ikut masuk arsip (idempoten)
+  useEffect(() => {
+    if (memoryOn) void archiveChat(getDb(), coachStore.get().chat).catch(() => {})
+  }, [memoryOn])
 
   const send = async (raw: string) => {
     const q = raw.trim()
@@ -71,9 +84,15 @@ export default function CoachPage() {
     const ac = new AbortController()
     abortRef.current = ac
     let reply: ChatMsg
+    const mem: MemoryOp[] = []
     try {
-      const contextJson = await loadCoachContext()
-      const r = await streamCoach({ apiKey: key, model: settings.model, contextJson, messages: toApiMessages(base), signal: ac.signal, onText: setLive })
+      const db = getDb()
+      const [contextJson, block] = await Promise.all([loadCoachContext(nowMs(), memoryOn), memoryOn ? loadMemoryBlock(db) : null])
+      const memory =
+        block === null
+          ? null
+          : { block, run: (name: string, toolInput: unknown) => runTool(name, toolInput, { db, history: () => loadHistory(), onMemory: (op) => mem.push(op) }), onTool: setTool }
+      const r = await streamCoach({ apiKey: key, model: settings.model, contextJson, messages: toApiMessages(base), signal: ac.signal, onText: setLive, memory })
       reply = {
         role: 'assistant',
         text: r.text,
@@ -83,11 +102,15 @@ export default function CoachPage() {
       }
     } catch (e) {
       const err = e instanceof CoachError ? e : null
-      reply = { role: 'assistant', text: err?.partial ?? '', at: nowMs(), costUsd: null, error: err ? (err.kind === 'aborted' ? 'Dihentikan.' : err.message) : 'Terjadi kesalahan saat menghubungi AI.' }
+      reply = { role: 'assistant', text: err?.partial ?? '', at: nowMs(), costUsd: err?.costUsd ?? null, error: err ? (err.kind === 'aborted' ? 'Dihentikan.' : err.message) : 'Terjadi kesalahan saat menghubungi AI.' }
     } finally {
       abortRef.current = null
+      setTool(null)
     }
+    if (mem.length) reply.mem = mem
     coachStore.setChat([...base, reply])
+    // arsip gagal (mis. penyimpanan penuh) tidak boleh menghilangkan jawaban di layar
+    if (memoryOn) void archiveChat(getDb(), [...base, reply]).catch(() => {})
     setLive(null)
   }
 
@@ -132,6 +155,9 @@ export default function CoachPage() {
                 Total {formatUsd(total)}
               </span>
             )}
+            <button type="button" onClick={() => setMemOpen(true)} aria-label="Memori AI" className={cn(memoryOn && 'text-volt')} data-memory-open>
+              <Brain size={18} />
+            </button>
             <button type="button" onClick={() => setPreview(true)} aria-label="Lihat data yang dikirim" data-coach-preview-open>
               <Eye size={18} />
             </button>
@@ -146,15 +172,20 @@ export default function CoachPage() {
 
       {confirmClear && (
         <div className="mb-2 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-2.5 text-xs" role="alertdialog" aria-label="Hapus riwayat chat">
-          <span className="text-ink-2">Hapus semua riwayat chat di HP ini?</span>
-          <button type="button" onClick={() => { coachStore.setChat([]); setConfirmClear(false) }} className="font-medium text-bad" data-coach-clear-yes>
-            Ya, hapus
+          <span className="w-full text-ink-2">Bersihkan layar saja, atau hapus semua riwayat chat termasuk arsip yang dibaca AI? Catatan di Memori AI tidak ikut terhapus.</span>
+          <button type="button" onClick={() => { coachStore.setChat([]); setConfirmClear(false) }} className="font-medium text-volt" data-coach-clear-screen>
+            Bersihkan layar
+          </button>
+          <button type="button" onClick={() => { coachStore.setChat([]); setConfirmClear(false); void getDb().aiChats.clear() }} className="font-medium text-bad" data-coach-clear-yes>
+            Hapus semua
           </button>
           <button type="button" onClick={() => setConfirmClear(false)} className="font-medium text-ink-2">
             Batal
           </button>
         </div>
       )}
+
+      {!memoryOn && !settings.memoryAsked && <MemoryConsent onLater={() => coachStore.setSettings({ memoryAsked: true })} />}
 
       <div className="flex-1 space-y-2.5" data-coach-thread>
         {chat.length === 0 && !busy && (
@@ -170,13 +201,14 @@ export default function CoachPage() {
           </div>
         )}
         {chat.map((m, i) => (
-          <Bubble key={`${m.at}-${i}`} m={m} onRetry={i === lastIdx && m.role === 'assistant' && m.error && m.error !== 'Dihentikan.' && !busy && online ? retry : undefined} />
+          <Bubble key={`${m.at}-${i}`} m={m} mems={mems} onRetry={i === lastIdx && m.role === 'assistant' && m.error && m.error !== 'Dihentikan.' && !busy && online ? retry : undefined} />
         ))}
         {busy && (
           <div className="mr-6 rounded-2xl rounded-bl-md border border-line bg-surface px-3 py-2 text-sm text-ink-2" data-coach-msg="assistant" data-coach-streaming>
-            {live ? <Rich text={live} /> : (
+            {live && <Rich text={live} />}
+            {(!live || tool) && (
               <span className="inline-flex items-center gap-1.5 text-ink-3">
-                <Loader2 size={14} className="animate-spin" aria-hidden /> Membaca data & berpikir…
+                <Loader2 size={14} className="animate-spin" aria-hidden /> {(tool && TOOL_LABEL[tool]) || 'Membaca data & berpikir…'}
               </span>
             )}
           </div>
@@ -234,6 +266,7 @@ export default function CoachPage() {
         </form>
         <p className="text-center text-[10.5px] text-ink-3">Jawaban AI bisa keliru dan bukan diagnosis medis. Biaya ditagih ke kunci API Anda.</p>
       </div>
+      <MemorySheet open={memOpen} onClose={() => setMemOpen(false)} />
       <DataPreviewSheet open={preview} onClose={() => setPreview(false)} />
     </div>
   )
@@ -259,7 +292,32 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-function Bubble({ m, onRetry }: { m: ChatMsg; onRetry?: () => void }) {
+/** Tanda "Diingat" di bawah jawaban; Batal hanya selama catatannya belum berubah lagi. */
+function MemoryNotes({ ops, mems }: { ops: readonly MemoryOp[]; mems: readonly AiMemory[] | undefined }) {
+  return (
+    <ul className="mt-2 space-y-1 border-t border-line pt-1.5 text-xs text-ink-3" data-memory-notes>
+      {ops.map((op, i) => {
+        const m = op.after ?? op.before
+        if (!m) return null
+        return (
+          <li key={i} className="flex items-start gap-1.5" data-memory-note>
+            <Brain size={12} className="mt-0.5 shrink-0 text-volt" aria-hidden />
+            <span className="min-w-0 flex-1 break-words">
+              {op.after ? (op.before ? 'Diperbarui' : 'Diingat') : 'Dilupakan'} ({KIND_LABEL[m.kind]}): {m.text}
+            </span>
+            {mems && canUndo(op, mems) && (
+              <button type="button" onClick={() => void undoMemory(getDb(), op).catch(() => {})} className="-my-1 px-1.5 py-1 font-medium text-volt" data-memory-undo>
+                Batal
+              </button>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function Bubble({ m, mems, onRetry }: { m: ChatMsg; mems: readonly AiMemory[] | undefined; onRetry?: () => void }) {
   if (m.role === 'user')
     return (
       <div className="ml-8 whitespace-pre-wrap rounded-2xl rounded-br-md bg-volt/15 px-3 py-2 text-sm text-ink" data-coach-msg="user">
@@ -279,6 +337,7 @@ function Bubble({ m, onRetry }: { m: ChatMsg; onRetry?: () => void }) {
           <RotateCcw size={12} aria-hidden /> Coba lagi
         </button>
       )}
+      {m.mem && <MemoryNotes ops={m.mem} mems={mems} />}
       {(m.costUsd != null || (m.text && !m.error)) && (
         <div className="mt-1 flex items-center justify-end gap-3">
           {m.text && !m.error && <CopyButton text={m.text} />}

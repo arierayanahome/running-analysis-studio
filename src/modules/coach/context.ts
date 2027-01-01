@@ -16,6 +16,7 @@ import type { ProgramProgress } from '../plan/progress'
 import { SKIP_LABEL } from '../plan/skip'
 import type { Split } from '../streams/analyze'
 import type { FitnessSummary } from '../training'
+import type { monthlyHistory } from './history'
 import { physioOut, type PhysioFacts } from './physio'
 import { DAY_MS as DAY, addDays as shift, dayMs as ms } from '../../lib/dates'
 
@@ -44,6 +45,8 @@ export interface CoachContextInput {
   program?: { goal: PlanGoal | null; progress: ProgramProgress; discipline: DisciplineSummary } | null
   /** v0.10.55: VDOT, VO2max, HR maks/istirahat, LTHR, zona HR */
   physio?: PhysioFacts | null
+  /** 0.11.34: ringkasan seluruh riwayat per bulan; hanya saat Memori AI menyala */
+  history?: ReturnType<typeof monthlyHistory> | null
 }
 
 const GOAL_ID: Record<PlanGoal['kind'], string> = { race: 'lomba', pace: 'target pace', hr: 'aerobik (HR)', base: 'konsisten & volume', vo2: 'VO2max' }
@@ -238,6 +241,7 @@ export function buildCoachContext(i: CoachContextInput) {
       })),
     program: i.program ? programOut(i.program) : null,
     fisiologi: i.physio ? physioOut(i.physio) : null,
+    ...(i.history ? { riwayat_bulanan: i.history } : {}),
     strength_28_hari: { sesi: strength28.length, terakhir: strength28.map((s) => s.date).sort().at(-1) ?? null },
     badminton_28_hari: { sesi: cross28.length, total_menit: crossMin ? Math.round(crossMin / 60) : null },
   }
@@ -250,7 +254,7 @@ export const contextText = (c: CoachContext): string => JSON.stringify(c, null, 
 
 /** 15B: ringkasan bahasa biasa dari blok data yang PERSIS sama dengan yang dikirim (bagian kosong dilewati). */
 export interface ContextRow {
-  id: 'runs' | 'readiness' | 'load' | 'races' | 'program' | 'physio' | 'other'
+  id: 'runs' | 'readiness' | 'load' | 'races' | 'program' | 'physio' | 'other' | 'history'
   label: string
   detail: string
 }
@@ -274,6 +278,8 @@ export function contextSummary(c: CoachContext): ContextRow[] {
     rows.push({ id: 'program', label: 'Program', detail: parts.join(' · ') })
   }
   if (c.fisiologi) rows.push({ id: 'physio', label: 'Fisiologi', detail: 'perkiraan VDOT, zona HR & ambang laktat' })
+  const h = c.riwayat_bulanan
+  if (h?.per_bulan.length) rows.push({ id: 'history', label: 'Seluruh riwayat', detail: `${h.per_bulan.length} bulan · ${h.total_lari} lari · ${fmtKm(h.total_km ?? 0)} km (ringkasan per bulan)` })
   const st = c.strength_28_hari.sesi
   const bd = c.badminton_28_hari.sesi
   if (st || bd) rows.push({ id: 'other', label: 'Strength & badminton', detail: `${[st ? `strength ${st} sesi` : null, bd ? `badminton ${bd} sesi` : null].filter(Boolean).join(' · ')} (28 hari)` })

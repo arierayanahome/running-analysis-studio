@@ -3,6 +3,7 @@
  * tidak ikut "Bagikan backup", dan tidak ditulis ke log diagnostik.
  * Kunci API milik pengguna sendiri; aplikasi tidak punya server.
  */
+import type { MemoryOp } from './memory'
 
 export const COACH_KEY = 'rt40-coach'
 export const COACH_API_KEY = 'rt40-coach-key'
@@ -40,6 +41,10 @@ export interface CoachSettings {
   /** waktu persetujuan pengiriman data (epoch ms); null = belum setuju */
   consentAt: number | null
   model: CoachModel
+  /** 0.11.34: Memori AI disetujui & menyala (memori, arsip tanya-jawab, seluruh riwayat latihan). Tidak ada = belum/mati. */
+  memory?: boolean
+  /** tawaran Memori AI di halaman Tanya AI sudah ditutup */
+  memoryAsked?: boolean
 }
 export const DEFAULT_COACH: CoachSettings = { enabled: false, consentAt: null, model: DEFAULT_MODEL }
 
@@ -51,6 +56,8 @@ export function parseCoach(raw: string | null): CoachSettings {
       enabled: v.enabled === true,
       consentAt: typeof v.consentAt === 'number' && Number.isFinite(v.consentAt) ? v.consentAt : null,
       model: MODELS.some((m) => m.id === v.model) ? (v.model as CoachModel) : (typeof v.model === 'string' && LEGACY_MODEL[v.model]) || DEFAULT_MODEL,
+      ...(v.memory === true ? { memory: true } : {}),
+      ...(v.memoryAsked === true ? { memoryAsked: true } : {}),
     }
   } catch {
     return DEFAULT_COACH
@@ -83,6 +90,8 @@ export interface ChatMsg {
   costUsd?: number | null
   /** balasan tidak selesai (error/dibatalkan/ditolak) */
   error?: string | null
+  /** 0.11.34: perubahan memori selama balasan ini (untuk tanda "Diingat" + Batal) */
+  mem?: MemoryOp[]
 }
 
 export const CHAT_MAX = 60

@@ -330,7 +330,7 @@ function ClearSheet({ onClose, onDone }: { onClose: () => void; onDone: (text: s
     <BottomSheet open title="Hapus semua data lokal?" onClose={onClose}>
       <div className="space-y-3 text-sm">
         <p className="text-ink-2">
-          Seluruh sesi, metrik, landmark, laporan, catatan, jurnal, riwayat lari & rekaman detail, sesi strength, program latihan, hasil medical checkup, PAR-Q+, riwayat cedera, setelan tampilan, serta kunci API &amp; riwayat Tanya AI dihapus permanen dari perangkat ini. Tidak bisa dibatalkan —
+          Seluruh sesi, metrik, landmark, laporan, catatan, jurnal, riwayat lari & rekaman detail, sesi strength, program latihan, hasil medical checkup, PAR-Q+, riwayat cedera, setelan tampilan, serta kunci API, riwayat &amp; memori Tanya AI dihapus permanen dari perangkat ini. Tidak bisa dibatalkan —
           export dulu bila ingin menyimpan cadangan.
         </p>
         <label className="flex items-start gap-2 text-ink-2">

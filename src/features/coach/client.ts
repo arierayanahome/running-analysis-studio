@@ -3,7 +3,8 @@
  * SDK dimuat dinamis hanya saat dipakai agar bundle utama tidak membesar.
  * Kunci API tidak pernah ditulis ke log/diagnostik.
  */
-import { dataBlock, estimateCostUsd, MAX_TOKENS, modelInfo, SYSTEM_PROMPT, type CoachModel } from '../../modules/coach'
+import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta/messages'
+import { COACH_TOOLS, dataBlock, estimateCostUsd, MAX_TOKENS, modelInfo, systemPrompt, type CoachModel } from '../../modules/coach'
 
 /** Alamat API bisa diganti hanya untuk uji otomatis (window.__coachBaseURL). */
 const baseURL = () => (globalThis as { __coachBaseURL?: string }).__coachBaseURL
@@ -18,6 +19,8 @@ export class CoachError extends Error {
   kind: CoachErrorKind
   /** teks yang sempat diterima sebelum gagal */
   partial = ''
+  /** biaya putaran yang sudah selesai sebelum gagal */
+  costUsd: number | null = null
   constructor(kind: CoachErrorKind, message: string) {
     super(message)
     this.kind = kind
@@ -60,6 +63,16 @@ export interface StreamResult {
   truncated: boolean
 }
 
+/** Batas putaran alat per pertanyaan (tiap putaran = satu panggilan API berbayar). */
+export const MAX_TOOL_ROUNDS = 5
+
+export interface CoachMemory {
+  /** blok <memori>; dibekukan selama satu pertanyaan */
+  block: string
+  run: (name: string, input: unknown) => Promise<{ content: string; isError: boolean }>
+  onTool: (name: string | null) => void
+}
+
 export async function streamCoach(opts: {
   apiKey: string
   model: CoachModel
@@ -67,41 +80,64 @@ export async function streamCoach(opts: {
   messages: { role: 'user' | 'assistant'; content: string }[]
   signal: AbortSignal
   onText: (fullText: string) => void
+  /** 0.11.34: Memori AI menyala → blok memori & alat ikut */
+  memory?: CoachMemory | null
 }): Promise<StreamResult> {
   const { Anthropic, client } = await makeClient(opts.apiKey)
   const info = modelInfo(opts.model)
+  const mem = opts.memory ?? null
+  // Awalan (alat, system, pesan lama) tidak diubah selama putaran alat; hanya ditambah di belakang.
+  const system = [
+    { type: 'text' as const, text: systemPrompt(!!mem) },
+    { type: 'text' as const, text: dataBlock(opts.contextJson), cache_control: { type: 'ephemeral' as const } },
+    // sesudah tanda cache: memori berubah tidak membatalkan cache data latihan
+    ...(mem ? [{ type: 'text' as const, text: mem.block }] : []),
+  ]
+  const messages: BetaMessageParam[] = [...opts.messages]
   let text = ''
+  let cost: number | null = null
   try {
-    const stream = client.beta.messages.stream(
-      {
-        model: opts.model,
-        max_tokens: MAX_TOKENS,
-        // instruksi tetap + data latihan; ditandai cache agar pertanyaan lanjutan lebih murah
-        system: [
-          { type: 'text', text: SYSTEM_PROMPT },
-          { type: 'text', text: dataBlock(opts.contextJson), cache_control: { type: 'ephemeral' } },
-        ],
-        output_config: { effort: 'low' },
-        messages: opts.messages,
-        // fallback otomatis di server bila ditolak filter keamanan (Opus/Sonnet)
-        ...(info.fallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
-      },
-      { signal: opts.signal },
-    )
-    stream.on('text', (delta) => {
-      text += delta
-      opts.onText(text)
-    })
-    const msg = await stream.finalMessage()
-    return {
-      text,
-      costUsd: msg.usage ? estimateCostUsd(msg.usage, opts.model) : null,
-      refused: msg.stop_reason === 'refusal',
-      truncated: msg.stop_reason === 'max_tokens',
+    for (let round = 0; ; round++) {
+      const before = text
+      const stream = client.beta.messages.stream(
+        {
+          model: opts.model,
+          max_tokens: MAX_TOKENS,
+          // instruksi tetap + data latihan; ditandai cache agar pertanyaan lanjutan lebih murah
+          system,
+          output_config: { effort: 'low' },
+          messages: [...messages],
+          ...(mem ? { tools: COACH_TOOLS } : {}),
+          // fallback otomatis di server bila ditolak filter keamanan (Opus/Sonnet)
+          ...(info.fallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
+        },
+        { signal: opts.signal },
+      )
+      stream.on('text', (delta) => {
+        if (text === before && before) text += '\n\n'
+        text += delta
+        opts.onText(text)
+      })
+      const msg = await stream.finalMessage()
+      if (msg.usage) cost = (cost ?? 0) + estimateCostUsd(msg.usage, opts.model)
+      // alat hanya dijalankan pada stop_reason tool_use (bukan saat terpotong atau ditolak)
+      const calls = mem && msg.stop_reason === 'tool_use' ? msg.content.filter((b) => b.type === 'tool_use') : []
+      if (!mem || !calls.length || round > MAX_TOOL_ROUNDS) return { text, costUsd: cost, refused: msg.stop_reason === 'refusal', truncated: msg.stop_reason === 'max_tokens' }
+
+      const results: BetaToolResultBlockParam[] = []
+      for (const c of calls) {
+        if (opts.signal.aborted) throw new CoachError('aborted', 'Dibatalkan.')
+        mem.onTool(c.name)
+        const r = round >= MAX_TOOL_ROUNDS ? { content: 'Batas alat untuk pertanyaan ini tercapai. Jawab sekarang dengan data yang sudah ada.', isError: true } : await mem.run(c.name, c.input)
+        results.push({ type: 'tool_result', tool_use_id: c.id, content: r.content, ...(r.isError ? { is_error: true } : {}) })
+      }
+      mem.onTool(null)
+      messages.push({ role: 'assistant', content: msg.content }, { role: 'user', content: results })
     }
   } catch (e) {
     const err = toCoachError(Anthropic, e)
     err.partial = text
+    err.costUsd = cost
     throw err
   }
 }

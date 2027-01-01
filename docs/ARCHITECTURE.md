@@ -1789,3 +1789,15 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `timeAtVdot` (`modules/physio/physio.ts`): batas atas pencarian 6 → 10 jam, sehingga VDOT rendah untuk 42,2 km tidak lagi keluar 6:00:00 (dipakai saran pace coach). Prediksi lomba memakai Riegel dan tidak terdampak.
 - Uji: `plan/auditProgram.test.ts` +5, `physio/physio.test.ts` +1. Di 0.11.32 empat gagal (minggu ringan 6 dan 7 hari, minggu bangun, VDOT 20). Belum dicoba di HP pengguna.
 
+
+## Memori AI di Tanya AI (0.11.34)
+
+- Prinsip: model tidak dilatih. "Ingatan" = catatan pendek di HP yang dikirim lagi di setiap pertanyaan, ditambah alat untuk membuka data lama.
+- Penyimpanan: Dexie v13, `aiMemories` (maks. 100 catatan × 300 karakter) dan `aiChats` (arsip tanya-jawab yang berhasil, id = `chat-<waktu pertanyaan>` sehingga pengarsipan idempoten). Riwayat layar tetap di localStorage (60 pesan); arsip tidak dibatasi. Keduanya ikut cadangan dan "Hapus semua data". Kunci API dan setelan tetap di localStorage dan tidak ikut cadangan.
+- Persetujuan: `CoachSettings.memory`. Persetujuan lama tidak diperluas diam-diam: pengguna lama mendapat tawaran (`MemoryConsent`); sebelum setuju, permintaan ke API sama seperti 0.11.33. Mati = catatan tetap tersimpan, tidak dikirim.
+- `modules/coach`:
+  - `memory.ts`: CRUD, `MemoryOp` (before/after) untuk Batal. `canUndo` menolak bila catatan sudah berubah lagi.
+  - `history.ts`: `monthlyHistory` (maks. 60 bulan, masuk `riwayat_bulanan`) dan `queryHistory` (maks. 60 baris, `total_cocok` selalu jujur). Batas privasi sama dengan `context.ts`.
+  - `tools.ts`: alat `ingat`, `cari_obrolan_lama`, `riwayat_latihan`. Input model divalidasi; kesalahan dikembalikan sebagai `is_error`.
+- `features/coach/client.ts`: putaran alat manual. Blok memori diletakkan sesudah penanda cache supaya catatan baru tidak membatalkan cache data latihan. Selama satu pertanyaan `system`, `tools`, dan pesan lama tidak diubah (hanya ditambah) karena blok thinking terikat pada awalan percakapan. Maks. 5 putaran alat, lalu dua panggilan dengan pesan "batas tercapai" (total maks. 7 panggilan). Biaya yang ditampilkan = jumlah semua panggilan.
+- Uji: `coach/memory.test.ts` dan `scripts/memori-test.mjs` (juga di CI), dengan API tiruan. Ketepatan model memilih apa yang dicatat belum diuji dengan API sungguhan. Belum dicoba di HP pengguna.

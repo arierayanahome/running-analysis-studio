@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Activity, ActivityStream, AnalysisResult, BattleProfile, Checkin, Checkup, CrossSession, Injury, ParqRecord, Shoe, LandmarkFrame, PerformanceJournalEntry, Session, PlanWorkout, SettingEntry, StrengthSession, TrainingPlan } from './types'
+import type { Activity, AiChatPair, AiMemory, ActivityStream, AnalysisResult, BattleProfile, Checkin, Checkup, CrossSession, Injury, ParqRecord, Shoe, LandmarkFrame, PerformanceJournalEntry, Session, PlanWorkout, SettingEntry, StrengthSession, TrainingPlan } from './types'
 
 export const DB_NAME = 'running-analysis-studio'
 
@@ -30,6 +30,8 @@ export class StudioDB extends Dexie {
   checkups!: EntityTable<Checkup, 'id'>
   parq!: EntityTable<ParqRecord, 'id'>
   injuries!: EntityTable<Injury, 'id'>
+  aiMemories!: EntityTable<AiMemory, 'id'>
+  aiChats!: EntityTable<AiChatPair, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -105,6 +107,12 @@ export class StudioDB extends Dexie {
     this.version(12).stores({
       parq: 'id, date',
       injuries: 'id, startDate',
+    })
+
+    // v13 (0.11.34): memori AI & arsip tanya-jawab Tanya AI (ikut file cadangan; kunci API tetap di localStorage).
+    this.version(13).stores({
+      aiMemories: 'id',
+      aiChats: 'id, at',
     })
   }
 }
