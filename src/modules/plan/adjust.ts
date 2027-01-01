@@ -16,7 +16,7 @@ import { painFlags } from '../checkin/checkin'
 import { ACWR_HIGH } from '../load/load'
 import type { ReadinessSummary } from '../readiness/readiness'
 import type { Checkin, PlanWorkout, WorkoutAdjustment } from '../storage/types'
-import { round05 } from './generate'
+import { shortenKm } from './generate'
 
 export interface AdjustSuggestion {
   to: WorkoutAdjustment['to']
@@ -43,7 +43,7 @@ export interface RecoveryContext {
 
 /** Masa pemulihan: sesi berat jadi easy pendek (60%). `day` = H+n pada tanggal sesi. */
 function recoveryAdjust(w: PlanWorkout, recovery: RecoveryContext, day: number): AdjustSuggestion {
-  const km = Math.max(3, round05((w.distanceKm ?? 6) * 0.6))
+  const km = shortenKm(w.distanceKm ?? 6, 0.6)
   return {
     to: 'easy',
     km,
@@ -121,11 +121,11 @@ export function suggestAdjustment(w: PlanWorkout, checkins: readonly Checkin[], 
   const reason = tired.join(' · ').replace(/^./, (x) => x.toUpperCase())
   const source: AdjustSuggestion['source'] = tired.length > feel ? 'signals' : 'checkin'
   if (w.kind === 'quality') {
-    const km = Math.max(3, round05((w.distanceKm ?? 6) * 0.6))
+    const km = shortenKm(w.distanceKm ?? 6, 0.6)
     return { to: 'easy', km, title: `Easy run · ${fmt(km)} km`, reason, text: `Ganti ${w.title.toLowerCase()} dengan easy run pendek (napas santai, bisa ngobrol). Sesi berat bisa digeser ke hari setelah badan pulih.`, note: null, source }
   }
   if (w.kind === 'long' && w.distanceKm) {
-    const km = Math.max(3, round05(w.distanceKm * 0.7))
+    const km = shortenKm(w.distanceKm, 0.7)
     return { to: 'shorten', km, title: `Long run dipendekkan · ${fmt(km)} km`, reason, text: `Potong jarak sekitar 30% dan jaga pace tetap santai.`, note: null, source }
   }
   return null

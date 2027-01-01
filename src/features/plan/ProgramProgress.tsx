@@ -219,7 +219,7 @@ export function ProgramProgress({ plan, today, part }: { plan: TrainingPlan; tod
             </>
           )}
           <p className="mt-2 text-[11px] text-ink-3">
-            50% sesi selesai (sesi kunci 2×) · 25% sesuai resep · 15% tepat hari · 10% strength & check-in. Sesi yang diubah jadi istirahat (sakit/sibuk/liburan) tidak dihitung; disesuaikan lewat check-in dihitung selesai. ≥85 Sangat disiplin · 70–84 Disiplin · 50–69 Cukup · &lt;50 Perlu dibenahi.
+            50% sesi selesai (sesi kunci 2×) · 25% sesuai resep · 15% tepat hari (dipindah / dijalani di hari lain = setengah) · 10% strength & check-in. Sesi yang diubah jadi istirahat (sakit/sibuk/liburan) tidak dihitung; disesuaikan lewat check-in dihitung selesai. ≥85 Sangat disiplin · 70–84 Disiplin · 50–69 Cukup · &lt;50 Perlu dibenahi.
           </p>
         </details>
       </div>

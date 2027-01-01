@@ -7,6 +7,7 @@
  */
 import type { PlanRace, PlanWorkout, TrainingPlan } from '../storage/types'
 import { addDays, daysBetween, isFunRace, planRaces, raceDraft, type Draft } from './generate'
+import { isRestLike } from './effective'
 import { weekStart } from '../training/fitness'
 
 export interface AddRaceInput {
@@ -21,6 +22,8 @@ export type AddRacePlan =
 
 const fmtKm = (v: number) => `${v.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`
 const changeable = (w: PlanWorkout, today: string) => w.status === 'planned' && w.date >= today && w.kind !== 'strength'
+/** 0.11.38: baris istirahat bukan lari — tidak bisa mewakili lari yang diganti lomba. */
+const realRun = (w: PlanWorkout) => w.kind !== 'strength' && !isRestLike(w)
 
 /** Rentang tanggal yang boleh: hari ini s.d. akhir program, dan sebelum acuan siklus bila program tanpa lomba PB. */
 export function addRaceWindow(plan: TrainingPlan, workouts: readonly PlanWorkout[], today: string): { from: string; to: string } | null {
@@ -50,13 +53,13 @@ export function planAddRace(plan: TrainingPlan, workouts: readonly PlanWorkout[]
   const inWeek = workouts.filter((w) => w.week === week)
   const removed: PlanWorkout[] = inWeek.filter((w) => w.date === input.date && changeable(w, today))
   const dayBefore = addDays(input.date, -1)
-  if (!inWeek.some((w) => w.date === input.date && w.kind !== 'strength')) {
+  if (!inWeek.some((w) => w.date === input.date && realRun(w))) {
     const easy = inWeek
-      .filter((w) => w.kind === 'easy' && w.date !== dayBefore && changeable(w, today))
+      .filter((w) => w.kind === 'easy' && realRun(w) && w.date !== dayBefore && changeable(w, today))
       .sort((a, b) => Math.abs(daysBetween(a.date, input.date)) - Math.abs(daysBetween(b.date, input.date)) || a.date.localeCompare(b.date))[0]
     if (easy) removed.push(easy)
   }
-  if (input.distanceKm >= 8) for (const w of inWeek) if (w.kind === 'long' && changeable(w, today) && !removed.includes(w)) removed.push(w)
+  if (input.distanceKm >= 8) for (const w of inWeek) if (w.kind === 'long' && realRun(w) && changeable(w, today) && !removed.includes(w)) removed.push(w)
 
   const race: PlanRace = { id, name: input.name.trim() || 'Lomba', date: input.date, distanceKm: input.distanceKm, targetSec: input.targetSec, goal: 'fun', added: { at: now, removed } }
   const phase = inWeek.find((w) => w.kind !== 'strength')?.phase ?? inWeek[0]?.phase ?? 'base'

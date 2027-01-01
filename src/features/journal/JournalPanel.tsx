@@ -13,7 +13,7 @@ import { CheckinTrendCard } from '../checkin/CheckinTrendCard'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
 import { CAMERA_ANGLE_LABEL } from '../../lib/labels'
-import { deleteJournal, emptyForm, formatPace, listJournal, saveJournal, toForm, validateJournal, type JournalErrors, type JournalForm } from '../../modules/journal'
+import { deleteJournal, emptyForm, formatPace, journalNumbers, listJournal, saveJournal, toForm, validateJournal, type JournalErrors, type JournalForm } from '../../modules/journal'
 import { getDb, listSessions, useLiveQuery } from '../../modules/storage'
 import type { Activity, PerformanceJournalEntry } from '../../modules/storage/types'
 import { activityPace, listActivities, runDisplayName } from '../../modules/activities'
@@ -68,7 +68,7 @@ export function JournalPanel({ runId }: { runId?: string }) {
       <CheckinTrendCard />
       <CheckinHistory />
 
-      {q.status === 'ready' && entries.length >= 2 && <Trends entries={entries} />}
+      {q.status === 'ready' && entries.length >= 2 && <Trends entries={entries} runById={runById} />}
 
       <Card title="Catatan per lari" icon={<HeartPulse size={14} aria-hidden />}>
         {/* 14W: lari terbaru (7 hari) yang belum dicatat langsung ditawarkan — isian sama dengan "Isi sekarang" di detail lari */}
@@ -185,11 +185,11 @@ function EntryRow({ e, run, onEdit, onDelete }: { e: PerformanceJournalEntry; ru
 }
 
 /** Tren mini (SVG). Hanya nilai yang diisi; urut tanggal lama → baru. */
-function Trends({ entries }: { entries: PerformanceJournalEntry[] }) {
-  const chrono = [...entries].reverse()
+function Trends({ entries, runById }: { entries: PerformanceJournalEntry[]; runById: ReadonlyMap<string, Activity> }) {
+  const chrono = [...entries].reverse().map((e) => ({ rpe: e.rpe, ...journalNumbers(e, e.activityId ? (runById.get(e.activityId) ?? null) : null) }))
   const rows = [
-    { key: 'pace', label: 'Pace', values: chrono.map((e) => e.averagePace), fmt: (v: number) => `${formatPace(v)} /km`, note: 'lebih kecil = lebih cepat' },
-    { key: 'hr', label: 'HR rata-rata', values: chrono.map((e) => e.averageHeartRate), fmt: (v: number) => `${v} bpm`, note: '' },
+    { key: 'pace', label: 'Pace', values: chrono.map((e) => e.pace), fmt: (v: number) => `${formatPace(v)} /km`, note: 'lebih kecil = lebih cepat' },
+    { key: 'hr', label: 'HR rata-rata', values: chrono.map((e) => e.hr), fmt: (v: number) => `${v} bpm`, note: '' },
     { key: 'distance', label: 'Jarak', values: chrono.map((e) => e.distance), fmt: (v: number) => `${num(v, 2)} km`, note: '' },
     { key: 'rpe', label: 'RPE', values: chrono.map((e) => e.rpe), fmt: (v: number) => String(v), note: '' },
   ]

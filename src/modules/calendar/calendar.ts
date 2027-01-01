@@ -3,6 +3,7 @@
  * Lari = hijau, badminton = biru, strength = merah; dua jenis sehari = titik terbelah.
  * Rencana (outline) hanya untuk hari ini & yang akan datang dari program aktif.
  */
+import { isRestLike } from '../plan/effective'
 import type { Activity, CrossSession, PlanWorkout, StrengthSession } from '../storage/types'
 import type { DayIntensity, DayMark } from './intensity'
 import { weekdayOf, isoOfMs } from '../../lib/dates'
@@ -30,7 +31,7 @@ export interface CalendarInput {
   activities: readonly Pick<Activity, 'date'>[]
   strength: readonly Pick<StrengthSession, 'date' | 'finishedAt'>[]
   cross: readonly Pick<CrossSession, 'date'>[]
-  workouts: readonly Pick<PlanWorkout, 'date' | 'status'>[]
+  workouts: readonly Pick<PlanWorkout, 'date' | 'status' | 'adjustment' | 'edit'>[]
   /** Phase 9D (opsional) */
   intensity?: ReadonlyMap<string, DayIntensity>
 }
@@ -57,7 +58,7 @@ export function monthCalendar(ym: string, input: CalendarInput, today: string): 
   input.activities.forEach((a) => add(a.date, 'run'))
   input.cross.forEach((c) => add(c.date, 'badminton'))
   input.strength.forEach((s) => s.finishedAt !== null && add(s.date, 'strength'))
-  const plannedDates = new Set(input.workouts.filter((w) => w.date >= today && w.status !== 'skipped').map((w) => w.date))
+  const plannedDates = new Set(input.workouts.filter((w) => w.date >= today && w.status !== 'skipped' && !isRestLike(w)).map((w) => w.date))
   const counts: Record<DotKind, number> = { run: 0, badminton: 0, strength: 0 }
   const marks: Record<DayMark, number> = { hard: 0, big: 0 }
   const days: CalendarDay[] = Array.from({ length: n }, (_, i) => {

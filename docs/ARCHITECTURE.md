@@ -1812,3 +1812,11 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `strengthTarget` (`strength/hub.ts`): setelan program; 2x bila tidak ada program; null bila program tanpa strength.
 - `WorkoutEdit.mode`: mode minggu tetap diingat setelah sesi digeser, sehingga `undoWeekMode` mengembalikan isinya di hari pindahan. Ubahan manual sesudah mode menghapusnya.
 - Tes: `plan/auditLatihan.test.ts`, `scripts/auditlatihan-test.mjs`.
+
+### Lanjutan (0.11.38)
+
+- `weekDiscipline`: "tepat hari" = tanggal sesi sama dengan `edit.original.date` dan larinya di hari itu; selain itu setengah. Resep dinilai dari lari yang benar-benar dipakai sesi itu (`activityId` untuk lintas hari).
+- `planAddRace`: baris istirahat tidak dihitung sebagai lari. Baris istirahat di hari lomba ikut diganti dan kembali bila lombanya dihapus.
+- `shortenKm` (`plan/generate.ts`): satu rumus pemendekan, minimal 3 km tapi tidak pernah di atas jarak semula. Sesi tanpa km dilewati oleh `scaleTo`; mode minggu memendekkan menitnya.
+- `journalNumbers` (`journal/trend.ts`): angka tren dari lari yang ditautkan, atau isian manual.
+- Tes: `plan/auditLatihan2.test.ts`.

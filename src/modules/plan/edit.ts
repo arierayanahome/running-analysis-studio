@@ -7,7 +7,7 @@
  */
 import { weekStart } from '../training/fitness'
 import type { EditReason, PlanGoal, PlanWorkout, TrainingPlan, WorkoutSnapshot } from '../storage/types'
-import { addDays, dayOfWeek, distClass, EFFORT, pacesFrom, planRaces, qualitySession, racePace, round05, upcomingRaces, type DistClass, type Paces } from './generate'
+import { addDays, dayOfWeek, distClass, EFFORT, pacesFrom, planRaces, qualitySession, racePace, round05, shortenKm, upcomingRaces, type DistClass, type Paces } from './generate'
 import { DAY_LONG } from './defaults'
 import { templateForPlace } from '../strength/templates'
 
@@ -261,7 +261,9 @@ export function applyWeekMode(mode: WeekMode, week: readonly PlanWorkout[], toda
 function applyMode(mode: WeekMode, week: readonly PlanWorkout[], today: string, ctx: EditCtx, now: number, doneIds: ReadonlySet<string>): PlanWorkout[] {
   const open = week.filter((w) => w.date >= today && w.status === 'planned' && !doneIds.has(w.id) && w.kind !== 'race' && !isRest(w)).sort((a, b) => a.date.localeCompare(b.date))
   const out: PlanWorkout[] = []
-  const shorter = (w: PlanWorkout, f: number) => Math.max(MIN_KM, round05((w.distanceKm ?? MIN_KM) * f))
+  // [km, menit]: sesi berbasis menit dipendekkan menitnya (kelipatan 5, minimal 10), bukan diganti 3 km
+  const shorter = (w: PlanWorkout, f: number): [number | null, number | null] =>
+    w.distanceKm === null && w.durationMin !== null ? [null, Math.min(w.durationMin, Math.max(10, Math.round((w.durationMin * f) / 5) * 5))] : [shortenKm(w.distanceKm ?? MIN_KM, f), null]
   if (mode === 'sick') return open.map((w) => buildEdit(w, 'rest', null, null, ctx, now, 'sick'))
   if (mode === 'busy') {
     let keptHard = false
@@ -271,16 +273,16 @@ function applyMode(mode: WeekMode, week: readonly PlanWorkout[], today: string, 
         if (keptStrength) out.push(buildEdit(w, 'rest', null, null, ctx, now, 'busy'))
         keptStrength = true
       } else if (w.kind === 'quality') {
-        if (keptHard) out.push(buildEdit(w, 'easy', shorter(w, 0.6), null, ctx, now, 'busy'))
+        if (keptHard) out.push(buildEdit(w, 'easy', ...shorter(w, 0.6), ctx, now, 'busy'))
         keptHard = true
-      } else if (w.kind === 'long') out.push(buildEdit(w, 'long', shorter(w, 0.7), null, ctx, now, 'busy'))
-      else out.push(buildEdit(w, 'easy', shorter(w, 0.6), null, ctx, now, 'busy'))
+      } else if (w.kind === 'long') out.push(buildEdit(w, 'long', ...shorter(w, 0.7), ctx, now, 'busy'))
+      else out.push(buildEdit(w, 'easy', ...shorter(w, 0.6), ctx, now, 'busy'))
     }
     return out
   }
   for (const w of open) {
-    if (w.kind === 'quality') out.push(buildEdit(w, 'easy', shorter(w, 0.7), null, ctx, now, 'holiday'))
-    else if (w.kind === 'long') out.push(buildEdit(w, 'long', shorter(w, 0.8), null, ctx, now, 'holiday'))
+    if (w.kind === 'quality') out.push(buildEdit(w, 'easy', ...shorter(w, 0.7), ctx, now, 'holiday'))
+    else if (w.kind === 'long') out.push(buildEdit(w, 'long', ...shorter(w, 0.8), ctx, now, 'holiday'))
     else if (w.kind === 'strength') out.push({ ...buildEdit(w, 'strength', null, null, ctx, now, 'holiday'), strengthTemplateId: 'core', description: 'Liburan: core & stabilitas ringan tanpa alat, 15 menit.' })
   }
   return out
