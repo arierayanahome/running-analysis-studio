@@ -1843,3 +1843,10 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Setelan `calendarSend` = `{ prefs, sent }`; hanya di perangkat, tidak ikut backup. `calendarChanges` membandingkan sidik isi acara dengan jadwal sekarang.
 - UID memuat sidik isi, jadi sesi yang berubah masuk sebagai acara baru dan yang lama dihapus manual. Kalender tidak bisa dibaca balik: "sudah dikirim" berarti filenya sudah diunduh.
 - UI: `CalendarSend.tsx` di bawah daftar hari `PlanView`. Tes: `plan/calendarSend.test.ts`, `scripts/kalender-test.mjs`.
+
+### Ringkasan setelah lari (0.11.42)
+
+- `plan/runSummary.ts` (murni): satu lari + sesi efektifnya → kalimat, baris jarak/pace/HR/RPE, pesan sesi lari berikutnya. Tidak disimpan, selalu dihitung ulang.
+- Ambang dipakai bersama: `distOver` (110%) dan pasangannya 90%, `paceVsBand`, `hrVsBand`, `heatPace`, `rpeTarget`. Sesi quality tidak dinilai dari rata-rata (memuat pemanasan); zona perkiraan tidak dipakai menilai HR.
+- Null untuk lomba dan lari lama di luar program. Pesan berikutnya hanya untuk lari terbaru (hari ini/kemarin).
+- UI: `features/runcheck/RunSummary.tsx`: lembar dari `RunCheckPrompt` (sekali, setelah antrean habis; hanya lari hari ini/kemarin yang disimpan) dan kartu di `RunDetail`. Tes: `plan/runSummary.test.ts`, `scripts/ringkasan-test.mjs`.

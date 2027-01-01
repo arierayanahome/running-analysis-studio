@@ -17,6 +17,7 @@ import { ComparePicker } from './ComparePicker'
 import { DeleteRun } from './DeleteRun'
 import { backToHealth, FROM_HEALTH } from '../settings/healthReturn'
 import { RunTypeCard } from './RunTypeCard'
+import { RunSummaryCard } from '../runcheck/RunSummary'
 import { RunFeelCard } from '../journal/RunFeelCard'
 import { ShoePicker } from '../shoes/ShoePicker'
 import { RunZones } from '../physio/RunZones'
@@ -83,6 +84,7 @@ export default function RunDetail({ id, from }: { id: string; from?: string }) {
         <h2 className="text-lg font-semibold text-ink">{runDisplayName(activity)}</h2>
       </div>
 
+      <RunSummaryCard id={activity.id} />
       {activity.merged && <MergedParts activity={activity} />}
       {/* 14U: jenis lari jadi banner 1 baris; Ringkasan (jarak, pace, waktu, HR) langsung di bawahnya */}
       <RunTypeCard activity={activity} cls={cls} planned={planned} />

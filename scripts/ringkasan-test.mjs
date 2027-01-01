@@ -1,0 +1,90 @@
+// 0.11.42: ringkasan setelah "Cek lari baru" disimpan + kartu di detail lari. Data sintetis.
+import { mkdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
+const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
+const out = process.argv[2] ?? 'ringkasan-out'
+mkdirSync(out, { recursive: true })
+let gagal = 0
+const check = (n, ok, info = '') => { if (!ok) gagal++; console.log(`${ok ? '✓' : '✗'} ${n}${info ? ` — ${String(info).replace(/\s+/g, ' ')}` : ''}`) }
+const W = (id, date, kind, title, km) => ({ id, planId: 'p', week: '2026-12-14', date, phase: 'base', kind, title, distanceKm: km, durationMin: null, paceSec: [420, 450], effort: 'Santai', description: '', key: kind === 'long', strengthTemplateId: null, status: 'planned', hrBpm: [115, 130] })
+const plan = { id: 'p', status: 'active', createdAt: 1, updatedAt: 1, startDate: '2026-12-14', races: [{ id: 'r', name: 'Lomba Uji', date: '2027-02-14', distanceKm: 10, targetSec: 3600, goal: 'pb' }], settings: { runDays: [1, 3, 5], longRunDay: 5, strengthPerWeek: 0, recoveryEvery: 4, strengthTemplates: [] }, start: { weeklyKm: 20, longestKm: 10, runsPerWeek: 3, ref: null, source: 'manual' }, evaluatedWeeks: ['2026-12-14'], holds: [] }
+const NOW = Date.parse('2026-12-19T08:10:00+07:00')
+const lari = (id, date, km, pace, hr, o = {}) => ({ id, source: 'gpx', dedupeKey: id, name: 'Lari pagi', sport: 'run', sportRaw: 'Run', startTime: Date.parse(`${date}T06:00:00+07:00`), date, distanceKm: km, movingSec: km * pace, elapsedSec: km * pace, elevationGainM: 0, avgHr: hr, maxHr: hr ? hr + 15 : null, importedAt: NOW - 60_000, ...o })
+const br = await chromium.launch()
+async function open(runs, width = 412) {
+  const cx = await br.newContext({ ...devices['Pixel 7'], viewport: { width, height: 900 }, timezoneId: 'Asia/Jakarta', locale: 'id-ID' })
+  const p = await cx.newPage()
+  const errs = []
+  p.on('pageerror', (e) => errs.push(e.message))
+  await p.clock.setFixedTime(new Date(NOW))
+  await p.goto(`${BASE}/#runs`)
+  await p.waitForTimeout(600)
+  await p.evaluate(({ plan, ws, runs }) => new Promise((r) => { const q = indexedDB.open('running-analysis-studio'); q.onsuccess = () => { const d = q.result, t = d.transaction(['trainingPlans', 'planWorkouts', 'activities'], 'readwrite'); t.objectStore('trainingPlans').put(plan); ws.forEach((w) => t.objectStore('planWorkouts').put(w)); runs.forEach((a) => t.objectStore('activities').put(a)); t.oncomplete = () => { d.close(); r() } } }), { plan, ws: [W('s', '2026-12-16', 'easy', 'Easy run', 5), W('e', '2026-12-19', 'easy', 'Easy run', 4), W('l', '2026-12-20', 'long', 'Long run', 8)], runs })
+  await p.reload()
+  const S = { p, errs, cek: p.locator('[data-run-check]'), sheet: p.locator('[data-run-summary-sheet]'), card: p.locator('[data-run-summary-card]') }
+  S.text = (l) => l.locator('[data-summary-headline]').innerText()
+  return S
+}
+// A) easy run lewat jarak + HR tinggi
+const A = await open([lari('a', '2026-12-19', 5, 420, 142)], 360)
+await A.cek.waitFor()
+await A.cek.locator('[data-check-rpe="4"]').click()
+await A.cek.locator('[data-check-save]').click()
+await A.sheet.waitFor()
+await A.p.waitForTimeout(350)
+const h = await A.text(A.sheet)
+check('Simpan → ringkasan: lewat 1 km + HR di atas target', /^Lewat 1 km dari rencana, dan HR .* padahal ini easy run\.$/.test(h), h)
+const tone = await A.sheet.locator('[data-summary-row]').evaluateAll((l) => l.map((e) => `${e.dataset.summaryRow}:${e.dataset.tone}`).join(' '))
+check('baris jarak, pace, HR, RPE', tone === 'km:warn pace:ok hr:warn rpe:ok', tone)
+const nx = await A.sheet.locator('[data-summary-next]').innerText()
+check('pesan berikutnya: Besok Long run 8 km', /^Besok: Long run 8 km\. Mulai pelan/.test(nx), nx)
+check('muat di 360 px tanpa geser samping', await A.sheet.evaluate((e) => [...e.querySelectorAll('*')].every((x) => x.getBoundingClientRect().right <= 360.5)))
+await A.p.screenshot({ path: `${out}/1-lembar.png` })
+await A.sheet.locator('[data-summary-detail]').click()
+await A.card.waitFor()
+check('Lihat detail lari → kartu dengan kalimat yang sama, lembar tertutup', (await A.text(A.card)) === h && (await A.sheet.count()) === 0)
+await A.p.screenshot({ path: `${out}/2-detail.png` })
+// Ubah di detail: kartu ikut, lembar ringkasan tidak muncul
+await A.p.locator('[data-run-feel-edit]').click()
+await A.cek.locator('[data-check-feel="pain"]').click()
+await A.cek.locator('[data-check-save]').click()
+await A.card.locator('[data-summary-next]', { hasText: 'nyeri' }).waitFor()
+check('catat nyeri dari detail → pesan berubah, tanpa lembar', (await A.sheet.count()) === 0)
+await A.p.reload()
+await A.card.waitFor()
+await A.p.waitForTimeout(500)
+check('buka ulang → lembar tidak muncul lagi', (await A.sheet.count()) === 0)
+// B) dua lari baru, yang kedua tanpa HR → satu ringkasan di akhir
+const B = await open([lari('b1', '2026-12-16', 5, 430, 125), lari('b2', '2026-12-19', 4, 430, null)])
+await B.cek.waitFor()
+await B.cek.locator('[data-check-save]').click()
+await B.p.locator('[data-run-check="b2"]').waitFor()
+check('antrean 1 dari 2 → belum ada ringkasan', (await B.sheet.count()) === 0)
+await B.cek.locator('[data-check-save]').click()
+await B.sheet.waitFor()
+const hb = await B.text(B.sheet)
+check('setelah antrean habis → satu ringkasan, HR disebut tidak terekam', hb === 'Pas 4 km, pace masuk target. HR tidak terekam.', hb)
+await B.sheet.locator('[data-summary-done]').click()
+await B.p.waitForTimeout(300)
+check('Selesai → tertutup', (await B.sheet.count()) === 0)
+await B.p.goto(`${BASE}/#runs/b1`)
+await B.card.waitFor()
+check('sesi lama: tetap dibandingkan, tanpa pesan berikutnya', /^Pas 5 km/.test(await B.text(B.card)) && (await B.card.locator('[data-summary-next]').count()) === 0, await B.text(B.card))
+// C) lewati & lari 2 hari lalu → tanpa ringkasan; lari lama di luar program → tanpa kartu
+const C = await open([lari('c1', '2026-12-17', 3, 430, 125), lari('c2', '2026-12-19', 4, 430, 125), lari('tua', '2026-10-01', 5, 430, 125, { checkedAt: 1, importedAt: 1 })])
+await C.cek.waitFor()
+await C.cek.locator('[data-check-save]').click()
+await C.p.locator('[data-run-check="c2"]').waitFor()
+await C.cek.locator('[data-check-skip]').click()
+await C.cek.waitFor({ state: 'detached' })
+await C.p.waitForTimeout(600)
+check('dilewati / lari lebih lama dari kemarin → tanpa lembar ringkasan', (await C.sheet.count()) === 0)
+await C.p.goto(`${BASE}/#runs/tua`)
+await C.p.locator('[data-run-detail]').waitFor()
+await C.p.waitForTimeout(600)
+check('lari lama di luar program → tanpa kartu', (await C.card.count()) === 0)
+check('tanpa error halaman', [A, B, C].every((x) => !x.errs.length), [A, B, C].flatMap((x) => x.errs).join('; '))
+await br.close()
+console.log(gagal ? `${gagal} gagal` : 'semua lulus')
+process.exit(gagal ? 1 : 0)
