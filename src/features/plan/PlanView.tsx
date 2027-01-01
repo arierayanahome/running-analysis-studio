@@ -50,6 +50,7 @@ import {
   removeRaceFromPlan,
 } from '../../modules/plan'
 import { AddRaceSheet } from './AddRaceSheet'
+import { CalendarSend } from './CalendarSend'
 import { PaceBasisCard } from './PaceBasisCard'
 import { getDb, newId, useLiveQuery } from '../../modules/storage'
 import { rowBadge, type RowBadge } from '../../modules/ringkas'
@@ -462,6 +463,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
             })}
             {emptyDays.filter((d) => d > (rows.at(-1)?.date ?? '')).map((d) => <EmptyDay key={d} date={d} today={today} dragging={!!drag} tone={dropTone(d)} onAdd={addOn} />)}
           </ul>
+          {sum && sum.week >= curWeek && <CalendarSend key={sum.week} weekId={sum.week} week={days} done={new Set(matches.keys())} today={today} current={sum.week === curWeek} />}
           {drag && dragged && (
             <div className="pointer-events-none fixed inset-x-0 z-40 mx-auto max-w-xs -translate-y-[130%] rounded-2xl border border-volt bg-surface px-4 py-2.5 text-center shadow-xl" style={{ top: drag.y }} data-drag-ghost>
               <p className="truncate text-sm font-semibold text-ink">

@@ -95,6 +95,11 @@ export function wallParts(ms: number): { y: number; m: number; d: number; h: num
   return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), min: d.getUTCMinutes() }
 }
 
+/** 0.11.41: kebalikan wallParts — tanggal + "HH:mm" di zona aplikasi → ms. */
+export function wallToMs(date: string, time: string): number {
+  return offset === null ? new Date(`${date}T${time}:00`).getTime() : Date.parse(`${date}T${time}:00Z`) - offset * 60_000
+}
+
 /** Tanggal (yyyy-mm-dd) di zona aplikasi. */
 export function appDate(ms: number): string {
   const w = wallParts(ms)

@@ -1836,3 +1836,10 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - File tanpa akhiran dikenali dari isinya (`nameFromContent`). Tidak ada file yang diunggah.
 - `MonthGroup` (`RunsPanel.tsx`): baris lari dibuat saat bulannya dibuka. Cari/filter tetap membuka semua bulan hasil.
 - Tes: `pwa/sharedFiles.test.ts`, `scripts/bagikan-test.mjs`, `scripts/strava-test.mjs`.
+
+### Kirim jadwal ke kalender (0.11.41)
+
+- `plan/calendarSend.ts`: `calendarEvents` (sesi efektif yang belum selesai & belum lewat) → `buildIcs`. Jam mengikuti zona aplikasi (`wallToMs`), ditulis UTC.
+- Setelan `calendarSend` = `{ prefs, sent }`; hanya di perangkat, tidak ikut backup. `calendarChanges` membandingkan sidik isi acara dengan jadwal sekarang.
+- UID memuat sidik isi, jadi sesi yang berubah masuk sebagai acara baru dan yang lama dihapus manual. Kalender tidak bisa dibaca balik: "sudah dikirim" berarti filenya sudah diunduh.
+- UI: `CalendarSend.tsx` di bawah daftar hari `PlanView`. Tes: `plan/calendarSend.test.ts`, `scripts/kalender-test.mjs`.
