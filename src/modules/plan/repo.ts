@@ -40,13 +40,32 @@ export async function createPlan(db: StudioDB, input: PlanInput, ids: { newId: (
   return plan
 }
 
-/** Susun ulang mulai hari ini: workout sebelum hari ini (beserta statusnya) dipertahankan. */
+/**
+ * 0.11.37: sesi mulai hari ini yang tetap ada setelah susun ulang: yang sudah ditandai Selesai/Lewati, dan sesi tambahan pelari.
+ * Selesai selalu menang atas sesi baru di hari & jenis yang sama (lari/strength). Lewati kalah dari lomba; tambahan hanya
+ * mengisi hari yang tidak dipakai program baru. Keduanya hanya di minggu yang masih ada di program baru.
+ */
+function mergeKept(old: readonly PlanWorkout[], drafts: readonly Draft[]): { kept: PlanWorkout[]; fresh: Draft[] } {
+  const slot = (w: Pick<PlanWorkout, 'date' | 'kind'>) => `${w.date}:${w.kind === 'strength' ? 's' : 'r'}`
+  const weeks = new Set(drafts.map((w) => w.week))
+  const races = new Set(drafts.filter((w) => w.kind === 'race').map(slot))
+  const marked = old.filter((w) => w.status === 'done' || (w.status === 'skipped' && w.kind !== 'race' && weeks.has(w.week) && !races.has(slot(w))))
+  const taken = new Set(marked.map(slot))
+  const fresh = drafts.filter((w) => !taken.has(slot(w)))
+  const busy = new Set([...taken, ...fresh.map(slot)])
+  const extra = old.filter((w) => w.added && w.status === 'planned' && !w.edit?.rest && weeks.has(w.week) && !busy.has(slot(w)))
+  const phase = new Map(drafts.map((w) => [w.week, w.phase]))
+  return { kept: [...marked, ...extra].map((w) => ({ ...w, phase: phase.get(w.week) ?? w.phase })), fresh }
+}
+
+/** Susun ulang mulai hari ini: workout sebelum hari ini (beserta statusnya) dipertahankan, begitu juga catatan pelari (`mergeKept`). */
 export async function rebuildPlan(db: StudioDB, plan: TrainingPlan, input: PlanInput, ids: { newId: () => string; now: number; week: string }): Promise<void> {
   const { workouts } = generatePlan(input)
   await db.transaction('rw', [db.trainingPlans, db.planWorkouts], async () => {
-    const future = await db.planWorkouts.where('planId').equals(plan.id).filter((w) => w.date >= input.today).primaryKeys()
-    await db.planWorkouts.bulkDelete(future)
-    await db.planWorkouts.bulkAdd(withIds(plan.id, workouts, ids.newId))
+    const future = await db.planWorkouts.where('planId').equals(plan.id).filter((w) => w.date >= input.today).toArray()
+    const { kept, fresh } = mergeKept(future, workouts)
+    await db.planWorkouts.bulkDelete(future.map((w) => w.id))
+    await db.planWorkouts.bulkAdd([...kept, ...withIds(plan.id, fresh, ids.newId)])
     await db.trainingPlans.put({
       ...plan,
       races: stripAdded(input.races),

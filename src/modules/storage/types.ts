@@ -502,6 +502,8 @@ export interface WorkoutEdit {
   at: number
   /** 12C+: keadaan sesi sebelum mode minggu (sibuk/sakit/liburan) — bila sesi sudah diubah/dipindah sebelumnya */
   prev?: PlanWorkout
+  /** 0.11.37: mode minggu yang mengubah isi sesi ini sebelum sesinya digeser (reason sudah jadi manual/moved) */
+  mode?: 'busy' | 'sick' | 'holiday'
 }
 
 export interface WorkoutAdjustment {

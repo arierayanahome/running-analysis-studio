@@ -30,8 +30,11 @@ const canServe = (a: MatchRun, w: PlanWorkout) =>
   !a.runType || effectiveWorkout(w).kind !== 'quality' || RUN_CAT[a.runType.type] === 'quality'
 /** Senin minggu pertama program — lari sebelum tanggal ini bukan bagian program. */
 export const firstWeek = (workouts: readonly PlanWorkout[]) => workouts.reduce((m, w) => (w.week < m ? w.week : m), '9999-12-31')
-/** Hari yang punya rencana lari sendiri (lari di hari itu milik sesi itu). */
-const runPlanDay = (w: PlanWorkout) => w.kind !== 'strength' && w.status !== 'skipped'
+/** Hari yang punya rencana lari sendiri (lari di hari itu milik sesi itu). 0.11.37: baris istirahat bukan rencana lari. */
+const runPlanDay = (w: PlanWorkout) => w.kind !== 'strength' && w.status !== 'skipped' && !isRestLike(w)
+/** 0.11.37: lari di hari istirahat hanya menggantikan sesi sebelahnya bila jaraknya ≥ 60% sesi itu (lari iseng 3 km ≠ long run). */
+const REST_DAY_MIN = 0.6
+const longEnough = (a: MatchRun, w: PlanWorkout) => (a.distanceKm ?? 0) >= (effectiveWorkout(w).distanceKm ?? 0) * REST_DAY_MIN
 
 export type EffectiveStatus = 'done' | 'skipped' | 'adjusted' | 'missed' | 'planned'
 
@@ -41,6 +44,7 @@ export type EffectiveStatus = 'done' | 'skipped' | 'adjusted' | 'missed' | 'plan
  * (satu lari = satu sesi; jenis yang cocok didahulukan, lalu sesi yang lebih dulu). Bukan lomba/strength,
  * bukan sesi Lewati/istirahat, bukan sesi yang pencocokannya dibatalkan pengguna.
  * 0.11.8: sesi berat hanya dari lari berat (`canServe`); lari sebelum minggu pertama program tidak dipakai.
+ * 0.11.37: hari yang dijadikan istirahat diperlakukan seperti hari tanpa rencana; lari yang tidak dipakai sesi sebelahnya tetap di baris istirahat.
  * `from` wajib diisi `firstWeek(semua sesi)` bila `workouts` hanya sebagian program.
  */
 export function matchWorkouts(workouts: readonly PlanWorkout[], activities: readonly MatchRun[], strength: readonly StrengthSession[], from = firstWeek(workouts)): Map<string, WorkoutMatch> {
@@ -49,29 +53,32 @@ export function matchWorkouts(workouts: readonly PlanWorkout[], activities: read
   const strByDate = new Map<string, StrengthSession[]>()
   for (const s of strength) if (s.finishedAt !== null) strByDate.set(s.date, [...(strByDate.get(s.date) ?? []), s])
   const out = new Map<string, WorkoutMatch>()
+  const sameDay = (w: PlanWorkout, rs: readonly MatchRun[] | undefined) => {
+    if (!rs?.length) return
+    const km = rs.reduce((t, a) => t + (a.distanceKm ?? 0), 0)
+    out.set(w.id, { by: 'activity', km: Math.round(km * 10) / 10, label: rs.length > 1 ? `${rs.length} lari` : rs[0]!.name || 'Lari' })
+  }
   for (const w of workouts) {
     if (w.kind === 'strength') {
       const s = strByDate.get(w.date)
       if (s?.length) out.set(w.id, { by: 'strength', km: null, label: s.map((x) => x.name).join(', ') })
-    } else {
-      const rs = runsByDate.get(w.date)
-      if (rs?.length) {
-        const km = rs.reduce((t, a) => t + (a.distanceKm ?? 0), 0)
-        out.set(w.id, { by: 'activity', km: Math.round(km * 10) / 10, label: rs.length > 1 ? `${rs.length} lari` : rs[0]!.name || 'Lari' })
-      }
-    }
+    } else if (!isRestLike(w)) sameDay(w, runsByDate.get(w.date))
   }
   // 15G: lintas hari
   const planned = new Set(workouts.filter(runPlanDay).map((w) => w.date))
+  const restDays = new Set(workouts.filter((w) => w.kind !== 'strength' && isRestLike(w)).map((w) => w.date))
+  const used = new Set<MatchRun>()
   const free = activities.filter((a) => a.date >= from && !planned.has(a.date) && (a.distanceKm ?? 0) > 0).sort((a, b) => a.date.localeCompare(b.date))
   for (const a of free) {
-    const cands = workouts.filter((w) => !out.has(w.id) && openRunSession(w) && canServe(a, w) && Math.abs(dayDiff(a.date, w.date)) === 1)
+    const cands = workouts.filter((w) => !out.has(w.id) && openRunSession(w) && canServe(a, w) && Math.abs(dayDiff(a.date, w.date)) === 1 && (!restDays.has(a.date) || longEnough(a, w)))
     if (!cands.length) continue
     const cat = a.runType ? RUN_CAT[a.runType.type] : undefined
     cands.sort((x, y) => Number(cat !== undefined && KIND_CAT[y.kind] === cat) - Number(cat !== undefined && KIND_CAT[x.kind] === cat) || x.date.localeCompare(y.date))
     const w = cands[0]!
     out.set(w.id, { by: 'activity', km: a.distanceKm !== null ? Math.round(a.distanceKm * 10) / 10 : null, label: a.name || 'Lari', runDate: a.date, ...(a.id ? { activityId: a.id } : {}) })
+    used.add(a)
   }
+  for (const w of workouts) if (w.kind !== 'strength' && isRestLike(w)) sameDay(w, runsByDate.get(w.date)?.filter((a) => !used.has(a)))
   return out
 }
 
@@ -108,8 +115,9 @@ export function weekSummaries(workouts: readonly PlanWorkout[], activities: read
     const actualKm = Math.round(activities.filter((a) => a.date >= week && a.date < end).reduce((s, a) => s + (a.distanceKm ?? 0), 0) * 10) / 10
     const plannedKm = runKm(ws)
     const keys = ws.filter((w) => w.key && !isRestLike(w))
-    const strs = ws.filter((w) => w.kind === 'strength')
     const done = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), today) === 'done'
+    // 0.11.37: strength yang diistirahatkan tidak dihitung, kecuali tetap dikerjakan
+    const strs = ws.filter((w) => w.kind === 'strength' && (!isRestLike(w) || done(w)))
     const phase = ws.find((w) => w.kind !== 'strength')?.phase ?? ws[0]!.phase
     return {
       week,

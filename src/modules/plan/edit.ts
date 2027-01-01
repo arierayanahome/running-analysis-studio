@@ -113,7 +113,10 @@ export function buildEdit(w: PlanWorkout, kind: EditKind, km: number | null, dur
 
 /** Pindah ke tanggal lain (tetap di minggu yang sama). Kembali persis ke rencana awal = tanda edit hilang. */
 export function moveTo(w: PlanWorkout, date: string, now: number, reason: EditReason = 'manual'): PlanWorkout {
-  const moved = withEdit(w, { ...w, date }, reason, isRest(w), now)
+  const mode = modeOf(w)
+  const e = withEdit(w, { ...w, date }, reason, isRest(w), now)
+  // 0.11.37: sesi yang dipendekkan mode minggu lalu digeser tetap ingat modenya, supaya Batalkan mengembalikan isinya
+  const moved: PlanWorkout = mode ? { ...e, edit: { ...e.edit!, mode, ...(w.edit!.prev ? { prev: w.edit!.prev } : {}) } } : e
   return JSON.stringify(snapshot(moved)) === JSON.stringify(moved.edit!.original) ? restoreOriginal(moved) : moved
 }
 
@@ -283,15 +286,29 @@ function applyMode(mode: WeekMode, week: readonly PlanWorkout[], today: string, 
   return out
 }
 
+/** Mode minggu yang mengubah sesi ini; tetap dikenali setelah sesinya digeser, hilang bila isinya diubah manual. */
+function modeOf(w: PlanWorkout): WeekMode | null {
+  const r = w.edit?.reason
+  return r === 'busy' || r === 'sick' || r === 'holiday' ? r : (w.edit?.mode ?? null)
+}
+
 /** Mode minggu yang aktif (dari alasan edit sesi minggu itu). */
 export function activeWeekMode(week: readonly PlanWorkout[]): WeekMode | null {
-  const r = week.find((w) => w.edit && w.edit.reason !== 'manual' && w.edit.reason !== 'moved')?.edit?.reason
-  return r === 'busy' || r === 'sick' || r === 'holiday' ? r : null
+  for (const w of week) {
+    const m = modeOf(w)
+    if (m) return m
+  }
+  return null
 }
 
 /** Batalkan mode minggu: kembalikan sesi yang diubah oleh mode itu — ke keadaan sebelum mode (pindahan/ubahan manual tetap). */
 export function undoWeekMode(week: readonly PlanWorkout[]): PlanWorkout[] {
-  return week.filter((w) => w.edit && (w.edit.reason === 'busy' || w.edit.reason === 'sick' || w.edit.reason === 'holiday')).map((w) => (w.edit!.prev ? withLatestStatus(w.edit!.prev, w) : restoreOriginal(w)))
+  return week.filter(modeOf).map((w) => {
+    const e = w.edit!
+    const back = e.prev ? withLatestStatus(e.prev, w) : restoreOriginal(w)
+    // digeser setelah mode dipakai: isi kembali penuh, harinya tetap yang dipilih pelari
+    return e.mode && back.date !== w.date ? moveTo(back, w.date, e.at, e.reason) : back
+  })
 }
 
 /** 0.11.27: keadaan sebelum mode dipakai lagi, tapi status (selesai/lewati) yang dicatat SETELAH mode tetap. */

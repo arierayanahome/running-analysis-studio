@@ -88,7 +88,7 @@ export function buildWeekly(input: WeeklyInput): WeeklyReport {
   const inWeek = runs.filter((a) => a.date >= week)
 
   // ---- lari
-  const recap = buildRecap({ from: week, to: end, today: input.today, activities: inWeek, types: input.types, workouts: plan?.workouts ?? null })
+  const recap = buildRecap({ from: week, to: end, today: input.today, activities: input.activities.filter((a) => a.date <= input.today), types: input.types, workouts: plan?.workouts ?? null })
   const c = recap.counts
   const keySessions = recap.sessions.filter((s) => s.workout.key && s.workout.kind !== 'race')
   const weekKm = (from: string) => r1(runs.filter((a) => a.date >= from && a.date < shift(from, 7)).reduce((s, a) => s + (a.distanceKm ?? 0), 0))

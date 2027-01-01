@@ -8,6 +8,7 @@ import { weekStart } from '../training/fitness'
 import { vdotForPace } from './coach'
 import { PHASE_LABEL } from './defaults'
 import type { DisciplineSummary } from './discipline'
+import { effectiveAll } from './effective'
 import { addDays, daysBetween, runKm, type PlanInput } from './generate'
 import { clock } from '../../lib/format'
 
@@ -81,7 +82,7 @@ export function programProgress(x: ProgressInput): ProgramProgress {
   const adherence = counted ? done / counted : null
   const weeks = weeksAll.map((week) => {
     const d = disc.find((w) => w.week === week)
-    return { week, plannedKm: runKm(x.workouts.filter((w) => w.week === week)), actualKm: week <= cur ? (d?.actualKm ?? 0) : null, current: week === cur }
+    return { week, plannedKm: runKm(effectiveAll(x.workouts.filter((w) => w.week === week))), actualKm: week <= cur ? (d?.actualKm ?? 0) : null, current: week === cur }
   })
 
   const reasons: string[] = []

@@ -178,7 +178,8 @@ await form().getByLabel('Strength / minggu').selectOption('0')
 await page.getByRole('button', { name: 'Susun ulang mulai hari ini' }).click()
 await page.locator('[data-plan-view]').waitFor()
 const wos2 = await table('planWorkouts')
-check('susun ulang: tanpa strength', wos2.every((w) => w.kind !== 'strength'))
+check('susun ulang: tanpa strength baru; yang sudah ditandai Lewati tetap (0.11.37)', wos2.every((w) => w.kind !== 'strength' || w.status === 'skipped'), JSON.stringify(wos2.filter((w) => w.kind === 'strength').map((w) => [w.date, w.status])))
+check('susun ulang: sesi hari ini yang dilewati tetap, alasannya utuh', wos2.filter((w) => w.skip?.reason === 'sick').length === 1)
 check('susun ulang: tetap satu program', (await table('trainingPlans')).length === 1)
 
 // Backup memuat program

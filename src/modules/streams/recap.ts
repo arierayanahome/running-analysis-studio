@@ -4,6 +4,8 @@
  * tidak ada skor dan tidak ada rekomendasi.
  */
 import type { Activity, PlanWorkout, RunType } from '../storage/types'
+import { effectiveAll } from '../plan/effective'
+import { matchWorkouts } from '../plan/track'
 import { comparePlan, type PlanVerdict } from './classify'
 
 export type TypeSource = 'confirmed' | 'suggested'
@@ -65,7 +67,7 @@ export interface Recap {
   to: string
   runs: RecapRun[]
   sessions: RecapSession[]
-  /** lari di tanggal tanpa sesi lari terencana */
+  /** lari yang tidak dipakai sesi terencana mana pun (termasuk sesi ±1 hari) */
   extras: RecapRun[]
   actualKm: number
   plannedKm: number | null
@@ -110,6 +112,7 @@ export function buildRecap(input: {
   from: string
   to: string
   today: string
+  /** 0.11.37: semua lari s.d. hari ini, bukan hanya periode ini — pencocokan lintas hari harus sama dengan Jadwal */
   activities: readonly Activity[]
   /** jenis efektif per activityId: dikonfirmasi atau saran */
   types: ReadonlyMap<string, { type: RunType; source: TypeSource }>
@@ -117,21 +120,28 @@ export function buildRecap(input: {
   workouts: readonly PlanWorkout[] | null
 }): Recap {
   const { from, to, today } = input
+  const toRun = (a: Activity): RecapRun => {
+    const t = input.types.get(a.id) ?? null
+    return { activityId: a.id, date: a.date, name: a.name, km: r1(a.distanceKm ?? 0), type: t?.type ?? null, source: t?.source ?? null }
+  }
   const runs: RecapRun[] = input.activities
     .filter((a) => a.date >= from && a.date < to)
     .sort((a, b) => a.startTime - b.startTime)
-    .map((a) => {
-      const t = input.types.get(a.id) ?? null
-      return { activityId: a.id, date: a.date, name: a.name, km: r1(a.distanceKm ?? 0), type: t?.type ?? null, source: t?.source ?? null }
-    })
+    .map(toRun)
+  // 0.11.37: lari yang dipakai sesi di hari sebelah (aturan yang sama dengan Jadwal)
+  const byId = new Map(input.activities.map((a) => [a.id, a]))
+  const moved = new Map<string, RecapRun>()
+  for (const [id, m] of matchWorkouts(input.workouts ?? [], input.activities, [])) if (m.activityId) moved.set(id, toRun(byId.get(m.activityId)!))
+  const movedRuns = new Set([...moved.values()].map((r) => r.activityId))
   const byDate = new Map<string, RecapRun[]>()
-  for (const r of runs) byDate.set(r.date, [...(byDate.get(r.date) ?? []), r])
+  for (const r of runs) if (!movedRuns.has(r.activityId)) byDate.set(r.date, [...(byDate.get(r.date) ?? []), r])
 
   const ws = (input.workouts ?? []).filter((w) => w.kind !== 'strength' && w.date >= from && w.date < to).sort((a, b) => a.date.localeCompare(b.date))
   const usedDates = new Set<string>()
   const sessions: RecapSession[] = ws.map((w) => {
-    const rs = usedDates.has(w.date) ? [] : (byDate.get(w.date) ?? [])
-    if (rs.length) usedDates.add(w.date)
+    const other = moved.get(w.id)
+    const rs = other ? [other] : usedDates.has(w.date) ? [] : (byDate.get(w.date) ?? [])
+    if (rs.length && !other) usedDates.add(w.date)
     if (!rs.length) {
       const rest = (w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest') || !!w.edit?.rest
       const status: SessionStatus = w.status === 'skipped' ? 'skipped' : rest && w.status !== 'done' ? 'adjusted' : w.date < today ? (w.status === 'done' ? 'done-unknown' : 'missed') : w.status === 'done' ? 'done-unknown' : 'upcoming'
@@ -145,7 +155,7 @@ export function buildRecap(input: {
     const cmp = w.adjustment?.decision === 'applied' && w.adjustment.to === 'easy' ? { ...w, kind: 'easy' as const, title: 'Easy run' } : w
     return { workout: w, status: comparePlan(cmp, top.type!), runs: rs, actual: top.type, actualSource: top.source }
   })
-  const extras = input.workouts ? runs.filter((r) => !usedDates.has(r.date)) : []
+  const extras = input.workouts ? runs.filter((r) => !movedRuns.has(r.activityId) && !usedDates.has(r.date)) : []
 
   const c = { planned: sessions.length, done: 0, match: 0, harder: 0, easier: 0, different: 0, unknown: 0, missed: 0, skipped: 0, adjusted: 0, upcoming: 0 }
   for (const s of sessions) {
@@ -159,9 +169,11 @@ export function buildRecap(input: {
   }
 
   const actualKm = r1(runs.reduce((t, r) => t + r.km, 0))
-  const plannedKm = input.workouts ? r1(ws.reduce((t, w) => t + (w.distanceKm ?? 0), 0)) : null
-  const pk = ws.reduce((t, w) => t + (w.distanceKm ?? 0), 0)
-  const pEasy = ws.filter((w) => plannedIntensity(w) === 'easy').reduce((t, w) => t + (w.distanceKm ?? 0), 0)
+  // 0.11.37: rencana setelah "Pakai saran", sama dengan Jadwal
+  const eff = effectiveAll(ws)
+  const pk = eff.reduce((t, w) => t + (w.distanceKm ?? 0), 0)
+  const plannedKm = input.workouts ? r1(pk) : null
+  const pEasy = eff.filter((w) => plannedIntensity(w) === 'easy').reduce((t, w) => t + (w.distanceKm ?? 0), 0)
   const mix = mixOf(runs)
 
   const parts: string[] = []

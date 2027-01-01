@@ -149,8 +149,7 @@ export function buildHome(input: HomeInput): HomeReport {
   // ---- minggu ini
   const from = mondayOf(today)
   const to = iso(dms(from) + 7 * DAY)
-  const inWeek = runs.filter((a) => a.date >= from && a.date < to)
-  const recap = buildRecap({ from, to, today, activities: inWeek, types: new Map([...types].filter(([id]) => inWeek.some((a) => a.id === id))), workouts: plan?.workouts ?? null })
+  const recap = buildRecap({ from, to, today, activities: runs, types, workouts: plan?.workouts ?? null })
   const strengthDone = input.strength.filter((s) => s.finishedAt !== null && s.date >= from && s.date < to).length
   const strengthTarget = plan ? plan.settings.strengthPerWeek : null
   const week: HomeWeek = { from, to, recap, strengthDone, strengthTarget }

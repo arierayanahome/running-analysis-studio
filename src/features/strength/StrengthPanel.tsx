@@ -25,6 +25,7 @@ import {
   rankPrevention,
   startTemplateId,
   STRENGTH_WEEK_TARGET,
+  strengthTarget,
   TEMPLATE_FILTER_LABEL,
   TEMPLATE_FILTERS,
   templateLastDone,
@@ -75,7 +76,7 @@ export function StrengthPanel({ focus }: { focus?: string }) {
   const closePicker = useCallback(() => setPicker(false), [])
   const today = useToday()
   const xq = useLiveQuery(() => loadExtra(today), [today])
-  const extra = xq.status === 'ready' ? xq.data : { prevention: rankPrevention(PREVENTION_TEMPLATES, new Map()), planTemplateId: null, tomorrow: null }
+  const extra = xq.status === 'ready' ? xq.data : { prevention: rankPrevention(PREVENTION_TEMPLATES, new Map()), planTemplateId: null, tomorrow: null, target: STRENGTH_WEEK_TARGET }
   const lastDone = useMemo(() => templateLastDone(history), [history])
   const closeDetail = useCallback(() => setDetail(null), [])
   const closeCustom = useCallback(() => setCustom(false), [])
@@ -98,7 +99,7 @@ export function StrengthPanel({ focus }: { focus?: string }) {
   const tplOpen = (t: SessionTemplate) => setTpl(t)
   return (
     <div className="space-y-3">
-      <WeekCard history={history} today={today} />
+      <WeekCard history={history} today={today} target={extra.target} />
       {/* 14W: mulai sesi dulu → pencegahan → library (referensi) */}
       <StartCard history={history} last={lastDone} today={today} planTemplateId={extra.planTemplateId} tomorrow={extra.tomorrow} onOpen={tplOpen} onPick={() => setPicker(true)} onCustom={() => setCustom(true)} />
       <PreventionCard picks={extra.prevention} last={lastDone} today={today} focus={focus} onOpen={tplOpen} />
@@ -152,30 +153,30 @@ async function loadExtra(today: string) {
     prevention: rankPrevention(PREVENTION_TEMPLATES, painCounts(journal, today)),
     planTemplateId: todayStrength(workouts, today)?.strengthTemplateId ?? null,
     tomorrow: tomorrowHint(workouts, today),
+    target: strengthTarget(active?.plan ?? null),
   }
 }
 
 const DAY_SHORT = ['S', 'S', 'R', 'K', 'J', 'S', 'M']
 
-/** 14O: "Strength minggu ini 1/2" — cincin + titik Senin–Minggu dari riwayat sesi. */
-function WeekCard({ history, today }: { history: StrengthSession[]; today: string }) {
+/** 14O: "Strength minggu ini 1/2" — cincin + titik Senin–Minggu dari riwayat sesi. Target null = program tanpa strength. */
+function WeekCard({ history, today, target }: { history: StrengthSession[]; today: string; target: number | null }) {
   const w = weekStrength(history, today)
-  const target = STRENGTH_WEEK_TARGET
-  const frac = Math.min(1, w.count / target)
+  const frac = target ? Math.min(1, w.count / target) : 0
   const C = 2 * Math.PI * 21
-  const left = target - w.count
+  const left = (target ?? 0) - w.count
   return (
     <section className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3" data-strength-week={w.count}>
-      <svg viewBox="0 0 52 52" className="size-13 shrink-0" role="img" aria-label={`Strength minggu ini ${w.count} dari ${target}`}>
+      <svg viewBox="0 0 52 52" className="size-13 shrink-0" role="img" aria-label={`Strength minggu ini ${w.count}${target ? ` dari ${target}` : ''}`}>
         <circle cx={26} cy={26} r={21} fill="none" stroke="var(--color-surface-2)" strokeWidth={6} />
         {frac > 0 && <circle cx={26} cy={26} r={21} fill="none" stroke="var(--color-volt)" strokeWidth={6} strokeLinecap="round" strokeDasharray={`${frac * C} ${C}`} transform="rotate(-90 26 26)" />}
         <text x={26} y={30} textAnchor="middle" fill="var(--color-ink)" fontSize={13} fontWeight={700}>
-          {w.count}/{target}
+          {target ? `${w.count}/${target}` : w.count}
         </text>
       </svg>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-ink">Strength minggu ini</p>
-        <p className="text-xs text-ink-3">{left > 0 ? `Target ${target}× · ${left} lagi` : `Target ${target}× tercapai`}</p>
+        <p className="text-xs text-ink-3">{target === null ? 'Program ini tanpa target strength' : left > 0 ? `Target ${target}× · ${left} lagi` : `Target ${target}× tercapai`}</p>
         <div className="mt-1.5 flex gap-1.5" aria-hidden>
           {DAY_SHORT.map((d, i) => (
             <span key={i} className="w-5 text-center text-[9px] text-ink-3">
@@ -416,6 +417,8 @@ const minutes = (s: StrengthSession) => (s.finishedAt ? Math.max(1, Math.round((
 
 function HistoryList({ history }: { history: StrengthSession[] }) {
   const [open, setOpen] = useState<string | null>(null)
+  const [del, setDel] = useState<StrengthSession | null>(null)
+  const closeDel = useCallback(() => setDel(null), [])
   return (
     <>
       <ul className="divide-y divide-line" data-strength-history>
@@ -428,7 +431,7 @@ function HistoryList({ history }: { history: StrengthSession[] }) {
                   {formatDate(s.date)} · {minutes(s)} menit · {doneSets(s)} set{s.rpe !== null ? ` · RPE ${s.rpe}` : ''}
                 </p>
               </button>
-              <button type="button" aria-label={`Hapus sesi ${s.name}`} onClick={() => void deleteStrength(getDb(), s.id)} className="grid size-9 place-items-center rounded-lg text-ink-3">
+              <button type="button" aria-label={`Hapus sesi ${s.name}`} onClick={() => setDel(s)} className="grid size-9 place-items-center rounded-lg text-ink-3">
                 <Trash2 size={15} aria-hidden />
               </button>
             </div>
@@ -448,6 +451,18 @@ function HistoryList({ history }: { history: StrengthSession[] }) {
           </li>
         ))}
       </ul>
+      <BottomSheet open={del !== null} title="Hapus sesi strength ini?" onClose={closeDel}>
+        {del && (
+          <>
+            <p className="text-sm text-ink-2">
+              <b className="text-ink">{del.name}</b> ({formatDate(del.date)} · {doneSets(del)} set) dihapus dari HP ini dan tidak bisa dikembalikan.
+            </p>
+            <button type="button" onClick={() => void deleteStrength(getDb(), del.id).then(closeDel)} className="mt-4 w-full rounded-lg bg-bad py-2.5 text-sm font-semibold text-white" data-strength-delete>
+              Hapus sesi
+            </button>
+          </>
+        )}
+      </BottomSheet>
     </>
   )
 }
