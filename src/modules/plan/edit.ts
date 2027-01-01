@@ -144,6 +144,17 @@ export function moveSession(w: PlanWorkout, date: string, week: readonly PlanWor
 /** Tawarkan "Pindah hari"? Lomba & istirahat tidak; sesi yang dilewati boleh. */
 export const canMove = (w: PlanWorkout, week: readonly PlanWorkout[], today: string) => w.kind !== 'race' && !isRest(w) && w.status !== 'done' && moveDays(w, week, today).length > 0
 
+/**
+ * 0.11.35: baris yang digambar di Jadwal. Sesi yang dijadikan istirahat disembunyikan bila hari itu diisi sesi pindahan —
+ * kalau tidak, hari yang sama tertulis "Istirahat" sekaligus berisi latihan. Datanya tetap ada: sesi pergi, baris kembali.
+ */
+export const visibleRows = (week: readonly PlanWorkout[]): PlanWorkout[] =>
+  week.filter((w) => !isRest(w) || w.status !== 'planned' || !week.some((x) => x.date === w.date && !isRest(x) && !!x.edit && x.edit.original.date !== x.date))
+
+/** 0.11.35: hari minggu itu yang tidak punya sesi (sejak program mulai) — selalu digambar, supaya satu minggu tetap utuh. */
+export const daysWithout = (monday: string, week: readonly PlanWorkout[], start: string): string[] =>
+  Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter((d) => d >= start && !week.some((w) => w.date === d))
+
 /** Kembalikan ke rencana awal. */
 export function restoreOriginal(w: PlanWorkout): PlanWorkout {
   if (!w.edit) return w
