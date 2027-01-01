@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, ActivityStream } from '../storage/types'
 import type { StreamAnalysis } from '../streams/analyze'
-import { buildZones, compareLt, EMPTY_PHYSIO, resolveZones, validPhysio, zoneMethodText, lastFourWeeksMix, mixAdvice, mixByWeek, mixInsight, validatePhysioForm, zoneContext, estimateHrVo2, estimateLthr, estimateVdot, intensityMix, lthrFromTest, paceAt, timeInZones, vdotOf, zoneOf, zoneConfidence, zoneDelta, easyPrevPct, zoneDistribution, zoneRanges, zoneStats } from './physio'
+import { buildZones, compareLt, EMPTY_PHYSIO, resolveZones, validPhysio, zoneMethodText, lastFourWeeksMix, mixAdvice, mixByWeek, mixInsight, validatePhysioForm, zoneContext, estimateHrVo2, estimateLthr, estimateVdot, intensityMix, lthrFromTest, paceAt, timeInZones, timeAtVdot, vdotOf, zoneOf, zoneConfidence, zoneDelta, easyPrevPct, zoneDistribution, zoneRanges, zoneStats } from './physio'
 
 let seq = 0
 const act = (date: string, km: number, sec: number, o: Partial<Activity> = {}): Activity => ({ id: `act-${String(++seq).padStart(4, '0')}`, source: 'gpx', dedupeKey: `k${seq}`, name: `Lari ${seq}`, sport: 'run', sportRaw: 'run', startTime: Date.parse(`${date}T06:00:00Z`), date, distanceKm: km, movingSec: sec, elapsedSec: sec, elevationGainM: 0, avgHr: null, maxHr: null, importedAt: 0, ...o })
@@ -261,5 +261,14 @@ describe('10O ambang laktat Zepp vs analisa app', () => {
     expect(compareLt(null, app, null).text).toBeNull()
     const rough = compareLt({ hr: 168, paceSec: null, date: null }, { ...app, value: null, range: [158, 171], source: 'rough', confidence: 'low' }, null)
     expect(rough.text).toBe('HR Zepp masuk rentang kasar app')
+  })
+})
+
+/** Audit program 31 Des, nomor 8: dulu dicari sampai 6 jam saja, jadi VDOT rendah untuk marathon selalu 6:00:00. */
+describe('audit program 8: timeAtVdot di atas 6 jam', () => {
+  it('VDOT 20 untuk marathon lebih dari 6 jam dan cocok balik ke VDOT 20', () => {
+    const t = timeAtVdot(42195, 20)
+    expect(t).toBeGreaterThan(6 * 3600)
+    expect(vdotOf(42195, t)).toBeCloseTo(20, 1)
   })
 })

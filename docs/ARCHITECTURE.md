@@ -1778,3 +1778,14 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `assessPlan`: pesan long run HM < 15 km / FM < 28 km kini menjelaskan batas ±40% volume mingguan dan menyebut volume puncak program.
 - Uji: `plan/auditProgram.test.ts` (+6). Di 0.11.31 tiga tes (puncak FM, minggu 1, kebiasaan 28 km) dan tes teks cek realistis gagal; dua tes pengaman (batas 50% volume, 10K tetap 33%) memastikan perubahan tidak melebar. Belum dicoba di HP pengguna.
 
+## Volume jadwal & batas waktu VDOT, audit program nomor 6–8 (0.11.33)
+
+- Asal: `docs/AUDIT-PROGRAM-2026-12-31.md` nomor 6, 7, 8.
+- `trimToPlan` (`modules/plan/generate.ts`), dipanggil di akhir `weekWorkouts` untuk minggu base/build/peak/taper:
+  - selama total sesi lari > `volKm + 0,5`, easy run/strides terpanjang dipotong 0,5 km (tidak di bawah `MIN_EASY` = 3 km);
+  - bila semua sudah 3 km dan minggu itu minggu ringan (`easyWeek`), easy run terakhir dihapus (jadi istirahat), minimal 1 easy run tersisa. Long run dan sesi berat tidak disentuh.
+  - Minggu normal tidak menghapus hari lari: pilihan hari lari pengguna dihormati, dan coach sudah memperingatkan loncatan hari lari. Minggu pemulihan dan minggu lomba memakai cabang sendiri dan tidak berubah.
+  - Skenario sintetis (5 pola hari × 4 jarak × 4 titik awal): minggu yang lewat rencana turun dari 377 ke 180; minggu ringan dan taper 0; sisanya minggu normal dengan semua easy run 3 km, 142 di antaranya 6–7 hari lari.
+- `timeAtVdot` (`modules/physio/physio.ts`): batas atas pencarian 6 → 10 jam, sehingga VDOT rendah untuk 42,2 km tidak lagi keluar 6:00:00 (dipakai saran pace coach). Prediksi lomba memakai Riegel dan tidak terdampak.
+- Uji: `plan/auditProgram.test.ts` +5, `physio/physio.test.ts` +1. Di 0.11.32 empat gagal (minggu ringan 6 dan 7 hari, minggu bangun, VDOT 20). Belum dicoba di HP pengguna.
+

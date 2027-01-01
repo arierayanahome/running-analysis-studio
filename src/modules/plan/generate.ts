@@ -476,7 +476,29 @@ function cycleWeek(f: WeekFrame, input: PlanInput, paces: Paces | null, weekNo: 
       key: true,
       strengthTemplateId: null,
     })
+  trimToPlan(out, f.volKm, f.easyWeek)
   return out
+}
+
+/**
+ * Audit program 31 Des nomor 6–7: pembulatan 0,5 km dan batas minimal sesi (easy 3 km, sesi berat 5 km) dulu membuat
+ * total minggu lewat rencana. Easy run dipotong 0,5 km per langkah (yang terpanjang dulu, tidak di bawah 3 km) sampai
+ * total ≤ rencana + 0,5 km. Di minggu ringan, bila masih lewat, easy run dijadikan istirahat (minimal 1 tersisa).
+ */
+function trimToPlan(out: Draft[], planKm: number, mayDrop: boolean): void {
+  const runKm = () => out.reduce((a, w) => a + (w.kind === 'strength' ? 0 : (w.distanceKm ?? 0)), 0)
+  const easies = () => out.filter((w) => w.kind === 'easy' || w.kind === 'strides')
+  for (let guard = 0; guard < 200 && runKm() > planKm + 0.5; guard++) {
+    const longest = easies().filter((w) => (w.distanceKm ?? 0) > MIN_EASY).sort((a, b) => (b.distanceKm ?? 0) - (a.distanceKm ?? 0))[0]
+    if (longest) {
+      longest.distanceKm = round05((longest.distanceKm ?? 0) - 0.5)
+      continue
+    }
+    const list = easies()
+    if (!mayDrop || list.length <= 1) break
+    const plain = list.filter((w) => w.kind === 'easy')
+    out.splice(out.indexOf(plain[plain.length - 1] ?? list[list.length - 1]!), 1)
+  }
 }
 
 /** Hari terlarang untuk strength: hari & sehari sebelum sesi kunci/fun run, 3 hari menjelang lomba, setelah lomba, 2 hari pasca-lomba. */

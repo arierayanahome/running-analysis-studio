@@ -171,7 +171,7 @@ export const vdotOf = (distM: number, timeSec: number) => {
 /** Waktu (detik) setara VDOT pada jarak distM — kebalikan vdotOf (bisection; VDOT turun bila waktu naik). */
 export function timeAtVdot(distM: number, vdot: number): number {
   let lo = 60
-  let hi = 6 * 3600
+  let hi = 10 * 3600 // audit program 31 Des nomor 8: dulu 6 jam → VDOT rendah untuk marathon mentok 6:00:00
   for (let i = 0; i < 60; i++) {
     const mid = (lo + hi) / 2
     if (vdotOf(distM, mid) > vdot) lo = mid
