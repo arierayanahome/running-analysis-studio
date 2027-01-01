@@ -134,6 +134,11 @@ export async function saveWorkouts(db: StudioDB, ws: readonly PlanWorkout[]): Pr
   if (ws.length) await db.planWorkouts.bulkPut([...ws])
 }
 
+/** 0.11.36: hapus sesi yang ditambahkan pelari. Sesi dari program tidak bisa dihapus lewat sini. */
+export async function deleteAddedWorkout(db: StudioDB, id: string): Promise<void> {
+  await db.planWorkouts.where('id').equals(id).and((w) => !!w.added).delete()
+}
+
 /** v0.10.56: simpan lomba tambahan — hanya minggu lomba yang berubah. */
 export async function addRaceToPlan(db: StudioDB, plan: TrainingPlan, r: Extract<AddRacePlan, { ok: true }>, ids: { newId: () => string; now: number }): Promise<void> {
   await db.transaction('rw', [db.trainingPlans, db.planWorkouts], async () => {
