@@ -62,6 +62,24 @@ export default defineConfig({
         background_color: '#0a0d12',
         theme_color: '#0a0d12',
         categories: ['sports', 'health', 'fitness'],
+        // 0.11.40: muncul di menu Bagikan Android untuk file lari; ditangani public/share-target.js
+        share_target: {
+          action: `${BASE}share-target`,
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            files: [
+              {
+                name: 'files',
+                accept: [
+                  'application/gpx+xml', 'application/gpx', 'application/vnd.garmin.tcx+xml', 'application/vnd.ant.fit', 'application/fit', 'application/xml', 'text/xml',
+                  'application/zip', 'application/x-zip-compressed', 'application/gzip', 'application/x-gzip', 'text/csv', 'application/octet-stream',
+                  '.gpx', '.fit', '.tcx', '.zip', '.gz', '.csv',
+                ],
+              },
+            ],
+          },
+        },
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -72,7 +90,8 @@ export default defineConfig({
         // App shell saja. Model AI & WASM MediaPipe (±21 MB) TIDAK di-precache:
         // dipasang atas persetujuan pengguna ke cache tersendiri (src/modules/pose/assets.ts).
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
-        globIgnores: ['ai/**'],
+        globIgnores: ['ai/**', 'share-target.js'],
+        importScripts: ['share-target.js'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         // Instalasi pertama: SW langsung mengontrol halaman agar status offline akurat tanpa reload.
