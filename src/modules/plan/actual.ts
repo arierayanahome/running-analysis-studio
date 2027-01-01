@@ -72,6 +72,12 @@ export function distBar(km: number, plan: number): { fill: number; tick: number;
   return { fill: clampPct((km / max) * 100), tick: clampPct((plan / max) * 100), pct: Math.round((km / plan) * 100) }
 }
 
+/** 0.11.39: kelebihan jarak dari rencana (1 desimal; < 0,1 km = tidak lewat). `much` = di atas 110%, sama dengan batas volume mingguan. */
+export function distOver(km: number, plan: number): { km: number; much: boolean } | null {
+  const over = Math.round((km - plan) * 10) / 10
+  return over > 0 ? { km: over, much: km > plan * 1.1 + 1e-9 } : null
+}
+
 /** Pace: pita = rentang target, titik = pace aktual. Kiri = lebih cepat. `diff` dtk/km (− lebih cepat, + lebih lambat, 0 di dalam pita ± toleransi). */
 export function paceBar(pace: number, target: [number, number]): { bandLeft: number; bandWidth: number; dot: number; diff: number } {
   const fast = Math.min(...target)

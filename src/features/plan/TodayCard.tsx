@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { useToday } from '../../lib/today'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
+import { cn } from '../../lib/cn'
 import { EditedBadge } from './EditedBadge'
 import { formatDate } from '../../lib/format'
 import { listActivities } from '../../modules/activities'
@@ -16,6 +17,7 @@ import {
   dayActual,
   dayOfWeek,
   distBar,
+  distOver,
   effectiveStatus,
   finishRange,
   formatDuration,
@@ -350,6 +352,7 @@ function ActualCompact({ actual: a, plan, zones, hrStream, cad: c, title, childr
   const href = one ? hrefFor('runs', one.id) : actual.runs.length ? hrefFor('runs', 'history') : hrefFor('training', 'plan')
   const zi = actual.avgHr !== null && zones ? zoneOf(actual.avgHr, zones) : null
   const dist = plan?.distanceKm ? (actual.km !== null ? distBar(actual.km, plan.distanceKm) : { fill: 0, tick: 100, pct: null }) : null
+  const over = plan?.distanceKm && actual.km !== null ? distOver(actual.km, plan.distanceKm) : null
   const cad = a ? c : null
   return (
     <div data-today-actual={!a ? 'empty' : plan ? 'plan' : 'off-plan'}>
@@ -377,11 +380,20 @@ function ActualCompact({ actual: a, plan, zones, hrStream, cad: c, title, childr
           <div className="mb-0.5 flex justify-between text-[11px] text-ink-2">
             <span>Jarak</span>
             <span>
-              <b className="font-semibold text-ink">{actual.km !== null ? fmtKm(actual.km) : '—'}</b> / {plan.distanceKm.toLocaleString('id-ID')} km · {dist.pct ?? '—'}%
+              <b className="font-semibold text-ink">{actual.km !== null ? fmtKm(actual.km) : '—'}</b> / {plan.distanceKm.toLocaleString('id-ID')} km ·{' '}
+              {over ? (
+                <b className={cn('font-semibold', over.much ? 'text-warn' : 'text-[color-mix(in_srgb,var(--color-volt)_45%,white)]')} data-km-over={over.much ? 'much' : 'slight'}>
+                  +{fmtKm(over.km)} km
+                </b>
+              ) : (
+                `${dist.pct ?? '—'}%`
+              )}
             </span>
           </div>
           <div className="relative h-2 rounded-full bg-surface-2">
-            <div className="absolute inset-y-0 left-0 rounded-full bg-volt" style={{ width: `${dist.fill}%` }} />
+            {/* 0.11.39: bagian setelah garis rencana beda warna — hijau muda ≤ 110%, oranye di atasnya */}
+            <div className={cn('absolute inset-y-0 left-0 bg-volt', over ? 'rounded-l-full' : 'rounded-full')} style={{ width: `${over ? dist.tick : dist.fill}%` }} data-km-fill />
+            {over && <div className={cn('absolute inset-y-0 right-0 rounded-r-full', over.much ? 'bg-warn' : 'bg-[color-mix(in_srgb,var(--color-volt)_45%,white)]')} style={{ left: `${dist.tick}%` }} data-km-extra />}
             <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: `${dist.tick}%` }} title="rencana" />
           </div>
         </div>
@@ -403,7 +415,9 @@ function ActualCompact({ actual: a, plan, zones, hrStream, cad: c, title, childr
             </span>
           </div>
           <div className="relative h-2 rounded-full bg-surface-2">
-            {cad && <div className="absolute inset-y-0 left-0 rounded-full bg-volt" style={{ width: `${cadPos(cad.avg)}%` }} data-cad-fill />}
+            {/* 0.11.39: terang = rata-rata, redup = sampai tertinggi (bukan target) */}
+            {cad && <div className="absolute inset-y-0 left-0 rounded-full bg-volt/30" style={{ width: `${cadPos(cad.max)}%` }} data-cad-peak />}
+            {cad && <div className={cn('absolute inset-y-0 left-0 bg-volt', cad.max > cad.avg ? 'rounded-l-full' : 'rounded-full')} style={{ width: `${cadPos(cad.avg)}%` }} data-cad-fill />}
             {cad && <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: `${cadPos(cad.max)}%` }} title="maks" data-cad-max />}
           </div>
           <div className="relative mt-0.5 h-3 text-[10px] leading-3 tabular-nums text-ink-3" data-cad-ticks>
