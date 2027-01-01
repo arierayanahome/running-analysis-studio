@@ -41,6 +41,14 @@ describe('10R geometri bar', () => {
     expect(distBar(4.99, 3)).toEqual({ fill: 100, tick: 60.1, pct: 166 })
     expect(distBar(2.5, 5)).toEqual({ fill: 50, tick: 100, pct: 50 })
   })
+  it('kelebihan jarak: kurang/pas → null, sampai 110% sedikit, di atasnya banyak', async () => {
+    const { distOver } = await import('./actual')
+    expect(distOver(6, 8.5)).toBeNull()
+    expect(distOver(8.54, 8.5)).toBeNull()
+    expect(distOver(9, 8.5)).toEqual({ km: 0.5, much: false })
+    expect(distOver(11, 10)).toEqual({ km: 1, much: false })
+    expect(distOver(11, 8.5)).toEqual({ km: 2.5, much: true })
+  })
   it('pace: pita target, titik kiri bila lebih cepat, selisih ke batas terdekat', async () => {
     const { paceBar, paceDiffText } = await import('./actual')
     const b = paceBar(403, [420, 450])

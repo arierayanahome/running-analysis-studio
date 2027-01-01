@@ -93,6 +93,8 @@ const baseline = (page) =>
   const max = await bar.locator('[data-cad-max]').evaluate((e) => parseFloat(e.style.left))
   check('cadence 132 spm: bar terisi ±32% (dulu kosong karena skala mulai 140)', /avg 132/.test(await txt(bar)) && Math.abs(fill - 32) <= 1, `${await txt(bar)} · fill ${fill}%`)
   check('penanda maks sesuai skala yang sama', max >= fill && max <= 100, `max ${max}%`)
+  const peak = await bar.locator('[data-cad-peak]').evaluate((e) => parseFloat(e.style.width))
+  check('cadence: bagian redup sampai tertinggi, bagian terang sampai rata-rata', peak === max && fill <= peak, `${fill}% / ${peak}%`)
   const tickX = await bar.locator('[data-cad-ticks] span').evaluateAll((els) => els.map((e) => parseFloat(e.style.left)))
   check('label skala di 20/40/60/80% (sejajar label zona HR)', JSON.stringify(tickX) === '[20,40,60,80]', JSON.stringify(tickX))
   await page.locator('[data-today-card]').locator('xpath=ancestor::section[1]').screenshot({ path: `${outDir}/cadence-132.png` })

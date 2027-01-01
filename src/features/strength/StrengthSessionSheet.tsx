@@ -3,8 +3,9 @@ import { ArrowLeft, ChevronRight, Play } from 'lucide-react'
 import { useState } from 'react'
 import { navigate } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
+import { formatDate } from '../../lib/format'
 import { localDate } from '../../modules/activities'
-import { getDb, newId } from '../../modules/storage'
+import { getDb, newId, useLiveQuery } from '../../modules/storage'
 import { doseText, listStrength, saveStrength, startSession, summaryLine, templateById, templateSummary, withPlanSets, type Exercise } from '../../modules/strength'
 import { ExerciseDetail } from './ExerciseDetail'
 import { ExercisePose } from './ExercisePose'
@@ -25,6 +26,9 @@ async function begin(templateId: string, note?: string) {
 
 export function StrengthSessionSheet({ open, templateId, onClose, note, done = false }: { open: boolean; templateId: string | null; onClose: () => void; note?: string; done?: boolean }) {
   const [detail, setDetail] = useState<Exercise | null>(null)
+  // 0.11.39: sesi lain yang belum ditutup disebut dulu — tombol di bawah membuka sesi itu, bukan memulai yang baru
+  const q = useLiveQuery(async () => (open ? ((await listStrength(getDb())).find((s) => s.finishedAt === null) ?? null) : null), [open])
+  const running = q.status === 'ready' ? q.data : null
   const base = templateId ? templateById(templateId) : undefined
   // dosis set mengikuti program minggu ini (mis. minggu 1: 2 set)
   const t = base ? withPlanSets(base, note) : undefined
@@ -67,8 +71,17 @@ export function StrengthSessionSheet({ open, templateId, onClose, note, done = f
             ))}
           </ol>
           <p className="text-[11px] text-ink-3">Ketuk gerakan untuk langkah, ilustrasi & kesalahan umum. Berhenti bila nyeri tajam (bukan sekadar pegal).</p>
-          <button type="button" onClick={() => void begin(t.id, note)} className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-volt text-sm font-semibold text-volt-ink" data-strength-start>
-            <Play size={15} aria-hidden /> {done ? 'Mulai lagi' : 'Mulai sesi'}
+          {running && (
+            <div role="status" className="rounded-xl border border-warn/40 bg-warn/10 p-2.5 text-xs text-ink-2" data-strength-running={running.id}>
+              <p className="font-semibold text-ink">Masih ada sesi yang belum ditutup</p>
+              <p className="mt-0.5">
+                {running.name} · {formatDate(running.date)} · {running.entries.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0)} dari {running.entries.reduce((n, e) => n + e.sets.length, 0)} set selesai.{' '}
+                {running.templateId === t.id ? 'Lanjutkan sesi itu, atau tutup dulu untuk mulai dari awal.' : `Tutup dulu (Selesai atau buang), lalu mulai ${t.name}.`}
+              </p>
+            </div>
+          )}
+          <button type="button" disabled={q.status === 'loading'} onClick={() => void begin(t.id, note)} className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-volt text-sm font-semibold text-volt-ink" data-strength-start>
+            <Play size={15} aria-hidden /> {running ? (running.templateId === t.id ? 'Lanjutkan sesi' : 'Buka sesi yang belum ditutup') : done ? 'Mulai lagi' : 'Mulai sesi'}
           </button>
         </div>
       )}

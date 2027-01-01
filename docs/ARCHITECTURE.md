@@ -1821,3 +1821,11 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `journalNumbers` (`journal/trend.ts`): angka tren dari lari yang ditautkan, atau isian manual.
 - Tes: `plan/auditLatihan2.test.ts`.
 - `HeatBlock`: satu baris (`data-heat-toggle`), rincian di `data-heat-detail` (tertutup saat dibuka, tidak disimpan). `data-heat-hard` di luar rincian agar tetap terlihat. "Jadikan easy" memakai `shortenKm`.
+
+### Sesi strength belum ditutup (0.11.39)
+
+- `StrengthSessionSheet` membaca sesi dengan `finishedAt === null` saat dibuka dan menampilkannya (`data-strength-running`). Perilaku `begin()` tetap: hanya satu sesi berjalan. Tes: `scripts/strengthsisa-test.mjs`.
+
+### Warna bar Latihan hari ini (0.11.39)
+
+- `distOver` (`plan/actual.ts`): kelebihan jarak dari rencana; `much` di atas 110%, sama dengan `overVolume` mingguan. Cadence tidak punya target, jadi hanya dibedakan rata-rata dan tertinggi. Tes: `plan/actual.test.ts`, `scripts/warnabar-test.mjs`.
