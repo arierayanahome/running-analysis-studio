@@ -33,10 +33,12 @@ async function load(from: string, to: string, today: string): Promise<Recap> {
   const db = getDb()
   const [all, plan] = await Promise.all([db.activities.toArray(), getActivePlan(db)])
   // audit 15L: sampai hari ini saja, sama dengan kartu lain (lari bertanggal ke depan tidak ikut)
-  const inRange = all.filter((a) => a.date >= from && a.date < to && a.date <= today)
-  const streams = await db.activityStreams.bulkGet(inRange.map((a) => a.id))
-  const { types } = runTypes(inRange, streams.filter((s) => s !== undefined), plan, Date.now(), all)
-  return buildRecap({ from, to, today, activities: inRange, types, workouts: plan?.workouts ?? null })
+  const past = all.filter((a) => a.date <= today)
+  // ±1 hari: lari yang dipakai sesi di tepi periode
+  const near = past.filter((a) => a.date >= iso(toUtc(from) - DAY) && a.date <= to)
+  const streams = await db.activityStreams.bulkGet(near.map((a) => a.id))
+  const { types } = runTypes(near, streams.filter((s) => s !== undefined), plan, Date.now(), all)
+  return buildRecap({ from, to, today, activities: past, types, workouts: plan?.workouts ?? null })
 }
 
 const STATUS_TONE: Record<SessionStatus, string> = {
@@ -231,6 +233,7 @@ function RecapBody({ r, compact, more, onToggle }: { r: Recap; compact: boolean;
                     <a href={hrefFor('runs', s.runs[0]!.activityId)} className="block text-xs text-ink-2">
                       → {s.actual ? RUN_TYPE_LABEL[s.actual] : 'jenis belum diketahui'}
                       {s.actualSource === 'suggested' ? ' (saran)' : ''} · {s.runs.reduce((t, x) => t + x.km, 0).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km
+                      {s.runs[0]!.date !== s.workout.date ? ` · dijalani ${DAY_SHORT[dayOfWeek(s.runs[0]!.date)]}` : ''}
                     </a>
                   )}
                 </span>

@@ -1803,3 +1803,12 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
   - `tools.ts`: alat `ingat`, `cari_obrolan_lama`, `riwayat_latihan`. Input model divalidasi; kesalahan dikembalikan sebagai `is_error`.
 - `features/coach/client.ts`: putaran alat manual. Blok memori diletakkan sesudah penanda cache supaya catatan baru tidak membatalkan cache data latihan. Selama satu pertanyaan `system`, `tools`, dan pesan lama tidak diubah (hanya ditambah) karena blok thinking terikat pada awalan percakapan. Maks. 5 putaran alat, lalu dua panggilan dengan pesan "batas tercapai" (total maks. 7 panggilan). Biaya yang ditampilkan = jumlah semua panggilan.
 - Uji: `coach/memory.test.ts` dan `scripts/memori-test.mjs` (juga di CI), dengan API tiruan. Ketepatan model memilih apa yang dicatat belum diuji dengan API sungguhan. Belum dicoba di HP pengguna.
+
+## Audit Beranda, Lari & Latihan (0.11.37)
+
+- `buildRecap` memakai `matchWorkouts`, jadi pemanggil mengirim semua lari s.d. hari ini (bukan hanya periode itu). Lari yang dipakai sesi di periode sebelah tetap masuk volume periodenya, tapi bukan "tambahan". Km rencana dari `effectiveAll`, juga di `programProgress`.
+- `matchWorkouts`: hari yang dijadikan istirahat diperlakukan seperti hari tanpa rencana. Lari di hari itu dipakai sesi ±1 hari bila jaraknya >= 60% sesi itu; kalau tidak, tetap di baris istirahat.
+- `rebuildPlan` memakai `mergeKept`: Selesai/Lewati dan sesi `added` mulai hari ini dipertahankan, tanpa sesi kembar di hari & jenis yang sama.
+- `strengthTarget` (`strength/hub.ts`): setelan program; 2x bila tidak ada program; null bila program tanpa strength.
+- `WorkoutEdit.mode`: mode minggu tetap diingat setelah sesi digeser, sehingga `undoWeekMode` mengembalikan isinya di hari pindahan. Ubahan manual sesudah mode menghapusnya.
+- Tes: `plan/auditLatihan.test.ts`, `scripts/auditlatihan-test.mjs`.

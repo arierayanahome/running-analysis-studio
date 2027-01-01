@@ -153,7 +153,7 @@ export function TodayCard({ zones = null, compact = false, loadRatio = null }: {
   const runPlan = todays.find((w) => w.kind !== 'strength' && w.adjustment?.decision !== 'applied' && !w.edit?.rest) ?? null
   const status = (w: PlanWorkout) => effectiveStatus(w, matches.get(w.id), todays.length ? today : w.date)
   // 10R/10S: segitiga pojok — hijau bila semua sesi hari ini selesai (atau hari istirahat tapi sudah lari). 0.11.12: tanpa merah, karena hari ini belum habis
-  const allDone = todays.length ? todays.every((w) => status(w) === 'done') : !!actual
+  const allDone = todays.length ? todays.every((w) => status(w) === 'done' || (status(w) === 'adjusted' && !!actual)) : !!actual
   const zi = actual?.avgHr != null && zones ? zoneOf(actual.avgHr, zones) : null
   const sticker: StickerStats | null = actual
     ? {

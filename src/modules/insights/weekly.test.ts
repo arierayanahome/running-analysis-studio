@@ -34,7 +34,7 @@ describe('buildWeekly', () => {
     ]
     const r = buildWeekly({ week: W, today: '2026-12-14', activities: acts, types: new Map(), strength: [], plan: { settings, workouts, holds: [{ week: '2026-12-14', reason: 'Minggu lalu < 60%', fromKm: 27, toKm: 24 }] }, checkins: [] })
     expect(r.runDataComplete).toBe(true)
-    expect(r.run).toMatchObject({ km: 18, plannedKm: 26, sessionsDone: 2, sessionsDue: 2, keyPlanned: 2, keyDone: 1, adjusted: 1, longestKm: 12, baseKm: 20, changePct: -10 })
+    expect(r.run).toMatchObject({ km: 18, plannedKm: 18, sessionsDone: 2, sessionsDue: 2, keyPlanned: 2, keyDone: 1, adjusted: 1, longestKm: 12, baseKm: 20, changePct: -10 })
     expect(r.strength).toEqual({ done: 0, target: 2 })
     expect(r.notes.map((n) => n.id)).toEqual(['w-long'])
     expect(r.focus).toMatchObject({ week: '2026-12-14', plannedKm: 27, hold: 'Minggu lalu < 60%' })

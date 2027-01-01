@@ -547,7 +547,7 @@ export function PlanForm({ today, suggestedStart, initial, existing, onDone, fac
         </button>
       </div>
       )}
-      {existing && <p className="text-xs text-ink-3">Jadwal sebelum hari ini (beserta status Selesai/Lewati) tetap tersimpan; mulai hari ini disusun ulang.</p>}
+      {existing && <p className="text-xs text-ink-3">Jadwal sebelum hari ini (beserta status Selesai/Lewati) tetap tersimpan; mulai hari ini disusun ulang. Sesi yang sudah ditandai Selesai/Lewati tetap, dan sesi yang kamu tambah sendiri tetap selama harinya kosong di program baru.</p>}
     </div>
   )
 }

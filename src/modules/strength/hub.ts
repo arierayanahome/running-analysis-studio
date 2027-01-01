@@ -4,13 +4,16 @@
  */
 import { PAIN_LABEL } from '../checkin/checkin'
 import { parseCondition } from '../runcheck/runcheck'
-import type { PainArea, PerformanceJournalEntry, PlanWorkout, StrengthSession } from '../storage/types'
+import type { PainArea, PerformanceJournalEntry, PlanWorkout, StrengthSession, TrainingPlan } from '../storage/types'
+import { isRestLike } from '../plan/effective'
 import { exerciseById } from './exercises'
 import type { SessionTemplate } from './types'
 import { weekdayOf } from '../../lib/dates'
 
-/** Catatan pencegahan menyarankan 2× seminggu. */
+/** Catatan pencegahan menyarankan 2× seminggu — dipakai bila tidak ada program. */
 export const STRENGTH_WEEK_TARGET = 2
+/** 0.11.37: target mingguan = setelan program (sama dengan Beranda); null = program tanpa strength. */
+export const strengthTarget = (plan: Pick<TrainingPlan, 'settings'> | null): number | null => (plan ? plan.settings.strengthPerWeek || null : STRENGTH_WEEK_TARGET)
 /** Jendela catatan nyeri untuk saran program pencegahan. */
 export const PAIN_WINDOW_DAYS = 14
 /** Minimal berapa kali area dicatat nyeri agar program dipindah ke depan. */
@@ -104,7 +107,7 @@ export function rankPrevention(list: readonly SessionTemplate[], counts: Readonl
 export const painBadge = (p: PreventionPick) => (p.hits[0] ? `Catatan nyeri: ${PAIN_LABEL[p.hits[0].area]} ${p.hits[0].count}×` : null)
 
 const applied = (w: PlanWorkout) => (w.adjustment?.decision === 'applied' ? w.adjustment.to : null)
-const active = (w: PlanWorkout) => w.status !== 'skipped' && !w.skip && applied(w) !== 'rest'
+const active = (w: PlanWorkout) => w.status !== 'skipped' && !w.skip && !isRestLike(w)
 
 /** Sesi strength di Jadwal hari ini (belum dilewati). */
 export function todayStrength(workouts: readonly PlanWorkout[], today: string): PlanWorkout | null {
