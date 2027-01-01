@@ -1,0 +1,75 @@
+// 0.11.41: kirim jadwal satu minggu ke kalender (.ics) + pemberitahuan bila jadwal berubah. Data sintetis.
+import { mkdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
+const out = process.argv[2] ?? 'kalender-out'
+mkdirSync(out, { recursive: true })
+let gagal = 0
+const check = (n, ok, info = '') => { if (!ok) gagal++; console.log(`${ok ? '✓' : '✗'} ${n}${info ? ` — ${String(info).replace(/\s+/g, ' ')}` : ''}`) }
+const W = (id, date, kind, title, km, pace, extra = {}) => ({ id, planId: 'p', week: '2027-01-04', date, phase: 'base', kind, title, distanceKm: km, durationMin: null, paceSec: pace, effort: 'Santai', description: '', key: kind === 'quality' || kind === 'long', strengthTemplateId: null, status: 'planned', ...extra })
+const ws = [W('e', '2027-01-05', 'easy', 'Easy run', 5, [405, 435]), W('s', '2027-01-06', 'strength', 'Strength: Core', null, null, { strengthTemplateId: 'core' }), W('q', '2027-01-07', 'quality', 'Tempo', 6, [345, 360]), W('l', '2027-01-09', 'long', 'Long run', 8.5, [405, 435])]
+const plan = { id: 'p', status: 'active', createdAt: 1, updatedAt: 1, startDate: '2027-01-04', races: [{ id: 'r', name: 'Lomba Uji', date: '2027-02-14', distanceKm: 10, targetSec: 3600, goal: 'pb' }], settings: { runDays: [1, 3, 5], longRunDay: 5, strengthPerWeek: 1, recoveryEvery: 4, strengthTemplates: ['core'] }, start: { weeklyKm: 20, longestKm: 10, runsPerWeek: 3, ref: null, source: 'manual' }, evaluatedWeeks: ['2026-12-28'], holds: [] }
+const br = await chromium.launch()
+const cx = await br.newContext({ ...devices['Pixel 7'], viewport: { width: 360, height: 800 }, timezoneId: 'Asia/Jakarta', locale: 'id-ID', acceptDownloads: true })
+const p = await cx.newPage()
+const errs = []
+p.on('pageerror', (e) => errs.push(e.message))
+await p.clock.setFixedTime(new Date('2027-01-04T06:10:00+07:00'))
+await p.goto(`${BASE}/#dashboard`)
+await p.waitForTimeout(600)
+const put = (rows, plans = []) => p.evaluate(({ rows, plans }) => new Promise((r) => { const q = indexedDB.open('running-analysis-studio'); q.onsuccess = () => { const d = q.result, t = d.transaction(['trainingPlans', 'planWorkouts'], 'readwrite'); plans.forEach((x) => t.objectStore('trainingPlans').put(x)); rows.forEach((x) => t.objectStore('planWorkouts').put(x)); t.oncomplete = () => { d.close(); r() } } }), { rows, plans })
+const buka = async () => { await p.goto('about:blank'); await p.goto(`${BASE}/#training/plan`); await btn.waitFor(); await p.waitForTimeout(300) }
+const btn = p.locator('[data-calendar-send]')
+const kind = () => btn.getAttribute('data-calendar-send')
+const kirim = async () => { const [d] = await Promise.all([p.waitForEvent('download'), p.locator('[data-calendar-submit]').click()]); await p.locator('[data-calendar-done]').waitFor(); return { name: d.suggestedFilename(), text: readFileSync(await d.path(), 'utf8') } }
+const n = (t) => (t.match(/BEGIN:VEVENT/g) ?? []).length
+
+await put(ws, [plan])
+await buka()
+check('tombol di bawah daftar hari: 4 sesi', (await kind()) === 'new' && /4 sesi/.test(await btn.innerText()), await btn.innerText())
+await btn.scrollIntoViewIfNeeded()
+await p.screenshot({ path: `${out}/1-tombol.png` })
+await btn.click()
+await p.locator('[data-calendar-form]').waitFor()
+await p.waitForTimeout(350)
+await p.screenshot({ path: `${out}/2-lembar.png` })
+check('lembar muat di 360 px tanpa geser samping', await p.evaluate(() => [...document.querySelectorAll('[data-calendar-form] *')].every((e) => e.getBoundingClientRect().right <= 360.5)))
+const a = await kirim()
+check('file .ics 4 sesi, jam 05.30 WIB, pengingat malam sebelumnya', a.name === 'rt40-latihan-2027-01-04.ics' && n(a.text) === 4 && /DTSTART:20270104T223000Z/.test(a.text) && /DTSTART:20270106T120000Z/.test(a.text) && /TRIGGER:-PT9H30M/.test(a.text) && /TRIGGER:-PT23H/.test(a.text), a.name)
+await p.screenshot({ path: `${out}/3-selesai.png` })
+await p.locator('[data-calendar-done] button').click()
+check('setelah dikirim: "Sudah dikirim"', (await kind()) === 'sent')
+await put([{ ...ws[3], date: '2027-01-10' }])
+await buka()
+check('long run digeser → diberi tahu', (await kind()) === 'changed' && /Long run 8,5 km pindah Sab → Min/.test(await btn.innerText()), await btn.innerText())
+await btn.scrollIntoViewIfNeeded()
+await p.screenshot({ path: `${out}/4-berubah.png` })
+await btn.click()
+check('hanya sesi yang berubah terpilih + yang lama disebut', /Kirim 1 sesi/.test(await p.locator('[data-calendar-submit]').innerText()) && /Long run 8,5 km · Sab 9/.test(await p.locator('[data-calendar-old]').innerText()), await p.locator('[data-calendar-old]').innerText())
+const b = await kirim()
+check('kirim ulang: 1 sesi di Minggu 10 Jan', n(b.text) === 1 && /DTSTART:20270109T223000Z/.test(b.text))
+await p.locator('[data-calendar-done] button').click()
+check('pemberitahuan hilang setelah kirim ulang', (await kind()) === 'sent')
+await put([{ ...ws[0], status: 'skipped', skip: { reason: 'sick', at: 1 } }])
+await buka()
+check('sesi dilewati → "tidak jadi"', /Easy run 5 km \(Sel\) tidak jadi/.test(await btn.innerText()), await btn.innerText())
+await btn.click()
+await p.locator('[data-calendar-submit]').waitFor()
+check('tanpa sesi baru: cukup tandai sudah dihapus', /Sudah saya hapus/.test(await p.locator('[data-calendar-submit]').innerText()), await p.locator('[data-calendar-submit]').innerText())
+await p.locator('[data-calendar-submit]').click()
+await p.waitForTimeout(300)
+check('ditandai → kembali "Sudah dikirim"', (await kind()) === 'sent')
+await btn.click()
+await p.locator('[data-calendar-chip="run-custom"]').click()
+await p.locator('[data-calendar-time="run"]').fill('04:45')
+await p.locator('[data-calendar-chip="remind-hour"]').click()
+const c = await kirim()
+check('jam sendiri 04.45 & pengingat 1 jam', /DTSTART:20270106T214500Z/.test(c.text) && /TRIGGER:-PT1H/.test(c.text))
+await buka()
+await btn.click()
+check('pilihan jam diingat', (await p.locator('[data-calendar-time="run"]').inputValue()) === '04:45')
+check('tanpa error halaman', errs.length === 0, errs.join('; '))
+await br.close()
+console.log(gagal ? `${gagal} gagal` : 'semua lulus')
+process.exit(gagal ? 1 : 0)

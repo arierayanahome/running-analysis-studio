@@ -180,6 +180,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Pemberitahuan sesi strength belum ditutup | Lembar sesi strength dari jadwal memberi tahu bila masih ada sesi lama yang belum ditutup (nama, tanggal, set selesai), dan tombolnya menyebut sesi lama itu yang dibuka. Versi 0.11.39 | ✅ Selesai |
 | Warna bar Jarak & Cadence di Latihan hari ini | Jarak yang melewati rencana beda warna setelah garis target: hijau muda sampai 10% lebih, oranye di atasnya, dengan angka kelebihannya (+2,5 km). Cadence: hijau terang sampai rata-rata, hijau redup sampai tertinggi. Versi 0.11.39 | ✅ Selesai |
 | Bagikan file lari ke aplikasi & Riwayat lebih ringan | Di Android, file GPX/FIT/TCX/ZIP bisa dibagikan langsung ke RT40 Studio dan otomatis diimpor (aplikasi harus terpasang; perlu dicoba per aplikasi asal). Riwayat lari hanya menyiapkan bulan yang dibuka. Versi 0.11.40 | ✅ Selesai |
+| Kirim jadwal ke kalender | Di halaman Jadwal: sesi satu minggu dikirim ke kalender HP lewat file .ics, dengan pilihan jam lari, jam strength, pengingat, dan sesi. Bila jadwal berubah setelah dikirim, aplikasi memberi tahu dan menyebut acara lama yang perlu dihapus. Satu arah, tanpa login. Versi 0.11.41 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").
