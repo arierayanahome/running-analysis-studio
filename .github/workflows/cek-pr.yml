@@ -38,7 +38,7 @@ jobs:
           npx vite preview --port 4173 --strictPort > /dev/null 2>&1 &
           for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:4173/ && break; sleep 1; done
           export NODE_PATH="$(npm root -g)"
-          for t in tautanrusak audit711 suhuauto cekLari battle zoom auditprogram pengaman memori; do
+          for t in tautanrusak audit711 suhuauto cekLari battle zoom auditprogram pengaman memori geserjadwal; do
             echo "::group::$t"
             node "scripts/$t-test.mjs" "$RUNNER_TEMP/e2e/$t"
             echo "::endgroup::"

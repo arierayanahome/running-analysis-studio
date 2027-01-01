@@ -1697,6 +1697,7 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Dekat header / menu bawah halaman bergulir sendiri; `useCardSnap` diam selama ada `[data-dragging]`.
 - `moveSession` (`plan/edit.ts`) dipakai geseran dan layar Ubah/Pindah hari. Urungkan (8 detik) menulis kembali sesi sebelum dipindah.
 - `moveTo` menghapus `edit` bila sesi kembali sama persis dengan `edit.original` (0.11.25), supaya sesi itu ikut penyesuaian pemulihan lagi.
+- 0.11.35: daftar selalu menggambar seluruh hari sejak program mulai. Hari tanpa sesi (`daysWithout`) tampil "Istirahat", dan "Kosong" selama menggeser; dulu hanya digambar selama menggeser sehingga hari asal hilang. `visibleRows` menyembunyikan baris istirahat bila hari itu diisi sesi pindahan (datanya tetap ada). Uji sentuh: `scripts/geserjadwal-test.mjs`.
 
 ## Pergantian tahun (0.11.26)
 

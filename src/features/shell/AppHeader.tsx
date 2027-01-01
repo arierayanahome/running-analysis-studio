@@ -67,8 +67,10 @@ function HeaderBody() {
       const h = el.getBoundingClientRect().height
       // jarak gulir sampai ringkas: tinggi isi − baris ringkas (60 px); 0 = tidak ada bentuk besar (mis. saat memuat)
       d = body ? Math.max(0, Math.round(h - safe - COMPACT_H)) : 0
-      // ikon: dari baris atas (top 17 px, Paket F) ke tengah baris ringkas
-      shift = body ? body.offsetHeight - COMPACT_H + (COMPACT_H - 44) / 2 - 17 : 0
+      // ikon: dari posisi asalnya (header besar 17 px, header tipis 8 px) ke tengah baris ringkas.
+      // 0.11.35: dulu selalu 17 → di header tipis tombol naik 9 px dan badge-nya terpotong
+      const iconTop = el.querySelector<HTMLElement>('[data-header-icons]')?.offsetTop ?? 17
+      shift = body ? body.offsetHeight - COMPACT_H + (COMPACT_H - 44) / 2 - iconTop : 0
       el.style.top = d ? `-${d}px` : ''
       el.dataset.collapse = String(d)
       root.style.setProperty('--app-header-h', `${Math.round(h - d)}px`)

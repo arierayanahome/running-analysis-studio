@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanWorkout } from '../storage/types'
-import { activeWeekMode, applyWeekMode, buildEdit, canMove, editKindOf, effectiveStatus, isHard, missedMoveDay, moveDays, moveSession, moveTo, pacesFrom, restoreOriginal, sessionNote, suggestMoveDay, undoWeekMode, weekWarnings, type EditCtx } from '.'
+import { activeWeekMode, applyWeekMode, buildEdit, canMove, daysWithout, editKindOf, effectiveStatus, isHard, missedMoveDay, moveDays, moveSession, moveTo, pacesFrom, restoreOriginal, sessionNote, suggestMoveDay, undoWeekMode, visibleRows, weekWarnings, type EditCtx } from '.'
 
 const WEEK = '2026-12-21' // Senin
 const d = (n: number) => `2026-12-${String(21 + n).padStart(2, '0')}`
@@ -108,6 +108,29 @@ describe('12A ubah sesi', () => {
     expect(m).toMatchObject({ date: d(4), status: 'planned', edit: { original: { date: d(0) } } })
     expect(m).not.toHaveProperty('skip')
     expect(moveSession(l, d(6), WEEKWS, 1)[0].distanceKm).toBe(l.distanceKm)
+  })
+
+  it('0.11.35: hari asal tetap ada setelah sesi dipindah; hari sebelum program mulai tidak diisi', () => {
+    const l = WEEKWS[4]!
+    const [moved] = moveSession(l, d(2), WEEKWS, 1)
+    const week = WEEKWS.map((x) => (x.id === moved.id ? moved : x))
+    expect(daysWithout(WEEK, WEEKWS, WEEK)).not.toContain(l.date)
+    expect(daysWithout(WEEK, week, WEEK)).toContain(l.date)
+    expect(new Set([...week.map((x) => x.date), ...daysWithout(WEEK, week, WEEK)]).size).toBe(7)
+    expect(daysWithout(WEEK, [], d(5))).toEqual([d(5), d(6)])
+  })
+
+  it('0.11.35: baris istirahat hilang hanya bila harinya diisi sesi pindahan', () => {
+    const rest = buildEdit(w('r', 6, 'easy', 5), 'rest', null, null, CTX, 1)
+    const week = [...WEEKWS, rest]
+    expect(visibleRows(week)).toEqual(week)
+    const [moved] = moveSession(WEEKWS[2]!, d(6), week, 1)
+    const after = week.map((x) => (x.id === moved.id ? moved : x))
+    expect(visibleRows(after).map((x) => x.id)).not.toContain('r')
+    // sesi lain yang memang di hari itu (bukan pindahan) tidak menyembunyikan
+    expect(visibleRows([...week, w('s9', 6, 'strength', null)]).map((x) => x.id)).toContain('r')
+    // sudah ditandai pengguna → tetap tampil
+    expect(visibleRows(after.map((x) => (x.id === 'r' ? { ...x, status: 'done' as const } : x))).map((x) => x.id)).toContain('r')
   })
 
   it('mode minggu sibuk: 1 sesi berat, easy −40%, long −30%, strength maks 1', () => {

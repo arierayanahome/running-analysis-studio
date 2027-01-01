@@ -20,11 +20,12 @@ import {
   activeWeekMode,
   applyWeekMode,
   editContext,
-  addDays,
   canMove,
   moveDays,
   moveSession,
   swapPartner,
+  daysWithout,
+  visibleRows,
   missedMoveDay,
   moveTo,
   saveWorkouts,
@@ -132,8 +133,9 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   })
   const dragged = drag ? days.find((x) => x.id === drag.id) : undefined
   const dragSwap = dragged && drag?.over ? swapPartner(dragged, drag.over, days) : undefined
-  // hari kosong hanya tampil selama menggeser, sebagai tujuan
-  const emptyDays = drag && sum ? Array.from({ length: 7 }, (_, k) => addDays(sum.week, k)).filter((d) => !days.some((x) => x.date === d)) : []
+  // 0.11.35: hari tanpa sesi selalu tampil (dulu hanya selama menggeser → hari asal hilang setelah sesi dipindah)
+  const rows = visibleRows(days)
+  const emptyDays = sum ? daysWithout(sum.week, days, plan.startDate) : []
   const dropTone = (d: string) => (!drag ? '' : d === drag.over ? 'rounded-2xl ring-2 ring-volt' : drag.days.includes(d) ? '' : 'opacity-40')
   const mode = activeWeekMode(days)
   const doneIds = useMemo(() => new Set(days.filter((w) => effectiveStatus(w, matches.get(w.id), today) === 'done').map((w) => w.id)), [days, matches, today])
@@ -432,10 +434,10 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
           )}
           {days.some((w) => dragDaysOf(w.id).length > 0) && <p className="mt-3 text-[11px] text-ink-3">Tahan lalu geser sesi untuk pindah hari.</p>}
           <ul ref={listRef} className="mt-1.5 select-none space-y-1.5" data-days data-days-view="compact" data-dragging={drag ? '' : undefined}>
-            {days.flatMap((w, i) => {
-              const prev = i === 0 ? '' : days[i - 1]!.date
+            {rows.flatMap((w, i) => {
+              const prev = i === 0 ? '' : rows[i - 1]!.date
               return [
-                ...emptyDays.filter((d) => d > prev && d < w.date).map((d) => <EmptyDay key={d} date={d} tone={dropTone(d)} />),
+                ...emptyDays.filter((d) => d > prev && d < w.date).map((d) => <EmptyDay key={d} date={d} today={today} dragging={!!drag} tone={dropTone(d)} />),
                 <CompactRow
                   key={w.id}
                   w={w}
@@ -450,7 +452,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
                 />,
               ]
             })}
-            {emptyDays.filter((d) => d > (days.at(-1)?.date ?? '')).map((d) => <EmptyDay key={d} date={d} tone={dropTone(d)} />)}
+            {emptyDays.filter((d) => d > (rows.at(-1)?.date ?? '')).map((d) => <EmptyDay key={d} date={d} today={today} dragging={!!drag} tone={dropTone(d)} />)}
           </ul>
           {drag && dragged && (
             <div className="pointer-events-none fixed inset-x-0 z-40 mx-auto max-w-xs -translate-y-[130%] rounded-2xl border border-volt bg-surface px-4 py-2.5 text-center shadow-xl" style={{ top: drag.y }} data-drag-ghost>
@@ -746,16 +748,23 @@ const BADGE_TONE: Record<RowBadge['kind'], string> = {
   planned: '',
 }
 
-/** Hari tanpa sesi: hanya tampil sebagai tujuan selama menggeser. */
-function EmptyDay({ date, tone }: { date: string; tone: string }) {
+/** Hari tanpa sesi: tampil sebagai istirahat; selama menggeser jadi tujuan kosong (tinggi baris sama, daftar tidak melompat). */
+function EmptyDay({ date, today, dragging, tone }: { date: string; today: string; dragging: boolean; tone: string }) {
+  const isToday = date === today
   return (
-    <li data-drop-day={date} className={tone}>
-      <div className="flex items-center gap-3 rounded-2xl border border-dashed border-line px-3 py-2.5">
+    <li data-drop-day={date} data-empty-day className={tone}>
+      <div className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${isToday ? 'border-volt/60' : 'border-line'} ${dragging ? 'border-dashed' : 'bg-surface-2 opacity-60'}`}>
         <span className="w-9 shrink-0 text-center">
-          <span className="block text-[10px] font-semibold tracking-wide text-ink-3">{DOW3[dayOfWeek(date)]}</span>
+          <span className={`block text-[10px] font-semibold tracking-wide ${isToday ? 'text-volt' : 'text-ink-3'}`}>{DOW3[dayOfWeek(date)]}</span>
           <span className="font-display block text-2xl font-extrabold leading-none text-ink">{Number(date.slice(8))}</span>
         </span>
-        <span className="text-xs text-ink-3">Kosong</span>
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface">
+          <BedDouble size={17} className="text-ink-3" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-ink">{dragging ? 'Kosong' : 'Istirahat'}</span>
+          <span className="block truncate text-xs text-ink-2">{dragging ? 'bisa diisi sesi' : 'tanpa sesi'}</span>
+        </span>
       </div>
     </li>
   )
