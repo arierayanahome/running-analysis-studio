@@ -707,3 +707,26 @@ export interface Injury {
   createdAt: number
   updatedAt: number
 }
+
+// ---------- Tanya AI: memori & arsip tanya-jawab (0.11.34) ----------
+
+export type AiMemoryKind = 'kondisi' | 'jadwal' | 'preferensi' | 'tujuan' | 'kesimpulan' | 'lainnya'
+
+/** Satu poin yang diingat AI lintas obrolan. Dicatat AI sendiri ('ai') atau ditulis pengguna ('user'). */
+export interface AiMemory {
+  id: string
+  kind: AiMemoryKind
+  text: string
+  by: 'ai' | 'user'
+  createdAt: number
+  updatedAt: number
+}
+
+/** Satu tanya-jawab yang berhasil. id = `chat-<waktu pertanyaan>` agar pengarsipan ulang tidak menggandakan. */
+export interface AiChatPair {
+  id: string
+  /** waktu pertanyaan (epoch ms) */
+  at: number
+  question: string
+  answer: string
+}

@@ -16,6 +16,7 @@ import { validCrossRow } from '../cross/cross'
 import { validCheckupRow } from '../health/checkup'
 import { validInjuryRow } from '../health/injury'
 import { validParqRow } from '../health/parq'
+import { MEMORY_MAX, validChatRow, validMemoryRow } from '../coach/memory'
 import { PROFILE_NAME_KEY, validProfileName } from '../profile/profile'
 import { FAMILY_KEY, mergeFamily, validFamily, type FamilyState } from '../family/family'
 import { BODY_KEY, validBody, type BodyProfile } from '../profile/body'
@@ -32,7 +33,7 @@ const validViews = (v: unknown): v is { home?: ViewMode; plan?: ViewMode } =>
 import { RACE_PLANS_KEY, validRacePlans, type RacePlans } from '../race/race'
 import { CALENDAR_MAX, RACE_CALENDAR_KEY, validCalendar, type CalendarRace } from '../race/calendar'
 import { EMPTY_LIBRARY, mergeLibraryPrefs, STRENGTH_LIBRARY_KEY, validLibraryPrefs, type LibraryPrefs } from '../strength/library'
-import type { Activity, ActivityStream, AnalysisResult, Checkin, Checkup, CrossSession, Injury, ParqRecord, Shoe, LandmarkFrame, PerformanceJournalEntry, PlanWorkout, Session, StrengthSession, TrainingPlan } from '../storage/types'
+import type { Activity, ActivityStream, AiChatPair, AiMemory, AnalysisResult, Checkin, Checkup, CrossSession, Injury, ParqRecord, Shoe, LandmarkFrame, PerformanceJournalEntry, PlanWorkout, Session, StrengthSession, TrainingPlan } from '../storage/types'
 
 export const BACKUP_APP = 'running-analysis-studio'
 export const BACKUP_FORMAT = 1
@@ -92,12 +93,15 @@ export interface BackupFile {
     /** Phase 10B: PAR-Q+ & riwayat cedera (data kesehatan) */
     parq?: ParqRecord[]
     injuries?: Injury[]
+    /** 0.11.34: memori AI & arsip tanya-jawab (tanpa kunci API & setelan Tanya AI) */
+    aiMemories?: AiMemory[]
+    aiChats?: AiChatPair[]
     landmarks?: LandmarkJson[]
   }
 }
 
-export type BackupTable = 'sessions' | 'analysisResults' | 'performanceJournal' | 'activities' | 'strengthSessions' | 'trainingPlans' | 'planWorkouts' | 'activityStreams' | 'checkins' | 'shoes' | 'crossSessions' | 'checkups' | 'parq' | 'injuries' | 'landmarks'
-export const TABLES: BackupTable[] = ['sessions', 'analysisResults', 'performanceJournal', 'activities', 'strengthSessions', 'trainingPlans', 'planWorkouts', 'activityStreams', 'checkins', 'shoes', 'crossSessions', 'checkups', 'parq', 'injuries', 'landmarks']
+export type BackupTable = 'sessions' | 'analysisResults' | 'performanceJournal' | 'activities' | 'strengthSessions' | 'trainingPlans' | 'planWorkouts' | 'activityStreams' | 'checkins' | 'shoes' | 'crossSessions' | 'checkups' | 'parq' | 'injuries' | 'aiMemories' | 'aiChats' | 'landmarks'
+export const TABLES: BackupTable[] = ['sessions', 'analysisResults', 'performanceJournal', 'activities', 'strengthSessions', 'trainingPlans', 'planWorkouts', 'activityStreams', 'checkins', 'shoes', 'crossSessions', 'checkups', 'parq', 'injuries', 'aiMemories', 'aiChats', 'landmarks']
 export const TABLE_LABEL: Record<BackupTable, string> = {
   sessions: 'Sesi',
   analysisResults: 'Metrik',
@@ -113,14 +117,16 @@ export const TABLE_LABEL: Record<BackupTable, string> = {
   checkups: 'Medical checkup',
   parq: 'PAR-Q+',
   injuries: 'Riwayat cedera',
+  aiMemories: 'Memori AI',
+  aiChats: 'Arsip Tanya AI',
   landmarks: 'Frame landmark',
 }
 
 const round = (v: number) => (Number.isFinite(v) ? Math.round(v * 1e5) / 1e5 : null)
 
 export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): Promise<BackupFile> {
-  return db.transaction('r', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.crossSessions, db.checkups, db.parq, db.injuries, db.landmarks, db.settings], async () => {
-    const [sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, physioRow, raceRow, nameRow, layoutRow, bodyRow, calRow, homeViewRow, planViewRow] = await Promise.all([
+  return db.transaction('r', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.crossSessions, db.checkups, db.parq, db.injuries, db.aiMemories, db.aiChats, db.landmarks, db.settings], async () => {
+    const [sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, aiMemories, aiChats, physioRow, raceRow, nameRow, layoutRow, bodyRow, calRow, homeViewRow, planViewRow] = await Promise.all([
       db.sessions.toArray(),
       db.analysisResults.toArray(),
       db.performanceJournal.toArray(),
@@ -135,6 +141,8 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       db.checkups.toArray(),
       db.parq.toArray(),
       db.injuries.toArray(),
+      db.aiMemories.toArray(),
+      db.aiChats.toArray(),
       db.settings.get(PHYSIO_KEY),
       db.settings.get(RACE_PLANS_KEY),
       db.settings.get(PROFILE_NAME_KEY),
@@ -169,8 +177,8 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       dbVersion: db.verno,
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
-      counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, crossSessions: crossSessions.length, checkups: checkups.length, parq: parq.length, injuries: injuries.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(strengthLibrary ? { strengthLibrary } : {}), ...(heatPersonal ? { heatPersonal } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(family ? { family } : {}), ...(landmarks ? { landmarks } : {}) },
+      counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, crossSessions: crossSessions.length, checkups: checkups.length, parq: parq.length, injuries: injuries.length, aiMemories: aiMemories.length, aiChats: aiChats.length, landmarks: landmarks?.length ?? 0 },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, aiMemories, aiChats, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(strengthLibrary ? { strengthLibrary } : {}), ...(heatPersonal ? { heatPersonal } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(family ? { family } : {}), ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -433,7 +441,7 @@ export function validLandmark(v: unknown): v is LandmarkJson {
 
 export class BackupError extends Error {}
 
-const zero = (): Record<BackupTable, number> => ({ sessions: 0, analysisResults: 0, performanceJournal: 0, activities: 0, strengthSessions: 0, trainingPlans: 0, planWorkouts: 0, activityStreams: 0, checkins: 0, shoes: 0, crossSessions: 0, checkups: 0, parq: 0, injuries: 0, landmarks: 0 })
+const zero = (): Record<BackupTable, number> => ({ sessions: 0, analysisResults: 0, performanceJournal: 0, activities: 0, strengthSessions: 0, trainingPlans: 0, planWorkouts: 0, activityStreams: 0, checkins: 0, shoes: 0, crossSessions: 0, checkups: 0, parq: 0, injuries: 0, aiMemories: 0, aiChats: 0, landmarks: 0 })
 
 /** Periksa struktur file. Baris yang tidak valid dihitung & dilewati, bukan menggagalkan seluruh file. */
 export function parseBackup(text: string): { file: BackupFile; invalid: Record<BackupTable, number> } {
@@ -481,6 +489,8 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       checkups: take('checkups', d.checkups, validCheckupRow),
       parq: take('parq', d.parq, validParqRow),
       injuries: take('injuries', d.injuries, validInjuryRow),
+      aiMemories: take('aiMemories', d.aiMemories, validMemoryRow),
+      aiChats: take('aiChats', d.aiChats, validChatRow),
       ...(validProfileName(d.profileName) ? { profileName: d.profileName } : {}),
       ...(validBody(d.profileBody) ? { profileBody: d.profileBody } : {}),
       ...(validPhysio(d.physio) ? { physio: d.physio } : {}),
@@ -510,6 +520,8 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
     checkups: file.data.checkups?.length ?? 0,
     parq: file.data.parq?.length ?? 0,
     injuries: file.data.injuries?.length ?? 0,
+    aiMemories: file.data.aiMemories?.length ?? 0,
+    aiChats: file.data.aiChats?.length ?? 0,
     landmarks: file.data.landmarks?.length ?? 0,
   }
   return { file, invalid }
@@ -530,7 +542,7 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
   const added = zero()
   const skipped = zero()
   let physio: ImportReport['physio']
-  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.crossSessions, db.checkups, db.parq, db.injuries, db.landmarks, db.settings], async () => {
+  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.crossSessions, db.checkups, db.parq, db.injuries, db.aiMemories, db.aiChats, db.landmarks, db.settings], async () => {
     const newRows = async <T extends { id: string }>(table: BackupTable, rows: T[], store: { bulkGet(keys: string[]): Promise<(unknown | undefined)[]> }) => {
       const existing = await store.bulkGet(rows.map((r) => r.id))
       const fresh = rows.filter((_, i) => existing[i] === undefined)
@@ -693,6 +705,18 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
     await db.injuries.bulkAdd(inj)
     added.injuries = inj.length
 
+    // Memori AI & arsip tanya-jawab (0.11.34): yang sudah ada dilewati; memori berisi sama tidak digandakan, batas jumlah tetap.
+    const mems = await newRows('aiMemories', file.data.aiMemories ?? [], db.aiMemories)
+    const haveMem = await db.aiMemories.toArray()
+    const memTexts = new Set(haveMem.map((m) => m.text.toLowerCase()))
+    const memsOk = mems.filter((m) => !memTexts.has(m.text.toLowerCase()) && memTexts.add(m.text.toLowerCase())).slice(0, Math.max(0, MEMORY_MAX - haveMem.length))
+    skipped.aiMemories += mems.length - memsOk.length
+    await db.aiMemories.bulkAdd(memsOk)
+    added.aiMemories = memsOk.length
+    const chats = await newRows('aiChats', file.data.aiChats ?? [], db.aiChats)
+    await db.aiChats.bulkAdd(chats)
+    added.aiChats = chats.length
+
     // nama sapaan: hanya dipulihkan bila perangkat belum punya
     if (file.data.profileName && !(await db.settings.get(PROFILE_NAME_KEY))) await db.settings.put({ id: PROFILE_NAME_KEY, key: PROFILE_NAME_KEY, value: file.data.profileName })
     if (file.data.profileBody && !(await db.settings.get(BODY_KEY))) await db.settings.put({ id: BODY_KEY, key: BODY_KEY, value: file.data.profileBody })
@@ -763,7 +787,7 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
 export async function clearAllData(db: StudioDB): Promise<void> {
   // 0.11.16: cache hasil olahan GPX ikut dihapus
   await clearDerived()
-  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.landmarks, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.crossSessions, db.battleProfiles, db.checkups, db.parq, db.injuries, db.settings], async () => {
+  await db.transaction('rw', [db.sessions, db.analysisResults, db.performanceJournal, db.landmarks, db.activities, db.strengthSessions, db.trainingPlans, db.planWorkouts, db.activityStreams, db.checkins, db.shoes, db.crossSessions, db.battleProfiles, db.checkups, db.parq, db.injuries, db.aiMemories, db.aiChats, db.settings], async () => {
     await Promise.all([
       db.sessions.clear(),
       db.analysisResults.clear(),
@@ -781,6 +805,8 @@ export async function clearAllData(db: StudioDB): Promise<void> {
       db.checkups.clear(),
       db.parq.clear(),
       db.injuries.clear(),
+      db.aiMemories.clear(),
+      db.aiChats.clear(),
       db.settings.clear(),
     ])
   })

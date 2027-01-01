@@ -1,7 +1,7 @@
 /** Kumpulkan data lokal → ringkasan angka untuk Tanya AI (lihat modules/coach/context). */
 import { localDate } from '../../modules/activities'
 import { listCheckins, rhrCheckins } from '../../modules/checkin'
-import { buildCoachContext, contextText, SPLIT_RUNS } from '../../modules/coach'
+import { buildCoachContext, contextText, monthlyHistory, SPLIT_RUNS, type HistoryInput, type TypeSource } from '../../modules/coach'
 import { listCross } from '../../modules/cross'
 import { bestSegments, predict, raceTiles } from '../../modules/insights'
 import { acwr, computeLoads, rpeByDate } from '../../modules/load'
@@ -9,6 +9,7 @@ import { streamCadence } from '../../modules/metronome'
 import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, PHYSIO_KEY, zoneContext, type PhysioSettings } from '../../modules/physio'
 import { getActivePlan } from '../../modules/plan'
 import { readinessSummary } from '../../modules/readiness'
+import type { RunType } from '../../modules/storage/types'
 import { getDb, getSetting } from '../../modules/storage'
 import { analyzeStream, type Split } from '../../modules/streams'
 import { runTypes } from '../home/runTypes'
@@ -17,7 +18,20 @@ import { summarizeFitness } from '../../modules/training'
 import { loadProgramStatus } from '../plan/programStatus'
 import { allStreams } from '../../modules/streams/repo'
 
-export async function loadCoachContext(now = Date.now()): Promise<string> {
+/** 0.11.34: seluruh riwayat (dipakai ringkasan bulanan & alat riwayat_latihan). */
+export async function loadHistory(now = Date.now()): Promise<HistoryInput> {
+  const db = getDb()
+  const [activities, streams, active, checkins, strength, cross] = await Promise.all([db.activities.toArray(), allStreams(db), getActivePlan(db), db.checkins.toArray(), listStrength(db), listCross(db)])
+  const cadence = new Map<string, number>()
+  streams.forEach((s) => {
+    const c = streamCadence(s)
+    if (c !== null) cadence.set(s.activityId, c)
+  })
+  const types: ReadonlyMap<string, { type: RunType; source: TypeSource }> = runTypes(activities, streams, active, now).types
+  return { today: localDate(now), activities, types, cadence, checkins, strength, cross }
+}
+
+export async function loadCoachContext(now = Date.now(), withHistory = false): Promise<string> {
   const db = getDb()
   const today = localDate(now)
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 20 * 86_400_000).toISOString().slice(0, 10)
@@ -77,7 +91,9 @@ export async function loadCoachContext(now = Date.now()): Promise<string> {
   })
   const hrVo2 = estimateHrVo2(hrRuns, zctx.maxHr, zctx.restHr.value, today)
   const program = await loadProgramStatus(today, true).catch(() => null)
+  const history = withHistory ? monthlyHistory({ today, activities, types, cadence, checkins: await db.checkins.toArray(), strength, cross }) : null
   const ctx = buildCoachContext({
+    history,
     today,
     activities,
     types,

@@ -1,4 +1,4 @@
-import { CheckCircle2, Eye, KeyRound, Loader2, MessageCircle, Trash2 } from 'lucide-react'
+import { Brain, CheckCircle2, Eye, KeyRound, Loader2, MessageCircle, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
@@ -8,6 +8,8 @@ import { keyShapeError, maskKey, MODELS } from '../../modules/coach'
 import { useOnlineStatus } from '../../modules/pwa/useOnlineStatus'
 import { CoachError, testKey } from './client'
 import { DataPreviewSheet } from './DataPreviewSheet'
+import { MEMORY_COST, MEMORY_SENT, MemoryConsent } from './MemoryConsent'
+import { MemorySheet } from './MemorySheet'
 import { coachStore, useCoach } from './store'
 
 const SENT = ['Ringkasan km mingguan & 20 lari terakhir (jarak, waktu, pace, HR, cadence, jenis lari)', 'Split per km (pace, HR, cadence, naik) dari 5 rekaman lari terbaru — tanpa rute GPS', 'Beban latihan, check-in 14 hari (tidur, RHR, HRV, lelah, skor nyeri)', 'Rencana 7 hari ke depan, jadwal lomba, target & prediksi waktu (per lomba dan 5K/10K/21K/42K)', 'Jumlah sesi strength & badminton 28 hari', 'Angka fisiologis: VDOT & pace latihan, VO2max (dari HR & dari jam), HR maks & istirahat, LTHR, zona HR']
@@ -23,6 +25,8 @@ export function CoachSettingsCard() {
   const [keyErr, setKeyErr] = useState<string | null>(null)
   const [test, setTest] = useState<{ s: 'idle' | 'busy' | 'ok' | 'bad'; msg?: string }>({ s: 'idle' })
   const [preview, setPreview] = useState(false)
+  const [memOpen, setMemOpen] = useState(false)
+  const [memAsk, setMemAsk] = useState(false)
   const [confirmKeyDel, setConfirmKeyDel] = useState(false)
   const key = coachStore.apiKey()
 
@@ -75,13 +79,13 @@ export function CoachSettingsCard() {
           <p className="text-ink-2">Setiap kali Anda menekan Kirim, pertanyaan dan ringkasan angka di bawah dikirim langsung dari HP ini ke server Anthropic (tanpa server aplikasi).</p>
           <div>
             <p className="font-medium text-ok">Dikirim</p>
-            <ul className="list-disc pl-4 text-ink-2">{SENT.map((s) => <li key={s}>{s}</li>)}</ul>
+            <ul className="list-disc pl-4 text-ink-2">{[...SENT, ...MEMORY_SENT].map((s) => <li key={s}>{s}</li>)}</ul>
           </div>
           <div>
             <p className="font-medium text-bad">Tidak pernah dikirim</p>
             <ul className="list-disc pl-4 text-ink-2">{NOT_SENT.map((s) => <li key={s}>{s}</li>)}</ul>
           </div>
-          <p className="text-ink-2">Perkiraan biaya: Opus 5.6 ±$0,02 per pertanyaan (±Rp 350), ditagih ke akun pemilik kunci. Jawaban AI bisa keliru dan bukan diagnosis medis.</p>
+          <p className="text-ink-2">Perkiraan biaya: Opus 5.6 ±$0,02 per pertanyaan (±Rp 350), ditagih ke akun pemilik kunci. {MEMORY_COST} Memori AI bisa dimatikan di Setelan. Jawaban AI bisa keliru dan bukan diagnosis medis.</p>
           <button type="button" onClick={() => setPreview(true)} className="inline-flex items-center gap-1 font-medium text-volt">
             <Eye size={12} aria-hidden /> Lihat data yang akan dikirim
           </button>
@@ -94,7 +98,7 @@ export function CoachSettingsCard() {
               type="button"
               disabled={!agree}
               onClick={() => {
-                coachStore.setSettings({ enabled: true, consentAt: Date.now() })
+                coachStore.setSettings({ enabled: true, consentAt: Date.now(), memory: true, memoryAsked: true })
                 setConsenting(false)
               }}
               className="rounded-lg bg-volt px-3 py-2 font-medium text-volt-ink disabled:opacity-40"
@@ -195,6 +199,30 @@ export function CoachSettingsCard() {
             </div>
           </div>
 
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-ink-2">
+                <Brain size={12} aria-hidden /> Memori AI
+              </p>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.memory === true}
+                aria-label="Nyalakan Memori AI"
+                onClick={() => (settings.memory ? coachStore.setSettings({ memory: false, memoryAsked: true }) : setMemAsk(true))}
+                data-memory-toggle={settings.memory ? 'on' : 'off'}
+                className={cn('relative h-7 w-12 shrink-0 rounded-full border transition-colors', settings.memory ? 'border-volt bg-volt' : 'border-line-strong bg-surface-2')}
+              >
+                <span className={cn('absolute top-0.5 size-5.5 rounded-full bg-white shadow transition-all', settings.memory ? 'left-[1.45rem]' : 'left-0.5')} />
+              </button>
+            </div>
+            <p className="text-[11px] text-ink-3">AI mengingat hal penting dari obrolan dan bisa membuka seluruh riwayat latihan. Bila dimatikan, catatan tetap tersimpan di HP tetapi tidak dikirim.</p>
+            <button type="button" onClick={() => setMemOpen(true)} className="mt-1 min-h-11 text-xs font-medium text-volt" data-memory-open>
+              Lihat &amp; ubah catatan
+            </button>
+            {memAsk && !settings.memory && <MemoryConsent onLater={() => setMemAsk(false)} />}
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <button type="button" onClick={() => setPreview(true)} className="inline-flex items-center gap-1 font-medium text-ink-2" data-coach-preview-open>
               <Eye size={12} aria-hidden /> Lihat data yang dikirim
@@ -208,6 +236,7 @@ export function CoachSettingsCard() {
         </div>
       )}
       <DataPreviewSheet open={preview} onClose={() => setPreview(false)} />
+      <MemorySheet open={memOpen} onClose={() => setMemOpen(false)} />
     </Card>
   )
 }
