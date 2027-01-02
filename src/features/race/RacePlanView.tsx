@@ -69,9 +69,9 @@ async function load(raceId: string, today: string) {
   const { race } = found
   const asOf = race.date <= today ? shiftDay(race.date, -1) : today
   const segments = bestSegments(base.streams, Date.parse(`${asOf}T00:00:00Z`) - 42 * DAY)
-  const prediction = predict({ activities: base.activities.filter((a) => a.date <= asOf), types: base.types, segments, asOf, distanceKm: race.distanceKm, maxHr: base.settings.maxHr })
+  const prediction = predict({ activities: base.activities.filter((a) => a.date <= asOf), types: base.types, segments, asOf, distanceKm: race.distanceKm, maxHr: base.settings.maxHr, ageMax: base.settings.ageMax })
   // 13C: prediksi sekarang (setelah lomba), termasuk lomba itu sendiri
-  const after = race.date < today ? predict({ activities: base.activities.filter((a) => a.date <= today), types: base.types, segments: bestSegments(base.streams, Date.parse(`${today}T00:00:00Z`) - 42 * DAY), asOf: today, distanceKm: race.distanceKm, maxHr: base.settings.maxHr }) : null
+  const after = race.date < today ? predict({ activities: base.activities.filter((a) => a.date <= today), types: base.types, segments: bestSegments(base.streams, Date.parse(`${today}T00:00:00Z`) - 42 * DAY), asOf: today, distanceKm: race.distanceKm, maxHr: base.settings.maxHr, ageMax: base.settings.ageMax }) : null
   const totals = shoeTotals(shoes, base.activities)
   const picked = raceShoe(totals, shoeUsage(shoes, base.activities, base.types, today))
   const state: RacePlanState = { ...DEFAULT_RACE_PLAN, ...plans[race.id] }

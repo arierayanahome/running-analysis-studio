@@ -56,7 +56,7 @@ export function PhysioPanel() {
   const d = q.status === 'ready' ? q.data : null
   const view = useMemo(() => {
     if (!d) return null
-    const input = { activities: d.activities, types: d.types, segments: d.segments, maxHr: d.settings.maxHr }
+    const input = { activities: d.activities, types: d.types, segments: d.segments, maxHr: d.settings.maxHr, ageMax: d.settings.ageMax }
     const vdot = estimateVdot({ ...input, asOf: today })
     const months = [5, 4, 3, 2, 1, 0].map((i) => shiftMonth(today.slice(0, 7), -i))
     const series = vdotSeries(input, months, today)
@@ -212,7 +212,7 @@ export function PhysioPanel() {
                   type="button"
                   role="radio"
                   aria-checked={settings.ltSource === k}
-                  onClick={() => void setSetting(getDb(), PHYSIO_KEY, { ...settings, ltSource: k })}
+                  onClick={() => void setSetting(getDb(), PHYSIO_KEY, { ...settings, ageMax: undefined, ltSource: k })}
                   className={`h-8 rounded-full border px-3 text-xs font-medium ${settings.ltSource === k ? 'border-volt bg-volt/15 text-volt' : 'border-line text-ink-2'}`}
                   data-lt-source-opt={k}
                 >
@@ -249,7 +249,7 @@ export function PhysioPanel() {
             <h3 className="text-xs font-medium text-ink-3">Zona HR</h3>
             <p className="text-[11px] text-ink-3">
               HR maks {maxHr.value ?? '—'}
-              {maxHr.source === 'observed' ? ' (tertinggi tercatat)' : maxHr.source === 'estimated' ? ' (perkiraan)' : ''} · istirahat {restHr.value ?? '—'}
+              {maxHr.source === 'observed' ? ' (tertinggi tercatat)' : maxHr.source === 'age' ? ' (perkiraan dari umur)' : maxHr.source === 'estimated' ? ' (perkiraan)' : ''} · istirahat {restHr.value ?? '—'}
             </p>
           </div>
           {zones ? (
@@ -263,6 +263,7 @@ export function PhysioPanel() {
                     ? ' Zona berbasis LTHR dipakai otomatis begitu LTHR diketahui (tes / usaha stabil).'
                     : ''}
                 {maxHr.source === 'observed' && zones.method !== 'manual' ? ' HR maks belum diisi — memakai nilai tertinggi yang tercatat, bisa lebih rendah dari sebenarnya.' : ''}
+                {maxHr.source === 'age' && zones.method !== 'manual' ? ' HR maks belum diisi — memakai perkiraan dari umur, tiap orang bisa beda ±10 bpm. Isi HR maks supaya zona lebih tepat.' : ''}
                 {maxHr.source === 'estimated' && zones.method !== 'manual' ? ' HR maks belum diisi dan belum ada lari keras — memakai perkiraan dari HR lari biasa. Isi HR maks supaya zona lebih tepat.' : ''}
               </p>
             </>
@@ -292,7 +293,7 @@ export function PhysioPanel() {
 
         <p className="text-[11px] text-ink-3">Semua angka ini estimasi dari data lari, bukan hasil tes lab. Bukan diagnosis medis.</p>
       </div>
-      <PhysioSheet open={edit} onClose={() => setEdit(false)} settings={settings} runs={d.withStreams} maxApp={maxApp?.value ?? null} restApp={restApp?.value ?? null} zonesAuto={zonesAuto?.bounds ?? null} />
+      <PhysioSheet open={edit} onClose={() => setEdit(false)} settings={settings} runs={d.withStreams} maxApp={maxApp?.value ?? null} maxFromAge={maxApp?.fromAge} restApp={restApp?.value ?? null} zonesAuto={zonesAuto?.bounds ?? null} />
     </Card>
   )
 }
@@ -318,7 +319,7 @@ function HrBase({ settings, maxHr, maxApp, restHr, restApp }: Pick<Base, 'settin
       manual: settings.maxHr,
       app: maxApp?.value ?? null,
       manualOn: maxHr.source === 'manual',
-      sub: maxApp?.estimated ? `perkiraan · tercatat ${maxApp.recorded}` : maxApp ? `tertinggi tercatat · ${dd(maxApp.basis.date)}` : 'belum ada lari ber-HR',
+      sub: maxApp?.fromAge ? `perkiraan dari umur${maxApp.recorded ? ` · tercatat ${maxApp.recorded}` : ''}` : maxApp?.estimated ? `perkiraan · tercatat ${maxApp.recorded}` : maxApp?.basis ? `tertinggi tercatat · ${dd(maxApp.basis.date)}` : 'belum ada lari ber-HR',
     },
     {
       k: 'rest',
@@ -363,7 +364,7 @@ function HrBase({ settings, maxHr, maxApp, restHr, restApp }: Pick<Base, 'settin
         </p>
       )}
       <p className="text-[11px] text-ink-3">
-        Isian dari jam/tes selalu didahulukan; kosongkan lewat “Ubah” untuk memakai analisa app. HR maks app = tertinggi saat lari (bisa lebih rendah dari aslinya). HR istirahat tidak bisa dibaca dari rekaman lari, jadi app memakai RHR pagi di check-in harian.
+        Isian dari jam/tes selalu didahulukan; kosongkan lewat “Ubah” untuk memakai analisa app. HR maks app = {maxApp?.fromAge ? 'perkiraan dari umur, sampai ada cukup lari termasuk yang keras' : 'tertinggi saat lari (bisa lebih rendah dari aslinya)'}. HR istirahat tidak bisa dibaca dari rekaman lari, jadi app memakai RHR pagi di check-in harian.
       </p>
     </section>
   )

@@ -1,4 +1,5 @@
 /** Kumpulkan data lokal → ringkasan angka untuk Tanya AI (lihat modules/coach/context). */
+import { readPhysio } from '../physio/readPhysio'
 import { localDate } from '../../modules/activities'
 import { listCheckins, rhrCheckins } from '../../modules/checkin'
 import { buildCoachContext, contextText, monthlyHistory, SPLIT_RUNS, type HistoryInput, type TypeSource } from '../../modules/coach'
@@ -6,11 +7,11 @@ import { listCross } from '../../modules/cross'
 import { bestSegments, predict, raceTiles } from '../../modules/insights'
 import { acwr, computeLoads, rpeByDate } from '../../modules/load'
 import { streamCadence } from '../../modules/metronome'
-import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, PHYSIO_KEY, zoneContext, type PhysioSettings } from '../../modules/physio'
+import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, zoneContext } from '../../modules/physio'
 import { getActivePlan } from '../../modules/plan'
 import { readinessSummary } from '../../modules/readiness'
 import type { RunType } from '../../modules/storage/types'
-import { getDb, getSetting } from '../../modules/storage'
+import { getDb } from '../../modules/storage'
 import { analyzeStream, type Split } from '../../modules/streams'
 import { runTypes } from '../home/runTypes'
 import { listStrength } from '../../modules/strength'
@@ -41,7 +42,7 @@ export async function loadCoachContext(now = Date.now(), withHistory = false): P
     getActivePlan(db),
     listStrength(db),
     listCheckins(db, since),
-    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
+    readPhysio(db),
     db.performanceJournal.toArray(),
     listCross(db),
   ])
@@ -59,9 +60,9 @@ export async function loadCoachContext(now = Date.now(), withHistory = false): P
   const runs = activities.filter((a) => a.date <= today)
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
   const races = (active?.plan.races ?? []).filter((r) => r.date >= today)
-  const predictions = races.map((r) => ({ raceId: r.id, p: predict({ activities: runs, types: plainTypes, segments, asOf: today, distanceKm: r.distanceKm, maxHr: physio.maxHr }) }))
+  const predictions = races.map((r) => ({ raceId: r.id, p: predict({ activities: runs, types: plainTypes, segments, asOf: today, distanceKm: r.distanceKm, maxHr: physio.maxHr, ageMax: physio.ageMax }) }))
   const nextPb = [...races].sort((a, b) => a.date.localeCompare(b.date)).find((r) => r.goal !== 'fun') ?? null
-  const tiles = raceTiles({ activities: runs, types: plainTypes, segments, asOf: today, maxHr: physio.maxHr }, nextPb)
+  const tiles = raceTiles({ activities: runs, types: plainTypes, segments, asOf: today, maxHr: physio.maxHr, ageMax: physio.ageMax }, nextPb)
   // split per km hanya untuk rekaman lari terbaru (lihat SPLIT_RUNS)
   const recentIds = runs
     .filter((a) => streamById.has(a.id))
@@ -78,7 +79,7 @@ export async function loadCoachContext(now = Date.now(), withHistory = false): P
   })
   // v0.10.55: angka fisiologis seperti kartu Profil fisiologis. Profil tubuh (umur/jenis kelamin) sengaja tidak dibaca (10U).
   const physioSet = { ...EMPTY_PHYSIO, ...physio }
-  const vdot = estimateVdot({ activities: runs, types: plainTypes, segments, asOf: today, maxHr: physio.maxHr })
+  const vdot = estimateVdot({ activities: runs, types: plainTypes, segments, asOf: today, maxHr: physio.maxHr, ageMax: physio.ageMax })
   const hrFrom = new Date(Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000).toISOString().slice(0, 10)
   const hrRuns = runs.flatMap((a) => {
     const s = streamById.get(a.id)

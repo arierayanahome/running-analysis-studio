@@ -73,6 +73,8 @@ export interface PredictInput {
   windowDays?: number
   /** Paket I: HR maks isian manual (Fisiologi). Tanpa ini dipakai HR maks tercatat yang sudah disaring dari lonjakan sensor. */
   maxHr?: number | null
+  /** 0.11.49: HR maks dari umur, dipakai bila belum diisi & datanya belum cukup (aturan estimateMaxHr) */
+  ageMax?: number | null
 }
 
 
@@ -81,8 +83,8 @@ export interface PredictInput {
  * lonjakan sensor dibuang (estimateMaxHr), dulu nilai mentah tertinggi yang dipakai sehingga lari keras bisa
  * terbaca "sedang".
  */
-export function observedMaxHr(activities: readonly Activity[], asOf: string): number | null {
-  return estimateMaxHr(activities, asOf)?.value ?? null
+export function observedMaxHr(activities: readonly Activity[], asOf: string, ageMax: number | null = null): number | null {
+  return estimateMaxHr(activities, asOf, ageMax)?.value ?? null
 }
 
 function levelOf(a: Activity, type: RunType | undefined, maxHr: number | null): EffortLevel {
@@ -100,7 +102,7 @@ export function effortsFor(input: PredictInput): Effort[] {
   const { activities, types, segments, asOf, distanceKm } = input
   const to = dms(asOf)
   const from = to - (input.windowDays ?? 42) * DAY
-  const maxHr = input.maxHr ?? observedMaxHr(activities, asOf)
+  const maxHr = input.maxHr ?? observedMaxHr(activities, asOf, input.ageMax)
   const out: Effort[] = []
   activities.forEach((a) => {
     const t = dms(a.date)

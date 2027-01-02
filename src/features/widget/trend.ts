@@ -1,9 +1,10 @@
+import { readPhysio } from '../physio/readPhysio'
 import { rhrCheckins } from '../../modules/checkin'
 import { bestSegments, predict } from '../../modules/insights'
 import { cadenceOf } from '../../modules/plan/actual'
 import { getActivePlan } from '../../modules/plan'
-import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, paceAt, PHYSIO_KEY, watchValueAt, zoneContext, type PhysioSettings } from '../../modules/physio'
-import { getDb, getSetting } from '../../modules/storage'
+import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, paceAt, watchValueAt, zoneContext } from '../../modules/physio'
+import { getDb } from '../../modules/storage'
 import { analyzeStream, buildMonthly, comparable, paceOf } from '../../modules/streams'
 import { confFromN, trendPeriods, type TrendConf, type TrendGrain, type TrendMetric, type TrendPoint } from '../../modules/widget'
 import { runTypes } from '../home/runTypes'
@@ -31,7 +32,7 @@ export interface TrendData {
  */
 export async function loadTrend(metric: TrendMetric, grain: TrendGrain, today: string): Promise<TrendData> {
   const db = getDb()
-  const [all, streams, active, physioRaw, checkins] = await Promise.all([db.activities.toArray(), allStreams(db), getActivePlan(db), getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO), rhrCheckins(db, today)])
+  const [all, streams, active, physioRaw, checkins] = await Promise.all([db.activities.toArray(), allStreams(db), getActivePlan(db), readPhysio(db), rhrCheckins(db, today)])
   const activities = all.filter((a) => a.date <= today)
   const physio = { ...EMPTY_PHYSIO, ...physioRaw }
   const { types } = runTypes(activities, streams, active, Date.now())
@@ -71,7 +72,7 @@ export async function loadTrend(metric: TrendMetric, grain: TrendGrain, today: s
 
   // estimasi bergulir: segmen terbaik sejak 6 minggu sebelum periode pertama
   const segments = bestSegments(streams, Date.parse(`${first}T00:00:00Z`) - 42 * DAY)
-  const pin = { activities, types: plainTypes, segments, maxHr: physio.maxHr }
+  const pin = { activities, types: plainTypes, segments, maxHr: physio.maxHr, ageMax: physio.ageMax }
   if (metric === 'vo2') {
     const from = shiftDay(first, -42)
     const byId = new Map(activities.map((a) => [a.id, a]))

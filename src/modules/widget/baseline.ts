@@ -29,7 +29,7 @@ export function baselineSig(
   activities: readonly Pick<Activity, 'id' | 'date' | 'startTime' | 'distanceKm' | 'avgHr' | 'runType'>[],
   streams: readonly Pick<ActivityStream, 'activityId'>[],
   end: string,
-  physio: { maxHr?: number | null; restHr?: number | null; lthr?: number | null },
+  physio: { maxHr?: number | null; restHr?: number | null; lthr?: number | null; ageMax?: number | null },
 ): string {
   const ids = new Set<string>()
   let n = 0
@@ -41,7 +41,7 @@ export function baselineSig(
     h = (h * 31 + (a.startTime % 1_000_000_007) + Math.round((a.distanceKm ?? 0) * 1000) + (a.avgHr ?? 0) + (a.runType?.type.length ?? 0)) % 2_147_483_647
   }
   const s = streams.filter((x) => ids.has(x.activityId)).length
-  return `${n}:${s}:${h}:${physio.maxHr ?? ''}:${physio.restHr ?? ''}:${physio.lthr ?? ''}`
+  return `${n}:${s}:${h}:${physio.maxHr ?? ''}:${physio.restHr ?? ''}:${physio.lthr ?? ''}:${physio.ageMax ?? ''}`
 }
 
 /** Pakai nilai tersimpan bila bulan & sidiknya sama; selain itu pakai hasil hitung dan minta disimpan. */

@@ -1,5 +1,5 @@
 /**
- * Profil tubuh (Phase 10U): tanggal lahir & jenis kelamin — dipakai HANYA untuk kategori VO2max dan age-grade VDOT.
+ * Profil tubuh (Phase 10U): tanggal lahir & jenis kelamin — dipakai HANYA untuk kategori VO2max, age-grade VDOT, dan perkiraan HR maks dari umur (0.11.49).
  * Disimpan hanya di perangkat (setelan IndexedDB) + ikut file cadangan JSON. Tidak pernah dikirim ke Tanya AI, widget atau mana pun.
  *
  * Sumber:

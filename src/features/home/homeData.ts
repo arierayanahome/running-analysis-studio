@@ -1,3 +1,4 @@
+import { readPhysio } from '../physio/readPhysio'
 import { addDays } from '../../lib/dates'
 import { runTypes } from './runTypes'
 import { dayIntensities, hrNoteOf, runTotals, type IntensityReason } from '../../modules/calendar'
@@ -9,7 +10,7 @@ import { listCheckins, painKey, rhrCheckins } from '../../modules/checkin'
 import { checkupDue, checkupInsight, injuryDay, injuryInsights, injuryName, injurySuggestions, isActive, PREVENT_WINDOW, preventionHint, preventionInsight, listCheckups, listInjuries, listParq, parqDue, parqInsight } from '../../modules/health'
 import { listShoes } from '../../modules/shoes'
 import { dupeDates, localDate, streamChannels } from '../../modules/activities'
-import { EMPTY_PHYSIO, lastFourWeeksMix, mixInsight, PHYSIO_KEY, weekMix, zoneContext, zoneStats, type PhysioSettings } from '../../modules/physio'
+import { EMPTY_PHYSIO, lastFourWeeksMix, mixInsight, weekMix, zoneContext, zoneStats } from '../../modules/physio'
 import { acwr, computeLoads, loadInsight, rpeByDate, weekLoad } from '../../modules/load'
 import { bestSegments, buildHome, buildWeekly, lastWeekOf, seasonRaces, showWeeklyOnHome } from '../../modules/insights'
 import { getActivePlan, matchWorkouts, nextUp, VERDICT_LABEL } from '../../modules/plan'
@@ -46,7 +47,7 @@ export async function loadHome(today: string) {
     Promise.all([db.sessions.count(), db.performanceJournal.count()]).then(([a, b]) => a + b > 0),
     listShoes(db),
     getSetting<string | null>(db, WEEKLY_DISMISSED_KEY, null),
-    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
+    readPhysio(db),
     db.performanceJournal.toArray(),
     listCross(db),
     getSetting<string | null>(db, PROFILE_NAME_KEY, null),
@@ -83,7 +84,7 @@ export async function loadHome(today: string) {
   const recovery = rec && readiness && showRecovery(rec, readiness.ready) ? { r: rec, readiness } : null
   const suggestions = injurySuggestions(checkins, injuries, today)
   const extra = [hrLow, loadIns, ...recIns, ...injuryInsights(injuries, suggestions, today), preventionInsight(preventionHint({ checkins: checkins28, injuries, suggestions, strength, today })), activities.length ? checkupInsight(checkupDue(checkups, today)) : null, activities.length || parq.length ? parqInsight(parqDue(parq, today)) : null].filter((x): x is NonNullable<typeof x> => x !== null)
-  const home0 = buildHome({ today, activities, types, pending, strength, plan, segments, maxHr: physio.maxHr ?? null, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra, calendar: raceCalendar })
+  const home0 = buildHome({ today, activities, types, pending, strength, plan, segments, maxHr: physio.maxHr ?? null, ageMax: physio.ageMax, checkins, lastBackupDate, hasOtherData: otherData || strength.length > 0, shoes, extra, calendar: raceCalendar })
   // ajakan catat cedera menggantikan insight nyeri untuk area+sisi yang sama (nasihatnya sama, tidak dobel)
   const dupPain = new Set(suggestions.map((g) => `pain-${painKey(g)}`))
   const home = { ...home0, insights: home0.insights.filter((i) => !dupPain.has(i.id)) }

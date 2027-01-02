@@ -1,10 +1,11 @@
+import { readPhysio } from './readPhysio'
 import { DAY_MS, addDays, dayMs } from '../../lib/dates'
 import { appHour } from '../../lib/tz'
 import { rhrCheckins } from '../../modules/checkin'
 import { bestSegments } from '../../modules/insights'
-import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, PHYSIO_KEY, recapSunday, recapSundays, weeklyFitness, zoneContext, type PhysioSettings, type WeeklyFitness } from '../../modules/physio'
+import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, recapSunday, recapSundays, weeklyFitness, zoneContext, type WeeklyFitness } from '../../modules/physio'
 import { getActivePlan } from '../../modules/plan'
-import { getDb, getSetting } from '../../modules/storage'
+import { getDb } from '../../modules/storage'
 import { analyzeStream, RUN_TYPE_LABEL } from '../../modules/streams'
 import { allStreams } from '../../modules/streams/repo'
 import { runTypes } from '../home/runTypes'
@@ -14,7 +15,7 @@ export type WeeklyFitnessData = WeeklyFitness & { sundayRun: { km: number; label
 /** 0.11.46: memakai fungsi yang sama dengan Ringkasan progres, tetapi datanya berhenti di hari Minggu rekap. */
 export async function loadWeeklyFitness(today: string): Promise<WeeklyFitnessData | null> {
   const db = getDb()
-  const [all, streams, active, physioRaw] = await Promise.all([db.activities.toArray(), allStreams(db), getActivePlan(db), getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO)])
+  const [all, streams, active, physioRaw] = await Promise.all([db.activities.toArray(), allStreams(db), getActivePlan(db), readPhysio(db)])
   const isRun = (a: { distanceKm: number | null }) => (a.distanceKm ?? 0) > 0
   const sunday = recapSunday(today, appHour(Date.now()), all.some((a) => a.date === today && isRun(a)))
   const sundays = recapSundays(sunday)
@@ -24,7 +25,7 @@ export async function loadWeeklyFitness(today: string): Promise<WeeklyFitnessDat
   const plain = new Map([...types].map(([k, v]) => [k, v.type]))
   const zctx = zoneContext(physio, activities, streams, (id) => plain.get(id) ?? null, sunday, await rhrCheckins(db, sunday))
   const from = addDays(sundays[0]!, -42)
-  const pin = { activities, types: plain, segments: bestSegments(streams, dayMs(from) - DAY_MS), maxHr: physio.maxHr }
+  const pin = { activities, types: plain, segments: bestSegments(streams, dayMs(from) - DAY_MS), maxHr: physio.maxHr, ageMax: physio.ageMax }
   const byId = new Map(activities.map((a) => [a.id, a]))
   const an = streams.flatMap((s) => {
     const a = byId.get(s.activityId)

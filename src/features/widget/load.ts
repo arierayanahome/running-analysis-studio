@@ -1,9 +1,10 @@
+import { readPhysio } from '../physio/readPhysio'
 import { dayIntensities } from '../../modules/calendar'
 import { rhrCheckins } from '../../modules/checkin'
 import { bestSegments, predict } from '../../modules/insights'
 import { computeLoads, rpeByDate } from '../../modules/load'
 import { cadenceOf } from '../../modules/plan/actual'
-import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, paceAt, PHYSIO_KEY, timeAtVdot, watchValueAt, zoneContext, zoneOf, type PhysioSettings } from '../../modules/physio'
+import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, paceAt, timeAtVdot, watchValueAt, zoneContext, zoneOf } from '../../modules/physio'
 import { AG_MIN_AGE, ageGrade5k, ageOn, agClass, BODY_KEY, validBody, vo2Class, type BodyProfile } from '../../modules/profile'
 import { getActivePlan } from '../../modules/plan'
 import { getDb, getSetting, setSetting } from '../../modules/storage'
@@ -25,7 +26,7 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
     db.activities.toArray(),
     allStreams(db),
     getActivePlan(db),
-    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
+    readPhysio(db),
     getSetting<unknown>(db, BODY_KEY, null),
     getSetting<unknown>(db, BASELINE_KEY, null),
     db.performanceJournal.toArray(),
@@ -51,7 +52,7 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
 
   // VDOT, threshold, prediksi 5K: sekarang vs akhir bulan lalu
   const segments = bestSegments(streams, Date.parse(`${shiftMonth(ym, -2)}-01T00:00:00Z`) - 42 * DAY)
-  const pin = { activities, types: plainTypes, segments, maxHr: physio.maxHr }
+  const pin = { activities, types: plainTypes, segments, maxHr: physio.maxHr, ageMax: physio.ageMax }
   const vNow = estimateVdot({ ...pin, asOf: today })
   const vPrev = estimateVdot({ ...pin, asOf: prevEnd })
   const age = body ? ageOn(body.birthDate, today) : null

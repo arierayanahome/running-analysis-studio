@@ -1884,3 +1884,9 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `Checkin.haid` (opsional, hanya ditanyakan bila profil perempuan; ikut cadangan, tidak dikirim ke Tanya AI). `checkin/cycle.ts` hanya memberi konteks tren RHR/HRV, tidak meramal tanggal dan tidak mengubah penilaian kesiapan.
 - `weekTargetFor`: program → kebiasaan 4 minggu penuh (2–5) → 3.
 - `strength/restAlert.ts`: nada WebAudio disiapkan di ketukan centang set, berbunyi sekali; Wake Lock selama sesi. Tes: `cycle.test.ts`, `consistency.test.ts`, `scripts/panduan-test.mjs`.
+
+### HR maks dari umur (0.11.49)
+
+- Urutan: isian manual → HR tertinggi tercatat (≥ 10 lari ber-HR & pernah ada lari keras, atau sudah ≥ perkiraan umur) → umur, `ageMaxHr` = 208 − 0,7 × umur (Tanaka dkk. 2001, ±10 bpm). Bila semua lari santai, perkiraan 0.11.47 (HR lari biasa ÷ 0,8) dipakai selama di rentang umur s.d. +10.
+- `features/physio/readPhysio.ts` = satu pintu baca setelan fisiologis; menambah `ageMax` (dihitung, tidak disimpan). `resolveZones` dan `predict`/`estimateVdot` menerima `ageMax` yang sama, jadi zona & prediksi konsisten. Pemanggil baru harus lewat sini.
+- Umur tidak dikirim ke Tanya AI; angka HR maks & zona hasilnya ikut. Tes: `baseHr.test.ts`, `scripts/hrumur-test.mjs`.
