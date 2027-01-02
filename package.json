@@ -1,9 +1,9 @@
 {
   "name": "running-analysis-studio",
   "private": true,
-  "version": "0.11.43",
+  "version": "0.11.44",
   "type": "module",
-  "description": "Running Analysis Studio — Road To 40 Edition. Laboratorium biomekanika lari pribadi (Android PWA, offline-first).",
+  "description": "Running Analysis Studio. Laboratorium biomekanika lari pribadi (Android PWA, offline-first).",
   "scripts": {
     "dev": "vite",
     "build": "node scripts/copy-mediapipe.mjs && tsc -b && vite build",

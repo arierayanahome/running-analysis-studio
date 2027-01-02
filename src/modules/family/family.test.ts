@@ -125,6 +125,6 @@ describe('kartu keluarga (11E)', () => {
     expect(agoText('2026-12-10', '2026-12-16')).toBe('6 hari lalu')
     expect(cardWeek(card, '2026-12-20')).toEqual({ runs: 2, thisWeek: true })
     expect(cardWeek(card, '2026-12-21').thisWeek).toBe(false)
-    expect(familyShareText(card, 'L')).toBe('Progres lari Ayah: 67,8 km di Desember, minggu ini 2/5 lari. Buka di Road To 40: L')
+    expect(familyShareText(card, 'L')).toBe('Progres lari Ayah: 67,8 km di Desember, minggu ini 2/5 lari. Buka di Run Studio: L')
   })
 })

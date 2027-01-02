@@ -291,7 +291,7 @@ function LockHello({ name }: { name: string | null | undefined }) {
           <p className="text-lg font-semibold text-ink" data-lock-greeting>
             {greeting(name)}
           </p>
-          <p className="-mt-1.5 text-[12px] text-ink-3">Road To 40</p>
+          <p className="-mt-1.5 text-[12px] text-ink-3">Run Studio</p>
         </>
       )}
     </div>

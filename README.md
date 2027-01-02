@@ -1,4 +1,4 @@
-# Running Analysis Studio — Road To 40 Edition
+# Running Analysis Studio
 
 Dashboard latihan lari pribadi: program & jadwal, riwayat dan perkembangan lari (Strava & GPX Zepp),
 strength training, insight & rekomendasi berbasis data — plus **analisa teknik lari dari video** sebagai salah satu fitur.
@@ -183,6 +183,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Kirim jadwal ke kalender | Di halaman Jadwal: sesi satu minggu dikirim ke kalender HP lewat file .ics, dengan pilihan jam lari, jam strength, pengingat, dan sesi. Bila jadwal berubah setelah dikirim, aplikasi memberi tahu dan menyebut acara lama yang perlu dihapus. Satu arah, tanpa login. Versi 0.11.41 | ✅ Selesai |
 | Ringkasan setelah lari | Setelah "Cek lari baru" disimpan: satu kalimat, perbandingan jarak, pace, HR & RPE dengan rencana, dan pesan untuk sesi lari berikutnya. Kartu yang sama ada di detail lari. Aturan tetap tanpa AI; data yang kosong disebut. Versi 0.11.42 | ✅ Selesai |
 | Isian check-in lebih cepat | Lama tidur jadi dua kolom (jam dan menit), semua angka Zepp memakai keyboard angka, dan kolom pindah sendiri saat angkanya lengkap. Versi 0.11.43 | ✅ Selesai |
+| Logo & nama baru | Logo pelari flat; nama lengkap Running Analysis Studio, nama pendek Run Studio (di bawah ikon HP, judul tab, layar kunci, stiker). "Road to 40" tetap dipakai untuk pola program dan musim lomba. Versi 0.11.44 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").

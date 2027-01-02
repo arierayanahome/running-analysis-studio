@@ -51,7 +51,7 @@ export function App() {
   const swipeRef = useSwipeNavigation<HTMLDivElement>(route.name, setEnterFrom)
 
   useEffect(() => {
-    document.title = `${TITLES[route.name]} · Road To 40`
+    document.title = `${TITLES[route.name]} · Run Studio`
   }, [route.name])
 
   useEffect(() => {

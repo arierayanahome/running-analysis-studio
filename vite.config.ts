@@ -50,8 +50,8 @@ export default defineConfig({
       includeAssets: ['icons/favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         id: BASE,
-        name: 'Running Analysis Studio — Road To 40',
-        short_name: 'RT40 Studio',
+        name: 'Running Analysis Studio',
+        short_name: 'Run Studio',
         description: 'Laboratorium analisis biomekanika lari pribadi. Offline, tanpa akun, tanpa server.',
         lang: 'id',
         dir: 'ltr',

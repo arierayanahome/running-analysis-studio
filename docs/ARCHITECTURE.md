@@ -1855,3 +1855,8 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 
 - `checkin/quickEntry.ts`: `entryDone` menentukan kapan kolom pindah sendiri. Angka yang masih bisa jadi 3 digit (HRV/RHR/fitness diawali 1, fatigue 10) ditunggu; tombol Enter selalu pindah.
 - Jam dan menit tidur digabung jadi teks form yang sama (`joinSleep`), jadi data tersimpan dan validasinya tidak berubah. Tes: `quickEntry.test.ts`, `scripts/isiancepat-test.mjs`.
+
+### Logo & nama (0.11.44)
+
+- Sumber logo: `scripts/generate-icons.mjs` (menulis `favicon.svg` dan semua PNG). Nama di manifest `vite.config.ts`.
+- Yang sengaja tidak berubah: `id`/`start_url` manifest, `BACKUP_APP`, kunci `rt40-*`, nama database, dan UID kalender, supaya aplikasi terpasang, data, dan cadangan lama tetap dikenali. Tes: `scripts/identitas-test.mjs`.

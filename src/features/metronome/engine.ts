@@ -106,7 +106,7 @@ function setSession(s: MetroSettings) {
   const ms = 'mediaSession' in navigator ? navigator.mediaSession : null
   if (!ms) return
   try {
-    ms.metadata = new MediaMetadata({ title: `Metronom ${s.bpm} spm`, artist: 'Road To 40' })
+    ms.metadata = new MediaMetadata({ title: `Metronom ${s.bpm} spm`, artist: 'Run Studio' })
     ms.setActionHandler('pause', () => stop('manual'))
     ms.setActionHandler('stop', () => stop('manual'))
     ms.setActionHandler('play', () => void start(readMetro()))

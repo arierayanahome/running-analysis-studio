@@ -76,6 +76,6 @@ export function reportText(session: Session, metrics: readonly Metric[], f: Repo
   }
   lines.push('')
   lines.push('Estimasi 2D dari satu kamera, bukan pengukuran laboratorium. Tanpa skor keseluruhan; bukan diagnosis cedera.')
-  lines.push('Dibuat dengan Running Analysis Studio – Road To 40 Edition.')
+  lines.push('Dibuat dengan Running Analysis Studio.')
   return lines.join('\n')
 }
