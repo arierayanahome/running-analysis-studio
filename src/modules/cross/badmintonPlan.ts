@@ -1,8 +1,8 @@
 /**
  * 0.11.54: rencana badminton — hari rutin tiap minggu dan/atau tanggal tertentu, disimpan sebagai setelan.
- * Hanya penanda di kalender Beranda & Jadwal; tidak mengubah km, beban lari, atau sesi program.
+ * Tampil di kalender Beranda & Jadwal, bisa dikirim ke kalender HP, dan dibaca Tanya AI; tidak mengubah km, beban lari, atau sesi program.
  */
-import { weekdayOf } from '../../lib/dates'
+import { addDays, weekdayOf } from '../../lib/dates'
 import { getSetting, setSetting } from '../storage/settingsRepo'
 import type { StudioDB } from '../storage/db'
 
@@ -30,6 +30,13 @@ export function validBadmintonPlan(v: unknown): v is BadmintonPlan {
 export function badmintonOn(p: BadmintonPlan, date: string): 'weekly' | 'once' | null {
   if (p.add.includes(date)) return 'once'
   return p.days.includes(weekdayOf(date)) && !p.skip.includes(date) ? 'weekly' : null
+}
+
+/** 0.11.55: semua tanggal badminton dari `from` s.d. `to` */
+export function badmintonDates(p: BadmintonPlan, from: string, to: string): string[] {
+  const out: string[] = []
+  for (let d = from; d <= to; d = addDays(d, 1)) if (badmintonOn(p, d)) out.push(d)
+  return out
 }
 
 export type BadmintonChange = 'once' | 'weekly' | 'skip' | 'stop'

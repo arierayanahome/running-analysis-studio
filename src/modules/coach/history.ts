@@ -4,6 +4,7 @@
  * - `queryHistory`: baris rinci dari periode mana pun, hanya saat AI memintanya lewat alat.
  * Batas privasi sama dengan context.ts: tanpa nama aktivitas, catatan bebas, GPS, maupun data medis.
  */
+import { crossAiRow, strengthAiRow } from '../cross/sessionLog'
 import type { Activity, Checkin, CrossSession, RunType, StrengthSession } from '../storage/types'
 import { clock, type TypeSource } from './context'
 
@@ -99,13 +100,8 @@ export function queryHistory(i: HistoryInput, q: HistoryQuery) {
       nyeri: c.pain.map((p) => ({ area: p.area, sisi: p.side, skor_0_10: p.score })),
     }))
   if (q.data === 'strength')
-    return out(i.strength.filter((s) => s.finishedAt !== null && inRange(s.date)).sort(byDate), (s) => ({
-      tanggal: s.date,
-      menit: Math.round((s.finishedAt! - s.startedAt) / 60_000),
-      set_selesai: s.entries.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0),
-      rpe: s.rpe,
-    }))
-  if (q.data === 'badminton') return out(i.cross.filter((c) => inRange(c.date)).sort(byDate), (c) => ({ tanggal: c.date, menit: c.durationSec === null ? null : Math.round(c.durationSec / 60) }))
+    return out(i.strength.filter((s) => s.finishedAt !== null && inRange(s.date)).sort(byDate), strengthAiRow)
+  if (q.data === 'badminton') return out(i.cross.filter((c) => inRange(c.date)).sort(byDate), crossAiRow)
 
   const runs = i.activities.filter(
     (a) =>

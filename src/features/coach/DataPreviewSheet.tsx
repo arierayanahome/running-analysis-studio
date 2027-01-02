@@ -77,7 +77,7 @@ export function DataPreviewSheet({ open, onClose, runId = null }: { open: boolea
             </p>
           )}
           <p className="mt-2.5 text-xs text-ink-2">
-            <b className="font-medium text-ink">Tidak dikirim:</b> video, rute GPS, nama, nama aktivitas, catatan bebas check-in/jurnal, data Battle, data medis.
+            <b className="font-medium text-ink">Tidak dikirim:</b> video, rute GPS, nama, nama aktivitas, catatan bebas check-in/jurnal/strength/badminton, data Battle, data medis.
           </p>
           <details className="group mt-2.5 rounded-xl border border-line" data-coach-raw>
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-sm text-ink [&::-webkit-details-marker]:hidden">

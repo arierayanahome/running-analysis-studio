@@ -1,6 +1,6 @@
 /**
  * Ringkasan data yang dikirim ke Claude (9G). HANYA angka ringkasan:
- * - tidak ada video, koordinat GPS, nama pengguna, nama aktivitas, catatan bebas check-in/jurnal,
+ * - tidak ada video, koordinat GPS, nama pengguna, nama aktivitas, catatan bebas check-in/jurnal/strength/badminton,
  *   data Battle (milik orang lain), maupun data medis.
  * Nilai yang tidak diketahui ditulis null — AI diminta menulisnya sebagai "—".
  * 11I: + split per km (pace/HR/cadence/naik) untuk lari ber-rekaman terbaru, prediksi semua lomba
@@ -10,6 +10,7 @@ import type { Acwr } from '../load'
 import type { Prediction } from '../insights/predict'
 import type { RaceTile } from '../insights/tiles'
 import type { ReadinessSummary } from '../readiness'
+import { crossAiRow, strengthAiRow } from '../cross/sessionLog'
 import type { Activity, Checkin, CrossSession, PlanGoal, PlanRace, PlanWorkout, RunType, StrengthSession } from '../storage/types'
 import type { DisciplineSummary } from '../plan/discipline'
 import type { ProgramProgress } from '../plan/progress'
@@ -21,6 +22,9 @@ import { canPropose, proposalEnd } from './propose'
 import { runLabel } from './suggest'
 import { physioOut, type PhysioFacts } from './physio'
 import { DAY_MS as DAY, addDays as shift, dayMs as ms } from '../../lib/dates'
+
+/** 0.11.55: rincian sesi strength / badminton terbaru yang ikut dikirim (masing-masing) */
+export const CROSS_ROWS = 12
 
 export type TypeSource = 'confirmed' | 'suggested'
 
@@ -43,6 +47,8 @@ export interface CoachContextInput {
   emptyDays?: readonly string[]
   strength: readonly StrengthSession[]
   cross: readonly CrossSession[]
+  /** 0.11.55: tanggal rencana badminton s.d. akhir minggu depan */
+  badmintonPlanned?: readonly string[]
   /** split per km dari rekaman GPX/FIT/TCX (analyzeStream), per aktivitas */
   splits?: ReadonlyMap<string, readonly Split[]>
   /** prediksi 4 jarak seperti di Beranda (raceTiles) */
@@ -150,8 +156,9 @@ export function buildCoachContext(i: CoachContextInput) {
   const { today, fitness: f } = i
   const runs = i.activities.filter((a) => a.date <= today).sort((a, b) => b.startTime - a.startTime)
   const since28 = shift(today, -27)
-  const strength28 = i.strength.filter((s) => s.finishedAt !== null && s.date >= since28 && s.date <= today)
-  const cross28 = i.cross.filter((c) => c.date >= since28 && c.date <= today)
+  const newest = (a: { date: string }, b: { date: string }) => b.date.localeCompare(a.date)
+  const strength28 = i.strength.filter((s) => s.finishedAt !== null && s.date >= since28 && s.date <= today).sort(newest)
+  const cross28 = i.cross.filter((c) => c.date >= since28 && c.date <= today).sort(newest)
   const crossMin = cross28.reduce((s, c) => s + (c.durationSec ?? 0), 0)
   const checkins = i.checkins.filter((c) => c.date >= shift(today, -13) && c.date <= today).sort((a, b) => a.date.localeCompare(b.date))
 
@@ -266,8 +273,9 @@ export function buildCoachContext(i: CoachContextInput) {
     program: i.program ? programOut(i.program) : null,
     fisiologi: i.physio ? physioOut(i.physio) : null,
     ...(i.history ? { riwayat_bulanan: i.history } : {}),
-    strength_28_hari: { sesi: strength28.length, terakhir: strength28.map((s) => s.date).sort().at(-1) ?? null },
-    badminton_28_hari: { sesi: cross28.length, total_menit: crossMin ? Math.round(crossMin / 60) : null },
+    strength_28_hari: { sesi: strength28.length, terakhir: strength28[0]?.date ?? null, per_sesi: strength28.slice(0, CROSS_ROWS).map(strengthAiRow) },
+    badminton_28_hari: { sesi: cross28.length, total_menit: crossMin ? Math.round(crossMin / 60) : null, per_sesi: cross28.slice(0, CROSS_ROWS).map(crossAiRow) },
+    rencana_badminton: i.badmintonPlanned ?? [],
   }
 }
 
@@ -308,7 +316,11 @@ export function contextSummary(c: CoachContext): ContextRow[] {
   if (h?.per_bulan.length) rows.push({ id: 'history', label: 'Seluruh riwayat', detail: `${h.per_bulan.length} bulan · ${h.total_lari} lari · ${fmtKm(h.total_km ?? 0)} km (ringkasan per bulan)` })
   const st = c.strength_28_hari.sesi
   const bd = c.badminton_28_hari.sesi
-  if (st || bd) rows.push({ id: 'other', label: 'Strength & badminton', detail: `${[st ? `strength ${st} sesi` : null, bd ? `badminton ${bd} sesi` : null].filter(Boolean).join(' · ')} (28 hari)` })
+  const bp = c.rencana_badminton.length
+  if (st || bd || bp) {
+    const parts = [st ? `strength ${st} sesi` : null, bd ? `badminton ${bd} sesi` : null].filter(Boolean)
+    rows.push({ id: 'other', label: 'Strength & badminton', detail: [parts.length ? `${parts.join(' · ')} (28 hari): lama, RPE, HR, kalori, training load` : null, bp ? `${bp} rencana badminton` : null].filter(Boolean).join(' · ') })
+  }
   return rows
 }
 

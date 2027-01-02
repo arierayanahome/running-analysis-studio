@@ -5,7 +5,8 @@ import { BottomSheet } from '../../components/ui/BottomSheet'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
 import { dayOfWeek } from '../../modules/plan'
-import { afterSend, buildIcs, CALENDAR_SEND_KEY, calendarChanges, calendarEvents, calendarPending, readCalendarState, type CalendarChange, type CalendarEvent, type CalendarPrefs, type CalendarState, type Reminder } from '../../modules/plan/calendarSend'
+import { listCross, readBadmintonPlan, type BadmintonPlan } from '../../modules/cross'
+import { afterSend, badmintonId, badmintonWeek, buildIcs, CALENDAR_SEND_KEY, calendarChanges, calendarEvents, calendarPending, readCalendarState, type CalendarChange, type CalendarEvent, type CalendarPrefs, type CalendarState, type Reminder } from '../../modules/plan/calendarSend'
 import { getDb, getSetting, setSetting, useLiveQuery } from '../../modules/storage'
 import type { PlanWorkout } from '../../modules/storage/types'
 
@@ -13,6 +14,13 @@ const DOW = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 const day = (iso: string) => `${DOW[dayOfWeek(iso)]} ${Number(iso.slice(8))}`
 const jam = (t: string) => t.replace(':', '.')
 const nowMs = () => Date.now()
+
+/** Catatan kiriman + rencana badminton (0.11.55) + badminton yang sudah dicatat. */
+async function load() {
+  const db = getDb()
+  const [raw, plan, cross] = await Promise.all([getSetting<unknown>(db, CALENDAR_SEND_KEY, null), readBadmintonPlan(db), listCross(db)])
+  return { state: readCalendarState(raw), plan, played: cross.map((c) => badmintonId(c.date)) }
+}
 
 const describe = (c: CalendarChange) =>
   c.kind === 'moved' ? `${c.old.label} pindah ${DOW[dayOfWeek(c.old.date)]} → ${DOW[dayOfWeek(c.now!.date)]}` : c.kind === 'gone' ? `${c.old.label} (${DOW[dayOfWeek(c.old.date)]}) tidak jadi` : `${c.old.label} (${DOW[dayOfWeek(c.old.date)]}) berubah`
@@ -26,14 +34,15 @@ function download(text: string, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }
 
-export function CalendarSend({ weekId, week, done, today, current }: { weekId: string; week: readonly PlanWorkout[]; done: ReadonlySet<string>; today: string; current: boolean }) {
-  const q = useLiveQuery(async () => readCalendarState(await getSetting<unknown>(getDb(), CALENDAR_SEND_KEY, null)), [])
+export function CalendarSend({ weekId, week, done: doneIds, today, current }: { weekId: string; week: readonly PlanWorkout[]; done: ReadonlySet<string>; today: string; current: boolean }) {
+  const q = useLiveQuery(load, [])
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   if (q.status !== 'ready') return null
-  const state = q.data
-  const events = calendarEvents(week, done, state.prefs, nowMs())
-  const changes = calendarChanges(weekId, week, events, state.sent, today)
+  const { state, plan, played } = q.data
+  const done = new Set([...doneIds, ...played])
+  const events = calendarEvents(week, done, state.prefs, nowMs(), { weekId, plan })
+  const changes = calendarChanges(weekId, week, events, state.sent, today, plan)
   const sent = events.filter((e) => state.sent[e.id]).length
   if (!events.length && !changes.length && !open) return null
   const name = current ? 'minggu ini' : `minggu ${formatDate(weekId).replace(/ \d{4}$/, '')}`
@@ -62,7 +71,7 @@ export function CalendarSend({ weekId, week, done, today, current }: { weekId: s
         <ChevronRight size={16} className="shrink-0 text-ink-3" aria-hidden />
       </button>
       <BottomSheet open={open} title={`Kirim ${name} ke kalender`} onClose={close}>
-        {open && <SendForm state={state} weekId={weekId} week={week} done={done} today={today} onClose={close} />}
+        {open && <SendForm state={state} plan={plan} weekId={weekId} week={week} done={done} today={today} onClose={close} />}
       </BottomSheet>
     </>
   )
@@ -72,14 +81,16 @@ export function CalendarSend({ weekId, week, done, today, current }: { weekId: s
  * 0.11.52: pengingat bahwa kalender HP masih memuat sesi lama. Muncul di atas Jadwal (semua minggu) dan di kartu usulan
  * Tanya AI setelah Terapkan (`ids` = hanya sesi di kartu itu). Ketuk → lembar kirim untuk minggu itu.
  */
-export function CalendarNotice({ workouts, done, today, ids }: { workouts: readonly PlanWorkout[]; done: ReadonlySet<string>; today: string; ids?: readonly string[] }) {
-  const q = useLiveQuery(async () => readCalendarState(await getSetting<unknown>(getDb(), CALENDAR_SEND_KEY, null)), [])
+export function CalendarNotice({ workouts, done: doneIds, today, ids }: { workouts: readonly PlanWorkout[]; done: ReadonlySet<string>; today: string; ids?: readonly string[] }) {
+  const q = useLiveQuery(load, [])
   const [open, setOpen] = useState<string | null>(null)
   const close = useCallback(() => setOpen(null), [])
   if (q.status !== 'ready') return null
+  const { state, plan, played } = q.data
+  const done = new Set([...doneIds, ...played])
   const mine = (id: string) => !ids || ids.includes(id)
   // sesi tambahan yang belum terkirim hanya disebut di kartu usulan; di Jadwal sudah ada "belum dikirim" per minggu
-  const rows = calendarPending(workouts, done, q.data, today, nowMs())
+  const rows = calendarPending(workouts, done, state, today, nowMs(), plan)
     .map((x) => ({ week: x.week, text: [...x.changes.filter((c) => mine(c.id)).map(describe), ...(ids ? x.added.filter((e) => mine(e.id)).map((e) => `${e.label} (${DOW[dayOfWeek(e.date)]}) belum ada di kalender`) : [])] }))
     .filter((x) => x.text.length)
   return (
@@ -98,19 +109,19 @@ export function CalendarNotice({ workouts, done, today, ids }: { workouts: reado
         </button>
       ))}
       <BottomSheet open={open !== null} title="Perbarui kalender" onClose={close}>
-        {open !== null && <SendForm state={q.data} weekId={open} week={workouts.filter((w) => w.week === open)} done={done} today={today} onClose={close} />}
+        {open !== null && <SendForm state={state} plan={plan} weekId={open} week={workouts.filter((w) => w.week === open)} done={done} today={today} onClose={close} />}
       </BottomSheet>
     </>
   )
 }
 
-function SendForm({ state, weekId, week, done, today, onClose }: { state: CalendarState; weekId: string; week: readonly PlanWorkout[]; done: ReadonlySet<string>; today: string; onClose: () => void }) {
+function SendForm({ state, plan, weekId, week, done, today, onClose }: { state: CalendarState; plan: BadmintonPlan; weekId: string; week: readonly PlanWorkout[]; done: ReadonlySet<string>; today: string; onClose: () => void }) {
   const [prefs, setPrefs] = useState<CalendarPrefs>(state.prefs)
   /** pilihan manual; selain itu: yang belum dikirim atau sudah berubah */
   const [picked, setPicked] = useState<Record<string, boolean>>({})
   const [finished, setFinished] = useState<{ count: number; old: string[] } | null>(null)
-  const events = calendarEvents(week, done, prefs, nowMs())
-  const changes = calendarChanges(weekId, week, events, state.sent, today)
+  const events = calendarEvents(week, done, prefs, nowMs(), { weekId, plan })
+  const changes = calendarChanges(weekId, week, events, state.sent, today, plan)
   // semua sudah sama → kirim ulang semuanya; bila ada yang batal, yang sudah terkirim jangan ikut (bisa dobel)
   const allSame = changes.length === 0 && events.every((e) => state.sent[e.id]?.sig === e.sig)
   const isOn = (e: CalendarEvent) => picked[e.id] ?? (allSame || state.sent[e.id]?.sig !== e.sig)
@@ -149,6 +160,7 @@ function SendForm({ state, weekId, week, done, today, onClose }: { state: Calend
     <div data-calendar-form>
       <TimeRow label="Jam lari" value={prefs.run} presets={['05:00', '05:30', '06:00']} onChange={(run) => setPrefs({ ...prefs, run })} id="run" />
       <TimeRow label="Jam strength" value={prefs.strength} presets={['05:30', '19:00']} onChange={(strength) => setPrefs({ ...prefs, strength })} id="strength" />
+      {badmintonWeek(plan, weekId).some((d) => d >= today && !done.has(badmintonId(d))) && <TimeRow label="Jam badminton" value={prefs.badminton} presets={['19:00', '20:00']} onChange={(badminton) => setPrefs({ ...prefs, badminton })} id="badminton" />}
       <fieldset className="mt-3">
         <legend className="mb-1.5 text-xs text-ink-2">Ingatkan</legend>
         <div className="grid grid-cols-3 gap-1.5">

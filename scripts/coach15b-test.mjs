@@ -31,6 +31,7 @@ page.on('pageerror', (e) => errors.push(String(e)))
 let mode = 'ok'
 let posts = 0
 const sentModels = []
+const bodies = []
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-expose-headers': '*' }
 const sse = (events) => events.map(([type, data]) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`).join('')
 await context.route('https://api.anthropic.com/**', async (route) => {
@@ -40,6 +41,7 @@ await context.route('https://api.anthropic.com/**', async (route) => {
   if (mode === 'fail') return route.fulfill({ status: 529, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }) })
   const model = JSON.parse(req.postData()).model
   sentModels.push(model)
+  bodies.push(req.postData())
   const body = sse([
     ['message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 3500, output_tokens: 1 } } }],
     ['content_block_start', { index: 0, content_block: { type: 'text', text: '' } }],
@@ -56,13 +58,17 @@ await page.locator('[data-home-readiness]').waitFor()
 await page.evaluate(() => new Promise((res) => {
   const r = indexedDB.open('running-analysis-studio')
   r.onsuccess = () => {
-    const tx = r.result.transaction(['activities', 'checkins'], 'readwrite')
+    const tx = r.result.transaction(['activities', 'checkins', 'crossSessions', 'strengthSessions', 'settings'], 'readwrite')
     for (let i = 0; i < 6; i++) {
       const d = new Date(Date.parse('2026-12-17T06:00:00+07:00') - i * 2 * 86400000)
       const date = d.toISOString().slice(0, 10)
       tx.objectStore('activities').put({ id: `r${i}`, source: 'strava', dedupeKey: `strava:r${i}`, name: 'Lari', sport: 'run', sportRaw: 'Run', startTime: d.getTime(), date, distanceKm: 5, movingSec: 1800, elapsedSec: 1830, elevationGainM: 0, avgHr: 148, maxHr: 165, importedAt: 1 })
     }
     tx.objectStore('checkins').put({ id: 'checkin-2026-12-17', date: '2026-12-17', sleepHours: 7, sleepQuality: 3, fatigue: 2, soreness: 2, pain: [], notes: '', rhr: 58, createdAt: 1, updatedAt: 1 })
+    // 0.11.55: hasil sesi + rencana badminton (Sabtu); catatan teks tidak boleh ikut terkirim
+    tx.objectStore('crossSessions').put({ id: 'c1', dedupeKey: 'manual:c1', source: 'manual', sport: 'badminton', date: '2026-12-17', name: 'Badminton', durationSec: 5400, calories: 640, trainingLoad: 95, avgHr: 148, rpe: 8, notes: 'CATATANRAHASIA', createdAt: 1 })
+    tx.objectStore('strengthSessions').put({ id: 's1', templateId: null, name: 'Strength', date: '2026-12-16', startedAt: 1, finishedAt: 2400001, entries: [], rpe: 6, notes: 'CATATANRAHASIA', calories: 210 })
+    tx.objectStore('settings').put({ id: 'badmintonPlan', key: 'badmintonPlan', value: { days: [5], add: [], skip: [] } })
     tx.oncomplete = () => { r.result.close(); res() }
   }
 }))
@@ -97,6 +103,8 @@ await page.screenshot({ path: `${outDir}/01-data.png` })
 await page.keyboard.press('Escape')
 await page.waitForTimeout(400)
 
+check('ringkasan menyebut hasil sesi & rencana badminton', sum.some((s) => /strength 1 sesi · badminton 1 sesi \(28 hari\): lama, RPE, HR, kalori, training load · 2 rencana badminton/.test(s)))
+
 // 4) pertanyaan pertama berhasil → salin, biaya, contoh pertanyaan di atas kolom ketik
 const ditanya = (await page.locator('[data-coach-suggest]').first().innerText()).trim() // 0.11.50: contoh ikut kondisi, tidak lagi tetap
 await page.locator('[data-coach-suggest]').first().click()
@@ -130,6 +138,9 @@ await page.screenshot({ path: `${outDir}/03-chat.png` })
 
 await context.close()
 check('pilihan lama Opus 5.5 terkirim sebagai claude-opus-5-6', sentModels.length > 0 && sentModels.every((m) => m === 'claude-opus-5-6'), sentModels.join(','))
+const teks = (bodies[0] ?? '').replace(/\\n|\\"|\s/g, '')
+check('terkirim ke AI: rincian badminton & strength + rencana', /badminton_28_hari.*tanggal:2026-12-17,menit:90,rpe_1_10:8,hr_rata:148,kalori:640,training_load_jam:95/.test(teks) && /strength_28_hari.*tanggal:2026-12-16,menit:40,rpe_1_10:6/.test(teks) && /rencana_badminton:\[2026-12-19,2026-12-26\]/.test(teks), teks.slice(teks.indexOf('strength_28_hari:'), teks.indexOf('strength_28_hari:') + 420))
+check('catatan teks tidak terkirim', bodies.length > 0 && bodies.every((b) => !b.includes('CATATANRAHASIA')))
 check('tanpa error halaman', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()
 const passed = results.filter(Boolean).length
