@@ -1934,3 +1934,8 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 ### Kembali ke kartu terakhir di Beranda (0.11.57)
 
 - `home/homeScroll.ts`: saat Beranda Lengkap digulir, kartu acuan + jaraknya dari atas layar dicatat di memori per entri riwayat (`history.state.rt40HomePos`). `App` memanggil `restoreHomeScroll` saat rute jadi `dashboard`; posisi dijaga 700 ms selagi kartu dimuat dan berhenti begitu pengguna menyentuh layar. Entri baru (menu, tautan) dan muat ulang tetap dari atas. Uji: `scripts/menuberanda-test.mjs`.
+
+### Zona HR: posisi GPS tertahan & periode 30 hari (0.11.58)
+
+- `streams/held.ts`: posisi yang sama ≤ 10 detik lalu melompat dengan kecepatan wajar (0,5–8 m/dtk) diratakan. `buildStream` memakainya saat import; rekaman yang sudah tersimpan diratakan saat dibaca (`unheldStream`) di `timeInZones`, `windowStats`, `movingSecOf` tanpa mengubah datanya. Berhenti > 10 detik tetap berhenti.
+- `lastMonthMix` (dulu `lastFourWeeksMix`) dan `IntensityPanel` memakai `ZONE_PERIOD_DAYS.month`, sama dengan kartu Zona HR.

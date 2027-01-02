@@ -11,6 +11,7 @@ import { effortsFor, type EffortLevel } from '../insights/predict'
 import type { Activity, ActivityStream, Checkin, RunType } from '../storage/types'
 import { checkManualZones, effectiveRestHr, estimateMaxHr, estimateRestHr, type MaxHrEstimate } from './baseHr'
 import { memoCache, streamSig, type BestEffort, type StreamAnalysis } from '../streams/analyze'
+import { unheldStream } from '../streams/held'
 import type { Insight } from '../insights/home'
 import { formatPace, parsePace } from '../journal/validate'
 import { DAY_MS as DAY, addDays as addD, dayMs as dms } from '../../lib/dates'
@@ -320,8 +321,9 @@ interface Window {
 }
 
 /** Rata-rata HR & pace pada jendela waktu-bergerak [fromSec, toSec). null bila HR < 80% terisi. */
-export function windowStats(s: ActivityStream, fromSec: number, toSec: number): Window | null {
-  if (!s.hr) return null
+export function windowStats(raw: ActivityStream, fromSec: number, toSec: number): Window | null {
+  if (!raw.hr) return null
+  const s = unheldStream(raw) as ActivityStream & { hr: NonNullable<ActivityStream['hr']> }
   let mv = 0
   let hrSum = 0
   let hrSec = 0
@@ -357,7 +359,8 @@ export function windowStats(s: ActivityStream, fromSec: number, toSec: number): 
   return { avgHr: Math.round(hrSum / hrSec), paceSec: Math.round(span / (dist / 1000)), cvPct: mean ? r1((sd / mean) * 100) : 0 }
 }
 
-export const movingSecOf = (s: ActivityStream) => {
+export const movingSecOf = (raw: ActivityStream) => {
+  const s = unheldStream(raw)
   let mv = 0
   for (let i = 1; i < s.t.length; i++) {
     const dt = s.t[i]! - s.t[i - 1]!
@@ -471,7 +474,8 @@ export function timeInZones(s: ActivityStream, z: Zones, maxHr: number | null): 
   return zoneMemo(`${streamSig(s)}#${z.bounds.join(',')}#${maxHr ?? ''}`, () => timeInZonesRaw(s, z, maxHr))
 }
 
-function timeInZonesRaw(s: ActivityStream, z: Zones, maxHr: number | null): ZoneTime | null {
+function timeInZonesRaw(raw: ActivityStream, z: Zones, maxHr: number | null): ZoneTime | null {
+  const s = unheldStream(raw)
   if (!s.hr) return null
   const sec: ZoneTime['sec'] = [0, 0, 0, 0, 0]
   let counted = 0
@@ -605,7 +609,7 @@ export const MIX_MIN_RUNS = 4
 export const MIX_LOW_TARGET = 80
 export const MIX_LOW_WARN = 72
 
-/** Saran dari distribusi 4 minggu. null bila data HR belum cukup (< 4 lari). */
+/** Saran dari distribusi 30 hari. null bila data HR belum cukup (< 4 lari). */
 export function mixAdvice(m: IntensityMix | null): { tone: 'warn' | 'ok'; text: string } | null {
   if (!m || m.runs < MIX_MIN_RUNS) return null
   if (m.lowPct < MIX_LOW_WARN)
@@ -617,7 +621,7 @@ export function mixAdvice(m: IntensityMix | null): { tone: 'warn' | 'ok'; text: 
 }
 
 /**
- * Insight Beranda dari distribusi 4 minggu. Hanya bila ≥ 4 lari ber-HR dan porsi rendah < 72%.
+ * Insight Beranda dari distribusi 30 hari. Hanya bila ≥ 4 lari ber-HR dan porsi rendah < 72%.
  * Saran hanya diberikan bila zona cukup dapat dipercaya (LTHR atau HR maks diisi manual).
  */
 export function mixInsight(m: IntensityMix | null, reliableZones: boolean): Insight | null {
@@ -626,7 +630,7 @@ export function mixInsight(m: IntensityMix | null, reliableZones: boolean): Insi
   return {
     id: 'hr-low',
     tone: 'info',
-    title: `Intensitas rendah ${m.lowPct}% dalam 4 minggu`,
+    title: `Intensitas rendah ${m.lowPct}% dalam 30 hari`,
     text: `Dari ${m.runs} dari ${m.totalRuns} lari yang punya rekaman HR. Pola umum pelari jarak jauh ±${MIX_LOW_TARGET}% waktu di Z1–2.${reliableZones ? '' : ' HR maks/LTHR belum diisi, jadi batas zona masih perkiraan.'}`,
     confidence: reliableZones ? 'medium' : 'low',
     advice: reliableZones ? 'Perlambat lari easy & long sampai HR masuk Z2; sesi keras tetap seperti program.' : null,
@@ -652,9 +656,9 @@ export function zoneContext(
   return { ...r, streamMap: new Map(streams.map((x) => [x.activityId, x])), reliable: r.zones?.method === 'lthr' || r.zones?.method === 'manual' || r.maxHr.source === 'manual' }
 }
 
-/** Distribusi 4 minggu terakhir s.d. hari ini. */
-export function lastFourWeeksMix(ctx: ReturnType<typeof zoneContext>, activities: readonly Activity[], today: string) {
-  return ctx.zones ? intensityMix(activities, ctx.streamMap, ctx.zones, ctx.maxHr.value, addD(today, -27), addD(today, 1)) : null
+/** Distribusi 30 hari terakhir s.d. hari ini (0.11.58: dulu 28 hari; kini sama dengan kartu Zona HR). */
+export function lastMonthMix(ctx: ReturnType<typeof zoneContext>, activities: readonly Activity[], today: string) {
+  return ctx.zones ? intensityMix(activities, ctx.streamMap, ctx.zones, ctx.maxHr.value, addD(today, 1 - ZONE_PERIOD_DAYS.month), addD(today, 1)) : null
 }
 export const weekMix = (ctx: ReturnType<typeof zoneContext>, activities: readonly Activity[], week: string) =>
   ctx.zones ? intensityMix(activities, ctx.streamMap, ctx.zones, ctx.maxHr.value, week, addD(week, 7)) : null

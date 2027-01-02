@@ -10,7 +10,7 @@ import { listCheckins, painKey, rhrCheckins } from '../../modules/checkin'
 import { checkupDue, checkupInsight, injuryDay, injuryInsights, injuryName, injurySuggestions, isActive, PREVENT_WINDOW, preventionHint, preventionInsight, listCheckups, listInjuries, listParq, parqDue, parqInsight } from '../../modules/health'
 import { listShoes } from '../../modules/shoes'
 import { dupeDates, localDate, streamChannels } from '../../modules/activities'
-import { EMPTY_PHYSIO, lastFourWeeksMix, mixInsight, weekMix, zoneContext, zoneStats } from '../../modules/physio'
+import { EMPTY_PHYSIO, lastMonthMix, mixInsight, weekMix, zoneContext, zoneStats } from '../../modules/physio'
 import { acwr, computeLoads, loadInsight, rpeByDate, weekLoad } from '../../modules/load'
 import { bestSegments, buildHome, buildWeekly, lastWeekOf, seasonRaces, showWeeklyOnHome } from '../../modules/insights'
 import { getActivePlan, matchWorkouts, nextUp, VERDICT_LABEL, type WorkoutMatch } from '../../modules/plan'
@@ -70,7 +70,7 @@ export async function loadHome(today: string) {
   const segments = bestSegments(streams, Date.parse(`${today}T00:00:00Z`) - 42 * 86_400_000)
   const lastBackupDate = lastBackupAt ? localDate(lastBackupAt) : null
   const zctx = zoneContext({ ...EMPTY_PHYSIO, ...physio }, activities, streams, (id) => types.get(id)?.type ?? null, today, await rhrCheckins(db, today))
-  const hrLow = mixInsight(lastFourWeeksMix(zctx, activities, today), zctx.reliable)
+  const hrLow = mixInsight(lastMonthMix(zctx, activities, today), zctx.reliable)
   const plainTypes = new Map([...types].map(([k, v]) => [k, v.type]))
   const loads = computeLoads(activities, { zones: zctx.zones, maxHr: zctx.maxHr.value, streams: zctx.streamMap, types: plainTypes, rpeByDate: rpeByDate(journal, activities) })
   const firstRun = activities.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)
