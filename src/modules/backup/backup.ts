@@ -12,7 +12,8 @@ import type { StudioDB } from '../storage/db'
 import { RUN_TYPES } from '../streams/classify'
 import { validCheckinRow } from '../checkin/checkin'
 import { validShoeRow } from '../shoes/shoes'
-import { validCrossRow } from '../cross/cross'
+import { validCrossRow, validExtras } from '../cross/cross'
+import { BADMINTON_PLAN_KEY, validBadmintonPlan, type BadmintonPlan } from '../cross/badmintonPlan'
 import { validCheckupRow } from '../health/checkup'
 import { validInjuryRow } from '../health/injury'
 import { validParqRow } from '../health/parq'
@@ -77,6 +78,8 @@ export interface BackupFile {
     /** Paket A: pilihan tampilan Ringkas/Lengkap (Beranda & Jadwal) */
     views?: { home?: ViewMode; plan?: ViewMode }
     challenges?: ChallengeStore
+    /** 0.11.54: hari rutin & tanggal rencana badminton */
+    badmintonPlan?: BadmintonPlan
     /** Phase 9 tahap 8B: strategi pacing, checklist, lari hasil lomba per lomba */
     racePlans?: RacePlans
     /** Jadwal lomba (terpisah dari program) */
@@ -166,6 +169,8 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
     const profilePhoto = photoRow && validPhoto(photoRow.value) ? photoRow.value : undefined
     const chRow = await db.settings.get(CHALLENGES_KEY)
     const challenges = chRow && validStore(chRow.value) && Object.keys(chRow.value).length ? chRow.value : undefined
+    const bpRow = await db.settings.get(BADMINTON_PLAN_KEY)
+    const badmintonPlan = bpRow && validBadmintonPlan(bpRow.value) ? bpRow.value : undefined
     const libRow = await db.settings.get(STRENGTH_LIBRARY_KEY)
     const strengthLibrary = libRow && validLibraryPrefs(libRow.value) && libRow.value.favorites.length ? libRow.value : undefined
     const heatRow = await db.settings.get(HEAT_PERSONAL_KEY)
@@ -183,7 +188,7 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
       counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, crossSessions: crossSessions.length, checkups: checkups.length, parq: parq.length, injuries: injuries.length, aiMemories: aiMemories.length, aiChats: aiChats.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, aiMemories, aiChats, ...(profileName ? { profileName } : {}), ...(profilePhoto ? { profilePhoto } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(strengthLibrary ? { strengthLibrary } : {}), ...(heatPersonal ? { heatPersonal } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(family ? { family } : {}), ...(landmarks ? { landmarks } : {}) },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, aiMemories, aiChats, ...(profileName ? { profileName } : {}), ...(profilePhoto ? { profilePhoto } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(strengthLibrary ? { strengthLibrary } : {}), ...(heatPersonal ? { heatPersonal } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(badmintonPlan ? { badmintonPlan } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(family ? { family } : {}), ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -294,6 +299,7 @@ export function validStrength(v: unknown): v is StrengthSession {
     typeof v.name === 'string' &&
     numOrNull(v.rpe) &&
     typeof v.notes === 'string' &&
+    validExtras(v) &&
     Array.isArray(v.entries) &&
     v.entries.length <= 50 &&
     v.entries.every(
@@ -505,6 +511,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       ...(validHeatPersonal(d.heatPersonal) ? { heatPersonal: d.heatPersonal } : {}),
       ...(validViews(d.views) ? { views: d.views } : {}),
       ...(validStore(d.challenges) ? { challenges: d.challenges } : {}),
+      ...(validBadmintonPlan(d.badmintonPlan) ? { badmintonPlan: d.badmintonPlan } : {}),
       ...(validRacePlans(d.racePlans) ? { racePlans: d.racePlans } : {}),
       ...(validCalendar(d.raceCalendar) ? { raceCalendar: d.raceCalendar } : {}),
       ...(familyOf(d.family) ? { family: familyOf(d.family)! } : {}),
@@ -772,6 +779,9 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
     // pilihan tampilan: hanya dipulihkan bila perangkat belum memilih
     for (const [k, v] of [[HOME_VIEW_KEY, file.data.views?.home], [PLAN_VIEW_KEY, file.data.views?.plan]] as const)
       if (v && !(await db.settings.get(k))) await db.settings.put({ id: k, key: k, value: v })
+
+    // rencana badminton: hanya dipulihkan bila perangkat belum mengaturnya
+    if (file.data.badmintonPlan && !(await db.settings.get(BADMINTON_PLAN_KEY))) await db.settings.put({ id: BADMINTON_PLAN_KEY, key: BADMINTON_PLAN_KEY, value: file.data.badmintonPlan })
 
     // tantangan bulanan: gabung per bulan, bulan yang sudah ada di perangkat tidak ditimpa
     if (file.data.challenges) {

@@ -43,6 +43,7 @@ import {
   type Exercise,
   type SessionTemplate,
 } from '../../modules/strength'
+import { logLine, strengthForm } from '../../modules/cross'
 import { ExerciseDetail } from './ExerciseDetail'
 import { Library } from './Library'
 import { PreventArt } from './PreventArt'
@@ -413,8 +414,6 @@ function CustomPicker({ open, onClose, onStart }: { open: boolean; onClose: () =
   )
 }
 
-const minutes = (s: StrengthSession) => (s.finishedAt ? Math.max(1, Math.round((s.finishedAt - s.startedAt) / 60000)) : null)
-
 function HistoryList({ history }: { history: StrengthSession[] }) {
   const [open, setOpen] = useState<string | null>(null)
   const [del, setDel] = useState<StrengthSession | null>(null)
@@ -428,7 +427,7 @@ function HistoryList({ history }: { history: StrengthSession[] }) {
               <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)} className="min-w-0 flex-1 text-left">
                 <p className="truncate text-sm font-medium text-ink">{s.name}</p>
                 <p className="text-xs tabular-nums text-ink-2">
-                  {formatDate(s.date)} · {minutes(s)} menit · {doneSets(s)} set{s.rpe !== null ? ` · RPE ${s.rpe}` : ''}
+                  {[formatDate(s.date), logLine(strengthForm(s)), doneSets(s) ? `${doneSets(s)} set` : null].filter(Boolean).join(' · ')}
                 </p>
               </button>
               <button type="button" aria-label={`Hapus sesi ${s.name}`} onClick={() => setDel(s)} className="grid size-9 place-items-center rounded-lg text-ink-3">

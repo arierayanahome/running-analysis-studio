@@ -1,18 +1,23 @@
 /**
  * Kalender titik bulanan & total lari (Phase 9A).
  * Lari = hijau, badminton = biru, strength = merah; dua jenis sehari = titik terbelah.
- * Rencana (outline) hanya untuk hari ini & yang akan datang dari program aktif.
+ * Rencana (outline) hanya untuk hari ini & yang akan datang.
+ * 0.11.54: rencana per jenis — lari & strength dari program aktif, badminton dari rencana badminton, istirahat = hari program tanpa sesi.
  */
 import { isRestLike } from '../plan/effective'
 import type { Activity, CrossSession, PlanWorkout, StrengthSession } from '../storage/types'
+import { badmintonOn, type BadmintonPlan } from '../cross/badmintonPlan'
 import type { DayIntensity, DayMark } from './intensity'
-import { weekdayOf, isoOfMs } from '../../lib/dates'
+import { addDays, weekdayOf, isoOfMs } from '../../lib/dates'
 
 export type DotKind = 'run' | 'badminton' | 'strength'
+export type PlanKind = DotKind | 'rest'
 export interface CalendarDay {
   date: string
   kinds: DotKind[]
-  /** ada latihan terjadwal (program aktif) dan belum ada aktivitas */
+  /** rencana yang belum dijalani (hari ini & ke depan); 'rest' hanya bila tidak ada rencana lain */
+  plans: PlanKind[]
+  /** ada latihan terjadwal yang belum dijalani */
   planned: boolean
   future: boolean
   today: boolean
@@ -31,7 +36,12 @@ export interface CalendarInput {
   activities: readonly Pick<Activity, 'date'>[]
   strength: readonly Pick<StrengthSession, 'date' | 'finishedAt'>[]
   cross: readonly Pick<CrossSession, 'date'>[]
-  workouts: readonly Pick<PlanWorkout, 'date' | 'status' | 'adjustment' | 'edit'>[]
+  workouts: readonly (Pick<PlanWorkout, 'date' | 'status' | 'adjustment' | 'edit'> & Partial<Pick<PlanWorkout, 'id' | 'kind' | 'week'>>)[]
+  /** sesi program yang sudah ada larinya, termasuk lari di hari sebelah (aturan Jadwal) */
+  matches?: ReadonlyMap<string, unknown>
+  badmintonPlan?: BadmintonPlan
+  /** hari pertama program: hari sebelumnya bukan hari istirahat program */
+  planStart?: string
   /** Phase 9D (opsional) */
   intensity?: ReadonlyMap<string, DayIntensity>
 }
@@ -58,7 +68,17 @@ export function monthCalendar(ym: string, input: CalendarInput, today: string): 
   input.activities.forEach((a) => add(a.date, 'run'))
   input.cross.forEach((c) => add(c.date, 'badminton'))
   input.strength.forEach((s) => s.finishedAt !== null && add(s.date, 'strength'))
-  const plannedDates = new Set(input.workouts.filter((w) => w.date >= today && w.status !== 'skipped' && !isRestLike(w)).map((w) => w.date))
+  const weeks = new Set(input.workouts.map((w) => w.week).filter((w) => w !== undefined))
+  const plansOf = (date: string, k: readonly DotKind[]): PlanKind[] => {
+    if (date < today) return []
+    const ws = input.workouts.filter((w) => w.date === date && !isRestLike(w))
+    const kindOf = (w: (typeof ws)[number]): DotKind => (w.kind === 'strength' ? 'strength' : 'run')
+    const open = new Set(ws.filter((w) => w.status !== 'skipped' && w.status !== 'done' && !(w.id && input.matches?.has(w.id))).map(kindOf))
+    if (input.badmintonPlan && badmintonOn(input.badmintonPlan, date)) open.add('badminton')
+    const plans = ORDER.filter((x) => open.has(x) && !k.includes(x))
+    // istirahat: sama dengan Jadwal — hari di minggu program tanpa sesi sama sekali (atau sesinya dijadikan istirahat)
+    return !plans.length && !k.length && !ws.length && weeks.has(addDays(date, -weekdayOf(date))) && date >= (input.planStart ?? '') ? ['rest'] : plans
+  }
   const counts: Record<DotKind, number> = { run: 0, badminton: 0, strength: 0 }
   const marks: Record<DayMark, number> = { hard: 0, big: 0 }
   const days: CalendarDay[] = Array.from({ length: n }, (_, i) => {
@@ -67,7 +87,8 @@ export function monthCalendar(ym: string, input: CalendarInput, today: string): 
     k.forEach((x) => counts[x]++)
     const mark = k.includes('run') ? (input.intensity?.get(date)?.mark ?? null) : null
     if (mark) marks[mark]++
-    return { date, kinds: k, planned: k.length === 0 && plannedDates.has(date), future: date > today, today: date === today, mark }
+    const plans = plansOf(date, k)
+    return { date, kinds: k, plans, planned: plans.some((x) => x !== 'rest'), future: date > today, today: date === today, mark }
   })
   return { ym, lead, days, counts, marks }
 }

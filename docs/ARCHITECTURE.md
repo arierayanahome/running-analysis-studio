@@ -1914,3 +1914,9 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `buildRecap` (Beranda Lengkap, Rekap, rangkuman mingguan) dan `buildTrainingMap` menjumlah `distanceKm` asli lalu membulatkan sekali, sama dengan `ringkasWeek` & `weekSummaries`. `RecapRun.km` / `MapDay.km` tetap dibulatkan untuk tampilan per lari/hari.
 - Sesi `isRestLike` tidak masuk `counts.planned` / `done` (tetap tampil di daftar sesi sebagai "Disesuaikan", dihitung di `counts.adjusted`). Sesi yang dilewati tetap `skipped` walau ada lari di hari itu (aturan `effectiveStatus`). Lari di hari istirahat/dilewati = `extras`. Jumlah sesi kunci rangkuman mingguan juga tanpa sesi istirahat.
 - `src/modules/audit/sync.test.ts` membandingkan angka antar tampilan pada minggu acak (benih tetap).
+
+### Rencana di kalender & hasil strength/badminton (0.11.54)
+
+- `monthCalendar` mengisi `plans` per hari (hari ini & ke depan): lari & strength dari sesi program yang belum dijalani (`matches` = aturan Jadwal), badminton dari `badmintonPlan`, `rest` = hari di minggu program tanpa sesi atau sesinya dijadikan istirahat. Terisi = dijalani, garis = rencana.
+- `badmintonPlan` (setelan: `days` rutin, `add`, `skip`) diatur dari popup hari (`BadmintonPlanRow`), ikut tampil di Jadwal, dan ikut file cadangan. Bukan `PlanWorkout`: tidak memengaruhi km, skor disiplin, atau kiriman kalender.
+- `SessionLogForm` mengisi `SessionExtras` (kalori, training load, HR rata-rata) + menit, RPE, catatan di `CrossSession` / `StrengthSession`; kolom opsional, catatan lama tetap sah. Strength tanpa daftar set = `entries: []`. Training load dari jam hanya catatan (skalanya beda dengan beban aplikasi) dan kolom baru tidak dikirim ke AI.
