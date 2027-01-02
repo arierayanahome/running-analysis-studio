@@ -286,7 +286,16 @@ export interface StrengthEntry {
   sets: StrengthSet[]
 }
 
-export interface StrengthSession {
+/** 0.11.54: angka dari jam untuk sesi strength & badminton (opsional; tidak dipakai di beban lari). */
+export interface SessionExtras {
+  /** kkal */
+  calories?: number | null
+  /** training load dari jam, skala jam itu sendiri */
+  trainingLoad?: number | null
+  avgHr?: number | null
+}
+
+export interface StrengthSession extends SessionExtras {
   id: string
   /** Tanggal lokal (yyyy-mm-dd) */
   date: string
@@ -602,7 +611,7 @@ export interface Checkin {
 
 /** Olahraga selain lari yang hanya ditampilkan di kalender (tidak dihitung ke km/beban lari). */
 export type CrossSport = 'badminton'
-export interface CrossSession {
+export interface CrossSession extends SessionExtras {
   id: string
   /** `strava:<id>` atau `manual:<uuid>` — mencegah import ganda */
   dedupeKey: string
@@ -613,6 +622,9 @@ export interface CrossSession {
   name: string
   /** durasi (detik); null bila tidak diketahui */
   durationSec: number | null
+  /** 1–10 (0.11.54) */
+  rpe?: number | null
+  notes?: string
   createdAt: number
 }
 

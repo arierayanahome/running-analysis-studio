@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BedDouble, CalendarClock, Check, ChevronLeft, Dumbbell, Footprints, Mountain, Zap, ChevronRight, Flag, Info, ListChecks, Pencil, Plus, SkipForward, Target, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BedDouble, CalendarClock, Check, ChevronLeft, Dumbbell, Footprints, Mountain, Zap, ChevronRight, Flag, Info, ListChecks, Pencil, Plus, Shuttlecock, SkipForward, Target, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { hrefFor, navigate } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
@@ -52,6 +52,7 @@ import {
 import { AddRaceSheet } from './AddRaceSheet'
 import { CalendarNotice, CalendarSend } from './CalendarSend'
 import { PaceBasisCard } from './PaceBasisCard'
+import { badmintonOn, NO_BADMINTON, readBadmintonPlan } from '../../modules/cross'
 import { getDb, newId, useLiveQuery } from '../../modules/storage'
 import { rowBadge, type RowBadge } from '../../modules/ringkas'
 import { SkipSheet } from './SkipSheet'
@@ -144,6 +145,10 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
   const dragSwap = dragged && drag?.over ? swapPartner(dragged, drag.over, days) : undefined
   // 0.11.35: hari tanpa sesi selalu tampil (dulu hanya selama menggeser → hari asal hilang setelah sesi dipindah)
   const rows = visibleRows(days)
+  // 0.11.54: rencana badminton (diatur dari popup hari di kalender Beranda) ikut tampil di hari yang sama
+  const bq = useLiveQuery(() => readBadmintonPlan(getDb()), [])
+  const bplan = bq.status === 'ready' ? bq.data : NO_BADMINTON
+  const bdm = (date: string) => date >= today && badmintonOn(bplan, date) !== null
   const emptyDays = sum ? daysWithout(sum.week, days, plan.startDate) : []
   const dropTone = (d: string) => (!drag ? '' : d === drag.over ? 'rounded-2xl ring-2 ring-volt' : drag.days.includes(d) ? '' : 'opacity-40')
   const mode = activeWeekMode(days)
@@ -448,13 +453,14 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
             {rows.flatMap((w, i) => {
               const prev = i === 0 ? '' : rows[i - 1]!.date
               return [
-                ...emptyDays.filter((d) => d > prev && d < w.date).map((d) => <EmptyDay key={d} date={d} today={today} dragging={!!drag} tone={dropTone(d)} onAdd={addOn} />),
+                ...emptyDays.filter((d) => d > prev && d < w.date).map((d) => <EmptyDay key={d} date={d} today={today} badminton={bdm(d)} dragging={!!drag} tone={dropTone(d)} onAdd={addOn} />),
                 <CompactRow
                   key={w.id}
                   w={w}
                   match={matches.get(w.id)}
                   today={today}
                   showDate={prev !== w.date}
+                  badminton={prev !== w.date && bdm(w.date)}
                   tone={dropTone(w.date)}
                   onOpen={() => {
                     setUndo(null)
@@ -463,7 +469,7 @@ export function PlanView({ plan, workouts, activities, strength, today, onEdit, 
                 />,
               ]
             })}
-            {emptyDays.filter((d) => d > (rows.at(-1)?.date ?? '')).map((d) => <EmptyDay key={d} date={d} today={today} dragging={!!drag} tone={dropTone(d)} onAdd={addOn} />)}
+            {emptyDays.filter((d) => d > (rows.at(-1)?.date ?? '')).map((d) => <EmptyDay key={d} date={d} today={today} badminton={bdm(d)} dragging={!!drag} tone={dropTone(d)} onAdd={addOn} />)}
           </ul>
           {sum && sum.week >= curWeek && <CalendarSend key={sum.week} weekId={sum.week} week={days} done={doneAll} today={today} current={sum.week === curWeek} />}
           {drag && dragged && (
@@ -762,7 +768,7 @@ const BADGE_TONE: Record<RowBadge['kind'], string> = {
 }
 
 /** Hari tanpa sesi: tampil sebagai istirahat (hari ini & ke depan: ketuk = tambah sesi); selama menggeser jadi tujuan kosong (tinggi baris sama, daftar tidak melompat). */
-function EmptyDay({ date, today, dragging, tone, onAdd }: { date: string; today: string; dragging: boolean; tone: string; onAdd: (date: string) => void }) {
+function EmptyDay({ date, today, badminton, dragging, tone, onAdd }: { date: string; today: string; badminton: boolean; dragging: boolean; tone: string; onAdd: (date: string) => void }) {
   const isToday = date === today
   return (
     <li data-drop-day={date} data-empty-day className={tone}>
@@ -778,10 +784,10 @@ function EmptyDay({ date, today, dragging, tone, onAdd }: { date: string; today:
           <span className="font-display block text-2xl font-extrabold leading-none text-ink">{Number(date.slice(8))}</span>
         </span>
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface">
-          <BedDouble size={17} className="text-ink-3" aria-hidden />
+          {badminton ? <Shuttlecock size={17} className="text-badminton" aria-hidden data-row-badminton /> : <BedDouble size={17} className="text-ink-3" aria-hidden />}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-ink">{dragging ? 'Kosong' : 'Istirahat'}</span>
+          <span className="block truncate text-sm font-semibold text-ink">{badminton ? 'Badminton' : dragging ? 'Kosong' : 'Istirahat'}</span>
           <span className="block truncate text-xs text-ink-2">{dragging ? 'bisa diisi sesi' : date < today ? 'tanpa sesi' : 'ketuk untuk tambah sesi'}</span>
         </span>
         {!dragging && date >= today && <Plus size={18} className="shrink-0 text-volt" aria-hidden />}
@@ -791,7 +797,7 @@ function EmptyDay({ date, today, dragging, tone, onAdd }: { date: string; today:
 }
 
 /** Paket A/G: satu baris padat per sesi. Tap → popup kartu lengkap (Paket G). */
-function CompactRow({ w, match, today, showDate, tone, onOpen }: { w: PlanWorkout; match: WorkoutMatch | undefined; today: string; showDate: boolean; tone: string; onOpen: () => void }) {
+function CompactRow({ w, match, today, showDate, badminton, tone, onOpen }: { w: PlanWorkout; match: WorkoutMatch | undefined; today: string; showDate: boolean; badminton: boolean; tone: string; onOpen: () => void }) {
   const { badge, note } = rowBadge(w, match, today, (d) => DAY_LONG[dayOfWeek(d)]!, (r) => SKIP_LABEL[r as keyof typeof SKIP_LABEL] ?? r)
   const rest = !!w.edit?.rest
   const Icon = rest ? BedDouble : w.kind === 'strength' ? Dumbbell : w.kind === 'long' ? Mountain : w.kind === 'quality' ? Zap : w.kind === 'race' ? Flag : Footprints
@@ -826,6 +832,11 @@ function CompactRow({ w, match, today, showDate, tone, onOpen }: { w: PlanWorkou
           <span className="block truncate text-sm font-semibold text-ink">{title}</span>
           <span className="block truncate text-xs text-ink-2">{sub}</span>
           {note && <span className="mt-0.5 block text-[11px] text-ink-3" data-compact-note>ⓘ {note}</span>}
+          {badminton && (
+            <span className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-badminton" data-row-badminton>
+              <Shuttlecock size={11} aria-hidden /> + Badminton
+            </span>
+          )}
         </span>
         {badge.label ? <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${BADGE_TONE[badge.kind]}`} data-compact-badge>{badge.label}</span> : <ChevronRight size={16} className="shrink-0 text-ink-3" aria-hidden />}
       </button>

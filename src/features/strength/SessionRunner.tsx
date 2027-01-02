@@ -5,13 +5,15 @@ import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
 import { getDb } from '../../modules/storage'
-import type { StrengthEntry, StrengthSession, StrengthSet } from '../../modules/storage/types'
+import type { SessionExtras, StrengthEntry, StrengthSession, StrengthSet } from '../../modules/storage/types'
 import { addSet, deleteStrength, doneSets, exerciseById, finishSession, lastPerformance, progressionHint, saveStrength, summarizeSets, type Exercise } from '../../modules/strength'
+import { EMPTY_LOG, parseLog, type LogForm } from '../../modules/cross'
+import { LogFields } from '../home/SessionLog'
 import { ExerciseDetail } from './ExerciseDetail'
 import { armRestSound, readRestSound, restDone, saveRestSound, useKeepAwake } from './restAlert'
 
 const restUntil = (sec: number) => Date.now() + sec * 1000
-const saveFinished = (s: StrengthSession, rpe: number | null, notes: string) => saveStrength(getDb(), finishSession(s, rpe, notes, Date.now()))
+const saveFinished = (s: StrengthSession, rpe: number | null, notes: string, x: SessionExtras) => saveStrength(getDb(), { ...finishSession(s, rpe, notes, Date.now()), ...x })
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.max(0, Math.floor(sec % 60))).padStart(2, '0')}`
 const parse = (v: string, max: number): number | null => {
   const n = Number(v.replace(',', '.'))
@@ -112,7 +114,7 @@ export function SessionRunner({ initial, history }: { initial: StrengthSession; 
       <BottomSheet open={info !== null} title={info?.name ?? ''} onClose={closeInfo}>
         {info && <ExerciseDetail ex={info} />}
       </BottomSheet>
-      <FinishSheet open={finishing} onClose={closeFinish} sets={total} onSave={(rpe, notes) => void saveFinished(s, rpe, notes)} />
+      <FinishSheet open={finishing} onClose={closeFinish} sets={total} onSave={(rpe, notes, x) => void saveFinished(s, rpe, notes, x)} />
       <BottomSheet open={discarding} title="Buang sesi ini?" onClose={closeDiscard}>
         <p className="text-sm text-ink-2">Sesi yang sedang berjalan dihapus tanpa disimpan ke riwayat.</p>
         <button type="button" onClick={() => void deleteStrength(getDb(), s.id)} className="mt-4 w-full rounded-lg bg-bad py-2.5 text-sm font-semibold text-white">
@@ -237,9 +239,17 @@ function NumInput({ label, value, max, onChange, placeholder }: { label: string;
   )
 }
 
-function FinishSheet({ open, onClose, sets, onSave }: { open: boolean; onClose: () => void; sets: number; onSave: (rpe: number | null, notes: string) => void }) {
+function FinishSheet({ open, onClose, sets, onSave }: { open: boolean; onClose: () => void; sets: number; onSave: (rpe: number | null, notes: string, x: SessionExtras) => void }) {
   const [rpe, setRpe] = useState<number | null>(null)
   const [notes, setNotes] = useState('')
+  // 0.11.54: angka dari jam; lama waktu dihitung aplikasi dari mulai sampai selesai
+  const [f, setF] = useState<LogForm>(EMPTY_LOG)
+  const [error, setError] = useState<string | null>(null)
+  const submit = () => {
+    const v = parseLog(f)
+    if ('error' in v) return setError(v.error)
+    onSave(rpe, notes, { calories: v.value.calories, trainingLoad: v.value.trainingLoad, avgHr: v.value.avgHr })
+  }
   return (
     <BottomSheet open={open} title="Selesaikan sesi" onClose={onClose}>
       {sets === 0 ? (
@@ -264,11 +274,18 @@ function FinishSheet({ open, onClose, sets, onSave }: { open: boolean; onClose: 
               ))}
             </div>
           </fieldset>
+          <p className="mb-1.5 mt-4 text-sm font-medium text-ink">Dari jam (opsional)</p>
+          <LogFields f={f} set={setF} prefix="strength" only={['calories', 'load', 'avgHr']} />
           <label className="mt-4 block text-sm font-medium text-ink">
             Catatan (opsional)
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={1000} className="mt-1 w-full rounded-lg border border-line bg-surface-2 p-2 text-sm font-normal text-ink" />
           </label>
-          <button type="button" onClick={() => onSave(rpe, notes)} className="mt-4 w-full rounded-lg bg-volt py-2.5 text-sm font-semibold text-volt-ink">
+          {error && (
+            <p role="alert" className="mt-2 text-xs text-bad">
+              {error}
+            </p>
+          )}
+          <button type="button" onClick={submit} className="mt-4 w-full rounded-lg bg-volt py-2.5 text-sm font-semibold text-volt-ink">
             Simpan sesi
           </button>
         </>

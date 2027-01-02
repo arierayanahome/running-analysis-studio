@@ -3,12 +3,19 @@
  * Hanya untuk kalender aktivitas; TIDAK dihitung ke km lari, beban lari, atau prediksi.
  */
 import { newId, type StudioDB } from '../storage/db'
-import type { CrossSession, CrossSport } from '../storage/types'
+import type { CrossSession, CrossSport, SessionExtras } from '../storage/types'
 
 export type CrossInput = Omit<CrossSession, 'id' | 'createdAt'>
 export const CROSS_LABEL: Record<CrossSport, string> = { badminton: 'Badminton' }
 /** Jenis aktivitas Strava → olahraga lain yang dikenali. */
 export const STRAVA_CROSS: Record<string, CrossSport> = { badminton: 'badminton' }
+
+const optNum = (v: unknown, min: number, max: number) => v === undefined || v === null || (typeof v === 'number' && v >= min && v <= max)
+/** 0.11.54: angka opsional dari jam (strength & badminton) — catatan lama tanpa kolom ini tetap sah. */
+export const validExtras = (v: unknown): v is SessionExtras => {
+  const s = v as Record<string, unknown>
+  return optNum(s.calories, 0, 5000) && optNum(s.trainingLoad, 0, 1000) && optNum(s.avgHr, 30, 250)
+}
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -27,7 +34,10 @@ export function validCrossRow(v: unknown): v is CrossSession {
     typeof c.name === 'string' &&
     c.name.length <= 200 &&
     (c.durationSec === null || (typeof c.durationSec === 'number' && c.durationSec > 0 && c.durationSec <= 86400)) &&
-    typeof c.createdAt === 'number'
+    typeof c.createdAt === 'number' &&
+    optNum(c.rpe, 1, 10) &&
+    (c.notes === undefined || (typeof c.notes === 'string' && c.notes.length <= 1000)) &&
+    validExtras(c)
   )
 }
 

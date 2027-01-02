@@ -1,9 +1,9 @@
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
+import { BedDouble, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { formatDate } from '../../lib/format'
-import { addManualCross, deleteCross, validateManualCross } from '../../modules/cross'
+import { badmintonOn, crossForm, deleteCross, logLine, NO_BADMINTON, saveBadmintonChange, strengthForm, type BadmintonChange, type BadmintonPlan } from '../../modules/cross'
 import { formatPace } from '../../modules/journal'
 import { formatDuration } from '../../modules/plan'
 import { getDb } from '../../modules/storage'
@@ -15,7 +15,9 @@ import { appTime } from '../../lib/tz'
 import { effectiveStatus, matchWorkouts } from '../../modules/plan/track'
 import type { TypeSource } from '../../modules/streams'
 import { DOT_COLOR, MARK_LABEL } from './HomeTop'
-import type { DayIntensity, IntensityReason } from '../../modules/calendar'
+import { SessionLogSheet, type LogTarget } from './SessionLog'
+import { monthCalendar, type DayIntensity, type IntensityReason } from '../../modules/calendar'
+import { templateById } from '../../modules/strength'
 import { RUN_TYPE_LABEL, RUN_TYPES } from '../../modules/streams/classify'
 import { MergeOffer } from '../activities/MergeRuns'
 import { addDays as shiftDay } from '../../lib/dates'
@@ -36,13 +38,16 @@ function reasonText(r: IntensityReason, many: boolean, names: ReadonlyMap<string
 }
 
 const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
-const mins = (s: number | null) => (s === null ? null : `${Math.round(s / 60)} mnt`)
 
 export interface DayData {
   activities: readonly Activity[]
   cross: readonly CrossSession[]
   strength: readonly StrengthSession[]
   workouts: readonly PlanWorkout[]
+  /** 0.11.54: dipakai untuk status hari (sama dengan kalender) */
+  matches?: ReadonlyMap<string, unknown>
+  badmintonPlan?: BadmintonPlan
+  planStart?: string
   intensity?: ReadonlyMap<string, DayIntensity>
   /** 10L: jenis efektif per lari (dikonfirmasi / saran) */
   types?: ReadonlyMap<string, { type: RunType; source: TypeSource }>
@@ -58,7 +63,7 @@ const WEEKDAY = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 const SWIPE_MIN = 60
 
 /**
- * Detail satu hari di kalender titik (10I: statistik lari + split per km; catat badminton lewat ＋ › Catat badminton).
+ * Detail satu hari di kalender titik (10I: statistik lari + split per km; catat & rencanakan di bagian bawah).
  * 10M: geser kiri = hari berikutnya, geser kanan = hari sebelumnya (juga tombol ‹ ›).
  */
 export function DaySheet({ date, data, today, onClose, onNavigate }: { date: string | null; data: DayData; today: string; onClose: () => void; onNavigate?: (date: string) => void }) {
@@ -149,7 +154,16 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
   // 15G: sesi hari ini yang dijalani di hari lain, dan lari hari ini yang dipakai untuk sesi hari lain
   const movedOut = data.workouts.filter((w) => w.date === date && matches.get(w.id)?.runDate)
   const movedIn = data.workouts.filter((w) => w.date !== date && matches.get(w.id)?.runDate === date)
-  const empty = !runs.length && !cross.length && !str.length && !plan.length && !missed.length && !movedOut.length
+  // 0.11.54: rencana badminton & hari istirahat — dihitung oleh mesin kalender yang sama
+  const day = monthCalendar(date.slice(0, 7), data, today).days[Number(date.slice(8)) - 1]!
+  const rest = day.plans.includes('rest')
+  const bdm = date >= today ? badmintonOn(data.badmintonPlan ?? NO_BADMINTON, date) : null
+  const [log, setLog] = useState<LogTarget | null>(null)
+  const closeLog = () => setLog(null)
+  const strPlan = data.workouts.find((w) => w.date === date && w.kind === 'strength')
+  const strName = strPlan?.strengthTemplateId ? templateById(strPlan.strengthTemplateId)?.name : undefined
+  const logStrength = () => setLog({ kind: 'strength', date, prev: null, plan: { templateId: strPlan?.strengthTemplateId ?? null, name: strName ?? 'Strength' } })
+  const empty = !runs.length && !cross.length && !str.length && !plan.length && !missed.length && !movedOut.length && !rest && !bdm
   const mark = runs.length ? (data.intensity?.get(date) ?? null) : null
   const names = new Map(runs.map((a) => [a.id, runDisplayName(a)]))
   // 15E: lari yang jamnya tumpang tindih → kemungkinan dobel (mis. Zepp & Strava untuk lari yang sama)
@@ -205,9 +219,11 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium text-ink">{c.name}</span>
               <span className="block text-xs text-ink-2">
-                {mins(c.durationSec) ?? 'durasi —'} · {c.source === 'strava' ? 'dari Strava' : 'dicatat manual'} · tidak dihitung ke km lari
+                {[logLine(crossForm(c)) || 'durasi —', c.source === 'strava' ? 'dari Strava' : 'dicatat manual', 'tidak dihitung ke km lari'].join(' · ')}
               </span>
+              {c.notes && <span className="mt-0.5 block text-xs italic text-ink-2">“{c.notes}”</span>}
             </span>
+            <EditButton label="Isi hasil badminton" onClick={() => setLog({ kind: 'badminton', date, prev: c })} />
             {c.source === 'manual' && (
               <button type="button" aria-label="Hapus catatan badminton" onClick={() => void deleteCross(getDb(), c.id)} className="grid size-8 place-items-center text-ink-3" data-cross-delete>
                 <Trash2 size={15} aria-hidden />
@@ -217,10 +233,15 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
         ))}
         {str.map((s) => (
           <li key={s.id}>
-            <a href={hrefFor('training', 'strength')} className="flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2" data-day-item="strength">
+            <div className="flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2" data-day-item="strength">
               <Dot c={DOT_COLOR.strength} />
-              <span className="min-w-0 flex-1 text-sm font-medium text-ink">Strength · {s.name}</span>
-            </a>
+              <a href={hrefFor('training', 'strength')} className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-ink">{s.name === 'Strength' ? s.name : `Strength · ${s.name}`}</span>
+                <span className="block text-xs text-ink-2">{logLine(strengthForm(s)) || 'hasil belum diisi'}</span>
+                {s.notes && <span className="mt-0.5 block text-xs italic text-ink-2">“{s.notes}”</span>}
+              </a>
+              <EditButton label="Isi hasil strength" onClick={() => setLog({ kind: 'strength', date, prev: s, plan: { templateId: s.templateId, name: s.name } })} />
+            </div>
           </li>
         ))}
         {movedIn.map((w) => (
@@ -275,10 +296,68 @@ function DayBody({ date, data, today }: { date: string; data: DayData; today: st
             <span className="min-w-0 flex-1 text-sm text-ink-2">
               Rencana: {w.title}
               {w.distanceKm !== null ? ` · ${n1(w.distanceKm)} km` : ''}
+              {effectiveStatus(w, matches.get(w.id), today) === 'done' && <span className="ml-1.5 rounded-md bg-ok/15 px-1.5 py-0.5 align-middle text-[10px] font-medium text-ok" data-plan-done>Selesai</span>}
             </span>
           </li>
         ))}
+        {rest && (
+          <li className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm text-ink-2" data-day-item="rest">
+            <BedDouble size={15} className="shrink-0 text-ink-3" aria-hidden /> Rencana: istirahat
+          </li>
+        )}
       </ul>
+      {date >= today && !cross.length && <BadmintonPlanRow key={bdm ?? 'none'} date={date} today={today} on={bdm} />}
+      {date <= today && (
+        <div className="grid grid-cols-2 gap-2" data-day-log>
+          <LogButton name="strength" onClick={logStrength} />
+          <LogButton name="badminton" onClick={() => setLog({ kind: 'badminton', date, prev: null })} />
+        </div>
+      )}
+      <SessionLogSheet target={log} onClose={closeLog} />
+    </div>
+  )
+}
+
+const DAY_LONG = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
+
+function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} onClick={onClick} className="-my-1 grid size-10 shrink-0 place-items-center text-volt" data-log-edit>
+      <Pencil size={15} aria-hidden />
+    </button>
+  )
+}
+
+function LogButton({ name, onClick }: { name: 'strength' | 'badminton'; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex h-11 items-center justify-center gap-1 rounded-xl border border-line text-[13px] font-medium text-ink" data-log-open={name}>
+      <Plus size={14} className="shrink-0" style={{ color: DOT_COLOR[name] }} aria-hidden /> Catat {name}
+    </button>
+  )
+}
+
+/** 0.11.54: rencana badminton di tanggal ini — sekali saja atau tiap minggu di hari yang sama. */
+function BadmintonPlanRow({ date, today, on }: { date: string; today: string; on: 'weekly' | 'once' | null }) {
+  const [open, setOpen] = useState(false)
+  const name = DAY_LONG[new Date(`${date}T00:00:00Z`).getUTCDay()]!
+  const go = (c: BadmintonChange) => void saveBadmintonChange(getDb(), date, c, today).then(() => setOpen(false))
+  const opts: [BadmintonChange, string][] = on === 'weekly' ? [['skip', 'Lewati tanggal ini'], ['stop', `Hentikan tiap ${name}`]] : on === 'once' ? [['skip', 'Hapus rencana'], ['weekly', `Jadikan tiap ${name}`]] : [['once', 'Tanggal ini saja'], ['weekly', `Tiap ${name}`]]
+  return (
+    <div className="rounded-xl border border-line" data-badminton-plan={on ?? 'none'}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink-2" data-badminton-plan-open>
+        {on ? <i className="size-2 shrink-0 rounded-full border-[1.5px]" style={{ borderColor: DOT_COLOR.badminton }} aria-hidden /> : <Plus size={14} className="shrink-0" style={{ color: DOT_COLOR.badminton }} aria-hidden />}
+        <span className="min-w-0 flex-1">{on ? `Rencana: Badminton${on === 'weekly' ? ` · tiap ${name}` : ''}` : 'Rencanakan badminton'}</span>
+        {on && <span className="shrink-0 text-xs font-medium text-volt">Ubah</span>}
+      </button>
+      {open && (
+        <div className="grid grid-cols-2 gap-2 px-3 pb-3">
+          {opts.map(([c, label]) => (
+            <button key={c} type="button" onClick={() => go(c)} className="min-h-11 rounded-lg border border-line px-2 text-[13px] font-medium text-ink" data-badminton-plan-set={c}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -496,80 +575,5 @@ function RunTypeRow({ a, data }: { a: Activity; data: DayData }) {
         </div>
       )}
     </div>
-  )
-}
-
-/** Sheet "Catat badminton" dari aksi cepat ＋ (10I) — terpisah dari popup hari kalender. */
-export function BadmintonSheet({ open, today, onClose }: { open: boolean; today: string; onClose: () => void }) {
-  return (
-    <BottomSheet open={open} title="Catat badminton" onClose={onClose}>
-      {open && <BadmintonForm key={today} date={today} pickDate />}
-    </BottomSheet>
-  )
-}
-
-/** Catat badminton manual (tanggal tertentu, durasi opsional). */
-export function BadmintonForm({ date: initialDate, onDone, pickDate = false }: { date: string; onDone?: () => void; pickDate?: boolean }) {
-  const [date, setDate] = useState(initialDate)
-  const [minutes, setMinutes] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-  const submit = async () => {
-    const v = validateManualCross(date, minutes)
-    if ('error' in v) return setError(v.error)
-    await addManualCross(getDb(), 'badminton', v.value.date, v.value.durationSec)
-    setMinutes('')
-    setError(null)
-    setSaved(true)
-    onDone?.()
-  }
-  return (
-    <form
-      className="rounded-xl border border-line p-2.5"
-      data-badminton-form
-      onSubmit={(e) => {
-        e.preventDefault()
-        void submit()
-      }}
-    >
-      {pickDate && (
-        <label className="mb-2 block text-xs text-ink-2">
-          Tanggal
-          <input
-            type="date"
-            value={date}
-            max={initialDate}
-            onChange={(e) => {
-              setDate(e.target.value)
-              setSaved(false)
-            }}
-            className="mt-1 block h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
-            data-badminton-date
-          />
-        </label>
-      )}
-      {!pickDate && <p className="text-xs font-medium text-ink">Catat badminton</p>}
-      <div className="mt-1.5 flex items-center gap-2">
-        <input
-          inputMode="numeric"
-          value={minutes}
-          onChange={(e) => {
-            setMinutes(e.target.value)
-            setSaved(false)
-          }}
-          placeholder="durasi (opsional)"
-          aria-label="Durasi badminton (menit)"
-          className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink"
-          data-badminton-minutes
-        />
-        <span className="text-xs text-ink-3">mnt</span>
-        <button type="submit" className="h-9 shrink-0 rounded-lg bg-volt px-3 text-xs font-semibold text-volt-ink" data-badminton-save>
-          Simpan
-        </button>
-      </div>
-      {error && <p className="mt-1 text-xs text-bad">{error}</p>}
-      {saved && <p className="mt-1 text-xs text-ok" data-badminton-saved>Tersimpan — titik biru muncul di kalender.</p>}
-      <p className="mt-1 text-[10.5px] text-ink-3">Hanya untuk kalender; tidak dihitung ke km atau beban lari.</p>
-    </form>
   )
 }

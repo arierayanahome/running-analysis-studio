@@ -1,13 +1,13 @@
 import { PhotoOr, useProfilePhoto } from '../settings/ProfilePhoto'
 import { appTime } from '../../lib/tz'
-import { ChevronLeft, ChevronRight, Footprints, Lock, Shuttlecock, Timer, WifiOff } from 'lucide-react'
+import { BedDouble, ChevronLeft, ChevronRight, Footprints, Lock, Shuttlecock, Timer, WifiOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
-import { monthCalendar, shiftMonth, type CalendarInput, type DayMark, type DotKind } from '../../modules/calendar'
+import { monthCalendar, shiftMonth, type CalendarInput, type CalendarDay, type DayMark, type DotKind } from '../../modules/calendar'
 import { formatSleep } from '../../modules/checkin'
 import { formatRaceTime, type Insight, type RaceTile } from '../../modules/insights'
 import type { ReadinessMetric, ReadinessSummary } from '../../modules/readiness'
@@ -296,7 +296,20 @@ export function RaceTilesCard({ tiles, paceKey = null }: { tiles: RaceTile[]; pa
 export const DOT_COLOR: Record<DotKind, string> = { run: 'var(--color-ok)', badminton: 'var(--color-badminton)', strength: 'var(--color-bad)' }
 export const DOT_LABEL: Record<DotKind, string> = { run: 'Lari', badminton: 'Badminton', strength: 'Strength' }
 export const MARK_LABEL: Record<DayMark, string> = { hard: 'Keras', big: 'Beban besar' }
-const fill = (k: DotKind[]) => (k.length === 1 ? DOT_COLOR[k[0]!] : `conic-gradient(${k.map((x, i) => `${DOT_COLOR[x]} ${(i * 100) / k.length}% ${((i + 1) * 100) / k.length}%`).join(',')})`)
+const pie = (c: string[]) => (c.length === 1 ? c[0]! : `conic-gradient(${c.map((x, i) => `${x} ${(i * 100) / c.length}% ${((i + 1) * 100) / c.length}%`).join(',')})`)
+/** 0.11.54: terisi = sudah dijalani, garis = rencana; satu hari bisa berisi keduanya (potongan dibagi rata). */
+function dotStyle(d: CalendarDay): { ring: string; inner: string | null } | null {
+  const plans = d.plans.filter((x): x is DotKind => x !== 'rest')
+  const all = [...d.kinds, ...plans]
+  if (!all.length) return null
+  return { ring: pie(all.map((k) => DOT_COLOR[k])), inner: plans.length ? pie([...d.kinds.map((k) => DOT_COLOR[k]), ...plans.map(() => 'var(--color-surface)')]) : null }
+}
+/** "Lari + Badminton · rencana Strength" */
+function dayLabel(d: CalendarDay): string {
+  const names = (k: readonly DotKind[]) => k.map((x) => DOT_LABEL[x]).join(' + ')
+  const plans = d.plans.filter((x): x is DotKind => x !== 'rest')
+  return [d.kinds.length ? names(d.kinds) : null, plans.length ? `rencana ${names(plans)}` : null, d.plans.includes('rest') ? 'rencana istirahat' : null].filter(Boolean).join(' · ') || 'kosong'
+}
 
 export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput; today: string; onDay: (date: string) => void }) {
   const [ym, setYm] = useState(today.slice(0, 7))
@@ -319,19 +332,21 @@ export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput;
           <span key={`l${i}`} />
         ))}
         {cal.days.map((d) => {
-          const has = d.kinds.length > 0
-          const bdm = d.kinds.includes('badminton')
+          const dot = dotStyle(d)
+          const rest = d.plans.includes('rest')
+          const bdm = d.kinds.includes('badminton') || d.plans.includes('badminton')
           const hard = d.mark === 'hard'
           return (
             <button
               key={d.date}
               type="button"
               onClick={() => onDay(d.date)}
-              aria-label={`${formatDate(d.date)}: ${has ? d.kinds.map((k) => DOT_LABEL[k]).join(' + ') : d.planned ? 'ada rencana' : 'kosong'}${hard ? ' · lari keras' : ''}`}
+              aria-label={`${formatDate(d.date)}: ${dayLabel(d)}${hard ? ' · lari keras' : ''}`}
               className="grid h-9 w-10 place-items-center"
               data-day={d.date}
               data-kinds={d.kinds.join(',')}
               data-planned={d.planned ? '1' : '0'}
+              data-plans={d.plans.join(',')}
               data-mark={d.mark ?? undefined}
             >
               <span
@@ -342,11 +357,21 @@ export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput;
                 <span
                   className={cn(
                     'relative grid size-[22px] place-items-center rounded-full',
-                    has ? '' : d.planned ? 'border-[1.5px] border-ink-3' : d.future ? 'border-[1.5px] border-dashed border-line-strong' : 'bg-surface-2',
+                    dot ? '' : rest ? 'text-ink-3' : d.future ? 'border-[1.5px] border-dashed border-line-strong' : 'bg-surface-2',
                   )}
-                  style={has ? { background: fill(d.kinds) } : undefined}
+                  style={dot ? { background: dot.ring } : undefined}
                 >
-                  {bdm && <Shuttlecock size={13} strokeWidth={2.4} className="text-white drop-shadow-[0_0_1px_rgba(0,0,0,0.9)]" aria-hidden data-shuttle />}
+                  {dot?.inner && <i className="absolute inset-[2px] rounded-full" style={{ background: dot.inner }} aria-hidden />}
+                  {rest && <BedDouble size={14} aria-hidden data-rest />}
+                  {bdm && (
+                    <Shuttlecock
+                      size={d.kinds.length ? 13 : 11}
+                      strokeWidth={2.4}
+                      className={cn('relative', d.kinds.length ? 'text-white drop-shadow-[0_0_1px_rgba(0,0,0,0.9)]' : 'text-badminton')}
+                      aria-hidden
+                      data-shuttle
+                    />
+                  )}
                 </span>
               </span>
             </button>
@@ -366,6 +391,12 @@ export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput;
           <i className="size-3 rounded-full border border-ink-3" />
           Rencana
         </span>
+        {cal.days.some((d) => d.plans.includes('rest')) && (
+          <span className="flex items-center gap-1" data-legend="rest">
+            <BedDouble size={12} className="text-ink-3" aria-hidden />
+            Istirahat
+          </span>
+        )}
         {cal.marks.hard > 0 && (
           <span className="flex items-center gap-1" data-legend="hard" title="Tempo/interval/lomba, ≥ 20 menit di Z4–Z5, atau HR rata-rata Z4+">
             <i className="cal-fire grid rounded-full p-[1.5px]">
@@ -374,11 +405,11 @@ export function DotCalendarCard({ input, today, onDay }: { input: CalendarInput;
             Lari keras
           </span>
         )}
-        {/* catat badminton manual (pindah dari menu ＋ agar menu ringkas) */}
-        <a href={hrefFor('dashboard', 'badminton')} className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-full border border-line px-2.5 text-[11px] font-medium text-ink" data-cal-add-badminton>
-          <Shuttlecock size={11} aria-hidden /> Catat badminton
-        </a>
       </div>
+      {/* 0.11.54: catat & rencanakan lewat popup hari, menggantikan tombol "Catat badminton" */}
+      <p className="mt-1.5 text-[10.5px] text-ink-3" data-cal-hint>
+        Ketuk tanggal untuk mencatat atau merencanakan.
+      </p>
     </Card>
   )
 }
