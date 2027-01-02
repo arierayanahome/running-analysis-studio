@@ -1896,3 +1896,10 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `#coach/run/<id>` = membahas satu lari: blok `lari_dibahas` (ringkasan, split, menit per zona, rencana hari itu) ikut di data, dan pertanyaan diberi awalan `[Tentang lari <tanggal> · <km>]` (`askText`) ke API & arsip. Nama aktivitas tidak dikirim. Membuka chat tidak mengirim apa pun.
 - `coach/suggest.ts`: 4 contoh pertanyaan dari lari terakhir, lomba, dan sesi besok.
 - `SYSTEM_PROMPT` tidak lagi memuat umur/tahun mulai/tujuan tetap; `pola_40_plus` menjadi `jeda_sesi_keras_lebih_panjang`. Tes: `suggest.test.ts`, `scripts/tanyalari-test.mjs`.
+
+### Usulan jadwal dari Tanya AI (0.11.51)
+
+- Alat `usulkan_jadwal` (`coach/propose.ts`) hanya membuat `Proposal` di `ChatMsg.plan`; yang menulis ke `planWorkouts` hanya `applyProposal`/`undoProposal` dari tombol di `ProposalCard`. Perubahan dibuat dengan `buildEdit`/`moveSession` yang sama seperti ubah manual; pace, total km, dan peringatan dihitung aplikasi.
+- Batas: bukan lomba, belum selesai/dilewati, mulai hari ini s.d. akhir minggu depan, pindah hanya di minggu yang sama, maks 7 sesi. AI tidak bisa menambah sesi di hari kosong.
+- `sig` = sidik jari isi minggu terkait, diperiksa saat tampil dan sekali lagi di dalam transaksi: jadwal yang sudah berubah tidak bisa ditimpa usulan lama.
+- Alat ikut bila ada program aktif, walau Memori AI mati. Data `rencana` (dulu `rencana_7_hari`) sampai akhir minggu depan, dengan `id` & `bisa_diubah`. Keputusan pengguna dikirim sebagai catatan `[Usulan jadwal: …]` di obrolan berikutnya. Tes: `propose.test.ts`, `scripts/usulan-test.mjs`.

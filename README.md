@@ -190,6 +190,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Panduan awal & penyempurnaan pemula | Daftar 5 langkah untuk pengguna baru di Lari & Setelan, catatan haid opsional di check-in (ditandai di tren RHR/HRV), bunyi saat istirahat strength selesai dan layar tetap menyala, target hari lari mengikuti kebiasaan bila tanpa program. Versi 0.11.48 | ✅ Selesai |
 | HR maks dari umur | Bila HR maks belum diisi dan datanya masih sedikit atau santai semua, dipakai perkiraan dari tanggal lahir di Profil (208 − 0,7 × umur). Isian sendiri tetap menang; pelari dengan data cukup tidak berubah. Versi 0.11.49 | ✅ Selesai |
 | Tanya AI per lari | Tombol Tanya AI di detail lari (split & waktu per zona lari itu ikut dikirim, juga lari lama), contoh pertanyaan mengikuti kondisi, dan AI mengenali pengguna hanya dari datanya. Versi 0.11.50 | ✅ Selesai |
+| Usulan jadwal dari Tanya AI | AI bisa mengusulkan ubah jenis/jarak, pindah hari, atau istirahat (minggu ini & minggu depan) lewat kartu Terapkan/Batal; jadwal tidak berubah tanpa ketukan, dan bisa diurungkan. Versi 0.11.51 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").

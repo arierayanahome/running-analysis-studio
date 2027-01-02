@@ -34,8 +34,19 @@ Memori dan riwayat:
 - Tulis tanggal pasti (bukan "kemarin"). Cek <memori> dulu: ubah catatan yang sudah ada daripada membuat yang mirip.
 - Aplikasi sudah menampilkan apa yang kamu catat, jadi tidak perlu mengumumkannya di jawaban. Selalu akhiri dengan jawaban untuk pengguna.`
 
-export const systemPrompt = (memory: boolean): string =>
-  memory ? SYSTEM_PROMPT.replace(ONLY_DATA, 'Selain itu kamu punya blok <memori> dan alat untuk membuka riwayat lama.') + MEMORY_PROMPT : SYSTEM_PROMPT
+/** 0.11.51: aturan usulan jadwal; hanya bila ada program aktif. */
+const SCHEDULE_PROMPT = `
+
+Mengusulkan perubahan jadwal:
+- Alat usulkan_jadwal menampilkan kartu usulan di bawah jawabanmu. Jadwal baru berubah setelah pengguna mengetuk Terapkan, jadi jangan pernah bilang jadwal sudah diubah.
+- Pakai hanya kalau pengguna minta jadwalnya diubah, atau minta saran untuk sesi tertentu yang menurut data memang sebaiknya diubah. Kalau sesinya sudah pas, cukup jawab tanpa usulan.
+- Ubah sesedikit mungkin. Hanya sesi di "rencana" dengan "bisa_diubah" true, dan pindah hari hanya di minggu yang sama. Jangan mengganti sesi yang terlewat dengan menumpuk sesi berat.
+- Kalau ada sakit atau nyeri, usulkan istirahat atau easy pendek, bukan sesi berat.
+- Kalau hasil alat berisi peringatan, sebutkan risikonya dan tawarkan pilihan yang lebih aman. Kartu sudah menampilkan rincian perubahan, pace, dan total km, jadi jelaskan alasannya saja dengan singkat.
+- Catatan "[Usulan jadwal: …]" di obrolan ditulis aplikasi untuk memberitahumu keputusan pengguna. Jangan menulis catatan seperti itu sendiri.`
+
+export const systemPrompt = (memory: boolean, schedule = false): string =>
+  (memory ? SYSTEM_PROMPT.replace(ONLY_DATA, 'Selain itu kamu punya blok <memori> dan alat untuk membuka riwayat lama.') + MEMORY_PROMPT : SYSTEM_PROMPT) + (schedule ? SCHEDULE_PROMPT : '')
 
 export const dataBlock = (contextJson: string): string => `<data_latihan>\n${contextJson}\n</data_latihan>`
 

@@ -2,6 +2,7 @@
 import { RUN_TYPES } from '../streams/classify'
 import type { StudioDB } from '../storage/db'
 import { HISTORY_KINDS, HISTORY_ROWS, HISTORY_SORTS, queryHistory, type HistoryInput, type HistoryQuery } from './history'
+import { buildProposal, ProposalError, proposalResult, type Proposal, type ScheduleState } from './propose'
 import { addMemory, deleteMemory, editMemory, isKind, MEMORY_KINDS, MEMORY_TEXT_MAX, MemoryError, searchChats, type MemoryOp } from './memory'
 
 const DATE = { type: 'string', description: 'yyyy-mm-dd' } as const
@@ -52,13 +53,16 @@ export const COACH_TOOLS = [
 ]
 
 /** Label proses di layar selama alat berjalan. */
-export const TOOL_LABEL: Readonly<Record<string, string>> = { ingat: 'Mencatat ke memori…', cari_obrolan_lama: 'Membuka obrolan lama…', riwayat_latihan: 'Membuka riwayat latihan…' }
+export const TOOL_LABEL: Readonly<Record<string, string>> = { ingat: 'Mencatat ke memori…', cari_obrolan_lama: 'Membuka obrolan lama…', riwayat_latihan: 'Membuka riwayat latihan…', usulkan_jadwal: 'Menyusun usulan jadwal…' }
 
 export interface ToolDeps {
   db: StudioDB
   history: () => Promise<HistoryInput>
   /** dipanggil tiap memori berubah, untuk tanda "Diingat" + Batal */
   onMemory: (op: MemoryOp) => void
+  /** 0.11.51: jadwal aktif (null = belum ada program) & penerima usulan */
+  schedule?: () => Promise<ScheduleState | null>
+  onProposal?: (p: Proposal) => void
 }
 
 class InputError extends Error {}
@@ -113,8 +117,15 @@ export async function runTool(name: string, raw: unknown, deps: ToolDeps): Promi
       const q: HistoryQuery = { data, dari: optDate(i.dari, 'dari'), sampai: optDate(i.sampai, 'sampai'), jenis_lari: optEnum(i.jenis_lari, RUN_TYPES, 'jenis_lari'), min_km: optNum(i.min_km, 'min_km'), max_km: optNum(i.max_km, 'max_km'), urut: optEnum(i.urut, HISTORY_SORTS, 'urut') }
       return ok(queryHistory(await deps.history(), q))
     }
+    if (name === 'usulkan_jadwal' && deps.schedule && deps.onProposal) {
+      const s = await deps.schedule()
+      if (!s) throw new InputError('Belum ada program aktif.')
+      const p = buildProposal(raw, s)
+      deps.onProposal(p)
+      return ok(proposalResult(p))
+    }
     throw new InputError('Alat tidak dikenal.')
   } catch (e) {
-    return { content: e instanceof InputError || e instanceof MemoryError ? e.message : 'Gagal membaca data di HP.', isError: true }
+    return { content: e instanceof InputError || e instanceof MemoryError || e instanceof ProposalError ? e.message : 'Gagal membaca data di HP.', isError: true }
   }
 }
