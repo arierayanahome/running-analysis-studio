@@ -185,6 +185,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Isian check-in lebih cepat | Lama tidur jadi dua kolom (jam dan menit), semua angka Zepp memakai keyboard angka, dan kolom pindah sendiri saat angkanya lengkap. Versi 0.11.43 | ✅ Selesai |
 | Logo & nama baru | Logo pelari flat; nama lengkap Running Analysis Studio, nama pendek Run Studio (di bawah ikon HP, judul tab, layar kunci, stiker). "Road to 40" tetap dipakai untuk pola program dan musim lomba. Versi 0.11.44 | ✅ Selesai |
 | Foto profil | Di Setelan › Profil: pilih foto, geser dan perbesar, lalu tampil di lingkaran nama (header dan layar kunci). Disimpan kecil di HP dan ikut file cadangan; tanpa foto tetap inisial. Versi 0.11.45 | ✅ Selesai |
+| Rekap kebugaran mingguan | Kartu di atas Lari › Progres: VDOT & VO2max per hari Minggu vs minggu sebelumnya, grafik 8 minggu, dan sampai kapan dasar VDOT berlaku. Muncul setelah lari Minggu masuk, atau mulai jam 9 bila tidak lari. Versi 0.11.46 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").

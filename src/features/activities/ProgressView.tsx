@@ -18,6 +18,7 @@ import { WeeklyPanel } from '../home/WeeklySummary'
 import { LoadPanel } from '../load/LoadPanel'
 import { CheckinTrendCard } from '../checkin/CheckinTrendCard'
 import { IntensityPanel, PhysioPanel } from '../physio/PhysioPanel'
+import { WeeklyFitnessCard } from '../physio/WeeklyFitnessCard'
 import { HeatEffectCard } from '../physio/HeatEffectCard'
 import { MonthlyCard } from './MonthlyCard'
 import { RaporCard } from '../rapor/RaporCard'
@@ -163,6 +164,7 @@ export function ProgressView({ summary, hasStreams, section }: { summary: Fitnes
 
   return (
     <>
+      <WeeklyFitnessCard />
       <KeyNumbers summary={summary} />
       <div className="space-y-3" data-progress-menu>
         {GROUPS.map((g) => {

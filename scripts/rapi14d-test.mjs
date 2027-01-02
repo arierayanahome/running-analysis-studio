@@ -106,8 +106,9 @@ const ids = await page.locator('[data-progress-tile]').evaluateAll((els) => els.
 check('18 ubin (ada lari tercepat, Peta latihan, Tren check-in pagi, Pengaruh panas)', ids.length === 18 && ids.includes('checkin'), ids.join(' '))
 check('4 angka utama tetap di atas', (await page.locator('[data-key-number]').count()) === 4)
 check('tidak ada kartu detail dirender di menu', (await page.locator('[data-fold]').count()) === 0)
-const h = await page.evaluate(() => document.documentElement.scrollHeight)
-check('tinggi menu Progres ≤ 1,6 layar', h <= 915 * 1.6, `${h} px`)
+// 0.11.46: kartu rekap kebugaran mingguan (di atas menu) tidak dihitung; batas ini untuk Ringkasan + ubin
+const h = await page.evaluate(() => document.documentElement.scrollHeight - (document.querySelector('[data-weekly-fitness]')?.getBoundingClientRect().height ?? 0))
+check('tinggi menu Progres ≤ 1,6 layar (tanpa kartu rekap)', h <= 915 * 1.6, `${h} px`)
 await page.screenshot({ path: `${outDir}/04-progres-menu.png`, fullPage: true })
 await page.locator('[data-progress-tile="tantangan"]').click()
 await page.locator('[data-progress-detail="tantangan"]').waitFor()

@@ -1865,3 +1865,9 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 
 - Setelan `profilePhoto`: data URL JPEG 256 px (`validPhoto` menolak format lain). Digambar ulang lewat canvas, jadi foto asli dan metadatanya tidak tersimpan. Ikut cadangan; saat pulih hanya dipakai bila perangkat belum punya foto.
 - `profile/photo.ts` (hitungan potong/geser), `PhotoField.tsx` (kartu Profil), `ProfilePhoto.tsx` (`PhotoOr` dipakai header & layar kunci). Tes: `photo.test.ts`, `scripts/fotoprofil-test.mjs`.
+
+### Rekap kebugaran mingguan (0.11.46)
+
+- `modules/physio/weeklyFitness.ts`: `recapSunday` (Minggu yang berlaku: hari ini bila sudah lari atau jam ≥ 9, selain itu Minggu sebelumnya) dan `weeklyFitness` (selisih, kalimat, masa berlaku dasar VDOT 42 hari). "Tetap" bila VDOT berubah < 0,3 atau VO2max < 0,5.
+- `features/physio/weeklyFitnessLoad.ts` memakai `estimateVdot`/`estimateHrVo2` yang sama dengan halaman lain, tetapi datanya berhenti di Minggu rekap. Tidak ada yang disimpan: impor lari lama otomatis menghitung ulang rekap.
+- Kartu `WeeklyFitnessCard`; disembunyikan bila belum ada angka. Tes: `weeklyFitness.test.ts`, `scripts/rekapfit-test.mjs`.
