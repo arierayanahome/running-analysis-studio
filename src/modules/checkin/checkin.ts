@@ -95,9 +95,10 @@ export interface CheckinForm {
   soreness: number | null
   pain: PainEntry[]
   notes: string
+  haid: boolean
 }
 
-export const emptyCheckin = (): CheckinForm => ({ sleepHours: '', rhr: '', hrv: '', zeppFatigue: '', zeppFitness: '', sleepQuality: null, fatigue: null, soreness: null, pain: [], notes: '' })
+export const emptyCheckin = (): CheckinForm => ({ sleepHours: '', rhr: '', hrv: '', zeppFatigue: '', zeppFitness: '', sleepQuality: null, fatigue: null, soreness: null, pain: [], notes: '', haid: false })
 export const toCheckinForm = (c: Checkin): CheckinForm => ({
   // nilai lama (kelipatan ¼ jam) tetap "6,5"; nilai menit dari Zepp → "6:18"
   sleepHours: c.sleepHours === null ? '' : Number.isInteger(c.sleepHours * 4) ? String(c.sleepHours).replace('.', ',') : formatSleep(c.sleepHours),
@@ -110,6 +111,7 @@ export const toCheckinForm = (c: Checkin): CheckinForm => ({
   soreness: c.soreness,
   pain: c.pain.map((p) => ({ ...p })),
   notes: c.notes,
+  haid: c.haid === true,
 })
 
 const zeppOk = (k: ZeppField, v: unknown) => v === undefined || v === null || (typeof v === 'number' && Number.isInteger(v) && v >= ZEPP_FIELDS[k].min && v <= ZEPP_FIELDS[k].max)
@@ -147,7 +149,7 @@ export function validateCheckin(f: CheckinForm): { value: Omit<Checkin, 'id' | '
   }
   const pain = f.pain.filter((p) => p.score > 0)
   const anyZepp = Object.values(zepp).some((v) => v !== null && v !== undefined)
-  if (sleepHours === null && !anyZepp && f.sleepQuality === null && f.fatigue === null && f.soreness === null && pain.length === 0 && !f.notes.trim() && Object.keys(errors).length === 0)
+  if (sleepHours === null && !anyZepp && f.sleepQuality === null && f.fatigue === null && f.soreness === null && pain.length === 0 && !f.haid && !f.notes.trim() && Object.keys(errors).length === 0)
     errors.empty = 'Isi minimal satu bagian.'
   if (Object.keys(errors).length) return { errors }
   return {
@@ -162,6 +164,7 @@ export function validateCheckin(f: CheckinForm): { value: Omit<Checkin, 'id' | '
       hrv: zepp.hrv ?? null,
       zeppFatigue: zepp.zeppFatigue ?? null,
       zeppFitness: zepp.zeppFitness ?? null,
+      ...(f.haid ? { haid: true } : {}),
     },
   }
 }
@@ -179,6 +182,7 @@ export function validCheckinRow(v: unknown): v is Checkin {
     zeppOk('hrv', c.hrv) &&
     zeppOk('zeppFatigue', c.zeppFatigue) &&
     zeppOk('zeppFitness', c.zeppFitness) &&
+    (c.haid === undefined || c.haid === null || typeof c.haid === 'boolean') &&
     scale(c.fatigue) &&
     scale(c.soreness) &&
     Array.isArray(c.pain) &&

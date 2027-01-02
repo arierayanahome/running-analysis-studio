@@ -97,7 +97,7 @@ export async function loadWidgetSummary(today: string): Promise<WidgetSummary> {
     setTimeout(() => void setSetting(db, BASELINE_KEY, save).catch(() => {}), 0)
   }
   const pv = base.v
-  const weekTarget = weekTargetFor(active?.plan.settings.runDays)
+  const weekTarget = weekTargetFor(active?.plan.settings.runDays, runs, today)
   const zeppPace = zctx.lthr?.source === 'zepp' ? watchValueAt(physio, 'ltPace', today) : null
 
   return {

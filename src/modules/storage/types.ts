@@ -592,6 +592,8 @@ export interface Checkin {
   zeppFatigue?: number | null
   /** "Fitness level" Zepp — angka apa adanya, tidak ditafsirkan */
   zeppFitness?: number | null
+  /** 0.11.48 — sedang haid (opsional, hanya ditanyakan bila profil perempuan). Tidak dikirim ke Tanya AI. */
+  haid?: boolean | null
   createdAt: number
   updatedAt: number
 }

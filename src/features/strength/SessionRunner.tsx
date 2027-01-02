@@ -1,5 +1,5 @@
-import { Check, Info, Plus, Timer, X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Bell, BellOff, Check, Info, Plus, Timer, X } from 'lucide-react'
+import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
@@ -8,6 +8,7 @@ import { getDb } from '../../modules/storage'
 import type { StrengthEntry, StrengthSession, StrengthSet } from '../../modules/storage/types'
 import { addSet, deleteStrength, doneSets, exerciseById, finishSession, lastPerformance, progressionHint, saveStrength, summarizeSets, type Exercise } from '../../modules/strength'
 import { ExerciseDetail } from './ExerciseDetail'
+import { armRestSound, readRestSound, restDone, saveRestSound, useKeepAwake } from './restAlert'
 
 const restUntil = (sec: number) => Date.now() + sec * 1000
 const saveFinished = (s: StrengthSession, rpe: number | null, notes: string) => saveStrength(getDb(), finishSession(s, rpe, notes, Date.now()))
@@ -34,9 +35,15 @@ export function SessionRunner({ initial, history }: { initial: StrengthSession; 
     return () => clearInterval(t)
   }, [])
   const restLeft = restEnd !== null ? Math.ceil((restEnd - now) / 1000) : null
+  const [sound, setSound] = useState(readRestSound)
+  const onRestDone = useEffectEvent(() => restDone(sound))
+  useKeepAwake()
+  // sekali per istirahat (dulu getar berulang tiap detik sampai timer ditutup)
   useEffect(() => {
-    if (restLeft !== null && restLeft <= 0) navigator.vibrate?.(200)
-  }, [restLeft])
+    if (restEnd === null) return
+    const t = setTimeout(() => onRestDone(), Math.max(0, restEnd - Date.now()))
+    return () => clearTimeout(t)
+  }, [restEnd])
 
   const update = (next: StrengthSession) => {
     setS(next)
@@ -46,7 +53,10 @@ export function SessionRunner({ initial, history }: { initial: StrengthSession; 
   const updateSet = (i: number, j: number, patch: Partial<StrengthSet>) => {
     const e = s.entries[i]!
     updateEntry(i, { ...e, sets: e.sets.map((x, k) => (k === j ? { ...x, ...patch } : x)) })
-    if (patch.done) setRestEnd(restUntil(e.target.restSec))
+    if (patch.done) {
+      armRestSound()
+      setRestEnd(restUntil(e.target.restSec))
+    }
   }
 
   const total = doneSets(s)
@@ -79,6 +89,20 @@ export function SessionRunner({ initial, history }: { initial: StrengthSession; 
         <div role="timer" aria-live="polite" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-line-strong bg-surface p-3 shadow-lg">
           <Timer size={18} className={restLeft <= 0 ? 'text-ok' : 'text-volt'} aria-hidden />
           <p className="flex-1 text-sm text-ink">{restLeft > 0 ? <>Istirahat <b className="tabular-nums">{clock(restLeft)}</b></> : 'Istirahat selesai — set berikutnya'}</p>
+          <button
+            type="button"
+            aria-pressed={sound}
+            aria-label="Bunyi saat istirahat selesai"
+            onClick={() => {
+              saveRestSound(!sound)
+              setSound(!sound)
+              armRestSound()
+            }}
+            className={cn('grid size-9 place-items-center rounded-lg', sound ? 'text-volt' : 'text-ink-3')}
+            data-rest-sound={sound ? 'on' : 'off'}
+          >
+            {sound ? <Bell size={16} aria-hidden /> : <BellOff size={16} aria-hidden />}
+          </button>
           <button type="button" onClick={() => setRestEnd(null)} aria-label="Tutup timer" className="grid size-9 place-items-center rounded-lg text-ink-2">
             <X size={16} aria-hidden />
           </button>

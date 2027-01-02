@@ -187,6 +187,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Foto profil | Di Setelan › Profil: pilih foto, geser dan perbesar, lalu tampil di lingkaran nama (header dan layar kunci). Disimpan kecil di HP dan ikut file cadangan; tanpa foto tetap inisial. Versi 0.11.45 | ✅ Selesai |
 | Rekap kebugaran mingguan | Kartu di atas Lari › Progres: VDOT & VO2max per hari Minggu vs minggu sebelumnya, grafik 8 minggu, dan sampai kapan dasar VDOT berlaku. Muncul setelah lari Minggu masuk, atau mulai jam 9 bila tidak lari. Versi 0.11.46 | ✅ Selesai |
 | Siap untuk pemula & iPhone | Program cepat tanpa tes usaha penuh bila dasar < 15 km/minggu, target pace mengikuti kemampuan, HR maks diperkirakan bila belum ada lari keras, lari santai tidak lagi terbaca tempo. iPhone: petunjuk pasang, kolom isian tidak memicu zoom, menu Widget Android disembunyikan. Versi 0.11.47 | ✅ Selesai |
+| Panduan awal & penyempurnaan pemula | Daftar 5 langkah untuk pengguna baru di Lari & Setelan, catatan haid opsional di check-in (ditandai di tren RHR/HRV), bunyi saat istirahat strength selesai dan layar tetap menyala, target hari lari mengikuti kebiasaan bila tanpa program. Versi 0.11.48 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").

@@ -8,6 +8,7 @@ import { DataDangerZone } from '../features/backup/DataCard'
 import { CoachSettingsCard } from '../features/coach/CoachSettingsCard'
 import { useCoach } from '../features/coach/store'
 import { DiagnosticsCard } from '../features/diagnostics/DiagnosticsCard'
+import { FirstSteps } from '../features/settings/FirstSteps'
 import { IosInstallHint } from '../features/settings/IosInstallHint'
 import { DataStatusCard } from '../features/settings/DataStatusCard'
 import { setHealthOrigin } from '../features/health/origin'
@@ -74,6 +75,7 @@ export default function SettingsPage() {
       />
 
       <IosInstallHint />
+      <FirstSteps />
       <DataStatusCard />
 
       <SettingGroup title="Profil & aplikasi">
