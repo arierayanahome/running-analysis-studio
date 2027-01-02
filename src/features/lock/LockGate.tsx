@@ -6,6 +6,7 @@ import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import { greeting, initialsOf, PROFILE_NAME_KEY } from '../../modules/profile'
 import { verifyBiometric } from './biometric'
 import { PinPad } from './PinPad'
+import { PhotoOr, useProfilePhoto } from '../settings/ProfilePhoto'
 
 export const LOCK_NOW_EVENT = 'rt40-lock-now'
 /** Kunci aplikasi sekarang (tombol di Setelan). */
@@ -276,13 +277,14 @@ function ForgotPin({ onBack }: { onBack: () => void }) {
 /** 11G: sapaan + inisial dari nama di Setelan (supaya jelas HP siapa); tanpa nama → "Hi, Pelari" + ikon gembok. */
 function LockHello({ name }: { name: string | null | undefined }) {
   const ini = initialsOf(name)
+  const photo = useProfilePhoto()
   return (
     <div className="mb-6 flex min-h-[5.5rem] flex-col items-center gap-2 text-center" data-lock-hello>
       {name !== undefined && (
         <>
           <span className="relative grid h-14 w-14 place-items-center rounded-full bg-volt text-lg font-bold text-volt-ink" aria-hidden>
-            {ini ?? <Lock size={22} />}
-            {ini && (
+            <PhotoOr photo={photo}>{ini ?? <Lock size={22} />}</PhotoOr>
+            {(ini || photo) && (
               <span className="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full border-2 border-bg bg-surface-2 text-ink">
                 <Lock size={10} />
               </span>

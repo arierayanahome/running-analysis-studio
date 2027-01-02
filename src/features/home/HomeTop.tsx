@@ -1,3 +1,4 @@
+import { PhotoOr, useProfilePhoto } from '../settings/ProfilePhoto'
 import { appTime } from '../../lib/tz'
 import { ChevronLeft, ChevronRight, Footprints, Lock, Shuttlecock, Timer, WifiOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -61,9 +62,10 @@ export function HomeHeader({
   const Greet = h1 ? 'h1' : 'p'
   const [open, setOpen] = useState(false)
   const [ready, setReady] = useState(false)
+  const photo = useProfilePhoto()
   const avatar = (size: string) => (
     <span className={cn('grid shrink-0 place-items-center rounded-full bg-volt/10 font-bold text-volt ring-2 ring-volt', size)} aria-hidden>
-      {initials ?? <Footprints size={18} />}
+      <PhotoOr photo={photo}>{initials ?? <Footprints size={18} />}</PhotoOr>
     </span>
   )
   const icons = (

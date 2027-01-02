@@ -1860,3 +1860,8 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 
 - Sumber logo: `scripts/generate-icons.mjs` (menulis `favicon.svg` dan semua PNG). Nama di manifest `vite.config.ts`.
 - Yang sengaja tidak berubah: `id`/`start_url` manifest, `BACKUP_APP`, kunci `rt40-*`, nama database, dan UID kalender, supaya aplikasi terpasang, data, dan cadangan lama tetap dikenali. Tes: `scripts/identitas-test.mjs`.
+
+### Foto profil (0.11.45)
+
+- Setelan `profilePhoto`: data URL JPEG 256 px (`validPhoto` menolak format lain). Digambar ulang lewat canvas, jadi foto asli dan metadatanya tidak tersimpan. Ikut cadangan; saat pulih hanya dipakai bila perangkat belum punya foto.
+- `profile/photo.ts` (hitungan potong/geser), `PhotoField.tsx` (kartu Profil), `ProfilePhoto.tsx` (`PhotoOr` dipakai header & layar kunci). Tes: `photo.test.ts`, `scripts/fotoprofil-test.mjs`.

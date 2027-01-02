@@ -2,6 +2,7 @@ import { UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Card } from '../../components/ui/Card'
 import { useToday } from '../../lib/today'
+import { PhotoField } from './PhotoField'
 import { BODY_KEY, cleanName, greeting, PROFILE_NAME_KEY, PROFILE_NAME_MAX, validateBody, validBody, type BodyProfile } from '../../modules/profile'
 import { getDb, getSetting, setSetting, useLiveQuery } from '../../modules/storage'
 
@@ -53,6 +54,7 @@ function ProfileForm({ name0, body0 }: { name0: string | null; body0: BodyProfil
         void save()
       }}
     >
+      <PhotoField name={cleanName(name)} />
       <label className="block text-sm text-ink" htmlFor="profile-name">
         Nama panggilan
       </label>
