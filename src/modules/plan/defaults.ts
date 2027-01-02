@@ -1,6 +1,6 @@
 import type { FitnessSummary } from '../training/fitness'
 import type { PlanSettings, PlanStart } from '../storage/types'
-import { riegel } from './generate'
+import { pacesFrom, riegel } from './generate'
 import { clock } from '../../lib/format'
 
 export const DEFAULT_SETTINGS: PlanSettings = { runDays: [1, 3, 5, 6], longRunDay: 6, strengthPerWeek: 2, recoveryEvery: 4, strengthTemplates: ['barbell', 'hip-leg', 'calf-foot'] }
@@ -9,11 +9,14 @@ export const DEFAULT_SETTINGS: PlanSettings = { runDays: [1, 3, 5, 6], longRunDa
 export function startFromFitness(f: FitnessSummary | null): PlanStart {
   if (!f || f.level === 'none') return { weeklyKm: 0, longestKm: 0, runsPerWeek: 0, ref: null, source: 'manual' }
   const ref = [...f.best].sort((a, b) => riegel(a.timeSec, a.distanceKm, 10) - riegel(b.timeSec, b.distanceKm, 10))[0]
+  // 0.11.47: lari biasa sudah secepat perkiraan pace 10K = acuannya lari santai juga → pace program jadi terlalu lambat; pakai effort saja
+  const p = ref ? pacesFrom(ref) : null
+  const easyOnly = p !== null && f.typicalPaceSec !== null && f.typicalPaceSec <= p.p10
   return {
     weeklyKm: f.avg4Km ?? f.thisWeek.km,
     longestKm: f.longest8?.km ?? 0,
     runsPerWeek: f.runsPerWeek4 ?? f.thisWeek.runs,
-    ref: ref ? { distanceKm: ref.distanceKm, timeSec: ref.timeSec, date: ref.date } : null,
+    ref: ref && !easyOnly ? { distanceKm: ref.distanceKm, timeSec: ref.timeSec, date: ref.date } : null,
     source: 'strava',
   }
 }

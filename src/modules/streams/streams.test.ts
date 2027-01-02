@@ -353,6 +353,11 @@ describe('jenis lari', () => {
     expect(p.source).toBe('personal')
     expect(p.easy[0]).toBe(585)
     expect(paceReference({ easy: [1, 2], tempo: [3, 4] }, [], now)!.source).toBe('plan')
+    // 0.11.47: program beracuan lari santai (tempo lebih lambat dari lari biasa) → median lari dipakai
+    const runs = [1, 2, 3, 4, 5].map((i) => act(i, 600))
+    const typical = paceReference(null, runs, now)!.easy[0] + 15
+    expect(paceReference({ easy: [typical + 90, typical + 130], tempo: [typical + 40, typical + 50] }, runs, now)!.source).toBe('personal')
+    expect(paceReference({ easy: [typical - 20, typical + 20], tempo: [typical - 60, typical - 50] }, runs, now)!.source).toBe('plan')
   })
 
   it('rencana vs aktual', () => {

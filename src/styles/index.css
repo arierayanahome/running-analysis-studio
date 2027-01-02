@@ -224,3 +224,12 @@ html[data-theme='light'] {
 [data-fade-end='true'] {
   mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
 }
+
+/* 0.11.47: Safari iPhone memperbesar layar saat kolom isian berhuruf < 16px disentuh. Hanya berlaku di iOS; Android tidak berubah. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

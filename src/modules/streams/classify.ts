@@ -56,6 +56,9 @@ const RANK: Record<RunType, number | null> = {
 /** Jenis yang membuat decoupling pace:HR bermakna (usaha rata). */
 export const STEADY_TYPES: ReadonlySet<RunType> = new Set<RunType>(['recovery', 'easy', 'moderate', 'long'])
 
+/** Toleransi (dtk/km) rata-rata lari masih dianggap secepat tempo. */
+const TEMPO_TOL = 5
+
 export interface PaceRef {
   source: 'plan' | 'personal'
   /** detik/km [cepat, lambat] */
@@ -63,16 +66,21 @@ export interface PaceRef {
   tempo: [number, number]
 }
 
-/** Patokan pace: dari program aktif; kalau tidak ada, median pace lari ≥ 3 km 12 minggu terakhir. */
+/**
+ * Patokan pace: dari program aktif; kalau tidak ada, median pace lari ≥ 3 km 12 minggu terakhir.
+ * 0.11.47: program yang acuannya lari santai punya "tempo" lebih lambat dari lari biasa → semua lari terbaca tempo.
+ * Bila median lari sudah secepat tempo program, patokan program tidak dipakai.
+ */
 export function paceReference(planPaces: { easy: [number, number]; tempo: [number, number] } | null, activities: readonly Activity[], now: number): PaceRef | null {
-  if (planPaces) return { source: 'plan', easy: planPaces.easy, tempo: planPaces.tempo }
+  const plan: PaceRef | null = planPaces ? { source: 'plan', easy: planPaces.easy, tempo: planPaces.tempo } : null
   const from = now - 84 * 86_400_000
   const paces = activities
     .filter((a) => a.sport === 'run' && a.startTime >= from && (a.distanceKm ?? 0) >= 3 && (a.movingSec ?? 0) > 0)
     .map((a) => a.movingSec! / a.distanceKm!)
     .sort((x, y) => x - y)
-  if (paces.length < 5) return null
+  if (paces.length < 5) return plan
   const m = paces[paces.length >> 1]!
+  if (plan && m > plan.tempo[1] + TEMPO_TOL) return plan
   return { source: 'personal', easy: [Math.round(m - 15), Math.round(m + 90)], tempo: [Math.round(m - 75), Math.round(m - 35)] }
 }
 
@@ -364,7 +372,7 @@ function classifyRunRaw(s: ActivityStream, ref: PaceRef | null): RunClassificati
   }
   const refTxt = ref.source === 'plan' ? 'pace program' : 'median pace lari loe 12 minggu terakhir'
   const conf = ref.source === 'plan' ? 'medium' : 'low'
-  if (avg <= ref.tempo[1] + 5 && movingSec >= 15 * 60) {
+  if (avg <= ref.tempo[1] + TEMPO_TOL && movingSec >= 15 * 60) {
     reasons.push(`Rata-rata secepat rentang tempo (${fmtPace(ref.tempo[0])}–${fmtPace(ref.tempo[1])}, dari ${refTxt}).`)
     return { ...base, type: 'tempo', confidence: conf, reasons, alternatives: ['race', 'moderate'] }
   }

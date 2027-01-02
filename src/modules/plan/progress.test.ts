@@ -207,12 +207,29 @@ describe('12C program cepat & tujuan VO2max', () => {
     }
   })
 
+  it('0.11.47 pemula: tanpa tes usaha penuh di minggu 1, tidak ada sesi > 5 km, target mengikuti VDOT rendah', () => {
+    const zero = { ...FACTS, vdot: null, zoneBounds: null, start: { weeklyKm: 0, longestKm: 0, runsPerWeek: 0, ref: null, source: 'manual' as const } }
+    for (const q of QUICK_PROGRAMS) {
+      const r = quickProgram(q.id, '2026-12-21', zero)
+      expect(r.goal.weekOneTest, q.id).toBe('none')
+      const g = generatePlan({ today: '2026-12-21', races: [], settings: r.settings, start: r.start, goal: r.goal })
+      const w1 = g.workouts.filter((w) => w.week === '2026-12-21' && w.kind !== 'strength')
+      expect(Math.max(...w1.map((w) => w.distanceKm ?? 0)), q.id).toBeLessThanOrEqual(5)
+      for (const w of g.workouts.filter((x) => /uji 5 km/.test(x.title))) expect(g.workouts.filter((x) => x.week === w.week && x.kind !== 'strength').reduce((s, x) => s + (x.distanceKm ?? 0), 0), q.id).toBeGreaterThan(17)
+    }
+    const slow = quickProgram('pace5k', '2026-12-21', { ...zero, vdot: { value: 22.5, confidence: 'low' } })
+    expect(slow.goal.targetPaceSec!).toBeGreaterThan(420)
+    const rev = coachReview({ today: '2026-12-21', goal: { ...slow.goal, weekOneTest: 'tt5k' }, settings: slow.settings, endDate: slow.goal.endDate, facts: zero })
+    expect(rev.notes.find((n) => n.id === 'test-early')!.fix!.goal).toEqual({ weekOneTest: 'none' })
+    expect(rev.notes.find((n) => n.id === 'pace-unknown')!.fix).toBeUndefined()
+  })
+
   it('pace 5K dari VDOT; tanpa VDOT → patokan + uji 5 km minggu 1; aerobik tanpa zona → base + tes LTHR', () => {
     const r = quickProgram('pace5k', '2026-12-21', FACTS)
     expect(r.goal).toMatchObject({ kind: 'pace', distanceKm: 5, weekOneTest: 'none' })
     expect(r.goal.targetPaceSec!).toBeLessThan(370)
     const none = quickProgram('pace5k', '2026-12-21', { ...FACTS, vdot: null, zoneBounds: null })
-    expect(none.goal).toMatchObject({ targetPaceSec: 390, weekOneTest: 'tt5k' })
+    expect(none.goal).toMatchObject({ targetPaceSec: 480, weekOneTest: 'tt5k' })
     expect(quickProgram('aerobic', '2026-12-21', { ...FACTS, zoneBounds: null }).goal).toMatchObject({ kind: 'base', weekOneTest: 'lthr30' })
     expect(quickProgram('aerobic', '2026-12-21', FACTS).goal).toMatchObject({ kind: 'hr', targetHr: 144, intensity: 'hr' })
     expect(quickProgram('comeback', '2026-12-21', FACTS)).toMatchObject({ goal: { kind: 'base', conservative: true }, settings: { runDays: expect.any(Array) } })

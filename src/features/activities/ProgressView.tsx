@@ -1,3 +1,4 @@
+import { isIos } from '../../modules/pwa/storage'
 import { Activity, ArrowLeft, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, ChevronLeft, ChevronRight, Crosshair, FileText, Gauge, HeartPulse, Map as MapIcon, Repeat, Scale, Smartphone, Target, Thermometer, Timer, TrendingUp, TriangleAlert, Trophy } from 'lucide-react'
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { hrefFor } from '../../app/router'
@@ -68,7 +69,7 @@ export function ProgressView({ summary, hasStreams, section }: { summary: Fitnes
     { id: 'rekap', label: 'Rekap tahunan', short: 'Story tahunan', icon: ic(CalendarRange), body: <RekapCard /> },
     { id: 'tantangan', label: 'Tantangan bulanan', short: 'Target pribadi', icon: ic(Target), body: <ChallengeManager /> },
     { id: 'rapor', label: 'Rapor bulanan', short: 'Bisa dibagikan', icon: ic(FileText), body: <RaporCard /> },
-    { id: 'widget', label: 'Widget Android', short: 'Progres & lomba', icon: ic(Smartphone), body: (
+    { id: 'widget', label: 'Widget Android', short: 'Progres & lomba', icon: ic(Smartphone), show: !isIos(), body: (
         <div className="space-y-3">
           <WidgetCard />
           <RaceWidgetCard />

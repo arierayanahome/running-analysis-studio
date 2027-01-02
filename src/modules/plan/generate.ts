@@ -649,6 +649,9 @@ const isWeekend = (iso: string) => dayOfWeek(iso) >= 5
 /** Pace (detik/km) untuk menghitung durasi: sisi lambat pace easy, atau 7:30/km bila tanpa acuan. */
 const slowPace = (paces: Paces | null) => (paces ? Math.max(...paces.easy) : 450)
 
+/** Volume minggu (km) minimum untuk checkpoint uji 5 km. */
+const CHECKPOINT_TT_MIN_KM = 20
+
 function checkpointDraft(base: Draft, goal: PlanGoal, kind: 'tt' | 'hr', paces: Paces | null): Draft {
   if (kind === 'hr') {
     const hr = goal.targetHr ?? goal.hr?.easy[1] ?? null
@@ -711,7 +714,8 @@ function applyGoal(workouts: Draft[], frames: WeekFrame[], input: PlanInput, pac
   frames.forEach((f, k) => {
     if (!goal.checkpoints || (k + 1) % 4 !== 0 || k === frames.length - 1) return
     if (f.phase !== 'base' && f.phase !== 'build' && f.phase !== 'peak') return
-    replaceIn(f.week, (w) => checkpointDraft(w, goal, ckKind, paces))
+    // 0.11.47: uji 5 km (±8,5 km) terlalu besar untuk minggu kecil → tes aerobik santai dulu
+    replaceIn(f.week, (w) => checkpointDraft(w, goal, f.volKm < CHECKPOINT_TT_MIN_KM ? 'hr' : ckKind, paces))
   })
   // uji akhir tujuan non-lomba
   const end = workouts.findIndex((w) => w.kind === 'race' && goal.kind !== 'race' && w.date === goal.endDate)

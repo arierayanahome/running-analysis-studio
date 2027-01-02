@@ -47,7 +47,7 @@ export function physioOut(p: PhysioFacts) {
       ? { nilai_ml_kg_mnt: r1(p.hrVo2.value), rentang: p.hrVo2.range ? [r1(p.hrVo2.range[0]), r1(p.hrVo2.range[1])] : null, confidence: p.hrVo2.confidence ? CONF[p.hrVo2.confidence] : null, dari_lari: p.hrVo2.runs, catatan: p.hrVo2.notes }
       : { nilai_ml_kg_mnt: null, alasan: p.hrVo2?.missing ?? 'Tidak ada rekaman HR 6 minggu terakhir.' },
     vo2max_jam_zepp: p.zeppVo2,
-    hr_maks: { nilai: p.maxHr.value, sumber: p.maxHr.source === 'manual' ? 'isian' : p.maxHr.source === 'observed' ? 'tertinggi tercatat di lari' : null },
+    hr_maks: { nilai: p.maxHr.value, sumber: p.maxHr.source === 'manual' ? 'isian' : p.maxHr.source === 'observed' ? 'tertinggi tercatat di lari' : p.maxHr.source === 'estimated' ? 'perkiraan dari HR lari biasa' : null },
     hr_istirahat: { nilai: p.restHr.value, sumber: p.restHr.source === 'manual' ? 'isian' : p.restHr.source === 'checkin' ? 'median RHR check-in pagi' : null },
     hr_cadangan: p.maxHr.value && p.restHr.value && p.maxHr.value - p.restHr.value >= 40 ? p.maxHr.value - p.restHr.value : null,
     lthr: p.lthr && p.lthr.value

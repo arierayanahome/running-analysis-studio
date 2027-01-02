@@ -1871,3 +1871,9 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `modules/physio/weeklyFitness.ts`: `recapSunday` (Minggu yang berlaku: hari ini bila sudah lari atau jam ≥ 9, selain itu Minggu sebelumnya) dan `weeklyFitness` (selisih, kalimat, masa berlaku dasar VDOT 42 hari). "Tetap" bila VDOT berubah < 0,3 atau VO2max < 0,5.
 - `features/physio/weeklyFitnessLoad.ts` memakai `estimateVdot`/`estimateHrVo2` yang sama dengan halaman lain, tetapi datanya berhenti di Minggu rekap. Tidak ada yang disimpan: impor lari lama otomatis menghitung ulang rekap.
 - Kartu `WeeklyFitnessCard`; disembunyikan bila belum ada angka. Tes: `weeklyFitness.test.ts`, `scripts/rekapfit-test.mjs`.
+
+### Pemula & iPhone (0.11.47)
+
+- Prinsip: lari yang biasa dilakukan bukan usaha keras. `estimateMaxHr`: median HR rata-rata ≥ 88% HR tertinggi (≥ 3 lari) → HR maks diperkirakan (`estimated`, sumber `'estimated'`); `recorded` tetap nilai asli dan dipakai cek kesehatan data. `paceReference`: median pace secepat tempo program → patokan program diabaikan. `startFromFitness`: pace tipikal sudah secepat perkiraan pace 10K → `ref` null (effort saja).
+- `readyForTest` (≥ 15 km/minggu dan pernah ≥ 5 km) menentukan tes minggu 1 di program cepat dan peringatan `test-early` di cek coach. Checkpoint uji 5 km hanya di minggu ≥ 20 km; di bawah itu tes aerobik 30 menit.
+- iOS: `isIos`, `IosInstallHint` (Setelan & Lari tanpa data), aturan huruf 16px di `index.css` dalam `@supports (-webkit-touch-callout: none)`. Tes: `baseHr.test.ts`, `progress.test.ts`, `scripts/pemula-test.mjs`. Safari asli belum diuji.

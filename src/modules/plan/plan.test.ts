@@ -259,6 +259,12 @@ describe('titik awal dari Strava', () => {
     expect(s.ref?.distanceKm).toBe(5)
     expect(s.longestKm).toBe(10)
   })
+
+  it('0.11.47 semua lari santai → tanpa acuan pace (program memakai effort)', () => {
+    const acts = ['2026-11-20', '2026-11-27', '2026-12-04', '2026-12-08', '2026-12-12'].map((x) => act(x, 5))
+    acts.forEach((a) => (a.movingSec = 2400))
+    expect(startFromFitness(summarizeFitness(acts, '2026-12-16'))).toMatchObject({ ref: null, source: 'strava' })
+  })
 })
 
 describe('repo', () => {

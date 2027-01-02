@@ -78,7 +78,7 @@ export function AiModelCard({ compact = false }: { compact?: boolean }) {
           </button>
         </div>
       ) : s.status === 'unsupported' ? (
-        <p className="text-sm text-ink-2">Browser ini tidak mendukung penyimpanan model (Cache Storage). Gunakan Chrome Android terbaru.</p>
+        <p className="text-sm text-ink-2">Browser ini tidak mendukung penyimpanan model (Cache Storage). Perbarui browser atau sistem HP ke versi terbaru.</p>
       ) : (
         <div className="space-y-3 text-sm">
           <p className="text-ink-2">

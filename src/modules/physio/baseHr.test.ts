@@ -74,3 +74,12 @@ describe('11M zona manual dari jam', () => {
     expect(auto.zones).toEqual({ method: 'hrr', bounds: [52 + 80, 52 + 94, 52 + 107, 52 + 121] })
   })
 })
+
+describe('0.11.47 HR maks belum pernah tercatat', () => {
+  it('semua lari santai dekat HR tertinggi → diperkirakan; ada lari keras → tetap yang tercatat', () => {
+    const easy = [run('a', '2026-12-01', 156, 150), run('b', '2026-12-05', 155, 149), run('c', '2026-12-08', 156, 150)]
+    expect(estimateMaxHr(easy, T)).toMatchObject({ value: 188, recorded: 156, estimated: true, confidence: 'low' })
+    expect(estimateMaxHr([...easy, run('d', '2026-12-09', 184, 172)], T)).toMatchObject({ value: 184, recorded: 184, estimated: false })
+    expect(estimateMaxHr(easy.slice(0, 2), T)).toMatchObject({ value: 156, estimated: false })
+  })
+})

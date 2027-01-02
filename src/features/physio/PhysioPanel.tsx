@@ -249,7 +249,7 @@ export function PhysioPanel() {
             <h3 className="text-xs font-medium text-ink-3">Zona HR</h3>
             <p className="text-[11px] text-ink-3">
               HR maks {maxHr.value ?? '—'}
-              {maxHr.source === 'observed' ? ' (tertinggi tercatat)' : ''} · istirahat {restHr.value ?? '—'}
+              {maxHr.source === 'observed' ? ' (tertinggi tercatat)' : maxHr.source === 'estimated' ? ' (perkiraan)' : ''} · istirahat {restHr.value ?? '—'}
             </p>
           </div>
           {zones ? (
@@ -263,6 +263,7 @@ export function PhysioPanel() {
                     ? ' Zona berbasis LTHR dipakai otomatis begitu LTHR diketahui (tes / usaha stabil).'
                     : ''}
                 {maxHr.source === 'observed' && zones.method !== 'manual' ? ' HR maks belum diisi — memakai nilai tertinggi yang tercatat, bisa lebih rendah dari sebenarnya.' : ''}
+                {maxHr.source === 'estimated' && zones.method !== 'manual' ? ' HR maks belum diisi dan belum ada lari keras — memakai perkiraan dari HR lari biasa. Isi HR maks supaya zona lebih tepat.' : ''}
               </p>
             </>
           ) : (
@@ -317,7 +318,7 @@ function HrBase({ settings, maxHr, maxApp, restHr, restApp }: Pick<Base, 'settin
       manual: settings.maxHr,
       app: maxApp?.value ?? null,
       manualOn: maxHr.source === 'manual',
-      sub: maxApp ? `tertinggi tercatat · ${dd(maxApp.basis.date)}` : 'belum ada lari ber-HR',
+      sub: maxApp?.estimated ? `perkiraan · tercatat ${maxApp.recorded}` : maxApp ? `tertinggi tercatat · ${dd(maxApp.basis.date)}` : 'belum ada lari ber-HR',
     },
     {
       k: 'rest',
