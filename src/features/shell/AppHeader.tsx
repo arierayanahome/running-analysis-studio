@@ -1,11 +1,13 @@
+import { lazySheet } from '../../components/ui/lazySheet'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { navigate, useRoute } from '../../app/router'
-import { CheckinSheet } from '../checkin/CheckinSheet'
 import { HomeHeader } from '../home/HomeTop'
 import { useHomeData } from '../home/useHomeData'
 import { useOnlineStatus } from '../../modules/pwa/useOnlineStatus'
 import { setHomeView, useHomeView } from '../home/homeView'
 import { ViewSwitch } from '../home/RingkasView'
+
+const CheckinSheet = lazySheet(() => import('../checkin/CheckinSheet').then((m) => m.CheckinSheet), (p) => p.open)
 
 /**
  * Header global (Phase 10D; 11A: besar hanya di Beranda, menu lain satu baris tipis): sapaan, total lari, tombol menu (kesiapan, insight, tampilan, muat ulang, setelan).

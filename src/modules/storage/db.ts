@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { bumpStreamGen } from './streamGen'
 import type { Activity, AiChatPair, AiMemory, ActivityStream, AnalysisResult, BattleProfile, Checkin, Checkup, CrossSession, Injury, ParqRecord, Shoe, LandmarkFrame, PerformanceJournalEntry, Session, PlanWorkout, SettingEntry, StrengthSession, TrainingPlan } from './types'
 
 export const DB_NAME = 'running-analysis-studio'
@@ -35,6 +36,26 @@ export class StudioDB extends Dexie {
 
   constructor(name: string = DB_NAME) {
     super(name)
+    // 0.11.60: setiap perubahan rekaman lari membatalkan salinan ringkasnya (streams/pack.ts) SEBELUM ditulis
+    if (name === DB_NAME)
+      this.use({
+        stack: 'dbcore',
+        name: 'streamGen',
+        create: (core) => ({
+          ...core,
+          table: (t) => {
+            const table = core.table(t)
+            if (t !== 'activityStreams') return table
+            return {
+              ...table,
+              mutate: (req) => {
+                bumpStreamGen()
+                return table.mutate(req)
+              },
+            }
+          },
+        }),
+      })
 
     this.version(1).stores({
       sessions: 'id, date, createdAt, cameraAngle, analysisStatus',

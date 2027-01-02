@@ -7,6 +7,7 @@ import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, recapSunday, recapSundays, w
 import { getActivePlan } from '../../modules/plan'
 import { getDb } from '../../modules/storage'
 import { analyzeStream, RUN_TYPE_LABEL } from '../../modules/streams'
+import { channelsOf } from '../../modules/streams/channels'
 import { allStreams } from '../../modules/streams/repo'
 import { runTypes } from '../home/runTypes'
 
@@ -29,7 +30,7 @@ export async function loadWeeklyFitness(today: string): Promise<WeeklyFitnessDat
   const byId = new Map(activities.map((a) => [a.id, a]))
   const an = streams.flatMap((s) => {
     const a = byId.get(s.activityId)
-    return a && s.hr && a.date >= from ? [{ activity: a, type: plain.get(a.id) ?? null, an: analyzeStream(s) }] : []
+    return a && channelsOf(s).hr && a.date >= from ? [{ activity: a, type: plain.get(a.id) ?? null, an: analyzeStream(s) }] : []
   })
   const r = weeklyFitness(
     sunday,

@@ -199,6 +199,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Kembali ke kartu terakhir | Tombol kembali ke Beranda Lengkap membuka posisi kartu yang tadi dilihat, bukan dari atas. Versi 0.11.57 | ✅ Selesai |
 | Zona HR: posisi GPS tertahan & periode sama | Waktu per zona tidak lagi terlalu pendek bila jam menulis posisi yang sama beberapa detik; Distribusi intensitas kini 30 hari, sama dengan kartu Zona HR. Versi 0.11.58 | ✅ Selesai |
 | Zona HR dibuka di Bulanan | Kartu Zona HR di Beranda Lengkap selalu mulai dari tab Bulanan (30 hari), sama dengan Ringkas; pilihan tab tidak lagi diingat. Versi 0.11.59 | ✅ Selesai |
+| Aplikasi lebih ringan | Buka aplikasi ±45% lebih cepat pada riwayat besar: rekaman lari dibaca dari salinan ringkas, lembar yang jarang dibuka dimuat belakangan, hitungan ambang laktat disimpan. Versi 0.11.60 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").

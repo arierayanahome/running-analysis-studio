@@ -1,3 +1,4 @@
+import { lazySheet } from '../../components/ui/lazySheet'
 import { CalendarDays, Check, Undo2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useToday } from '../../lib/today'
@@ -39,7 +40,6 @@ import { DAILY_HEAT_KEY, HEAT_PERSONAL_KEY, validDailyHeat, validHeatPersonal } 
 import { HeatBlock } from './HeatBlock'
 import type { PlanWorkout } from '../../modules/storage/types'
 import { listStrength, summaryLine, templateById, templateSummary, withPlanSets } from '../../modules/strength'
-import { StrengthSessionSheet } from '../strength/StrengthSessionSheet'
 import { loadProgramStatus } from './programStatus'
 import { progressLine, skipText } from '../../modules/plan'
 import { ZONE_COLORS } from '../physio/zoneColors'
@@ -48,7 +48,9 @@ import { weekStart } from '../../modules/training'
 import { VerdictPill, VerdictStrip } from './VerdictCard'
 import { analyzeStream } from '../../modules/streams'
 import type { StickerStats } from '../../modules/share'
-import { ShareSheet } from '../share/ShareSheet'
+
+const ShareSheet = lazySheet(() => import('../share/ShareSheet').then((m) => m.ShareSheet), (p) => p.open)
+const StrengthSessionSheet = lazySheet(() => import('../strength/StrengthSessionSheet').then((m) => m.StrengthSessionSheet), (p) => p.open)
 
 const HARD = new Set<PlanWorkout['kind']>(['quality', 'long'])
 

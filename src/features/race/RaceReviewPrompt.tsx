@@ -1,10 +1,12 @@
+import { lazySheet } from '../../components/ui/lazySheet'
 import { hrefFor } from '../../app/router'
 import { useToday } from '../../lib/today'
 import { getActivePlan } from '../../modules/plan'
 import { pastRaceRuns, pendingReview, RACE_CALENDAR_KEY, RACE_PLANS_KEY, validCalendar, validRacePlans } from '../../modules/race'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import { setRaceLater, useRaceLater } from './raceLater'
-import { RaceReviewSheet } from './RaceReviewSheet'
+
+const RaceReviewSheet = lazySheet(() => import('./RaceReviewSheet').then((m) => m.RaceReviewSheet))
 
 async function load(today: string) {
   const db = getDb()

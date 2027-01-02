@@ -105,12 +105,16 @@ export function dayIntensities(input: IntensityInput): Map<string, DayIntensity>
     if (a.date > input.today) continue
     runReasons(a, input).forEach((r) => push(a.date, r))
   }
-  for (const [date, d] of byDay) {
+  // 0.11.60: hari diurutkan sekali, jendela pembanding digeser (dulu semua pasangan hari dibandingkan)
+  const days = [...byDay].sort(([a], [b]) => (a < b ? -1 : 1))
+  let lo = 0
+  for (const [i, [date, d]] of days.entries()) {
     if (date > input.today || !d.measured || d.load <= 0) continue
     // tanggal "yyyy-mm-dd" bisa dibandingkan sebagai teks (dulu Date.parse untuk tiap pasangan hari → lambat bila lari banyak)
     const from = new Date(dms(date) - BASELINE_DAYS * DAY).toISOString().slice(0, 10)
     const prev: number[] = []
-    for (const [k, v] of byDay) if (k >= from && k < date) prev.push(v.load)
+    while (days[lo]![0] < from) lo++
+    for (let j = lo; j < i; j++) prev.push(days[j]![1].load)
     if (prev.length < BASELINE_MIN_RUN_DAYS) continue
     const avg = prev.reduce((s, v) => s + v, 0) / prev.length
     if (avg > 0 && d.load >= BIG_LOAD_RATIO * avg) push(date, { kind: 'load', load: Math.round(d.load), avg: Math.round(avg), ratio: Math.round((d.load / avg) * 10) / 10, confidence: 'medium' })

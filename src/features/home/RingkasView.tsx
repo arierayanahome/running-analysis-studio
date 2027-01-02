@@ -1,11 +1,8 @@
-import { ArrowLeft, ArrowRight, ChevronRight, Flag, LayoutGrid, Rows3, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Flag, LayoutGrid, Rows3, X } from 'lucide-react'
 import { hrefFor } from '../../app/router'
-import { formatRaceTime } from '../../modules/insights'
-import { disciplineTone, ringTone, type DayStatus, type RaceChipItem, type RingTone, type RingkasWeek, type ViewMode } from '../../modules/ringkas'
+import { disciplineTone, ringTone, type DayStatus, type RingTone, type RingkasWeek, type ViewMode } from '../../modules/ringkas'
 
-const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const DOW = ['SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB', 'MIN']
-const shortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTH[Number(iso.slice(5, 7)) - 1]}`
 const km = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 
 /** Switch Ringkas | Lengkap (Beranda & Jadwal). Paket D: pill kecil dua ikon (☰ ringkas, ▦ lengkap), bukan bar selebar layar. */
@@ -31,40 +28,6 @@ export function ViewSwitch({ value, onChange, name }: { value: ViewMode; onChang
           </button>
         )
       })}
-    </div>
-  )
-}
-
-/** Paket F: maks. 3 lomba terdekat dalam 3 kolom sama lebar (tanpa geser); sisanya lewat tautan "Semua lomba". */
-export function RaceChipsRow({ chips }: { chips: RaceChipItem[] }) {
-  if (!chips.length) return null
-  const shown = chips.slice(0, 3)
-  return (
-    <div data-ringkas-chips={chips.length}>
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
-        {shown.map((c, i) => {
-          const sub = c.registered === false ? 'belum daftar' : c.fun ? 'santai' : c.targetSec ? `target ${formatRaceTime(c.targetSec)}` : null
-          return (
-            <a
-              key={c.id}
-              href={hrefFor('training', 'plan', 'race', c.id)}
-              aria-label={[c.daysLeft === 0 ? 'Hari ini' : `H-${c.daysLeft}`, c.name, shortDate(c.date), sub].filter(Boolean).join(', ')}
-              className={`flex min-w-0 flex-col rounded-2xl border px-2.5 py-2 ${i === 0 ? 'border-volt/40 bg-volt/10' : 'border-line bg-surface'}`}
-              data-ringkas-chip={c.id}
-            >
-              <span className={`font-display text-[17px] font-bold leading-tight tracking-wide ${i === 0 ? 'text-volt' : 'text-ink-2'}`}>{c.daysLeft === 0 ? 'Hari ini' : `H-${c.daysLeft}`}</span>
-              <span className="truncate text-sm font-semibold text-ink">{c.name}</span>
-              <span className="truncate text-[11px] text-ink-2">{shortDate(c.date)}</span>
-              <span className={`truncate text-[11px] ${c.registered === false ? 'text-warn' : 'text-ink-3'}`}>{sub ?? '\u00a0'}</span>
-            </a>
-          )
-        })}
-      </div>
-      {chips.length > 3 && (
-        <a href={hrefFor('training', 'plan', 'races')} className="mt-1.5 flex min-h-8 items-center justify-end gap-1 text-xs text-ink-2" data-ringkas-chips-more>
-          Semua lomba ({chips.length}) <ChevronRight size={13} aria-hidden />
-        </a>
-      )}
     </div>
   )
 }

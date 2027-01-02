@@ -1,17 +1,14 @@
+import { lazySheet } from '../components/ui/lazySheet'
 import { List, Move } from 'lucide-react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { hrefFor, navigate, useRoute } from '../app/router'
-import { HomeInlineEditor } from '../features/home/HomeInlineEditor'
-import { HomeLayoutEditor } from '../features/home/HomeLayoutEditor'
 import type { HomeCardAvailability, HomeCardId } from '../modules/layout'
-import { DaySheet } from '../features/home/DaySheet'
 import { InjuryChip, MonthCard, StartCard, VolumeCard } from '../features/home/HomeCards'
 import { RaceStatusCard } from '../features/home/RaceStatusCard'
 import { DotCalendarCard, RaceTilesCard } from '../features/home/HomeTop'
 import { WEEKLY_DISMISSED_KEY } from '../features/home/homeData'
 import { useHomeData } from '../features/home/useHomeData'
 import { FamilyHomeCard } from '../features/family/FamilyCards'
-import { FamilyPage } from '../features/family/FamilyPage'
 import { WeeklyCard } from '../features/home/WeeklySummary'
 import { ZonesCard, ZonesMini } from '../features/home/ZonesCard'
 import { TodayCard } from '../features/plan/TodayCard'
@@ -21,6 +18,11 @@ import { BackToCompactLink, FullStatsLink, NoRaceHint, WeekStripCard, WeekTiles 
 import { setHomeView, useHomeView } from '../features/home/homeView'
 import { formatDate } from '../lib/format'
 import { getDb, setSetting } from '../modules/storage'
+
+const FamilyPage = lazySheet(() => import('../features/family/FamilyPage').then((m) => m.FamilyPage))
+const DaySheet = lazySheet(() => import('../features/home/DaySheet').then((m) => m.DaySheet), (p) => p.date !== null)
+const HomeLayoutEditor = lazySheet(() => import('../features/home/HomeLayoutEditor').then((m) => m.HomeLayoutEditor))
+const HomeInlineEditor = lazySheet(() => import('../features/home/HomeInlineEditor').then((m) => m.HomeInlineEditor))
 
 /** Beranda: layar pertama ringkas. Header (sapaan, total, kesiapan, insight) ada di header global (10D); data dari HomeDataProvider. */
 export default function DashboardPage() {

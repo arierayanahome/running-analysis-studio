@@ -1,3 +1,4 @@
+import { lazySheet } from '../../components/ui/lazySheet'
 import { Map as MapIcon, Share2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Card } from '../../components/ui/Card'
@@ -10,8 +11,9 @@ import type { Activity, PlanRace, PlanWorkout } from '../../modules/storage/type
 import { buildTrainingMap, mapTitle, MAP_WEEKS, weekOfToday, type TrainingMap } from '../../modules/trainingmap'
 import { MapGrid, MapLegend } from './MapGrid'
 import { UntypedRunsLink } from '../activities/UntypedRuns'
-import { MapShareSheet } from './MapShareSheet'
 import { useMapDaySheet, useRunTypeOf } from './MapDaySheet'
+
+const MapShareSheet = lazySheet(() => import('./MapShareSheet').then((m) => m.MapShareSheet), (p) => p.open)
 
 const n0 = (v: number) => Math.round(v).toLocaleString('id-ID')
 const SUB = 'Warna = jenis lari · makin besar bulatannya, makin jauh larinya.'

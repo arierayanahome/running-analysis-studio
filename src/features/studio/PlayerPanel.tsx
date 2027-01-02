@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ImageDown, Pause, Play, Repeat, Scissors } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
+import { useToday } from '../../lib/today'
 import { formatClock, timeToFrame } from '../../modules/video/frameClock'
 import { containRect } from '../../modules/pose/skeleton'
 import { icNav, paintOverlay, SIDE_NAME, type SkeletonOverlay } from '../../modules/pose/guides'
@@ -34,6 +35,7 @@ const MIN_SEGMENT = 0.2
 
 export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory, overlay, busy = false, events = null, capture }: PlayerPanelProps) {
   const [saveOpen, setSaveOpen] = useState(false)
+  const today = useToday()
   const memoryNote = inMemory ? ' · memori' : ''
   const videoRef = useRef<HTMLVideoElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
@@ -350,7 +352,7 @@ export function PlayerPanel({ url, fps, frameCount, segment, duration, inMemory,
         onClose={() => setSaveOpen(false)}
         videoRef={videoRef}
         overlay={overlay}
-        info={{ t: p.time, ic: nav.current, view: capture?.view ?? 'unknown', metrics: capture?.metrics ?? null, date: capture?.date ?? new Date().toISOString().slice(0, 10), fileName: capture?.fileName ?? null }}
+        info={{ t: p.time, ic: nav.current, view: capture?.view ?? 'unknown', metrics: capture?.metrics ?? null, date: capture?.date ?? today, fileName: capture?.fileName ?? null }}
       />
 
       {segment && (

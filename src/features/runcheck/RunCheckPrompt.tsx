@@ -1,3 +1,4 @@
+import { lazySheet } from '../../components/ui/lazySheet'
 import { useState } from 'react'
 import { useToday } from '../../lib/today'
 import { addDays, getActivePlan } from '../../modules/plan'
@@ -7,9 +8,10 @@ import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import type { Activity } from '../../modules/storage/types'
 import { getStream } from '../../modules/streams'
 import { useRaceLater } from '../race/raceLater'
-import { RunCheckSheet } from './RunCheckSheet'
-import { RunSummarySheet } from './RunSummary'
 import { runTypeOf, runTypeRef } from '../home/runTypes'
+
+const RunSummarySheet = lazySheet(() => import('./RunSummary').then((m) => m.RunSummarySheet))
+const RunCheckSheet = lazySheet(() => import('./RunCheckSheet').then((m) => m.RunCheckSheet))
 
 async function load(today: string) {
   const db = getDb()

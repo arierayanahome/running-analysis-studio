@@ -46,7 +46,7 @@ import {
 import { listShoes, raceShoe, shoeTotals, shoeUsage } from '../../modules/shoes'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import { analyzeStream, CONFIDENCE_LABEL } from '../../modules/streams'
-import { CONF_TONE } from '../home/PredictionCard'
+import { CONF_TONE } from '../../components/ui/confTone'
 import { loadPhysioBase } from '../physio/load'
 import { GoalBadge } from '../plan/PlanView'
 import { RecoveryDetail } from '../recovery/RecoveryCard'

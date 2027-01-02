@@ -65,9 +65,6 @@ const recompute = () => {
 recompute()
 const subs = new Set<() => void>()
 
-export function getTzPref(): TzPref {
-  return pref
-}
 export function setTzPref(p: TzPref): void {
   pref = parsePref(p)
   try {

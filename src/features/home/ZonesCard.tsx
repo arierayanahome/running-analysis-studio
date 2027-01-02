@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { hrefFor } from '../../app/router'
 import { Card } from '../../components/ui/Card'
 import { easyPrevPct, MIX_LOW_TARGET, ZONE_LABEL, zoneMethodText, type ZonePeriod, type ZoneStats } from '../../modules/physio'
-import { ConfPill } from '../physio/PhysioPanel'
+import { ConfPill } from '../../components/ui/ConfPill'
 
 const LABEL: Record<ZonePeriod, string> = { week: 'Mingguan', month: 'Bulanan', year: 'Tahunan' }
 /** label periode sebelumnya untuk perbandingan porsi Mudah */

@@ -1,3 +1,4 @@
+import { lazySheet } from '../../components/ui/lazySheet'
 import { ChevronRight, Flag } from 'lucide-react'
 import { useState } from 'react'
 import { hrefFor } from '../../app/router'
@@ -9,8 +10,9 @@ import { ZONE_LABEL } from '../../modules/physio'
 import { AG_CLASS_LABEL, VO2_CLASS_LABEL } from '../../modules/profile'
 import { cadVerdict, easyHrVerdict, ltVerdict, pred5kVerdict, vdotLevel, type Verdict, type WidgetSummary } from '../../modules/widget'
 import { useWidgetLine } from '../widget/SendToWidget'
-import { MetricTrendSheet } from './MetricTrendSheet'
 import type { TrendMetric } from '../../modules/widget'
+
+const MetricTrendSheet = lazySheet(() => import('./MetricTrendSheet').then((m) => m.MetricTrendSheet), (p) => p.metric !== null)
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']

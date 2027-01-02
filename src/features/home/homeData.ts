@@ -5,7 +5,7 @@ import { dayIntensities, hrNoteOf, runTotals, type IntensityReason } from '../..
 import { listCross, readBadmintonPlan } from '../../modules/cross'
 import { greeting, initialsOf, PROFILE_NAME_KEY } from '../../modules/profile'
 import { readinessSummary } from '../../modules/readiness'
-import { LAST_BACKUP_KEY } from '../../modules/backup'
+import { LAST_BACKUP_KEY } from '../../modules/backup/keys'
 import { listCheckins, painKey, rhrCheckins } from '../../modules/checkin'
 import { checkupDue, checkupInsight, injuryDay, injuryInsights, injuryName, injurySuggestions, isActive, PREVENT_WINDOW, preventionHint, preventionInsight, listCheckups, listInjuries, listParq, parqDue, parqInsight } from '../../modules/health'
 import { listShoes } from '../../modules/shoes'

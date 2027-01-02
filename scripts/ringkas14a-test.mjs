@@ -100,6 +100,7 @@ check('kotak sesi: selesai / rencana', ss === '1 / 5', ss)
 check('15I: 3 kotak bercincin (km · sesi · disiplin)', (await a.locator('[data-ringkas-tile] svg').count()) === 3 && /^\d+$/.test((await a.locator('[data-ringkas-tile="discipline"] [data-ringkas-value]').textContent()).trim()))
 await a.screenshot({ path: `${outDir}/01-ringkas.png`, fullPage: true })
 await a.locator('[data-ringkas-day="2026-12-23"]').click()
+await a.locator('[data-day-sheet="2026-12-23"]').waitFor({ timeout: 3000 }).catch(() => {}) // 0.11.60: kode lembar bisa baru diambil
 check('tap hari → DaySheet', await a.locator('[data-day-sheet="2026-12-23"]').isVisible())
 await a.keyboard.press('Escape')
 await a.locator('[data-day-sheet]').waitFor({ state: 'detached' }).catch(() => {})

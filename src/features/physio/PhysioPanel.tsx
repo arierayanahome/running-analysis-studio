@@ -20,24 +20,20 @@ import {
   ZONE_METHOD_LABEL,
   zoneMethodText,
   PHYSIO_KEY,
-  type Conf,
   type IntensityMix,
   type Zones,
 } from '../../modules/physio'
 import { getDb, setSetting, useLiveQuery } from '../../modules/storage'
 import { analyzeStream, CONFIDENCE_LABEL, shiftMonth } from '../../modules/streams'
-import { CONF_TONE, dd } from '../home/PredictionCard'
+import { dd } from '../../components/ui/confTone'
 import { loadPhysioBase } from './load'
+import { ConfPill } from '../../components/ui/ConfPill'
 import { PhysioSheet } from './PhysioSheet'
 import { WatchCard } from './WatchCard'
 import { DAY_MS as DAY, addDays as shiftDay } from '../../lib/dates'
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })
-
-export function ConfPill({ c }: { c: Conf }) {
-  return <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] ${CONF_TONE[c]}`}>{CONFIDENCE_LABEL[c]}</span>
-}
 
 async function load(today: string) {
   const base = await loadPhysioBase(today)

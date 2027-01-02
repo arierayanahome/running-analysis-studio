@@ -5,7 +5,7 @@ import { formatPace } from '../../modules/journal'
 import { lthrFromTest, PHYSIO_KEY, recordWatch, seedLog, snapOf, toPhysioForm, validatePhysioForm, type LtSource, type PhysioForm, type PhysioSettings } from '../../modules/physio'
 import { getDb, setSetting } from '../../modules/storage'
 import type { Activity, ActivityStream, RunType } from '../../modules/storage/types'
-import { dd } from '../home/PredictionCard'
+import { dd } from '../../components/ui/confTone'
 
 type Run = { activity: Activity; type: RunType | null; stream: ActivityStream }
 

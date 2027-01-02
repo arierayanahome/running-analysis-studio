@@ -3,6 +3,7 @@
  * Hanya fakta dari data yang tersimpan — tanpa tebakan. Nama file asli tidak ditampilkan (bisa memuat info pribadi).
  */
 import type { Activity, ActivityStream } from '../storage/types'
+import { channelsOf } from '../streams/channels'
 
 export interface StreamChannels {
   fileName: string
@@ -11,10 +12,9 @@ export interface StreamChannels {
   ele: boolean
 }
 
-const has = (xs: readonly (number | null)[] | null) => !!xs && xs.some((v) => v !== null)
 
 export function streamChannels(s: Pick<ActivityStream, 'fileName' | 'hr' | 'cad' | 'ele'>): StreamChannels {
-  return { fileName: s.fileName, hr: has(s.hr), cad: has(s.cad), ele: has(s.ele) }
+  return { fileName: s.fileName, ...channelsOf(s) }
 }
 
 export type TrackFormat = 'FIT' | 'GPX' | 'TCX'

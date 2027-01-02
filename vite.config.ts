@@ -108,11 +108,15 @@ export default defineConfig({
     target: 'es2022',
     rolldownOptions: {
       output: {
+        // nama kelompok `bersama` berisi daftar halaman pemakainya (sampai 100 huruf) → cukup hash
+        chunkFileNames: (c) => (c.name.startsWith('bersama') ? 'assets/bersama-[hash].js' : 'assets/[name]-[hash].js'),
         // 12C+: pustaka yang jarang berubah dipisah → tetap ter-cache saat aplikasi diperbarui; chunk utama lebih kecil.
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: 'dexie', test: /node_modules[\\/](dexie|dexie-react-hooks)[\\/]/ },
+            // 0.11.60: kode yang dipakai bersama dikelompokkan per halaman pemakainya; potongan < 10 kB digabung (73 → 32 file saat dibuka)
+            { name: 'bersama', test: /[\\/](src|lucide-react)[\\/]/, minShareCount: 2, entriesAware: true, entriesAwareMergeThreshold: 10_000 },
           ],
         },
       },
