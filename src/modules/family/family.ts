@@ -197,7 +197,7 @@ export function familyShareText(c: FamilyCard, link: string): string {
   const km = c.km[c.km.length - 1] ?? 0
   const runs = c.week.filter((x) => (x ?? 0) > 0).length
   const kmS = km.toLocaleString('id-ID', { maximumFractionDigits: 1 })
-  return `Progres lari ${c.name}: ${kmS} km di ${MON[Number(c.t.slice(5, 7)) - 1]}, minggu ini ${runs}/${c.target} lari. Buka di Road To 40: ${link}`
+  return `Progres lari ${c.name}: ${kmS} km di ${MON[Number(c.t.slice(5, 7)) - 1]}, minggu ini ${runs}/${c.target} lari. Buka di Run Studio: ${link}`
 }
 
 /**

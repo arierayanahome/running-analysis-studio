@@ -140,7 +140,7 @@ export default function SettingsPage() {
       </details>
 
       <p className="px-1 text-center text-[11px] text-ink-3" data-settings-about>
-        <span data-about-version>{`v${__APP_VERSION__} · build ${__BUILD_ID__}`}</span> · {isInstalledApp() ? 'Aplikasi ter-install' : 'Tab browser'} · Road To 40 · tanpa server/akun, 100% lokal
+        <span data-about-version>{`v${__APP_VERSION__} · build ${__BUILD_ID__}`}</span> · {isInstalledApp() ? 'Aplikasi ter-install' : 'Tab browser'} · Run Studio · tanpa server/akun, 100% lokal
       </p>
     </div>
   )

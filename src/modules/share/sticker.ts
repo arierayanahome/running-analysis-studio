@@ -270,11 +270,11 @@ export function drawSticker(ctx: CanvasRenderingContext2D, s: StickerStats, o: D
     })
   }
 
-  // kaki: tanggal · Road To 40
+  // kaki: tanggal · Run Studio
   ctx.textAlign = 'center'
   ctx.globalAlpha = 0.7
   ctx.font = f(32, 500)
-  ctx.fillText(`${dateLabel(s.date)} · Road To 40`, W / 2, H - PAD + 10)
+  ctx.fillText(`${dateLabel(s.date)} · Run Studio`, W / 2, H - PAD + 10)
   ctx.globalAlpha = 1
 }
 
