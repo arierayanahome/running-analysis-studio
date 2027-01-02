@@ -2,7 +2,7 @@
 import { readPhysio } from '../physio/readPhysio'
 import { localDate } from '../../modules/activities'
 import { listCheckins, rhrCheckins } from '../../modules/checkin'
-import { buildCoachContext, contextText, monthlyHistory, runRef, runSuggestions, SPLIT_RUNS, suggestions, type ChatRun, type HistoryInput, type Suggestion, type TypeSource } from '../../modules/coach'
+import { buildCoachContext, contextText, emptyDays, monthlyHistory, runRef, runSuggestions, SPLIT_RUNS, suggestions, type ChatRun, type HistoryInput, type Suggestion, type TypeSource } from '../../modules/coach'
 import { listCross } from '../../modules/cross'
 import { bestSegments, predict, raceTiles } from '../../modules/insights'
 import { acwr, computeLoads, rpeByDate } from '../../modules/load'
@@ -118,6 +118,7 @@ export async function loadCoachContext(now = Date.now(), withHistory = false, fo
   } catch {
     /* rekaman rusak: cukup ringkasan */
   }
+  const sched = await loadSchedule(today)
   const ctx = buildCoachContext({
     focus: fa ? { activity: fa, splits: fSplits, zoneSec: fs?.hr && zctx.zones ? (timeInZones(fs, zctx.zones, zctx.maxHr.value)?.sec ?? null) : null, planned: plannedOn(active?.workouts ?? [], fa.date) } : null,
     history,
@@ -132,7 +133,8 @@ export async function loadCoachContext(now = Date.now(), withHistory = false, fo
     races,
     predictions,
     workouts: active?.workouts ?? [],
-    doneIds: (await loadSchedule(today))?.doneIds,
+    doneIds: sched?.doneIds,
+    emptyDays: sched ? emptyDays(sched.workouts, today, sched.plan.startDate) : [],
     strength,
     cross,
     splits,

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { newId, StudioDB } from '../storage/db'
 import type { PlanWorkout, TrainingPlan } from '../storage/types'
-import { applyProposal, buildProposal, canPropose, proposalEnd, proposalLive, proposalNote, runTool, systemPrompt, toApiMessages, undoProposal, type Proposal, type ScheduleState } from '.'
+import { applyProposal, buildProposal, canPropose, emptyDays, proposalEnd, proposalLive, proposalNote, runTool, systemPrompt, toApiMessages, undoProposal, type Proposal, type ScheduleState } from '.'
 
 const W = (id: string, date: string, kind: PlanWorkout['kind'], title: string, km: number | null, o: Partial<PlanWorkout> = {}): PlanWorkout => ({ id, planId: 'p', date, week: date < '2027-01-04' ? '2026-12-28' : date < '2027-01-11' ? '2027-01-04' : '2027-01-11', phase: 'base', kind, title, distanceKm: km, durationMin: null, paceSec: km ? [400, 430] : null, effort: '', description: '', key: kind === 'quality' || kind === 'long', strengthTemplateId: null, status: 'planned', ...o })
 const workouts = (): PlanWorkout[] => [
@@ -76,6 +76,32 @@ describe('usulan jadwal: batas', () => {
   })
 })
 
+describe('sesi baru di hari kosong (0.11.52)', () => {
+  const add = (...tambah: object[]) => buildProposal({ tambah }, state())
+  it('hari kosong: mulai hari ini, sampai akhir minggu depan, hanya di minggu yang ada programnya', () => {
+    expect(emptyDays(workouts(), '2027-01-02', '2026-12-28')).toEqual(['2027-01-04', '2027-01-05', '2027-01-08'])
+    expect(emptyDays(workouts(), '2027-01-02', '2027-01-05')).toEqual(['2027-01-05', '2027-01-08'])
+    expect(emptyDays(workouts().filter((w) => w.week !== '2027-01-04'), '2027-01-02', '2026-12-28')).toEqual([])
+  })
+  it('easy 4 km di hari kosong: ditandai sesi tambahan, total & peringatan volume dihitung aplikasi', () => {
+    const p = add({ tanggal: '2027-01-08', jenis: 'easy', km: 4 })
+    expect(p.rows[0]).toMatchObject({ from: 'Kosong', to: 'Easy run 4 km', add: true, after: { date: '2027-01-08', week: '2027-01-04', added: true, status: 'planned', edit: { rest: false } } })
+    expect(p.rows[0]!.sub).toMatch(/^Pace/)
+    expect(p.weeks).toEqual([{ monday: '2027-01-04', fromKm: 24, toKm: 28 }])
+    expect(p.warnings.join()).toMatch(/^Volume jadi 28 km, \+17%/)
+  })
+  it('strength tanpa km; hari yang baru kosong karena pindah bisa diisi', () => {
+    expect(add({ tanggal: '2027-01-08', jenis: 'strength' }).rows[0]).toMatchObject({ to: 'Strength', sub: null })
+    const p = buildProposal({ perubahan: [{ id: 'kam', pindah_ke: '2027-01-08' }], tambah: [{ tanggal: '2027-01-07', jenis: 'strides', km: 3 }] }, state())
+    expect(p.rows).toHaveLength(2)
+  })
+  it('ditolak: hari terisi, di luar batas, istirahat, tanpa km, dobel, atau terlalu banyak', () => {
+    const ok = { tanggal: '2027-01-08', jenis: 'easy', km: 4 }
+    for (const t of [[{ ...ok, tanggal: '2027-01-07' }], [{ ...ok, tanggal: '2026-12-30' }], [{ ...ok, tanggal: '2027-01-13' }], [{ ...ok, tanggal: 'Jumat' }], [{ ...ok, jenis: 'rest' }], [{ ...ok, km: undefined }], [{ ...ok, km: 0 }], [{ tanggal: ok.tanggal, jenis: 'strength', km: 3 }], [ok, ok], [null], Array.from({ length: 8 }, () => ok), []])
+      expect(() => add(...(t as object[])), JSON.stringify(t)).toThrow()
+  })
+})
+
 describe('terapkan & urungkan', () => {
   let db: StudioDB
   beforeEach(async () => {
@@ -102,6 +128,17 @@ describe('terapkan & urungkan', () => {
     expect(undone.status).toBe('open')
     expect(await all()).toEqual(before)
     expect(proposalLive(undone, state(await all()))).toBe(true)
+  })
+  it('sesi baru: terapkan menambah, urungkan menghapus; bisa diterapkan lagi', async () => {
+    const before = await all()
+    const p = stored(buildProposal({ perubahan: [{ id: 'kam', km: 4 }], tambah: [{ tanggal: '2027-01-08', jenis: 'easy', km: 4 }] }, state(before)))
+    expect(await all()).toEqual(before)
+    const done = stored(await applyProposal(db, p, 9))
+    expect((await all()).filter((w) => w.added)).toMatchObject([{ date: '2027-01-08', edit: { at: 9 } }])
+    const undone = stored(await undoProposal(db, done))
+    expect(await all()).toEqual(before)
+    await applyProposal(db, undone, 10)
+    expect(await all()).toHaveLength(before.length + 1)
   })
   it('jadwal berubah sejak diusulkan → ditolak, perubahan pengguna tidak tertimpa', async () => {
     const p = stored(make({ id: 'long', jenis: 'easy', km: 5 }))

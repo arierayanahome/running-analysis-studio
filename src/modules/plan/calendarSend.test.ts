@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { _setOffsetForTest } from '../../lib/tz'
 import type { PlanWorkout } from '../storage/types'
-import { afterSend, buildIcs, calendarChanges, calendarEvents, DEFAULT_PREFS, readCalendarState, type CalendarState } from './calendarSend'
+import { afterSend, buildIcs, calendarChanges, calendarEvents, calendarPending, DEFAULT_PREFS, readCalendarState, type CalendarState } from './calendarSend'
 
 const WK = '2027-01-04'
 const wo = (id: string, date: string, kind: PlanWorkout['kind'], title: string, km: number | null, o: Partial<PlanWorkout> = {}): PlanWorkout => ({
@@ -56,6 +56,17 @@ describe('kirim jadwal ke kalender', () => {
     expect(diff([{ ...ws[0]!, distanceKm: 6 }, ws[1]!])).toEqual([['e', 'changed'], ['l', 'gone']])
     const moved = ev([{ ...ws[2]!, date: '2027-01-10' }])
     expect(buildIcs(moved, NOW).match(/UID:.*/)![0]).not.toBe(buildIcs(ev([ws[2]!]), NOW).match(/UID:.*/)![0])
+  })
+  it('0.11.52: pengingat mencakup semua minggu yang pernah dikirim + sesi tambahan; minggu yang belum dikirim tidak', () => {
+    const NEXT = '2027-01-11'
+    const n = wo('n', '2027-01-12', 'easy', 'Easy run', 5, { week: NEXT })
+    const st = afterSend(empty, DEFAULT_PREFS, ev([...ws, n]), [], WK)
+    const pend = (list: PlanWorkout[], state = st, today = WK) => calendarPending(list, new Set(), state, today, NOW).map((x) => [x.week, x.changes.map((c) => c.kind), x.added.map((e) => e.id)])
+    expect(pend([...ws, n])).toEqual([])
+    expect(pend([...ws, { ...n, date: '2027-01-14' }])).toEqual([[NEXT, ['moved'], []]])
+    expect(pend([...ws, n, wo('a', '2027-01-08', 'easy', 'Easy run', 4, { added: true }), wo('b', '2027-01-07', 'easy', 'Easy run', 4)])).toEqual([[WK, [], ['a']]])
+    expect(pend([{ ...ws[0]!, distanceKm: 3 }], empty)).toEqual([])
+    expect(pend([...ws, n].map((w) => ({ ...w, distanceKm: 3 })), st, '2027-01-20')).toEqual([])
   })
   it('catatan: yang batal dibuang, yang lama dirapikan; data rusak → bawaan', () => {
     const st = afterSend({ ...empty, sent: { tua: { week: '2026-12-07', date: '2026-12-08', label: 'x', sig: 'x' }, g: { week: WK, date: '2027-01-08', label: 'x', sig: 'x' } } }, DEFAULT_PREFS, ev(), ['g'], WK)
