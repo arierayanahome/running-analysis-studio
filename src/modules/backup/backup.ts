@@ -18,6 +18,7 @@ import { validInjuryRow } from '../health/injury'
 import { validParqRow } from '../health/parq'
 import { MEMORY_MAX, validChatRow, validMemoryRow } from '../coach/memory'
 import { PROFILE_NAME_KEY, validProfileName } from '../profile/profile'
+import { PROFILE_PHOTO_KEY, validPhoto } from '../profile/photo'
 import { FAMILY_KEY, mergeFamily, validFamily, type FamilyState } from '../family/family'
 import { BODY_KEY, validBody, type BodyProfile } from '../profile/body'
 import { PHYSIO_KEY, validPhysio, type PhysioSettings } from '../physio/physio'
@@ -86,6 +87,8 @@ export interface BackupFile {
     crossSessions?: CrossSession[]
     /** Phase 9A: nama sapaan Beranda */
     profileName?: string
+    /** 0.11.45: foto profil (JPEG kecil, data URL) */
+    profilePhoto?: string
     /** Phase 10U: tanggal lahir & jenis kelamin (untuk kategori VO2max & age-grade) */
     profileBody?: BodyProfile
     /** Phase 10A: medical checkup (data kesehatan, diketik manual) */
@@ -159,6 +162,8 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
     const physio = physioRow && validPhysio(physioRow.value) ? physioRow.value : undefined
     const homeLayout = layoutRow && validHomeLayout(layoutRow.value) ? layoutRow.value : undefined
     const views = { ...(homeViewRow && validView(homeViewRow.value) ? { home: homeViewRow.value } : {}), ...(planViewRow && validView(planViewRow.value) ? { plan: planViewRow.value } : {}) }
+    const photoRow = await db.settings.get(PROFILE_PHOTO_KEY)
+    const profilePhoto = photoRow && validPhoto(photoRow.value) ? photoRow.value : undefined
     const chRow = await db.settings.get(CHALLENGES_KEY)
     const challenges = chRow && validStore(chRow.value) && Object.keys(chRow.value).length ? chRow.value : undefined
     const libRow = await db.settings.get(STRENGTH_LIBRARY_KEY)
@@ -178,7 +183,7 @@ export async function buildBackup(db: StudioDB, opts: { landmarks: boolean }): P
       exportedAt: new Date().toISOString(),
       includesLandmarks: opts.landmarks,
       counts: { sessions: sessions.length, analysisResults: analysisResults.length, performanceJournal: performanceJournal.length, activities: activities.length, strengthSessions: strengthSessions.length, trainingPlans: trainingPlans.length, planWorkouts: planWorkouts.length, activityStreams: activityStreams.length, checkins: checkins.length, shoes: shoes.length, crossSessions: crossSessions.length, checkups: checkups.length, parq: parq.length, injuries: injuries.length, aiMemories: aiMemories.length, aiChats: aiChats.length, landmarks: landmarks?.length ?? 0 },
-      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, aiMemories, aiChats, ...(profileName ? { profileName } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(strengthLibrary ? { strengthLibrary } : {}), ...(heatPersonal ? { heatPersonal } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(family ? { family } : {}), ...(landmarks ? { landmarks } : {}) },
+      data: { sessions, analysisResults, performanceJournal, activities, strengthSessions, trainingPlans, planWorkouts, activityStreams, checkins, shoes, crossSessions, checkups, parq, injuries, aiMemories, aiChats, ...(profileName ? { profileName } : {}), ...(profilePhoto ? { profilePhoto } : {}), ...(profileBody ? { profileBody } : {}), ...(physio ? { physio } : {}), ...(homeLayout ? { homeLayout } : {}), ...(strengthLibrary ? { strengthLibrary } : {}), ...(heatPersonal ? { heatPersonal } : {}), ...(Object.keys(views).length ? { views } : {}), ...(challenges ? { challenges } : {}), ...(racePlans ? { racePlans } : {}), ...(raceCalendar ? { raceCalendar } : {}), ...(family ? { family } : {}), ...(landmarks ? { landmarks } : {}) },
     }
   })
 }
@@ -492,6 +497,7 @@ export function parseBackup(text: string): { file: BackupFile; invalid: Record<B
       aiMemories: take('aiMemories', d.aiMemories, validMemoryRow),
       aiChats: take('aiChats', d.aiChats, validChatRow),
       ...(validProfileName(d.profileName) ? { profileName: d.profileName } : {}),
+      ...(validPhoto(d.profilePhoto) ? { profilePhoto: d.profilePhoto } : {}),
       ...(validBody(d.profileBody) ? { profileBody: d.profileBody } : {}),
       ...(validPhysio(d.physio) ? { physio: d.physio } : {}),
       ...(validHomeLayout(d.homeLayout) ? { homeLayout: d.homeLayout } : {}),
@@ -719,6 +725,7 @@ export async function importBackup(db: StudioDB, text: string): Promise<ImportRe
 
     // nama sapaan: hanya dipulihkan bila perangkat belum punya
     if (file.data.profileName && !(await db.settings.get(PROFILE_NAME_KEY))) await db.settings.put({ id: PROFILE_NAME_KEY, key: PROFILE_NAME_KEY, value: file.data.profileName })
+    if (file.data.profilePhoto && !(await db.settings.get(PROFILE_PHOTO_KEY))) await db.settings.put({ id: PROFILE_PHOTO_KEY, key: PROFILE_PHOTO_KEY, value: file.data.profilePhoto })
     if (file.data.profileBody && !(await db.settings.get(BODY_KEY))) await db.settings.put({ id: BODY_KEY, key: BODY_KEY, value: file.data.profileBody })
 
     const lms = await newRows('landmarks', file.data.landmarks ?? [], db.landmarks)
