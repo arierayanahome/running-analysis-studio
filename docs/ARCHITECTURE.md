@@ -1877,3 +1877,10 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Prinsip: lari yang biasa dilakukan bukan usaha keras. `estimateMaxHr`: median HR rata-rata ≥ 88% HR tertinggi (≥ 3 lari) → HR maks diperkirakan (`estimated`, sumber `'estimated'`); `recorded` tetap nilai asli dan dipakai cek kesehatan data. `paceReference`: median pace secepat tempo program → patokan program diabaikan. `startFromFitness`: pace tipikal sudah secepat perkiraan pace 10K → `ref` null (effort saja).
 - `readyForTest` (≥ 15 km/minggu dan pernah ≥ 5 km) menentukan tes minggu 1 di program cepat dan peringatan `test-early` di cek coach. Checkpoint uji 5 km hanya di minggu ≥ 20 km; di bawah itu tes aerobik 30 menit.
 - iOS: `isIos`, `IosInstallHint` (Setelan & Lari tanpa data), aturan huruf 16px di `index.css` dalam `@supports (-webkit-touch-callout: none)`. Tes: `baseHr.test.ts`, `progress.test.ts`, `scripts/pemula-test.mjs`. Safari asli belum diuji.
+
+### Panduan awal & penyempurnaan pemula (0.11.48)
+
+- `features/settings/FirstSteps.tsx`: 5 langkah, status dihitung dari data; tampil di Lari & Setelan (bukan Beranda) selama < 10 lari, belum lengkap, dan belum ditutup (`firstStepsDismissed`).
+- `Checkin.haid` (opsional, hanya ditanyakan bila profil perempuan; ikut cadangan, tidak dikirim ke Tanya AI). `checkin/cycle.ts` hanya memberi konteks tren RHR/HRV, tidak meramal tanggal dan tidak mengubah penilaian kesiapan.
+- `weekTargetFor`: program → kebiasaan 4 minggu penuh (2–5) → 3.
+- `strength/restAlert.ts`: nada WebAudio disiapkan di ketukan centang set, berbunyi sekali; Wake Lock selama sesi. Tes: `cycle.test.ts`, `consistency.test.ts`, `scripts/panduan-test.mjs`.

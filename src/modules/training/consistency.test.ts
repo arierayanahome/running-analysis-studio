@@ -78,9 +78,14 @@ describe('audit relasi antar halaman (15N)', () => {
     // mulai 20 Okt: Oktober cuma 12 hari → dilewati, belum bisa dinilai (dulu: "Naik tajam")
     expect(since(20).status).toBeNull()
   })
-  it('target hari lari ikut program aktif; tanpa program 5', async () => {
+  it('target hari lari ikut program aktif; tanpa program ikut kebiasaan (0.11.48)', async () => {
     const { weekTargetFor } = await import('../widget/summary')
-    expect(weekTargetFor(null)).toBe(5)
+    const runs = (n: number) => [7, 14, 21, 28].flatMap((w) => Array.from({ length: n }, (_, i) => ({ date: new Date(Date.parse('2026-12-14T00:00:00Z') + (i - w) * 86_400_000).toISOString().slice(0, 10), distanceKm: 4, avgHr: null })))
+    expect(weekTargetFor(null)).toBe(3)
+    expect(weekTargetFor(null, [], '2026-12-16')).toBe(3)
+    expect(weekTargetFor(null, runs(1), '2026-12-16')).toBe(2)
+    expect(weekTargetFor(null, runs(3), '2026-12-16')).toBe(3)
+    expect(weekTargetFor(null, runs(7), '2026-12-16')).toBe(5)
     expect(weekTargetFor([1, 3, 5, 6])).toBe(4)
   })
   it('pace ambang dari jam berlaku per tanggal (riwayat angka jam)', async () => {

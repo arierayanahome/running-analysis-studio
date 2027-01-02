@@ -20,6 +20,7 @@ import { summarizeFitness } from '../../modules/training'
 import { RecapCard } from './RecapCard'
 import { ProgressView } from './ProgressView'
 import { HistoryChart } from './HistoryChart'
+import { FirstSteps } from '../settings/FirstSteps'
 import { IosInstallHint } from '../settings/IosInstallHint'
 import { ShoesCard } from '../shoes/ShoesCard'
 
@@ -67,6 +68,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false, shared
         </p>
       )}
       {q.status === 'ready' && !hasData && <IosInstallHint />}
+      {q.status === 'ready' && view === 'summary' && !hasData && <FirstSteps />}
       {q.status === 'ready' && !hasData && (
         <Card title="Import riwayat lari" icon={<FileUp size={14} aria-hidden />}>
           <ImportHelp busy={imp.busy} onPick={imp.pick} />
@@ -96,6 +98,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false, shared
 
       {q.status === 'ready' && hasData && view === 'summary' && (
         <>
+          <FirstSteps />
           {pending > 0 && (
             <a href={viewHref('history', 'pending')} className="flex items-center justify-between rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-ink" data-pending-confirm>
               <span>

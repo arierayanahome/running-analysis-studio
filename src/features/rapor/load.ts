@@ -88,7 +88,7 @@ export async function loadRapor(ym: string, today: string): Promise<RaporData> {
     cross: cross.map((c) => ({ date: c.date, durationSec: c.durationSec })),
     shoes: [...shoeKm].map(([name, km]) => ({ name, km })),
     checkins,
-    weekTarget: weekTargetFor(active?.plan.settings.runDays),
+    weekTarget: weekTargetFor(active?.plan.settings.runDays, runs, today),
     fitness: {
       // nilai awal hanya bila keyakinannya sendiri bukan rendah
       vdotStart: vS && vS.confidence !== 'low' ? vS.value : null,

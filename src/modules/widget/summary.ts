@@ -20,8 +20,20 @@ export { shiftDay }
 export const WIDGET_PREFIX = 'RAS1'
 export const WIDGET_MAX = 500
 export const WEEK_TARGET = 5
-/** 15N: target hari lari per minggu = jumlah hari lari di program aktif (1–7); tanpa program = 5. Dipakai Beranda, Widget, Rapor. */
-export const weekTargetFor = (runDays: readonly number[] | null | undefined): number => (runDays?.length ? Math.min(7, Math.max(1, runDays.length)) : WEEK_TARGET)
+/** 0.11.48: target tanpa program dan tanpa kebiasaan yang bisa dibaca. */
+export const WEEK_TARGET_NEW = 3
+/**
+ * 15N: target hari lari per minggu = jumlah hari lari di program aktif (1–7). Dipakai Widget & Rapor.
+ * 0.11.48: tanpa program mengikuti kebiasaan (rata-rata minggu yang ada larinya dari 4 minggu penuh terakhir, 2–5); dulu selalu 5.
+ */
+export function weekTargetFor(runDays: readonly number[] | null | undefined, runs: readonly RunLite[] = [], today?: string): number {
+  if (runDays?.length) return Math.min(7, Math.max(1, runDays.length))
+  if (!today) return WEEK_TARGET_NEW
+  const mon = mondayOf(today)
+  const active = [1, 2, 3, 4].map((w) => runDaysInWeek(runs, shiftDay(mon, -7 * w))).filter((n) => n > 0)
+  if (active.length < 2) return WEEK_TARGET_NEW
+  return Math.min(WEEK_TARGET, Math.max(2, Math.round(active.reduce((s, n) => s + n, 0) / active.length)))
+}
 export const STREAK_MAX_WEEKS = 52
 
 /** Senin dari minggu tanggal d. */

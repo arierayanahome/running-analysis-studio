@@ -5,7 +5,8 @@ import { useToday } from '../../lib/today'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { cn } from '../../lib/cn'
 import { CENTER_AREAS, digits, emptyCheckin, entryDone, joinSleep, splitSleep, type EntryField, listCheckins, PAIN_AREAS, PAIN_LABEL, painKey, SIDE_LABEL, saveCheckin, toCheckinForm, validateCheckin, type CheckinForm } from '../../modules/checkin'
-import { getDb, useLiveQuery } from '../../modules/storage'
+import { BODY_KEY, validBody } from '../../modules/profile'
+import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import type { Checkin, PainArea, Side } from '../../modules/storage/types'
 import { addDays as shift } from '../../lib/dates'
 
@@ -63,6 +64,10 @@ export function CheckinSheet({ open, date, existing, onClose }: { open: boolean;
   const day = picked ?? date
   const from = [shift(today, -CHECKIN_DAYS_BACK), date].sort()[0]!
   const q = useLiveQuery(() => listCheckins(getDb(), from), [from])
+  const sexQ = useLiveQuery(async () => {
+    const b = await getSetting<unknown>(getDb(), BODY_KEY, null)
+    return validBody(b) ? b.sex : null
+  }, [])
   const byDate = new Map((q.status === 'ready' ? q.data : []).map((c) => [c.date, c]))
   const ex = q.status === 'ready' ? (byDate.get(day) ?? null) : day === date ? existing : undefined
   const days = [...new Set([...Array.from({ length: CHECKIN_DAYS_BACK + 1 }, (_, i) => shift(today, -i)), date])].filter((d) => d <= today).sort().reverse()
@@ -99,14 +104,14 @@ export function CheckinSheet({ open, date, existing, onClose }: { open: boolean;
             </p>
           )}
           {/* key: form diisi ulang setiap ganti tanggal / dibuka */}
-          {ex !== undefined && <CheckinFormView key={`${day}:${ex?.updatedAt ?? 'new'}`} date={day} existing={ex} onDone={close} />}
+          {ex !== undefined && <CheckinFormView key={`${day}:${ex?.updatedAt ?? 'new'}`} date={day} existing={ex} askHaid={sexQ.status === 'ready' && sexQ.data === 'P'} onDone={close} />}
         </>
       )}
     </BottomSheet>
   )
 }
 
-function CheckinFormView({ date, existing, onDone }: { date: string; existing: Checkin | null; onDone: () => void }) {
+function CheckinFormView({ date, existing, askHaid, onDone }: { date: string; existing: Checkin | null; askHaid: boolean; onDone: () => void }) {
   const [f, setF] = useState<CheckinForm>(() => (existing ? toCheckinForm(existing) : emptyCheckin()))
   const [picking, setPicking] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -279,6 +284,17 @@ function CheckinFormView({ date, existing, onDone }: { date: string; existing: C
         )}
         {errors.pain && <p className="mt-1 text-xs text-bad">{errors.pain}</p>}
       </fieldset>
+
+      {/* 0.11.48: hanya untuk profil perempuan; konteks RHR/HRV di tren check-in */}
+      {(askHaid || f.haid) && (
+        <label className="flex items-center gap-3 rounded-xl border border-line p-3" data-checkin-haid>
+          <input type="checkbox" checked={f.haid} onChange={(e) => set('haid', e.target.checked)} className="size-5 shrink-0 accent-volt" />
+          <span className="min-w-0">
+            <span className="block text-sm font-medium text-ink">Sedang haid</span>
+            <span className="block text-[11px] text-ink-3">Opsional. Membantu membaca naik-turunnya RHR & HRV. Tidak dikirim ke Tanya AI.</span>
+          </span>
+        </label>
+      )}
 
       <label className="block">
         <span className="text-sm font-medium text-ink">Catatan</span>
