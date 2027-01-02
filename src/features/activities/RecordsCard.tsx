@@ -7,7 +7,7 @@ import { formatRaceTime } from '../../modules/insights'
 import { formatPace } from '../../modules/journal'
 import { PR_DISTANCES, type PersonalRecord } from '../../modules/records'
 import { useLiveQuery } from '../../modules/storage'
-import { dd } from '../home/PredictionCard'
+import { dd } from '../../components/ui/confTone'
 import { loadRecords } from '../race/recordsData'
 
 const KIND = { official: 'waktu resmi', full: 'lari penuh', segment: 'segmen GPS' } as const

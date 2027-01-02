@@ -38,7 +38,7 @@ export function WidgetCard() {
             <dd className="text-right tabular-nums text-ink">{s.pred5k.now ? formatRaceTime(s.pred5k.now) : '—'}</dd>
             <dt className="text-ink-3">Minggu ini</dt>
             <dd className="text-right tabular-nums text-ink">
-              {runsWeek}/{s.target} lari{s.streak ? ` · streak ${s.streak} minggu` : ''}
+              {runsWeek}/{s.target} hari lari{s.streak ? ` · streak ${s.streak} minggu` : ''}
             </dd>
           </dl>
         )}

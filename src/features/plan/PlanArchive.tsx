@@ -2,6 +2,7 @@ import { Archive, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Card } from '../../components/ui/Card'
 import { formatDate } from '../../lib/format'
+import { appDate } from '../../lib/tz'
 import { deletePlan, GOAL_LABEL, listArchivedPlans } from '../../modules/plan'
 import { getDb, useLiveQuery } from '../../modules/storage'
 
@@ -28,7 +29,7 @@ export function PlanArchive() {
                   </p>
                   <p className="text-ink-2">
                     {firstDate && lastDate ? `${formatDate(firstDate)} – ${formatDate(lastDate)}` : 'tanpa jadwal'} · {done}/{total} sesi ditandai selesai
-                    {plan.archivedAt ? ` · diarsipkan ${formatDate(new Date(plan.archivedAt).toISOString().slice(0, 10))}` : ''}
+                    {plan.archivedAt ? ` · diarsipkan ${formatDate(appDate(plan.archivedAt))}` : ''}
                   </p>
                 </div>
                 {confirm === plan.id ? (

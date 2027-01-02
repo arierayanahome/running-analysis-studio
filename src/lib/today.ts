@@ -24,7 +24,6 @@ export function msToNextMidnight(ms: number): number {
 
 let today = localDay(Date.now())
 let epoch = 0
-let refreshedAt: number | null = null
 const subs = new Set<() => void>()
 const emit = () => subs.forEach((f) => f())
 
@@ -41,7 +40,6 @@ export function checkToday(): boolean {
 export function refreshAll(): void {
   today = localDay(Date.now())
   epoch++
-  refreshedAt = Date.now()
   emit()
 }
 
@@ -81,4 +79,3 @@ function subscribe(f: () => void) {
 
 export const useToday = (): string => useSyncExternalStore(subscribe, () => today)
 export const useRefreshEpoch = (): number => useSyncExternalStore(subscribe, () => epoch)
-export const useRefreshedAt = (): number | null => useSyncExternalStore(subscribe, () => refreshedAt)

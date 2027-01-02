@@ -134,6 +134,16 @@ export function seriesAt(s: ActivityStream, bin: number): SeriesPoint[] {
  * Rekaman tidak diubah setelah disimpan (impor ulang = rekaman baru dengan isi lain), jadi aman untuk cache.
  */
 export function streamSig(s: ActivityStream): string {
+  // 0.11.60: tanda yang sudah dihitung (rekaman beku / salinan ringkas) dipakai lagi tanpa membuka isinya
+  const known = sigs.get(s)
+  if (known !== undefined) return known
+  const sig = rawSig(s)
+  if (Object.isFrozen(s)) sigs.set(s, sig)
+  return sig
+}
+const sigs = new WeakMap<ActivityStream, string>()
+export const setStreamSig = (s: ActivityStream, sig: string) => void sigs.set(s, sig)
+function rawSig(s: ActivityStream): string {
   const n = s.t.length
   // contoh ±32 titik (jarak, HR, cadence, bergerak) dirangkum jadi satu angka: murah, dan beda isi → beda tanda
   let h = 0

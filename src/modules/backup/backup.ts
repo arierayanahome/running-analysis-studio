@@ -7,6 +7,7 @@
  * - Seluruh import dalam satu transaksi: gagal = tidak ada yang berubah.
  */
 import { clearDerived } from '../streams/derivedStore'
+import { clearPack } from '../streams/pack'
 import { appDate } from '../../lib/tz'
 import type { StudioDB } from '../storage/db'
 import { RUN_TYPES } from '../streams/classify'
@@ -40,7 +41,7 @@ import type { Activity, ActivityStream, AiChatPair, AiMemory, AnalysisResult, Ch
 export const BACKUP_APP = 'running-analysis-studio'
 export const BACKUP_FORMAT = 1
 /** Setelan: waktu (epoch ms) export cadangan terakhir — untuk pengingat cadangan. */
-export const LAST_BACKUP_KEY = 'lastBackupAt'
+export { LAST_BACKUP_KEY } from './keys'
 
 /** Landmark di JSON: array angka (NaN → null, dibulatkan 5 desimal). */
 export type LandmarkJson = Omit<LandmarkFrame, 'landmarkData'> & { landmarkData: (number | null)[] }
@@ -827,5 +828,7 @@ export async function clearAllData(db: StudioDB): Promise<void> {
       db.settings.clear(),
     ])
   })
+  // 0.11.60: salinan ringkas rekaman dihapus sesudah tabelnya kosong (tidak bisa dibuat lagi dari data lama)
+  await clearPack()
 }
 

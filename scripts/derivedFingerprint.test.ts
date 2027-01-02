@@ -58,7 +58,7 @@ describe('sidik jari kode pengolah GPX (0.11.20)', () => {
   it('setiap nama memo menunjuk file yang benar-benar memakai memoCache dengan nama itu', () => {
     for (const [name, file] of Object.entries(DERIVED_SOURCES)) expect(readFileSync(file, 'utf8')).toMatch(new RegExp(`memoCache<[^>]+>\\(\\d+, '${name}'\\)`))
     const fps = derivedFingerprints()
-    expect(Object.keys(fps).sort()).toEqual(['analyze', 'classify', 'zones'])
-    expect(new Set(Object.values(fps)).size).toBe(3)
+    expect(Object.keys(fps).sort()).toEqual(['analyze', 'classify', 'lthr', 'zones'])
+    expect(new Set(Object.values(fps)).size).toBe(3) // lthr & zones dari file yang sama
   })
 })

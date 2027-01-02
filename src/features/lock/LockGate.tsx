@@ -1,6 +1,5 @@
 import { Lock } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { clearAllData } from '../../modules/backup'
 import { AUTO_LOCK_MS, checkPin, clearUnlocked, LOCK_FAILS_KEY, LOCK_KEY, lockoutMs, markUnlocked, stillUnlocked, validLock, type AppLock } from '../../modules/lock'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import { greeting, initialsOf, PROFILE_NAME_KEY } from '../../modules/profile'
@@ -257,10 +256,15 @@ function ForgotPin({ onBack }: { onBack: () => void }) {
         disabled={text !== 'HAPUS' || busy}
         onClick={() => {
           setBusy(true)
-          void clearAllData(getDb()).then(() => {
-            writeFails({ n: 0, until: 0 })
-            location.reload()
-          })
+          void import('../../modules/backup')
+            .then((m) => m.clearAllData(getDb()))
+            .then(
+              () => {
+                writeFails({ n: 0, until: 0 })
+                location.reload()
+              },
+              () => setBusy(false),
+            )
         }}
         className="h-10 w-full rounded-lg bg-bad font-semibold text-white disabled:opacity-40"
         data-lock-wipe

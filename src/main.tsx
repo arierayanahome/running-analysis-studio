@@ -18,18 +18,17 @@ const root = document.getElementById('root')
 if (!root) throw new Error('Elemen #root tidak ditemukan')
 initTheme()
 
-// 0.11.16: hasil olahan GPX yang tersimpan dimuat dulu (maks 1,5 dtk) agar Beranda tidak menghitung ulang semua rekaman
-const render = () =>
-  createRoot(root).render(
-    <StrictMode>
-      <ErrorBoundary variant="app">
-        <LockGate>
-          <App />
-        </LockGate>
-      </ErrorBoundary>
-    </StrictMode>,
-  )
-void Promise.race([warmDerived(), new Promise((r) => setTimeout(r, 1500))]).then(render, render)
+// 0.11.16: hasil olahan GPX yang tersimpan dimuat lebih awal. 0.11.60: layar tidak lagi menunggunya; `allStreams` yang menunggu
+void warmDerived()
+createRoot(root).render(
+  <StrictMode>
+    <ErrorBoundary variant="app">
+      <LockGate>
+        <App />
+      </LockGate>
+    </ErrorBoundary>
+  </StrictMode>,
+)
 // tulis sisa hasil baru saat aplikasi ditutup/disembunyikan
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void flushDerived())
 addEventListener('pagehide', () => void flushDerived())

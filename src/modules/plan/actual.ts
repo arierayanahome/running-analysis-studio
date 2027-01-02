@@ -54,7 +54,6 @@ export function paceVsTarget(pace: number | null, target: [number, number] | nul
   const hi = Math.max(...target) + PACE_TOL
   return pace < lo ? 'fast' : pace > hi ? 'slow' : 'in'
 }
-export const PACE_VS_LABEL: Record<PaceVs, string> = { in: 'masuk target', fast: 'lebih cepat dari target', slow: 'lebih lambat dari target' }
 
 /** Selisih jarak aktual − target (km, 1 desimal). */
 export function kmDiff(km: number | null, target: number | null): number | null {

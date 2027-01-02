@@ -1,8 +1,10 @@
+import { lazySheet } from '../../components/ui/lazySheet'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Activity } from '../../modules/storage/types'
 import type { BuildMapInput } from '../../modules/trainingmap'
-import { DaySheet } from '../home/DaySheet'
 import { useHomeData } from '../home/useHomeData'
+
+const DaySheet = lazySheet(() => import('../home/DaySheet').then((m) => m.DaySheet), (p) => p.date !== null)
 
 /**
  * 15E: bulatan peta latihan → popup hari yang sama dengan kalender Beranda, di atas peta.

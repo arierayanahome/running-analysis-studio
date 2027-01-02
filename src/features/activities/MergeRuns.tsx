@@ -1,3 +1,4 @@
+import { appTime } from '../../lib/tz'
 import { Combine, Split } from 'lucide-react'
 import { useState } from 'react'
 import { navigate } from '../../app/router'
@@ -9,7 +10,6 @@ import type { Activity, PlanWorkout, RunType } from '../../modules/storage/types
 import { comparePlan, RUN_TYPE_LABEL, RUN_TYPES } from '../../modules/streams/classify'
 
 const n1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 2 })
-const hm = (ms: number) => new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
 const gapText = (s: number) => (s < 60 ? `${s} dtk` : `${Math.round(s / 60)} mnt`)
 const nowMs = () => Date.now()
 
@@ -84,7 +84,7 @@ export function MergeOffer({
             )}
             <div className="rounded-lg bg-surface px-2.5 py-2" data-merge-part={a.id}>
               <p className="text-xs text-ink">
-                <b>Bagian {i + 1}</b> · {hm(a.startTime)} · {a.distanceKm !== null ? `${n1(a.distanceKm)} km` : 'jarak —'}
+                <b>Bagian {i + 1}</b> · {appTime(a.startTime)} · {a.distanceKm !== null ? `${n1(a.distanceKm)} km` : 'jarak —'}
                 {a.movingSec !== null ? ` · ${formatDuration(a.movingSec)}` : ''}
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1">
@@ -191,7 +191,7 @@ export function MergedParts({ activity }: { activity: Activity }) {
               <div className="flex items-baseline gap-2 text-xs" data-merged-part={i + 1} data-merged-part-type={t ?? ''}>
                 <span className="w-16 shrink-0 font-semibold text-ink">{t ? RUN_TYPE_LABEL[t] : `Bagian ${i + 1}`}</span>
                 <span className="min-w-0 flex-1 text-ink-2">
-                  {hm(a.startTime)} · {a.distanceKm !== null ? `${n1(a.distanceKm)} km` : '—'}
+                  {appTime(a.startTime)} · {a.distanceKm !== null ? `${n1(a.distanceKm)} km` : '—'}
                   {a.movingSec !== null ? ` · ${formatDuration(a.movingSec)}` : ''}
                   {pace ? ` · ${formatPace(pace)}` : ''}
                   {a.avgHr !== null ? ` · HR ${a.avgHr}` : ''}

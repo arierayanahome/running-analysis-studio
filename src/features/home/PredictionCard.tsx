@@ -1,13 +1,8 @@
-import { Timer } from 'lucide-react'
-import { hrefFor } from '../../app/router'
-import { Card } from '../../components/ui/Card'
+import { CONF_TONE, dd } from '../../components/ui/confTone'
 import { EFFORT_LABEL, formatRaceTime, type Prediction, type TargetCheck } from '../../modules/insights'
 import { formatPace } from '../../modules/journal'
-import { CONFIDENCE_LABEL, type Confidence } from '../../modules/streams'
+import { CONFIDENCE_LABEL } from '../../modules/streams'
 
-const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
-export const dd = (iso: string) => `${Number(iso.slice(8, 10))} ${SHORT[Number(iso.slice(5, 7)) - 1]}`
-export const CONF_TONE: Record<Confidence, string> = { high: 'border-ok/40 text-ok', medium: 'border-warn/40 text-warn', low: 'border-line text-ink-3' }
 const kmLabel = (km: number) => `${km.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`
 
 /** Isi prediksi (dipakai Beranda & Progres). */
@@ -44,20 +39,3 @@ export function PredictionBody({ p, target, hasTarget }: { p: Prediction; target
   )
 }
 
-export function PredictionCard({ p, target, raceName, hasTarget }: { p: Prediction; target: TargetCheck | null; raceName: string | null; hasTarget: boolean }) {
-  return (
-    <Card
-      title={`Prediksi ${raceName ?? `${p.distanceKm.toLocaleString('id-ID')}K`}`}
-      icon={<Timer size={14} aria-hidden />}
-      action={
-        <a href={hrefFor('runs', 'progress', 'prediction')} className="text-xs font-medium text-volt">
-          Detail
-        </a>
-      }
-    >
-      <div data-home-prediction>
-        <PredictionBody p={p} target={target} hasTarget={hasTarget} />
-      </div>
-    </Card>
-  )
-}

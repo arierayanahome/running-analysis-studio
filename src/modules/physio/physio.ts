@@ -11,6 +11,7 @@ import { effortsFor, type EffortLevel } from '../insights/predict'
 import type { Activity, ActivityStream, Checkin, RunType } from '../storage/types'
 import { checkManualZones, effectiveRestHr, estimateMaxHr, estimateRestHr, type MaxHrEstimate } from './baseHr'
 import { memoCache, streamSig, type BestEffort, type StreamAnalysis } from '../streams/analyze'
+import { channelsOf } from '../streams/channels'
 import { unheldStream } from '../streams/held'
 import type { Insight } from '../insights/home'
 import { formatPace, parsePace } from '../journal/validate'
@@ -388,6 +389,25 @@ export interface LthrEstimate {
 
 const HARD = new Set<RunType>(['race', 'tempo'])
 
+const hasHr = (s: ActivityStream | undefined) => !!s && channelsOf(s).hr
+
+/** 0.11.60: jendela 20 menit yang stabil per rekaman, disimpan seperti hasil olahan lain (dulu dihitung ulang tiap buka aplikasi). */
+const steadyMemo = memoCache<Window[]>(3000, 'lthr')
+function steadyWindows(stream: ActivityStream): Window[] {
+  return steadyMemo(streamSig(stream), () => {
+    const mv = stream.hr ? movingSecOf(stream) : 0
+    if (mv < 25 * 60) return []
+    const out: Window[] = []
+    // jendela 20 menit terakhir dari 30 menit pertama usaha (atau seluruh lari bila 25–30 menit)
+    const end = Math.min(mv, 60 * 60)
+    for (let start = Math.max(0, end - 20 * 60 - 40 * 60); start + 20 * 60 <= end; start += 120) {
+      const w = windowStats(stream, start, start + 20 * 60)
+      if (w && w.cvPct <= 10) out.push(w)
+    }
+    return out
+  })
+}
+
 /** LTHR analisa app: tes 30 menit yang dipilih → otomatis dari usaha keras stabil 20 menit (12 minggu) → rentang kasar dari HR maks. */
 export function estimateLthr(s: PhysioSettings, streams: readonly { activity: Activity; type: RunType | null; stream: ActivityStream }[], maxHr: HrMax, asOf: string): LthrEstimate | null {
   // 10S: hanya tes 30 menit yang dipilih; LTHR ketikan manual lama (tanpa lthrFrom) diabaikan
@@ -396,14 +416,8 @@ export function estimateLthr(s: PhysioSettings, streams: readonly { activity: Ac
   let best: { w: Window; a: Activity; race: boolean } | null = null
   for (const { activity, type, stream } of streams) {
     const t = dms(activity.date)
-    if (t < from || t > dms(asOf) || !stream.hr || activity.sport === 'trail-run') continue
-    const mv = movingSecOf(stream)
-    if (mv < 25 * 60) continue
-    // jendela 20 menit terakhir dari 30 menit pertama usaha (atau seluruh lari bila 25–30 menit)
-    const end = Math.min(mv, 60 * 60)
-    for (let start = Math.max(0, end - 20 * 60 - 40 * 60); start + 20 * 60 <= end; start += 120) {
-      const w = windowStats(stream, start, start + 20 * 60)
-      if (!w || w.cvPct > 10) continue
+    if (t < from || t > dms(asOf) || activity.sport === 'trail-run') continue
+    for (const w of steadyWindows(stream)) {
       const qualifies = (type && HARD.has(type)) || (maxHr.value !== null && w.avgHr >= 0.85 * maxHr.value)
       if (!qualifies) continue
       if (!best || w.avgHr > best.w.avgHr) best = { w, a: activity, race: type === 'race' }
@@ -737,7 +751,7 @@ export function zoneStats(ctx: ReturnType<typeof zoneContext>, activities: reado
     const from = addD(to, -days)
     const cur = zoneDistribution(runs, ctx.streamMap, z, ctx.maxHr.value, from, to)
     const inP = runs.filter((a) => a.date >= from && a.date < to)
-    const avgHrOnly = inP.filter((a) => a.avgHr !== null && !ctx.streamMap.get(a.id)?.hr).length
+    const avgHrOnly = inP.filter((a) => a.avgHr !== null && !hasHr(ctx.streamMap.get(a.id))).length
     return { from, to, cur, runsInPeriod: inP.length, avgHrOnly, prev: zoneDistribution(runs, ctx.streamMap, z, ctx.maxHr.value, addD(from, -days), from), confidence: zoneConfidence(cur, ctx.reliable) }
   }
   return {

@@ -5,7 +5,7 @@ import { useToday } from '../../lib/today'
 import { checkinTrend, cycleNote, fmtTrend, TREND_LABEL, TREND_UNIT, type CheckinTrend, type TrendKey } from '../../modules/checkin'
 import { useLiveQuery } from '../../modules/storage'
 import { CONFIDENCE_LABEL } from '../../modules/streams'
-import { CONF_TONE } from '../home/PredictionCard'
+import { CONF_TONE } from '../../components/ui/confTone'
 import { loadCheckinTrend } from './trendLoad'
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']

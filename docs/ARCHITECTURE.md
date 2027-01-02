@@ -1943,3 +1943,16 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 ### Zona HR dibuka di Bulanan (0.11.59)
 
 - `ZonesCard` selalu mulai dari `month`; `localStorage` `rt40-zones-view` tidak dibaca/ditulis lagi.
+
+## Aplikasi lebih ringan (0.11.60)
+
+- Profil (300 lari, 250 rekaman sintetis, CPU 4×): saat dibuka ulang, waktu terbesar adalah menyusun ulang array rekaman dari IndexedDB (±0,8 dtk), padahal hasil olahannya sudah tersimpan (0.11.16).
+- **Salinan ringkas** (`streams/pack.ts`, DB terpisah `rt40-stream-pack`): kanal sebagai typed array, diurai saat pertama diakses. Murni cache; `activityStreams` tetap sumber kebenaran dan skemanya tidak berubah, tidak ikut cadangan.
+  - Sah bila penanda `rt40-streams-gen` (localStorage) dan daftar id sama. Penanda diganti middleware Dexie di `storage/db.ts` SEBELUM setiap mutasi tabel dan sekali lagi sesudah commit (`streams/repo.ts`). Kode yang menulis tabel ini tanpa Dexie harus memanggil `bumpStreamGen`.
+  - `streamSig` dan `channelsOf` dibaca dari salinan. Jangan memakai `stream.hr` hanya untuk tahu kanalnya ada; pakai `channelsOf`.
+- `estimateLthr`: jendela 20 menit stabil per rekaman disimpan (memo `lthr`).
+- `allStreams` menunggu `warmDerived`; layar tidak lagi menunggunya.
+- `components/ui/lazySheet.tsx`: lembar yang jarang dibuka dimuat setelah Beranda siap (`preloadSheets`) atau saat diketuk. `vite.config.ts` kelompok `bersama` menggabungkan potongan kecil per halaman pemakainya.
+- Inkonsistensi: jam di Gabung lari, tanggal arsip program, dan tanggal gambar frame kini di zona aplikasi; widget "x/y hari lari" (yang dihitung memang hari). Kode mati dibuang.
+- Hasil olahan dihitung ulang sekali sesudah update ini (rantai sidik jari berubah).
+- Uji: `streams/pack.test.ts`, `scripts/ringan-test.mjs` (juga di CI).

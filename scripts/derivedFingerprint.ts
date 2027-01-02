@@ -67,6 +67,7 @@ export const DERIVED_SOURCES = {
   analyze: 'src/modules/streams/analyze.ts',
   classify: 'src/modules/streams/classify.ts',
   zones: 'src/modules/physio/physio.ts',
+  lthr: 'src/modules/physio/physio.ts',
 } as const
 
 export function derivedFingerprints(root = process.cwd()): Record<keyof typeof DERIVED_SOURCES, string> {
