@@ -182,6 +182,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Bagikan file lari ke aplikasi & Riwayat lebih ringan | Di Android, file GPX/FIT/TCX/ZIP bisa dibagikan langsung ke RT40 Studio dan otomatis diimpor (aplikasi harus terpasang; perlu dicoba per aplikasi asal). Riwayat lari hanya menyiapkan bulan yang dibuka. Versi 0.11.40 | ✅ Selesai |
 | Kirim jadwal ke kalender | Di halaman Jadwal: sesi satu minggu dikirim ke kalender HP lewat file .ics, dengan pilihan jam lari, jam strength, pengingat, dan sesi. Bila jadwal berubah setelah dikirim, aplikasi memberi tahu dan menyebut acara lama yang perlu dihapus. Satu arah, tanpa login. Versi 0.11.41 | ✅ Selesai |
 | Ringkasan setelah lari | Setelah "Cek lari baru" disimpan: satu kalimat, perbandingan jarak, pace, HR & RPE dengan rencana, dan pesan untuk sesi lari berikutnya. Kartu yang sama ada di detail lari. Aturan tetap tanpa AI; data yang kosong disebut. Versi 0.11.42 | ✅ Selesai |
+| Isian check-in lebih cepat | Lama tidur jadi dua kolom (jam dan menit), semua angka Zepp memakai keyboard angka, dan kolom pindah sendiri saat angkanya lengkap. Versi 0.11.43 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").

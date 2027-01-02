@@ -1850,3 +1850,8 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Ambang dipakai bersama: `distOver` (110%) dan pasangannya 90%, `paceVsBand`, `hrVsBand`, `heatPace`, `rpeTarget`. Sesi quality tidak dinilai dari rata-rata (memuat pemanasan); zona perkiraan tidak dipakai menilai HR.
 - Null untuk lomba dan lari lama di luar program. Pesan berikutnya hanya untuk lari terbaru (hari ini/kemarin).
 - UI: `features/runcheck/RunSummary.tsx`: lembar dari `RunCheckPrompt` (sekali, setelah antrean habis; hanya lari hari ini/kemarin yang disimpan) dan kartu di `RunDetail`. Tes: `plan/runSummary.test.ts`, `scripts/ringkasan-test.mjs`.
+
+### Isian cepat check-in (0.11.43)
+
+- `checkin/quickEntry.ts`: `entryDone` menentukan kapan kolom pindah sendiri. Angka yang masih bisa jadi 3 digit (HRV/RHR/fitness diawali 1, fatigue 10) ditunggu; tombol Enter selalu pindah.
+- Jam dan menit tidur digabung jadi teks form yang sama (`joinSleep`), jadi data tersimpan dan validasinya tidak berubah. Tes: `quickEntry.test.ts`, `scripts/isiancepat-test.mjs`.

@@ -1,10 +1,10 @@
 import { Check, Plus, X } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { formatDate } from '../../lib/format'
 import { useToday } from '../../lib/today'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { cn } from '../../lib/cn'
-import { CENTER_AREAS, emptyCheckin, listCheckins, PAIN_AREAS, PAIN_LABEL, painKey, SIDE_LABEL, saveCheckin, toCheckinForm, validateCheckin, type CheckinForm } from '../../modules/checkin'
+import { CENTER_AREAS, digits, emptyCheckin, entryDone, joinSleep, splitSleep, type EntryField, listCheckins, PAIN_AREAS, PAIN_LABEL, painKey, SIDE_LABEL, saveCheckin, toCheckinForm, validateCheckin, type CheckinForm } from '../../modules/checkin'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Checkin, PainArea, Side } from '../../modules/storage/types'
 import { addDays as shift } from '../../lib/dates'
@@ -43,8 +43,8 @@ function Scale({ k, value, onChange }: { k: ScaleKey; value: number | null; onCh
   )
 }
 
-const ZEPP_ROWS: { k: 'sleepHours' | 'hrv' | 'rhr' | 'zeppFatigue' | 'zeppFitness'; label: string; hint: string; unit: string; ph: string }[] = [
-  { k: 'sleepHours', label: 'Sleep duration', hint: 'jam:menit, mis. 06:18', unit: 'j:m', ph: '6:18' },
+const FIELD = 'h-9 rounded-lg border border-line bg-surface-2 px-2.5 text-sm tabular-nums text-ink'
+const ZEPP_ROWS: { k: 'hrv' | 'rhr' | 'zeppFatigue' | 'zeppFitness'; label: string; hint: string; unit: string; ph: string }[] = [
   { k: 'hrv', label: 'Heart rate variability', hint: 'HRV', unit: 'ms', ph: '45' },
   { k: 'rhr', label: 'Resting heart rate', hint: 'RHR', unit: 'bpm', ph: '58' },
   { k: 'zeppFatigue', label: 'Fatigue level', hint: 'angka dari Zepp', unit: '', ph: '43' },
@@ -113,6 +113,47 @@ function CheckinFormView({ date, existing, onDone }: { date: string; existing: C
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof CheckinForm>(k: K, v: CheckinForm[K]) => setF((x) => ({ ...x, [k]: v }))
 
+  // 0.11.43: isian cepat — kolom pindah sendiri saat angkanya lengkap (hanya saat mengetik, bukan menghapus)
+  const [sleep, setSleep] = useState(() => splitSleep(f.sleepHours))
+  const putSleep = (v: { h: string; m: string }) => {
+    setSleep(v)
+    set('sleepHours', joinSleep(v.h, v.m))
+  }
+  const goNext = (el: HTMLInputElement, steps = 1) => {
+    const all = [...(el.form?.querySelectorAll<HTMLInputElement>('[data-entry]') ?? [])]
+    const next = all[all.indexOf(el) + steps]
+    if (!next) return el.blur() // kolom terakhir: keyboard ditutup
+    next.focus()
+    next.select()
+  }
+  const entry = (k: EntryField, value: string) => ({
+    'data-entry': k,
+    inputMode: 'numeric' as const,
+    enterKeyHint: 'next' as const,
+    autoComplete: 'off',
+    value,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
+      const el = e.currentTarget
+      const raw = el.value
+      // tempel "6:18" atau "6,5" di kolom jam → jam & menit terisi
+      if (k === 'sleepH' && /^\s*\d+[:.,]\d+\s*$/.test(raw)) {
+        putSleep(splitSleep(raw))
+        return goNext(el, 2)
+      }
+      const v = digits(k, raw)
+      if (k === 'sleepH') putSleep({ ...sleep, h: v })
+      else if (k === 'sleepM') putSleep({ ...sleep, m: v })
+      else set(k, v)
+      // "6:" / "6," = jam selesai
+      if (v.length > value.length ? entryDone(k, v) : k === 'sleepH' && /^\d+[:.,]$/.test(raw)) goNext(el)
+    },
+    onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      goNext(e.currentTarget)
+    },
+  })
+
   const addPain = (area: PainArea) => {
     const side: Side | null = CENTER_AREAS.includes(area) ? null : 'L'
     const taken = new Set(f.pain.map(painKey))
@@ -148,28 +189,30 @@ function CheckinFormView({ date, existing, onDone }: { date: string; existing: C
       <p className="text-xs text-ink-3">Isi yang perlu saja. Semua tersimpan di HP ini.</p>
       <fieldset data-checkin-zepp>
         <legend className="text-[11px] font-semibold uppercase tracking-[0.12em] text-volt">Angka pagi dari Zepp</legend>
-        <p className="mt-0.5 text-[11px] text-ink-3">Salin dari Zepp › Overview › Core metrics — urutannya sama. Kosongkan yang tidak ada.</p>
+        <p className="mt-0.5 text-[11px] text-ink-3">Salin dari Zepp › Overview › Core metrics — urutannya sama. Pindah kolom otomatis; kosongkan yang tidak ada.</p>
         <div className="mt-1 divide-y divide-line">
+          <div className="flex items-center gap-3 py-1.5" role="group" aria-label="Sleep duration">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm text-ink">Sleep duration</span>
+              <span className="block text-[11px] text-ink-3">lama tidur</span>
+            </span>
+            <input {...entry('sleepH', sleep.h)} placeholder="6" aria-label="Jam tidur" className={cn(FIELD, 'w-12 text-center')} data-checkin-field="sleepHours" data-checkin-sleep aria-invalid={!!errors.sleepHours} />
+            <span className="-mx-1.5 text-[11px] text-ink-3">jam</span>
+            <input {...entry('sleepM', sleep.m)} placeholder="18" aria-label="Menit tidur" className={cn(FIELD, 'w-12 text-center')} data-checkin-sleep-min aria-invalid={!!errors.sleepHours} />
+            <span className="-ml-1.5 w-[38px] text-[11px] text-ink-3">mnt</span>
+          </div>
           {ZEPP_ROWS.map((r) => (
             <label key={r.k} className="flex items-center gap-3 py-1.5">
               <span className="min-w-0 flex-1">
                 <span className="block text-sm text-ink">{r.label}</span>
                 <span className="block text-[11px] text-ink-3">{r.hint}</span>
               </span>
-              <input
-                inputMode={r.k === 'sleepHours' ? 'text' : 'numeric'}
-                value={f[r.k]}
-                onChange={(e) => set(r.k, e.target.value)}
-                placeholder={r.ph}
-                className="h-9 w-20 rounded-lg border border-line bg-surface-2 px-2.5 text-right text-sm tabular-nums text-ink"
-                data-checkin-field={r.k}
-                {...(r.k === 'sleepHours' ? { 'data-checkin-sleep': '' } : {})}
-                aria-invalid={!!errors[r.k]}
-              />
+              <input {...entry(r.k, f[r.k])} placeholder={r.ph} className={cn(FIELD, 'w-20 text-right')} data-checkin-field={r.k} aria-invalid={!!errors[r.k]} />
               <span className="w-8 text-[11px] text-ink-3">{r.unit}</span>
             </label>
           ))}
         </div>
+        {errors.sleepHours && <p className="text-xs text-bad">Sleep duration: {errors.sleepHours}</p>}
         {ZEPP_ROWS.map((r) => errors[r.k] && <p key={r.k} className="text-xs text-bad">{r.label}: {errors[r.k]}</p>)}
       </fieldset>
       <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-volt">Rasa badan</p>
