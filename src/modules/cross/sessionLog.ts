@@ -79,3 +79,8 @@ export async function saveStrengthLog(db: StudioDB, date: string, v: LogValue, p
   const startedAt = Date.parse(`${date}T12:00:00+07:00`)
   await db.strengthSessions.add({ id: newId(), date, startedAt, finishedAt: startedAt + ms, templateId: plan.templateId, name: plan.name, entries: [], ...pick(v) })
 }
+
+/** 0.11.55: angka satu sesi untuk Tanya AI. Catatan teks & nama sesi sengaja tidak ikut. */
+const aiRow = (date: string, x: SessionExtras, menit: number | null, rpe: number | null) => ({ tanggal: date, menit, rpe_1_10: rpe, hr_rata: x.avgHr ?? null, kalori: x.calories ?? null, training_load_jam: x.trainingLoad ?? null })
+export const crossAiRow = (c: CrossSession) => aiRow(c.date, c, c.durationSec === null ? null : Math.round(c.durationSec / 60), c.rpe ?? null)
+export const strengthAiRow = (s: StrengthSession) => ({ ...aiRow(s.date, s, strengthMinutes(s), s.rpe), set_selesai: s.entries.length ? s.entries.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0) : null })

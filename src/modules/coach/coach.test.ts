@@ -188,9 +188,21 @@ describe('buildCoachContext', () => {
     expect(ctx.rencana[0]).toMatchObject({ judul: 'Tempo 3 km', pace: '6:20–6:40/km' })
     expect(ctx.checkin_14_hari).toHaveLength(14)
     expect(ctx.checkin_14_hari.at(-1)!.nyeri).toEqual([{ area: 'knee', sisi: 'L', skor_0_10: 3 }])
-    expect(ctx.strength_28_hari).toEqual({ sesi: 1, terakhir: day(3) })
-    expect(ctx.badminton_28_hari).toEqual({ sesi: 1, total_menit: 90 })
+    expect(ctx.strength_28_hari).toMatchObject({ sesi: 1, terakhir: day(3) })
+    expect(ctx.badminton_28_hari).toMatchObject({ sesi: 1, total_menit: 90 })
     expect(ctx.beban_latihan).toMatchObject({ akut_7_hari: 300, rasio_akut_kronis: 1.2, confidence: 'sedang' })
+  })
+  it('0.11.55: hasil per sesi strength & badminton, tanpa catatan teks; rencana badminton', () => {
+    const base = { ...input().cross[0]!, notes: 'RAHASIA', rpe: 8, calories: 640, trainingLoad: 95, avgHr: 148 }
+    const many = Array.from({ length: 15 }, (_, k) => ({ ...base, id: `c${k}`, date: day(k) }))
+    const st = { ...input().strength[0]!, notes: 'RAHASIA', rpe: 6, calories: 210, entries: [], startedAt: 1000, finishedAt: 1000 }
+    const c = buildCoachContext({ ...input(), cross: many, strength: [st], badmintonPlanned: ['2099-01-01'] })
+    expect(c.badminton_28_hari.sesi).toBe(15)
+    expect(c.badminton_28_hari.per_sesi).toHaveLength(12)
+    expect(c.badminton_28_hari.per_sesi[0]).toEqual({ tanggal: day(0), menit: 90, rpe_1_10: 8, hr_rata: 148, kalori: 640, training_load_jam: 95 })
+    expect(c.strength_28_hari.per_sesi[0]).toEqual({ tanggal: st.date, menit: null, rpe_1_10: 6, hr_rata: null, kalori: 210, training_load_jam: null, set_selesai: null })
+    expect(c.rencana_badminton).toEqual(['2099-01-01'])
+    expect(contextText(c)).not.toContain('RAHASIA')
   })
   it('data kosong → null, bukan angka tebakan', () => {
     const empty = buildCoachContext({ ...input(), activities: [], fitness: summarizeFitness([], TODAY), load: null, checkins: [], readiness: readinessSummary([], TODAY), races: [], predictions: [], workouts: [], strength: [], cross: [] })

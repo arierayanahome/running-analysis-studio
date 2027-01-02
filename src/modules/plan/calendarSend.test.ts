@@ -57,6 +57,18 @@ describe('kirim jadwal ke kalender', () => {
     const moved = ev([{ ...ws[2]!, date: '2027-01-10' }])
     expect(buildIcs(moved, NOW).match(/UID:.*/)![0]).not.toBe(buildIcs(ev([ws[2]!]), NOW).match(/UID:.*/)![0])
   })
+  it('0.11.55: badminton ikut dikirim; batal → tidak jadi; sudah dimainkan bukan perubahan', () => {
+    const plan = { days: [3], add: ['2027-01-09'], skip: [] as string[] } // Kamis + Sabtu
+    const go = (p = plan, done: string[] = [], now = NOW) => calendarEvents([], new Set(done), DEFAULT_PREFS, now, { weekId: WK, plan: p })
+    expect(go().map((e) => [e.id, e.label, e.time, e.remindMin, (e.end - e.start) / 60_000])).toEqual([['badminton-2027-01-07', 'Badminton', '19:00', 23 * 60, 90], ['badminton-2027-01-09', 'Badminton', '19:00', 23 * 60, 90]])
+    const st = afterSend(empty, DEFAULT_PREFS, go(), [], WK)
+    const diff = (p = plan, done: string[] = [], today = WK) => calendarChanges(WK, [], go(p, done), st.sent, today, p).map((c) => [c.id, c.kind])
+    expect(diff()).toEqual([])
+    expect(diff(plan, ['badminton-2027-01-07'])).toEqual([])
+    expect(diff({ ...plan, skip: ['2027-01-07'] })).toEqual([['badminton-2027-01-07', 'gone']])
+    expect(calendarPending([], new Set(), st, WK, NOW, { ...plan, add: [] }).map((x) => x.changes.map((c) => c.id))).toEqual([['badminton-2027-01-09']])
+    expect(readCalendarState({ prefs: { run: '05:00' } }).prefs).toEqual({ ...DEFAULT_PREFS, run: '05:00' })
+  })
   it('0.11.52: pengingat mencakup semua minggu yang pernah dikirim + sesi tambahan; minggu yang belum dikirim tidak', () => {
     const NEXT = '2027-01-11'
     const n = wo('n', '2027-01-12', 'easy', 'Easy run', 5, { week: NEXT })

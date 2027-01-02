@@ -2,8 +2,8 @@
 import { readPhysio } from '../physio/readPhysio'
 import { localDate } from '../../modules/activities'
 import { listCheckins, rhrCheckins } from '../../modules/checkin'
-import { buildCoachContext, contextText, emptyDays, monthlyHistory, runRef, runSuggestions, SPLIT_RUNS, suggestions, type ChatRun, type HistoryInput, type Suggestion, type TypeSource } from '../../modules/coach'
-import { listCross } from '../../modules/cross'
+import { buildCoachContext, contextText, emptyDays, monthlyHistory, proposalEnd, runRef, runSuggestions, SPLIT_RUNS, suggestions, type ChatRun, type HistoryInput, type Suggestion, type TypeSource } from '../../modules/coach'
+import { badmintonDates, listCross, readBadmintonPlan } from '../../modules/cross'
 import { bestSegments, predict, raceTiles } from '../../modules/insights'
 import { acwr, computeLoads, rpeByDate } from '../../modules/load'
 import { streamCadence } from '../../modules/metronome'
@@ -137,6 +137,7 @@ export async function loadCoachContext(now = Date.now(), withHistory = false, fo
     emptyDays: sched ? emptyDays(sched.workouts, today, sched.plan.startDate) : [],
     strength,
     cross,
+    badmintonPlanned: badmintonDates(await readBadmintonPlan(db), today, proposalEnd(today)),
     splits,
     tiles,
     physio: {

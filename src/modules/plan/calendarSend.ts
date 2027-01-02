@@ -3,6 +3,8 @@
  * Satu arah: kalender tidak bisa dibaca balik. Yang dikirim dicatat di perangkat supaya perubahan jadwal bisa diberitahukan.
  */
 import { wallToMs } from '../../lib/tz'
+import { badmintonDates, NO_BADMINTON, type BadmintonPlan } from '../cross/badmintonPlan'
+import { addDays } from '../../lib/dates'
 import type { PlanWorkout } from '../storage/types'
 import { templateById, templateSummary, withPlanSets } from '../strength'
 import { formatPaceRange } from './defaults'
@@ -18,6 +20,8 @@ export interface CalendarPrefs {
   /** "05:30" */
   run: string
   strength: string
+  /** 0.11.55 */
+  badminton: string
   remind: Reminder
 }
 export interface SentItem {
@@ -31,7 +35,7 @@ export interface CalendarState {
   prefs: CalendarPrefs
   sent: Record<string, SentItem>
 }
-export const DEFAULT_PREFS: CalendarPrefs = { run: '05:30', strength: '19:00', remind: 'eve' }
+export const DEFAULT_PREFS: CalendarPrefs = { run: '05:30', strength: '19:00', badminton: '19:00', remind: 'eve' }
 
 const isTime = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
 /** Data setelan yang rusak/kosong → bawaan, tidak pernah melempar error. */
@@ -43,6 +47,7 @@ export function readCalendarState(v: unknown): CalendarState {
     prefs: {
       run: isTime(p.run) ? p.run : DEFAULT_PREFS.run,
       strength: isTime(p.strength) ? p.strength : DEFAULT_PREFS.strength,
+      badminton: isTime(p.badminton) ? p.badminton : DEFAULT_PREFS.badminton,
       remind: REMINDERS.includes(p.remind as Reminder) ? (p.remind as Reminder) : DEFAULT_PREFS.remind,
     },
     sent: Object.fromEntries(sent),
@@ -74,8 +79,24 @@ function hash(s: string): string {
   return h.toString(36)
 }
 
+/** 0.11.55: badminton bukan sesi program → tanggalnya jadi pengenal. `done` memuat pengenal ini bila sudah dicatat. */
+export const badmintonId = (date: string) => `badminton-${date}`
+export const BADMINTON_MIN = 90
+/** Tanggal rencana badminton di satu minggu (Senin `weekId`). */
+export const badmintonWeek = (p: BadmintonPlan, weekId: string) => badmintonDates(p, weekId, addDays(weekId, 6))
+const remindBefore = (r: Reminder, time: string) => (r === 'none' ? null : r === 'hour' ? 60 : 24 * 60 - EVE_HOUR * 60 + Number(time.slice(0, 2)) * 60 + Number(time.slice(3)))
+
+function badmintonEvent(weekId: string, date: string, prefs: CalendarPrefs): CalendarEvent {
+  const start = wallToMs(date, prefs.badminton)
+  const end = start + BADMINTON_MIN * 60_000
+  const remindMin = remindBefore(prefs.remind, prefs.badminton)
+  const detail = `±${BADMINTON_MIN} menit`
+  return { id: badmintonId(date), week: weekId, date, time: prefs.badminton, label: 'Badminton', detail, notes: detail, start, end, remindMin, sig: hash(['Badminton', detail, start, end, remindMin].join('|')) }
+}
+
 /** Sesi minggu ini yang masih bisa dikirim: direncanakan, belum selesai, bukan istirahat, dan jam mulainya belum lewat. */
-export function calendarEvents(week: readonly PlanWorkout[], done: ReadonlySet<string>, prefs: CalendarPrefs, now: number): CalendarEvent[] {
+export function calendarEvents(week: readonly PlanWorkout[], done: ReadonlySet<string>, prefs: CalendarPrefs, now: number, badminton: { weekId: string; plan: BadmintonPlan } | null = null): CalendarEvent[] {
+  const games = badminton ? badmintonWeek(badminton.plan, badminton.weekId).filter((d) => !done.has(badmintonId(d))).map((d) => badmintonEvent(badminton.weekId, d, prefs)) : []
   return week
     .filter((w) => w.status === 'planned' && !done.has(w.id) && !isRestLike(w))
     .map((raw): CalendarEvent => {
@@ -89,11 +110,12 @@ export function calendarEvents(week: readonly PlanWorkout[], done: ReadonlySet<s
       const min = sum?.minutes ?? w.durationMin ?? (w.distanceKm ? (w.distanceKm * pace) / 60 : 45)
       const time = strength ? prefs.strength : prefs.run
       const start = wallToMs(w.date, time)
-      const remindMin = prefs.remind === 'none' ? null : prefs.remind === 'hour' ? 60 : 24 * 60 - EVE_HOUR * 60 + Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+      const remindMin = remindBefore(prefs.remind, time)
       const notes = [detail, w.kind === 'race' ? 'Jam start ikuti panitia lomba.' : '', raw.adjustment?.decision === 'applied' ? '' : w.description].filter(Boolean).join('\n')
       const end = start + Math.max(10, Math.ceil(min / 5) * 5) * 60_000
       return { id: w.id, week: w.week, date: w.date, time, label, detail, notes, start, end, remindMin, sig: hash([label, notes, start, end, remindMin].join('|')) }
     })
+    .concat(games)
     .filter((e) => e.start > now)
     .sort((a, b) => a.start - b.start)
 }
@@ -107,7 +129,8 @@ export interface CalendarChange {
 }
 
 /** Beda jadwal dengan yang sudah dikirim (minggu ini, mulai hari ini). Sesi yang sudah selesai bukan perubahan. */
-export function calendarChanges(weekId: string, week: readonly PlanWorkout[], events: readonly CalendarEvent[], sent: CalendarState['sent'], today: string): CalendarChange[] {
+export function calendarChanges(weekId: string, week: readonly PlanWorkout[], events: readonly CalendarEvent[], sent: CalendarState['sent'], today: string, plan: BadmintonPlan = NO_BADMINTON): CalendarChange[] {
+  const games = new Set(badmintonWeek(plan, weekId).map(badmintonId))
   const out: CalendarChange[] = []
   for (const [id, old] of Object.entries(sent)) {
     if (old.week !== weekId || old.date < today) continue
@@ -116,6 +139,7 @@ export function calendarChanges(weekId: string, week: readonly PlanWorkout[], ev
       if (ev.sig !== old.sig) out.push({ id, kind: ev.date !== old.date ? 'moved' : 'changed', old, now: ev })
       continue
     }
+    if (games.has(id)) continue // sudah dimainkan atau jamnya lewat
     const w = week.find((x) => x.id === id)
     if (!w || w.status === 'skipped' || isRestLike(w)) out.push({ id, kind: 'gone', old, now: null })
   }
@@ -131,13 +155,13 @@ export interface CalendarPending {
 }
 
 /** 0.11.52: semua minggu (mulai minggu ini) yang kalendernya tidak sama lagi dengan jadwal. */
-export function calendarPending(workouts: readonly PlanWorkout[], done: ReadonlySet<string>, state: CalendarState, today: string, now: number): CalendarPending[] {
+export function calendarPending(workouts: readonly PlanWorkout[], done: ReadonlySet<string>, state: CalendarState, today: string, now: number, plan: BadmintonPlan = NO_BADMINTON): CalendarPending[] {
   const weeks = [...new Set(Object.values(state.sent).filter((s) => s.date >= today).map((s) => s.week))].sort()
   return weeks
     .map((week) => {
       const ws = workouts.filter((w) => w.week === week)
-      const events = calendarEvents(ws, done, state.prefs, now)
-      return { week, changes: calendarChanges(week, ws, events, state.sent, today), added: events.filter((e) => !state.sent[e.id] && ws.some((w) => w.id === e.id && w.added)) }
+      const events = calendarEvents(ws, done, state.prefs, now, { weekId: week, plan })
+      return { week, changes: calendarChanges(week, ws, events, state.sent, today, plan), added: events.filter((e) => !state.sent[e.id] && ws.some((w) => w.id === e.id && w.added)) }
     })
     .filter((x) => x.changes.length || x.added.length)
 }

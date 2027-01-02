@@ -194,6 +194,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Pengingat kalender & sesi baru dari AI | Jadwal berubah setelah dikirim → pengingat kirim ulang di atas Jadwal (semua minggu) dan di kartu usulan; AI bisa mengusulkan sesi baru di hari kosong. Versi 0.11.52 | ✅ Selesai |
 | Angka minggu ini sama di semua tampilan | Km minggu ini & jumlah sesi sama di Beranda Ringkas, Beranda Lengkap, Rekap, dan Peta latihan: jarak asli dijumlah dulu baru dibulatkan; sesi yang dijadikan istirahat tidak ikut dihitung. Versi 0.11.53 | ✅ Selesai |
 | Rencana di kalender & hasil strength/badminton | Kalender Beranda Lengkap menampilkan rencana lari, strength, badminton (sekali / tiap minggu), dan istirahat sesuai Jadwal; popup hasil strength & badminton: lama, kalori, training load, HR rata-rata, RPE, catatan. Versi 0.11.54 | ✅ Selesai |
+| AI membaca hasil strength/badminton & badminton ke kalender HP | Tanya AI mendapat lama, RPE, HR, kalori, training load per sesi strength/badminton (28 hari, maks. 12 masing-masing) + tanggal rencana badminton, tanpa catatan teks; rencana badminton ikut "Kirim ke kalender" dengan jam sendiri. Versi 0.11.55 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").

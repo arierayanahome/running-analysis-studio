@@ -1921,3 +1921,8 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - `badmintonPlan` (setelan: `days` rutin, `add`, `skip`) diatur dari popup hari (`BadmintonPlanRow`), ikut tampil di Jadwal, dan ikut file cadangan. Bukan `PlanWorkout`: tidak memengaruhi km, skor disiplin, atau kiriman kalender.
 - `SessionLogForm` mengisi `SessionExtras` (kalori, training load, HR rata-rata) + menit, RPE, catatan di `CrossSession` / `StrengthSession`; kolom opsional, catatan lama tetap sah. Strength tanpa daftar set = `entries: []`. Training load dari jam hanya catatan (skalanya beda dengan beban aplikasi) dan kolom baru tidak dikirim ke AI.
 - Tombol "Catat badminton" di legenda kalender, `BadmintonSheet`, dan rute `#dashboard/badminton` dihapus: mencatat lewat popup hari (`LogButton`).
+
+### Hasil strength/badminton di Tanya AI & badminton ke kalender HP (0.11.55)
+
+- `crossAiRow` / `strengthAiRow` (`cross/sessionLog.ts`) dipakai konteks (`per_sesi`, maks. `CROSS_ROWS` per jenis) dan alat `riwayat_latihan`; hanya angka, catatan teks & nama sesi tidak ikut. `rencana_badminton` = tanggal s.d. `proposalEnd`. Daftar data di Setelan › Tanya AI ikut diperbarui.
+- `calendarSend`: rencana badminton jadi acara `badminton-<tanggal>` (90 menit, `prefs.badminton`, bawaan 19.00). Dibatalkan = `gone`; sudah dicatat atau jamnya lewat = bukan perubahan.

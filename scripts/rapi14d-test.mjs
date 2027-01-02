@@ -114,6 +114,7 @@ await page.locator('[data-progress-tile="tantangan"]').click()
 await page.locator('[data-progress-detail="tantangan"]').waitFor()
 check('ubin → #runs/progress/tantangan', (await page.evaluate(() => location.hash)) === '#runs/progress/tantangan')
 check('judul & posisi "Bagikan & target · 3 dari 4" (14U: urutan rapor, rekap, tantangan, widget)', /Tantangan bulanan/.test(await page.locator('[data-progress-title]').innerText()) && /3 dari 4/.test(await page.locator('[data-progress-detail]').innerText()))
+await page.locator('[data-challenges]').waitFor({ timeout: 10000 }).catch(() => {}) // data dimuat menyusul
 check('isi kartu Tantangan tampil', (await page.locator('[data-challenges]').count()) === 1)
 await page.screenshot({ path: `${outDir}/05-detail.png` })
 await page.locator('[data-progress-next]').click()
