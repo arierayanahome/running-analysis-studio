@@ -249,12 +249,13 @@ export function vdotSeries(input: Omit<PhysioInput, 'asOf'>, months: readonly st
 
 export interface HrMax {
   value: number | null
-  source: 'manual' | 'observed' | null
+  /** 'estimated' (0.11.47): belum ada lari yang mendekati HR maks, angkanya perkiraan */
+  source: 'manual' | 'observed' | 'estimated' | null
 }
 /** Isian manual, atau analisa app (11M: HR tertinggi tercatat tanpa lonjakan sensor). */
 export function effectiveMaxHr(s: PhysioSettings, activities: readonly Activity[], asOf: string, est: MaxHrEstimate | null = estimateMaxHr(activities, asOf)): HrMax {
   if (s.maxHr) return { value: s.maxHr, source: 'manual' }
-  return est ? { value: est.value, source: 'observed' } : { value: null, source: null }
+  return est ? { value: est.value, source: est.estimated ? 'estimated' : 'observed' } : { value: null, source: null }
 }
 
 // ---------- VO2max dari HR ----------
@@ -302,7 +303,7 @@ export function estimateHrVo2(analyses: readonly { activity: Activity; type: Run
   const value = r1(q(0.5))
   const confidence: Conf = maxHr.source === 'manual' && ests.length >= 12 && runs.size >= 3 ? 'medium' : 'low'
   const notes = ['Udara panas & lembap menaikkan HR di pace yang sama, sehingga angka ini cenderung lebih rendah dari sebenarnya.']
-  if (maxHr.source !== 'manual') notes.push('HR maks memakai nilai tertinggi yang tercatat — isi HR maks yang diketahui agar lebih tepat.')
+  if (maxHr.source !== 'manual') notes.push(maxHr.source === 'estimated' ? 'HR maks masih perkiraan dari HR lari biasa — isi HR maks yang diketahui agar lebih tepat.' : 'HR maks memakai nilai tertinggi yang tercatat — isi HR maks yang diketahui agar lebih tepat.')
   return { value, range: [r1(q(0.25)), r1(q(0.75))], confidence, splits: ests.length, runs: runs.size, missing: null, notes }
 }
 

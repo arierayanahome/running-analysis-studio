@@ -101,7 +101,7 @@ export function checkDataHealth(i: HealthInput): HealthFinding[] {
   }
 
   const obs = estimateMaxHr(i.activities, i.today)
-  if (i.manualMaxHr !== null && obs && obs.value > i.manualMaxHr + 3) add({ id: 'maxhr', level: 'warn', title: 'HR maks isian lebih rendah dari yang tercatat', detail: `Isian ${i.manualMaxHr} bpm, tercatat ${obs.value} bpm (${dd(obs.basis.date)}, lonjakan sensor sudah dibuang). Zona HR jadi terlalu rendah.`, items: [], fix: ['runs', 'progress', 'physio'] })
+  if (i.manualMaxHr !== null && obs && obs.recorded > i.manualMaxHr + 3) add({ id: 'maxhr', level: 'warn', title: 'HR maks isian lebih rendah dari yang tercatat', detail: `Isian ${i.manualMaxHr} bpm, tercatat ${obs.recorded} bpm (${dd(obs.basis.date)}, lonjakan sensor sudah dibuang). Zona HR jadi terlalu rendah.`, items: [], fix: ['runs', 'progress', 'physio'] })
 
   if (!i.hasBody) add({ id: 'body', level: 'info', title: 'Tanggal lahir & jenis kelamin belum diisi', detail: 'Kategori VO2max dan kelas age-grade tidak tampil. Isi di Setelan › Profil.', items: [] })
 

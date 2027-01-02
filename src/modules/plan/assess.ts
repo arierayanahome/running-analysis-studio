@@ -46,7 +46,7 @@ export function assessPlan(input: PlanInput, workouts: readonly Pick<PlanWorkout
   if (!goalPlan && !races.length) warnings.push('Belum ada lomba di masa depan — tambahkan minimal satu lomba.')
   else if (!goalPlan && races.every(isFunRace)) warnings.push('Semua lomba santai — program dibangun menuju lomba terakhir tanpa taper. Tandai satu lomba sebagai "Kejar PB" bila ingin ada puncak & taper.')
   if (start.weeklyKm <= 0) warnings.push('Belum ada volume lari terbaru. Program dimulai dari volume kecil; dengarkan badan di minggu-minggu awal.')
-  if (!start.ref) warnings.push('Tidak ada lari acuan dalam 12 minggu terakhir — pace ditampilkan sebagai panduan effort saja.')
+  if (!start.ref) warnings.push('Belum ada lari cepat untuk acuan pace (12 minggu terakhir) — pace ditampilkan sebagai panduan effort saja.')
   else {
     const age = daysBetween(start.ref.date, today)
     if (age > 56) warnings.push(`Lari acuan sudah ${Math.round(age / 7)} minggu lalu — perkiraan pace bisa meleset dari kondisi sekarang.`)

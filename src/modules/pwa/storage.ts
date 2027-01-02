@@ -37,7 +37,12 @@ export async function requestPersistentStorage(): Promise<boolean> {
 
 /** true bila aplikasi dibuka sebagai PWA ter-install (bukan tab browser biasa). */
 export function isInstalledApp(): boolean {
-  return globalThis.matchMedia?.('(display-mode: standalone)').matches === true
+  return globalThis.matchMedia?.('(display-mode: standalone)').matches === true || (globalThis.navigator as Navigator & { standalone?: boolean })?.standalone === true
+}
+
+/** 0.11.47: iPhone/iPad (iPad baru mengaku "MacIntel" tetapi punya layar sentuh). */
+export function isIos(nav: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'> = navigator): boolean {
+  return /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1)
 }
 
 /**

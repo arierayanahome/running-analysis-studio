@@ -129,6 +129,11 @@ export function coachReview({ today, goal, settings, endDate, facts }: ReviewInp
     notes.push({ id: 'days-new', tone: 'info', text: `Riwayat lari masih sedikit — 3 hari/minggu cukup untuk mulai.`, fix: { label: 'Pakai 3 hari', runDays: 3 } })
   else notes.push({ id: 'days-ok', tone: 'ok', text: `${chosen} hari lari/minggu (riwayat ±${hist}×) — wajar.` })
 
+  // tes minggu 1 untuk yang dasarnya belum cukup
+  const ready = readyForTest(start)
+  if (!ready && goal.weekOneTest !== 'none')
+    notes.push({ id: 'test-early', tone: 'warn', text: `Tes usaha penuh di minggu 1 terlalu berat untuk dasar sekarang (±${Math.round(start.weeklyKm)} km/minggu). Mulai dulu dengan lari santai sampai ±${TEST_MIN_WEEKLY_KM} km/minggu.`, fix: { label: 'Hapus tes minggu 1', goal: { weekOneTest: 'none' } } })
+
   // lama program
   if (goal.kind !== 'race' && weeks > 0 && weeks < MIN_WEEKS) notes.push({ id: 'short', tone: 'warn', text: `Program hanya ${weeks} minggu — minimal ${MIN_WEEKS} minggu agar ada perubahan berarti.` })
 
@@ -139,7 +144,7 @@ export function coachReview({ today, goal, settings, endDate, facts }: ReviewInp
     const now = facts.vdot && facts.vdot.confidence !== 'low' ? facts.vdot.value : null
     if (now === null) {
       pace = { need, now: null, reach: null, suggestedPaceSec: null, verdict: 'unknown' }
-      notes.push({ id: 'pace-unknown', tone: 'info', text: `Target ${fmtPace(goal.targetPaceSec)}/km butuh VDOT ±${need.toFixed(1)}. VDOT sekarang belum bisa dihitung (belum ada lari usaha penuh) — disarankan uji 5 km di minggu 1.`, fix: goal.weekOneTest === 'tt5k' ? undefined : { label: 'Tambah uji 5 km minggu 1', goal: { weekOneTest: 'tt5k' } } })
+      notes.push({ id: 'pace-unknown', tone: 'info', text: `Target ${fmtPace(goal.targetPaceSec)}/km butuh VDOT ±${need.toFixed(1)}. VDOT sekarang belum bisa dihitung (belum ada lari usaha penuh) — ${ready ? 'disarankan uji 5 km di minggu 1' : 'target ini patokan awal, sesuaikan setelah uji 5 km di checkpoint nanti'}.`, fix: !ready || goal.weekOneTest === 'tt5k' ? undefined : { label: 'Tambah uji 5 km minggu 1', goal: { weekOneTest: 'tt5k' } } })
     } else {
       const reach = now + expectedGain(weeks, goal.experience, goal.masters)
       const verdict = need <= reach ? 'ok' : need <= now + (reach - now) * 1.5 ? 'ambitious' : 'far'
@@ -160,7 +165,7 @@ export function coachReview({ today, goal, settings, endDate, facts }: ReviewInp
   // tujuan HR
   if (goal.kind === 'hr' || goal.intensity === 'hr' || goal.companion?.kind === 'hr') {
     if (!facts.zoneBounds)
-      notes.push({ id: 'zones-none', tone: 'warn', text: 'Zona HR belum bisa dihitung (HR maks/LTHR belum ada). Isi di Profil fisiologis, atau tambah tes LTHR 30 menit di minggu 1.', fix: goal.weekOneTest === 'lthr30' ? undefined : { label: 'Tambah tes LTHR minggu 1', goal: { weekOneTest: 'lthr30' } } })
+      notes.push({ id: 'zones-none', tone: 'warn', text: `Zona HR belum bisa dihitung (HR maks/LTHR belum ada). Isi di Profil fisiologis${ready ? ', atau tambah tes LTHR 30 menit di minggu 1' : ''}.`, fix: !ready || goal.weekOneTest === 'lthr30' ? undefined : { label: 'Tambah tes LTHR minggu 1', goal: { weekOneTest: 'lthr30' } } })
     else if (goal.kind === 'hr' && goal.targetHr) {
       const [z2, z3] = facts.zoneBounds
       if (goal.targetHr < z2) notes.push({ id: 'hr-low', tone: 'warn', text: `HR ${goal.targetHr} di bawah Z2 (${z2}–${z3 - 1}). Terlalu rendah — kebanyakan orang harus jalan kaki. Saran: ${z3 - 1} bpm (batas atas Z2).`, fix: { label: `Pakai ${z3 - 1} bpm`, goal: { targetHr: z3 - 1 } } })
@@ -189,6 +194,11 @@ export function coachReview({ today, goal, settings, endDate, facts }: ReviewInp
 
 const fmtPace = clock // m:ss — total detik dibulatkan dulu (tidak lagi "5:60")
 
+
+/** 0.11.47: dasar minimum sebelum tes usaha penuh (uji 5 km ±8,5 km total, atau tes LTHR 30 menit). */
+export const TEST_MIN_WEEKLY_KM = 15
+export const TEST_MIN_LONG_KM = 5
+export const readyForTest = (s: Pick<PlanStart, 'weeklyKm' | 'longestKm'>) => s.weeklyKm >= TEST_MIN_WEEKLY_KM && s.longestKm >= TEST_MIN_LONG_KM
 
 /** Default tujuan baru. */
 export function defaultGoal(today: string, facts: Pick<CoachFacts, 'age' | 'injuries' | 'parqYes' | 'zoneBounds'>, longRunDay: number): PlanGoal {

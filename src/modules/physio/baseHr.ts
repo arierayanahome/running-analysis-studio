@@ -18,9 +18,18 @@ type Conf = 'high' | 'medium' | 'low'
 export const MAXHR_SPIKE_BPM = 8
 /** HR rata-rata / HR maks lari itu di bawah ini → puncaknya tidak sejalan dengan usahanya (curiga sensor). */
 export const MAXHR_SPIKE_AVG_RATIO = 0.8
+/** 0.11.47: lari biasa (median HR rata-rata) tidak mungkin ≥ 88% HR maks; bila begitu, HR maks sebenarnya belum pernah tercatat. */
+export const MAXHR_TYPICAL_LIMIT = 0.88
+/** Patokan kasar HR rata-rata lari biasa terhadap HR maks, untuk memperkirakan HR maks yang belum tercatat. */
+export const MAXHR_TYPICAL_SHARE = 0.8
+const MAXHR_ESTIMATE_CAP = 200
 
 export interface MaxHrEstimate {
   value: number
+  /** HR tertinggi yang benar-benar tercatat (= value, kecuali value diperkirakan) */
+  recorded: number
+  /** 0.11.47: value diperkirakan karena semua lari yang tercatat masih lari biasa */
+  estimated: boolean
   confidence: Conf
   /** lari tempat HR maks tercatat */
   basis: { activityId: string; date: string }
@@ -50,7 +59,17 @@ export function estimateMaxHr(activities: readonly Pick<Activity, 'id' | 'date' 
   const notes: string[] = []
   if (skipped) notes.push(`${skipped.hr} bpm (${skipped.date}) jauh di atas lari lain — dianggap lonjakan sensor, tidak dipakai.`)
   notes.push('Dari HR tertinggi yang tercatat saat lari. Lari santai jarang mencapai HR maks, jadi angka sebenarnya bisa lebih tinggi.')
-  return { value: top.hr, confidence: near >= 2 ? 'medium' : 'low', basis: { activityId: top.id, date: top.date }, near, skipped, notes }
+  // 0.11.47: pemula yang baru lari santai (rata-rata 150, tertinggi 156) — 156 bukan HR maks; tanpa ini lari santai terbaca keras & Z5
+  const avgs = vals.flatMap((v) => (v.avg !== null ? [v.avg] : [])).sort((a, b) => a - b)
+  const typical = avgs.length >= 3 ? avgs[avgs.length >> 1]! : null
+  if (typical !== null && typical >= top.hr * MAXHR_TYPICAL_LIMIT) {
+    const value = Math.max(top.hr, Math.min(MAXHR_ESTIMATE_CAP, Math.round(typical / MAXHR_TYPICAL_SHARE)))
+    if (value > top.hr) {
+      notes.push(`Diperkirakan dari HR lari biasa (±${Math.round(typical)} bpm) karena belum ada lari yang mendekati HR maks. Isi HR maks sendiri bila tahu.`)
+      return { value, recorded: top.hr, estimated: true, confidence: 'low', basis: { activityId: top.id, date: top.date }, near, skipped, notes }
+    }
+  }
+  return { value: top.hr, recorded: top.hr, estimated: false, confidence: near >= 2 ? 'medium' : 'low', basis: { activityId: top.id, date: top.date }, near, skipped, notes }
 }
 
 export interface RestHrEstimate {

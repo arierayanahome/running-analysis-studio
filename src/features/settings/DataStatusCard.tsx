@@ -5,7 +5,7 @@ import { formatBytes } from '../../lib/format'
 import { DAY_MS as DAY } from '../../lib/dates'
 import { useToday } from '../../lib/today'
 import { LAST_BACKUP_KEY } from '../../modules/backup'
-import { getStorageStatus, isInstalledApp, requestPersistentStorage, type StorageStatus } from '../../modules/pwa/storage'
+import { getStorageStatus, isInstalledApp, isIos, requestPersistentStorage, type StorageStatus } from '../../modules/pwa/storage'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
 import { DataCard } from '../backup/DataCard'
 import { DataHealthCard, loadDataHealth } from './DataHealthCard'
@@ -57,7 +57,7 @@ export function DataStatusCard() {
           <Line warn={persistOff} data-status-row="persist">
             <span className="min-w-0 flex-1">
               Penyimpanan persisten: <b className="font-semibold">{storage === null ? '…' : storage.persisted === true ? 'aktif' : storage.persisted === false ? 'tidak aktif' : 'tidak diketahui'}</b>
-              {persistOff && <span className="block text-[11px] text-ink-3">Browser bisa menghapus data diam-diam saat memori penuh — Chrome tidak menampilkan dialog izin.</span>}
+              {persistOff && <span className="block text-[11px] text-ink-3">Browser bisa menghapus data diam-diam saat memori penuh{isIos() ? '. Di iPhone, pasang ke Layar Utama supaya lebih aman.' : ' — Chrome tidak menampilkan dialog izin.'}</span>}
             </span>
             {persistOff && (
               <button type="button" disabled={requesting} onClick={() => void onPersist()} className="h-8 shrink-0 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink disabled:opacity-50" data-persist-request>
@@ -73,7 +73,7 @@ export function DataStatusCard() {
           {persistOff && persistResult === 'denied' && (
             <p role="status" className="mt-2 rounded-lg bg-warn/10 p-2.5 text-xs text-warn">
               Browser belum menyetujui.{' '}
-              {isInstalledApp() ? 'Biasanya disetujui setelah aplikasi dipakai beberapa kali. Coba lagi nanti.' : 'Install aplikasi dulu (Chrome ⋮ → Install app), lalu buka dari ikon di layar utama — permintaan dikirim otomatis.'} Sambil menunggu, gunakan Export JSON sebagai cadangan data.
+              {isInstalledApp() ? 'Biasanya disetujui setelah aplikasi dipakai beberapa kali. Coba lagi nanti.' : isIos() ? 'Pasang dulu ke Layar Utama lewat tombol Bagikan di Safari, lalu buka dari ikonnya.' : 'Install aplikasi dulu (Chrome ⋮ → Install app), lalu buka dari ikon di layar utama — permintaan dikirim otomatis.'} Sambil menunggu, gunakan Export JSON sebagai cadangan data.
             </p>
           )}
           <div className="mt-2.5 border-t border-line pt-2.5">

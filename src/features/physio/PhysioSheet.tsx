@@ -95,7 +95,7 @@ function PhysioFormView({ settings, runs, onDone, maxApp = null, restApp = null,
           {(k === 'maxHr' || k === 'restHr') && (
             <p className="mt-0.5 text-[11px] text-ink-3" data-physio-app-hint={k}>
               {(k === 'maxHr' ? maxApp : restApp) !== null
-                ? `Kosongkan → pakai analisa app: ${k === 'maxHr' ? maxApp : restApp} bpm${k === 'maxHr' ? ' (tertinggi tercatat saat lari)' : ' (median RHR check-in)'}.`
+                ? `Kosongkan → pakai analisa app: ${k === 'maxHr' ? maxApp : restApp} bpm${k === 'maxHr' ? ' (dari rekaman lari)' : ' (median RHR check-in)'}.`
                 : k === 'maxHr'
                   ? 'Kosongkan → app memakai HR tertinggi yang tercatat saat lari.'
                   : 'Kosongkan → app memakai median RHR pagi dari check-in harian (belum ada).'}

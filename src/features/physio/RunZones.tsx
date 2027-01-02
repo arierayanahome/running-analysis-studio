@@ -42,7 +42,7 @@ export function RunZones({ stream }: { stream: ActivityStream }) {
             )}
             <p className="text-[11px] text-ink-3" data-zone-coverage={t.coveragePct}>
               HR terisi {t.coveragePct}% dari waktu bergerak · zona {zoneMethodText(d.zones)}
-              {d.maxHr.source === 'observed' ? ' (HR maks dari nilai tertinggi tercatat)' : ''}.
+              {d.maxHr.source === 'observed' ? ' (HR maks dari nilai tertinggi tercatat)' : d.maxHr.source === 'estimated' ? ' (HR maks perkiraan)' : ''}.
               {t.coveragePct < 60 ? ' Data HR kurang lengkap — lari ini tidak dihitung di distribusi intensitas.' : ''}
             </p>
             {d.maxHr.value !== null && t.highSec >= 120 && (

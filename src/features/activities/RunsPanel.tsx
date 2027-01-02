@@ -12,6 +12,7 @@ import { Card } from '../../components/ui/Card'
 import { activityPace, importActivityFiles, matchRun, runMeta, listActivities, runDisplayName, type ImportReport } from '../../modules/activities'
 import { DAY_SHORT, dayOfWeek } from '../../modules/plan'
 import { takeSharedFiles } from '../../modules/pwa/sharedFiles'
+import { isIos } from '../../modules/pwa/storage'
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { Activity, RunType } from '../../modules/storage/types'
 import { RUN_TYPE_LABEL, RUN_TYPES, streamIds } from '../../modules/streams'
@@ -19,6 +20,7 @@ import { summarizeFitness } from '../../modules/training'
 import { RecapCard } from './RecapCard'
 import { ProgressView } from './ProgressView'
 import { HistoryChart } from './HistoryChart'
+import { IosInstallHint } from '../settings/IosInstallHint'
 import { ShoesCard } from '../shoes/ShoesCard'
 
 const BattlePanel = lazy(() => import('../battle/BattlePanel'))
@@ -64,6 +66,7 @@ export function RunsPanel({ view = 'summary', filter, openImport = false, shared
           Gagal membaca database: {q.error.message}
         </p>
       )}
+      {q.status === 'ready' && !hasData && <IosInstallHint />}
       {q.status === 'ready' && !hasData && (
         <Card title="Import riwayat lari" icon={<FileUp size={14} aria-hidden />}>
           <ImportHelp busy={imp.busy} onPick={imp.pick} />
@@ -180,7 +183,8 @@ function useImport(shared: boolean) {
       data-testid="activity-input"
       type="file"
       multiple
-      accept=".zip,.csv,.gpx,.fit,.tcx,.gz,application/zip,text/csv,application/gpx+xml,application/gzip,application/octet-stream"
+      // 0.11.47: iOS bisa menganggap .gpx/.fit tipe tak dikenal dan mengabu-abukannya — di sana semua file boleh dipilih, isi tetap diperiksa saat dibaca
+      accept={isIos() ? undefined : '.zip,.csv,.gpx,.fit,.tcx,.gz,application/zip,text/csv,application/gpx+xml,application/gzip,application/octet-stream'}
       className="hidden"
       onChange={(e) => e.target.files && void onFiles(e.target.files)}
     />
