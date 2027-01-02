@@ -1926,3 +1926,7 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 
 - `crossAiRow` / `strengthAiRow` (`cross/sessionLog.ts`) dipakai konteks (`per_sesi`, maks. `CROSS_ROWS` per jenis) dan alat `riwayat_latihan`; hanya angka, catatan teks & nama sesi tidak ikut. `rencana_badminton` = tanggal s.d. `proposalEnd`. Daftar data di Setelan › Tanya AI ikut diperbarui.
 - `calendarSend`: rencana badminton jadi acara `badminton-<tanggal>` (90 menit, `prefs.badminton`, bawaan 19.00). Dibatalkan = `gone`; sudah dicatat atau jamnya lewat = bukan perubahan.
+
+### Menu Beranda selalu membuka Ringkas (0.11.56)
+
+- `openHomeTab` (`home/homeView.ts`) dipanggil `BottomNav` dan `useSwipeNavigation` saat tujuannya Beranda: pilihan sesi kembali ke Ringkas. Jalur lain (tombol kembali, `navigate('dashboard')` setelah mengatur/check-in, tautan Keluarga) tidak memanggilnya, jadi Lengkap bertahan. Uji: `scripts/menuberanda-test.mjs`.

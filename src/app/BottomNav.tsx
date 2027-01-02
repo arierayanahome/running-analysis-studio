@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { BottomSheet } from '../components/ui/BottomSheet'
 import { cn } from '../lib/cn'
 import { hrefFor, navigate, type RouteName } from './router'
+import { openHomeTab } from '../features/home/homeView'
 import { healthOrigin } from '../features/health/origin'
 
 interface NavItem {
@@ -48,6 +49,7 @@ export function BottomNav({ active, routeKey }: { active: RouteName; routeKey: s
       <li key={route}>
         <a
           href={hrefFor(route)}
+          onClick={route === 'dashboard' ? () => openHomeTab(active === 'dashboard') : undefined}
           aria-current={isActive ? 'page' : undefined}
           className={cn('flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors', isActive ? 'text-volt' : 'text-ink-3 hover:text-ink-2')}
         >
