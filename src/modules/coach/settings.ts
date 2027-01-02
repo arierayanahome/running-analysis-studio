@@ -3,6 +3,7 @@
  * tidak ikut "Bagikan backup", dan tidak ditulis ke log diagnostik.
  * Kunci API milik pengguna sendiri; aplikasi tidak punya server.
  */
+import { proposalNote, type Proposal } from './propose'
 import type { MemoryOp } from './memory'
 
 export const COACH_KEY = 'rt40-coach'
@@ -100,6 +101,8 @@ export interface ChatMsg {
   error?: string | null
   /** 0.11.34: perubahan memori selama balasan ini (untuk tanda "Diingat" + Batal) */
   mem?: MemoryOp[]
+  /** 0.11.51: usulan ubah jadwal di bawah balasan ini */
+  plan?: Proposal
 }
 
 export const CHAT_MAX = 60
@@ -131,7 +134,7 @@ export function toApiMessages(chat: readonly ChatMsg[], maxTurns = 10): { role: 
     if (m.role === 'user') {
       const next = chat[i + 1]
       if (next?.role === 'assistant') {
-        if (!next.error && next.text.trim()) out.push({ role: 'user', content: askText(m) }, { role: 'assistant', content: next.text })
+        if (!next.error && next.text.trim()) out.push({ role: 'user', content: askText(m) }, { role: 'assistant', content: next.plan ? `${next.text}\n\n${proposalNote(next.plan)}` : next.text })
         i++
       } else if (i === chat.length - 1) out.push({ role: 'user', content: askText(m) })
     }

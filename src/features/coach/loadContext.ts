@@ -17,6 +17,7 @@ import { runTypes } from '../home/runTypes'
 import { listStrength } from '../../modules/strength'
 import { summarizeFitness } from '../../modules/training'
 import { loadProgramStatus } from '../plan/programStatus'
+import { loadSchedule } from './schedule'
 import { allStreams } from '../../modules/streams/repo'
 
 /** 0.11.34: seluruh riwayat (dipakai ringkasan bulanan & alat riwayat_latihan). */
@@ -131,6 +132,7 @@ export async function loadCoachContext(now = Date.now(), withHistory = false, fo
     races,
     predictions,
     workouts: active?.workouts ?? [],
+    doneIds: (await loadSchedule(today))?.doneIds,
     strength,
     cross,
     splits,

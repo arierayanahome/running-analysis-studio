@@ -8,10 +8,12 @@ import { useToday } from '../lib/today'
 import { CoachError, streamCoach } from '../features/coach/client'
 import { DataPreviewSheet } from '../features/coach/DataPreviewSheet'
 import { loadAsk, loadCoachContext, loadHistory } from '../features/coach/loadContext'
+import { ProposalCard } from '../features/coach/ProposalCard'
+import { loadSchedule } from '../features/coach/schedule'
 import { MemoryConsent } from '../features/coach/MemoryConsent'
 import { MemorySheet } from '../features/coach/MemorySheet'
 import { coachStore, useCoach } from '../features/coach/store'
-import { archiveChat, canUndo, formatUsd, KIND_LABEL, listMemories, loadMemoryBlock, modelInfo, runTool, toApiMessages, TOOL_LABEL, undoMemory, type ChatMsg, type ChatRun, type MemoryOp } from '../modules/coach'
+import { archiveChat, canUndo, COACH_TOOLS, formatUsd, KIND_LABEL, listMemories, loadMemoryBlock, modelInfo, runTool, SCHEDULE_TOOL, toApiMessages, TOOL_LABEL, undoMemory, type ChatMsg, type ChatRun, type Proposal, type MemoryOp } from '../modules/coach'
 import { getDb } from '../modules/storage'
 import type { AiMemory } from '../modules/storage/types'
 import { useLiveQuery } from '../modules/storage/useLiveQuery'
@@ -68,11 +70,11 @@ export default function CoachPage() {
   const mems = useLiveQuery(() => listMemories(getDb()), []).data
   const [confirmClear, setConfirmClear] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
-  const endRef = useRef<HTMLDivElement>(null)
   const busy = live !== null
 
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: 'end' })
+    // 0.11.51: sampai ujung halaman, bukan sampai pesan terakhir — kolom ketik menempel di bawah dan menutupi tombol Terapkan
+    window.scrollTo(0, document.documentElement.scrollHeight)
   }, [chat.length, live])
   useEffect(() => () => abortRef.current?.abort(), [])
   // riwayat layar yang sudah ada sebelum Memori AI menyala ikut masuk arsip (idempoten)
@@ -92,20 +94,23 @@ export default function CoachPage() {
     abortRef.current = ac
     let reply: ChatMsg
     const mem: MemoryOp[] = []
+    let plan: Proposal | null = null
     try {
       const db = getDb()
-      const [contextJson, block] = await Promise.all([loadCoachContext(nowMs(), memoryOn, run?.id ?? null), memoryOn ? loadMemoryBlock(db) : null])
-      const memory =
-        block === null
-          ? null
-          : { block, run: (name: string, toolInput: unknown) => runTool(name, toolInput, { db, history: () => loadHistory(), onMemory: (op) => mem.push(op) }), onTool: setTool }
-      const r = await streamCoach({ apiKey: key, model: settings.model, contextJson, messages: toApiMessages(base), signal: ac.signal, onText: setLive, memory })
+      const [contextJson, block, sched] = await Promise.all([loadCoachContext(nowMs(), memoryOn, run?.id ?? null), memoryOn ? loadMemoryBlock(db) : null, loadSchedule(today)])
+      const tools = {
+        defs: [...(block !== null ? COACH_TOOLS : []), ...(sched ? [SCHEDULE_TOOL] : [])],
+        run: (name: string, toolInput: unknown) => runTool(name, toolInput, { db, history: () => loadHistory(), onMemory: (op) => mem.push(op), schedule: () => loadSchedule(today), onProposal: (p) => (plan = p) }),
+        onTool: setTool,
+      }
+      const r = await streamCoach({ apiKey: key, model: settings.model, contextJson, messages: toApiMessages(base), signal: ac.signal, onText: setLive, memoryBlock: block, tools, schedule: !!sched })
       reply = {
         role: 'assistant',
-        text: r.text,
+        text: r.text.trim() || !plan ? r.text : 'Ini usulan perubahan jadwalnya.',
         at: nowMs(),
         costUsd: r.costUsd,
-        error: r.refused ? 'AI menolak menjawab pertanyaan ini. Coba ubah kalimatnya.' : r.truncated ? 'Jawaban terpotong karena terlalu panjang.' : !r.text.trim() ? 'AI tidak memberi jawaban.' : null,
+        error: r.refused ? 'AI menolak menjawab pertanyaan ini. Coba ubah kalimatnya.' : r.truncated ? 'Jawaban terpotong karena terlalu panjang.' : !r.text.trim() && !plan ? 'AI tidak memberi jawaban.' : null,
+        ...(plan && !r.refused ? { plan } : {}),
       }
     } catch (e) {
       const err = e instanceof CoachError ? e : null
@@ -130,6 +135,7 @@ export default function CoachPage() {
     coachStore.setChat(c.slice(0, -2))
     void send(q.text, q.run ?? null)
   }
+  const setPlan = (at: number, plan: Proposal) => coachStore.setChat(coachStore.get().chat.map((m) => (m.role === 'assistant' && m.at === at ? { ...m, plan } : m)))
   const total = chat.reduce((s, m) => s + (m.costUsd ?? 0), 0)
   const lastIdx = chat.length - 1
 
@@ -208,7 +214,7 @@ export default function CoachPage() {
           </div>
         )}
         {chat.map((m, i) => (
-          <Bubble key={`${m.at}-${i}`} m={m} mems={mems} onRetry={i === lastIdx && m.role === 'assistant' && m.error && m.error !== 'Dihentikan.' && !busy && online ? retry : undefined} />
+          <Bubble key={`${m.at}-${i}`} m={m} mems={mems} onPlan={busy ? undefined : (x) => setPlan(m.at, x)} onRetry={i === lastIdx && m.role === 'assistant' && m.error && m.error !== 'Dihentikan.' && !busy && online ? retry : undefined} />
         ))}
         {busy && (
           <div className="mr-6 rounded-2xl rounded-bl-md border border-line bg-surface px-3 py-2 text-sm text-ink-2" data-coach-msg="assistant" data-coach-streaming>
@@ -220,7 +226,6 @@ export default function CoachPage() {
             )}
           </div>
         )}
-        <div ref={endRef} />
       </div>
 
       <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] mt-3 space-y-1.5 bg-bg/95 pt-2 backdrop-blur">
@@ -335,7 +340,7 @@ function MemoryNotes({ ops, mems }: { ops: readonly MemoryOp[]; mems: readonly A
   )
 }
 
-function Bubble({ m, mems, onRetry }: { m: ChatMsg; mems: readonly AiMemory[] | undefined; onRetry?: () => void }) {
+function Bubble({ m, mems, onRetry, onPlan }: { m: ChatMsg; mems: readonly AiMemory[] | undefined; onRetry?: () => void; onPlan?: (p: Proposal) => void }) {
   if (m.role === 'user')
     return (
       <div className="ml-8 whitespace-pre-wrap rounded-2xl rounded-br-md bg-volt/15 px-3 py-2 text-sm text-ink" data-coach-msg="user">
@@ -356,6 +361,7 @@ function Bubble({ m, mems, onRetry }: { m: ChatMsg; mems: readonly AiMemory[] | 
           <RotateCcw size={12} aria-hidden /> Coba lagi
         </button>
       )}
+      {m.plan && <ProposalCard p={m.plan} onChange={onPlan} />}
       {m.mem && <MemoryNotes ops={m.mem} mems={mems} />}
       {(m.costUsd != null || (m.text && !m.error)) && (
         <div className="mt-1 flex items-center justify-end gap-3">

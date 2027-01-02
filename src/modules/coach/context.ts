@@ -17,6 +17,7 @@ import { SKIP_LABEL } from '../plan/skip'
 import type { Split } from '../streams/analyze'
 import type { FitnessSummary } from '../training'
 import type { monthlyHistory } from './history'
+import { canPropose, proposalEnd } from './propose'
 import { runLabel } from './suggest'
 import { physioOut, type PhysioFacts } from './physio'
 import { DAY_MS as DAY, addDays as shift, dayMs as ms } from '../../lib/dates'
@@ -36,6 +37,8 @@ export interface CoachContextInput {
   races: readonly PlanRace[]
   predictions: readonly { raceId: string; p: Prediction }[]
   workouts: readonly PlanWorkout[]
+  /** 0.11.51: sesi yang sudah selesai (termasuk yang cocok otomatis dengan lari) */
+  doneIds?: ReadonlySet<string>
   strength: readonly StrengthSession[]
   cross: readonly CrossSession[]
   /** split per km dari rekaman GPX/FIT/TCX (analyzeStream), per aktivitas */
@@ -238,10 +241,11 @@ export function buildCoachContext(i: CoachContextInput) {
       jarak_lomba_pb_berikutnya: t.next,
       status_target: t.target ? TARGET[t.target] : null,
     })),
-    rencana_7_hari: i.workouts
-      .filter((w) => w.date >= today && w.date <= shift(today, 6))
+    rencana: i.workouts
+      .filter((w) => w.date >= today && w.date <= proposalEnd(today))
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((w) => ({
+        id: w.id,
         tanggal: w.date,
         fase: w.phase,
         jenis: w.kind,
@@ -250,7 +254,8 @@ export function buildCoachContext(i: CoachContextInput) {
         menit: w.durationMin,
         pace: paceRange(w.paceSec),
         effort: w.effort || null,
-        status: w.status,
+        status: i.doneIds?.has(w.id) ? 'done' : w.status,
+        bisa_diubah: canPropose(w, { today, doneIds: i.doneIds ?? new Set() }),
         penyesuaian: w.adjustment ? `${w.adjustment.decision}:${w.adjustment.to}` : null,
         diubah: w.edit ? (w.edit.rest ? `${w.edit.reason}:istirahat` : w.edit.reason) : null,
         dilewati: w.status === 'skipped' ? (w.skip ? SKIP_LABEL[w.skip.reason] : 'tanpa alasan') : null,
@@ -290,9 +295,9 @@ export function contextSummary(c: CoachContext): ContextRow[] {
   if (ci > 0 || c.kesiapan_hari_ini.metrik.some((m) => m.nilai !== null)) rows.push({ id: 'readiness', label: 'Kesiapan', detail: ci ? `check-in ${ci} hari (tidur, HRV, RHR, rasa lelah)` : 'angka pagi hari ini' })
   if (c.beban_latihan) rows.push({ id: 'load', label: 'Beban latihan', detail: '7 hari terakhir vs rata-rata 28 hari' })
   if (c.lomba.length) rows.push({ id: 'races', label: 'Lomba & prediksi', detail: `${c.lomba.length} lomba · target & prediksi waktu` })
-  const plan = c.rencana_7_hari.length
+  const plan = c.rencana.length
   if (c.program || plan) {
-    const parts = [c.program ? `minggu ke-${c.program.minggu_ke} dari ${c.program.total_minggu}` : null, plan ? `${plan} sesi 7 hari ke depan` : null].filter(Boolean)
+    const parts = [c.program ? `minggu ke-${c.program.minggu_ke} dari ${c.program.total_minggu}` : null, plan ? `${plan} sesi sampai akhir minggu depan` : null].filter(Boolean)
     rows.push({ id: 'program', label: 'Program', detail: parts.join(' · ') })
   }
   if (c.fisiologi) rows.push({ id: 'physio', label: 'Fisiologi', detail: 'perkiraan VDOT, zona HR & ambang laktat' })

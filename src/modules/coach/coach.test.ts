@@ -184,8 +184,8 @@ describe('buildCoachContext', () => {
   it('lomba, prediksi, rencana 7 hari, check-in 14 hari', () => {
     expect(ctx.lomba[0]).toMatchObject({ nama: 'BTN Run 5K', target: '30:00', tujuan: 'PB', hari_lagi: 30, prediksi: { waktu: '30:50', confidence: 'sedang' } })
     expect(ctx.lomba[1]).toMatchObject({ tujuan: 'santai/fun', prediksi: null })
-    expect(ctx.rencana_7_hari).toHaveLength(1)
-    expect(ctx.rencana_7_hari[0]).toMatchObject({ judul: 'Tempo 3 km', pace: '6:20–6:40/km' })
+    expect(ctx.rencana).toHaveLength(1)
+    expect(ctx.rencana[0]).toMatchObject({ judul: 'Tempo 3 km', pace: '6:20–6:40/km' })
     expect(ctx.checkin_14_hari).toHaveLength(14)
     expect(ctx.checkin_14_hari.at(-1)!.nyeri).toEqual([{ area: 'knee', sisi: 'L', skor_0_10: 3 }])
     expect(ctx.strength_28_hari).toEqual({ sesi: 1, terakhir: day(3) })
