@@ -1,10 +1,11 @@
 /** 15O: data kartu tren check-in pagi — check-in 180+67 hari & hari lari keras (aturan sama dengan kalender Beranda). */
+import { readPhysio } from '../physio/readPhysio'
 import { dayIntensities } from '../../modules/calendar'
 import { listCheckins, rhrCheckins } from '../../modules/checkin'
 import { computeLoads, rpeByDate } from '../../modules/load'
-import { EMPTY_PHYSIO, PHYSIO_KEY, zoneContext, type PhysioSettings } from '../../modules/physio'
+import { EMPTY_PHYSIO, zoneContext } from '../../modules/physio'
 import { getActivePlan } from '../../modules/plan'
-import { getDb, getSetting } from '../../modules/storage'
+import { getDb } from '../../modules/storage'
 import { addDays } from '../../lib/dates'
 import { runTypes } from '../home/runTypes'
 import { allStreams } from '../../modules/streams/repo'
@@ -16,7 +17,7 @@ export async function loadCheckinTrend(today: string) {
     db.activities.toArray(),
     allStreams(db),
     getActivePlan(db),
-    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
+    readPhysio(db),
     db.performanceJournal.toArray(),
   ])
   const activities = all.filter((a) => a.date <= today)

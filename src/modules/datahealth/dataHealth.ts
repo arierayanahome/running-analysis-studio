@@ -101,9 +101,9 @@ export function checkDataHealth(i: HealthInput): HealthFinding[] {
   }
 
   const obs = estimateMaxHr(i.activities, i.today)
-  if (i.manualMaxHr !== null && obs && obs.recorded > i.manualMaxHr + 3) add({ id: 'maxhr', level: 'warn', title: 'HR maks isian lebih rendah dari yang tercatat', detail: `Isian ${i.manualMaxHr} bpm, tercatat ${obs.recorded} bpm (${dd(obs.basis.date)}, lonjakan sensor sudah dibuang). Zona HR jadi terlalu rendah.`, items: [], fix: ['runs', 'progress', 'physio'] })
+  if (i.manualMaxHr !== null && obs?.recorded && obs.basis && obs.recorded > i.manualMaxHr + 3) add({ id: 'maxhr', level: 'warn', title: 'HR maks isian lebih rendah dari yang tercatat', detail: `Isian ${i.manualMaxHr} bpm, tercatat ${obs.recorded} bpm (${dd(obs.basis.date)}, lonjakan sensor sudah dibuang). Zona HR jadi terlalu rendah.`, items: [], fix: ['runs', 'progress', 'physio'] })
 
-  if (!i.hasBody) add({ id: 'body', level: 'info', title: 'Tanggal lahir & jenis kelamin belum diisi', detail: 'Kategori VO2max dan kelas age-grade tidak tampil. Isi di Setelan › Profil.', items: [] })
+  if (!i.hasBody) add({ id: 'body', level: 'info', title: 'Tanggal lahir & jenis kelamin belum diisi', detail: 'Kategori VO2max dan kelas age-grade tidak tampil, dan HR maks tidak bisa diperkirakan dari umur. Isi di Setelan › Profil.', items: [] })
 
   if (i.activities.length && (i.lastBackupAt === null || i.now - i.lastBackupAt > BACKUP_STALE_DAYS * DAY))
     add({ id: 'backup', level: i.lastBackupAt === null ? 'warn' : 'info', title: i.lastBackupAt === null ? 'Belum pernah backup' : `Backup terakhir lebih dari ${BACKUP_STALE_DAYS} hari lalu`, detail: 'Data hanya ada di HP ini. Kalau HP hilang atau data browser terhapus, semuanya hilang. Pakai Export JSON di kartu Status data.', items: [] })

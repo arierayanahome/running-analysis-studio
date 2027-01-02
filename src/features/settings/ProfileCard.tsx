@@ -94,13 +94,13 @@ function ProfileForm({ name0, body0 }: { name0: string | null; body0: BodyProfil
         </p>
       )}
       <p className="mt-1.5 text-[11px] text-ink-3">
-        Disimpan hanya di HP ini dan ikut file cadangan. Tanggal lahir & jenis kelamin hanya untuk kategori VO2max (dewasa 20+) dan kelas age-grade VDOT (18+) — tidak dikirim ke Tanya AI maupun widget (widget hanya menerima nama kelasnya).
+        Disimpan hanya di HP ini dan ikut file cadangan. Tanggal lahir & jenis kelamin hanya untuk kategori VO2max (dewasa 20+) dan kelas age-grade VDOT (18+), serta perkiraan HR maks dari umur bila HR maks belum diisi. Keduanya tidak dikirim ke Tanya AI maupun widget; yang ikut hanya hasilnya (angka HR maks & zona ke Tanya AI, nama kelas ke widget).
       </p>
     </form>
   )
 }
 
-/** Tanggal lahir & jenis kelamin: hanya untuk kategori VO2max dan kelas age-grade VDOT. */
+/** Tanggal lahir & jenis kelamin: untuk kategori VO2max, kelas age-grade VDOT, dan perkiraan HR maks. */
 function BodyFields({ today, birth, sex, setBirth, setSex }: { today: string; birth: string; sex: string; setBirth: (v: string) => void; setSex: (v: string) => void }) {
   return (
     <div className="mt-4 border-t border-line pt-3" data-body-form>

@@ -1,3 +1,4 @@
+import { readPhysio } from '../physio/readPhysio'
 import { Lightbulb, Timer } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Card } from '../../components/ui/Card'
@@ -20,7 +21,6 @@ import {
   type TargetGap,
 } from '../../modules/insights'
 import { formatPace } from '../../modules/journal'
-import { EMPTY_PHYSIO, PHYSIO_KEY, type PhysioSettings } from '../../modules/physio'
 import { getActivePlan } from '../../modules/plan'
 import { RACE_CALENDAR_KEY, validCalendar } from '../../modules/race'
 import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
@@ -45,13 +45,13 @@ async function load(today: string) {
     db.activities.toArray(),
     allStreams(db),
     getActivePlan(db),
-    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
+    readPhysio(db),
     getSetting<unknown>(db, RACE_CALENDAR_KEY, []),
   ])
   const types = plainRunTypes(activities, streams, active, Date.now())
   const from = Date.parse(`${shiftMonth(today.slice(0, 7), -6)}-01T00:00:00Z`) - 42 * 86_400_000
   const races = seasonRaces(active?.plan.races ?? [], validCalendar(cal) ? cal : [], today)
-  return { activities, types, segments: bestSegments(streams, from), races, maxHr: physio?.maxHr ?? null, longest: longestRecentKm(activities, today, addDays(today, -42)) }
+  return { activities, types, segments: bestSegments(streams, from), races, maxHr: physio?.maxHr ?? null, ageMax: physio?.ageMax, longest: longestRecentKm(activities, today, addDays(today, -42)) }
 }
 
 /** Paket K: race predictor — lomba berikutnya vs target, grafik arah, semua lomba musim ini, pace yang dikejar, petunjuk data. */
@@ -62,7 +62,7 @@ export function PredictionPanel() {
   const [chartPick, setChartPick] = useState<number | null>(null)
   const view = useMemo(() => {
     if (!d) return null
-    const base: Omit<PredictInput, 'asOf' | 'distanceKm'> = { activities: d.activities, types: d.types, segments: d.segments, maxHr: d.maxHr }
+    const base: Omit<PredictInput, 'asOf' | 'distanceKm'> = { activities: d.activities, types: d.types, segments: d.segments, maxHr: d.maxHr, ageMax: d.ageMax }
     const cache = new Map<number, Prediction>()
     const at = (D: number) => cache.get(D) ?? cache.set(D, predict({ ...base, asOf: today, distanceKm: D })).get(D)!
     const hero = d.races.find((r) => !r.fun) ?? null

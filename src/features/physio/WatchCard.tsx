@@ -12,7 +12,7 @@ const mk = () => crypto.randomUUID()
 const dms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
 const fmt: Record<WatchKey, (v: number) => string> = { vo2: (v) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 }), ltHr: (v) => String(v), ltPace: (v) => formatPace(v) }
 
-const save = (s: PhysioSettings, watchLog: WatchEntry[]) => setSetting(getDb(), PHYSIO_KEY, { ...s, watchLog })
+const save = (s: PhysioSettings, watchLog: WatchEntry[]) => setSetting(getDb(), PHYSIO_KEY, { ...s, ageMax: undefined, watchLog })
 
 /** Perubahan yang ditulis sebagai kata: LT pace turun = lebih cepat = membaik. */
 function deltaText(k: WatchKey, now: number, prev: number | null, since: string | null): { text: string; good: boolean } | null {

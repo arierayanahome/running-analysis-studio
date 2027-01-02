@@ -1,8 +1,9 @@
 /** Paket B: data rekap tahunan dari IndexedDB (semua dihitung di HP, hanya saat kartu dibuka). */
+import { readPhysio } from '../physio/readPhysio'
 import { listCheckins } from '../../modules/checkin'
 import { listCross } from '../../modules/cross'
 import { predict } from '../../modules/insights'
-import { EMPTY_PHYSIO, estimateVdot, PHYSIO_KEY, type PhysioSettings } from '../../modules/physio'
+import { estimateVdot } from '../../modules/physio'
 import { RACE_CALENDAR_KEY, validCalendar } from '../../modules/race'
 import { raceRun } from '../../modules/rapor'
 import { buildRekap, rekapYears, type Rekap, type RekapRaceIn, type RekapSegment } from '../../modules/rekap'
@@ -34,7 +35,7 @@ export async function loadRekap(year: string, today: string): Promise<RekapData>
     listShoes(db),
     listCheckins(db, `${year}-01-01`),
     getSetting<unknown>(db, RACE_CALENDAR_KEY, []),
-    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
+    readPhysio(db),
   ])
   const activities = all.filter((a) => a.date <= today)
   const runs = activities.filter((a) => (a.distanceKm ?? 0) > 0)
@@ -60,7 +61,7 @@ export async function loadRekap(year: string, today: string): Promise<RekapData>
   const { types } = runTypes(activities, streams, active, Date.now())
   const plainTypes = new Map([...types].map(([k, v]) => [k, v.type]))
   const seg = new Map([...best].map(([id, bs]) => [id, bs.filter((b) => b.distM >= 3000)] as const).filter(([, bs]) => bs.length))
-  const pin = { activities, types: plainTypes, segments: seg, maxHr: physio.maxHr ?? null }
+  const pin = { activities, types: plainTypes, segments: seg, maxHr: physio.maxHr ?? null, ageMax: physio.ageMax }
   const startAt = `${year}-01-31` < until ? `${year}-01-31` : until
   const vS = estimateVdot({ ...pin, asOf: startAt })
   const vE = estimateVdot({ ...pin, asOf: until })

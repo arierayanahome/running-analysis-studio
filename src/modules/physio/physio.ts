@@ -38,6 +38,8 @@ export interface PhysioSettings {
   zonesManual?: [number, number, number, number] | null
   /** 15M: riwayat angka dari jam (VO2max & LT). Tidak ada = belum dimulai (dibuat dari angka saat ini). */
   watchLog?: WatchEntry[]
+  /** 0.11.49: HR maks dari umur — dihitung saat dibaca (`readPhysio`), tidak disimpan. */
+  ageMax?: number | null
 }
 export type LtSource = 'zepp' | 'app'
 export interface ZeppLt {
@@ -201,6 +203,8 @@ export interface PhysioInput {
   asOf: string
   /** HR maks dari Setelan (null = perkiraan dari data). Semua halaman harus mengisi ini sama → tingkat usaha & keyakinan seragam. */
   maxHr?: number | null
+  /** 0.11.49: lihat PredictInput.ageMax */
+  ageMax?: number | null
 }
 
 const ORDER: EffortLevel[] = ['hard', 'moderate', 'easy']
@@ -249,13 +253,13 @@ export function vdotSeries(input: Omit<PhysioInput, 'asOf'>, months: readonly st
 
 export interface HrMax {
   value: number | null
-  /** 'estimated' (0.11.47): belum ada lari yang mendekati HR maks, angkanya perkiraan */
-  source: 'manual' | 'observed' | 'estimated' | null
+  /** 'estimated' (0.11.47): belum ada lari yang mendekati HR maks, angkanya perkiraan; 'age' (0.11.49): dari umur */
+  source: 'manual' | 'observed' | 'estimated' | 'age' | null
 }
 /** Isian manual, atau analisa app (11M: HR tertinggi tercatat tanpa lonjakan sensor). */
-export function effectiveMaxHr(s: PhysioSettings, activities: readonly Activity[], asOf: string, est: MaxHrEstimate | null = estimateMaxHr(activities, asOf)): HrMax {
+export function effectiveMaxHr(s: PhysioSettings, activities: readonly Activity[], asOf: string, est: MaxHrEstimate | null = estimateMaxHr(activities, asOf, s.ageMax)): HrMax {
   if (s.maxHr) return { value: s.maxHr, source: 'manual' }
-  return est ? { value: est.value, source: est.estimated ? 'estimated' : 'observed' } : { value: null, source: null }
+  return est ? { value: est.value, source: est.fromAge ? 'age' : est.estimated ? 'estimated' : 'observed' } : { value: null, source: null }
 }
 
 // ---------- VO2max dari HR ----------
@@ -303,7 +307,7 @@ export function estimateHrVo2(analyses: readonly { activity: Activity; type: Run
   const value = r1(q(0.5))
   const confidence: Conf = maxHr.source === 'manual' && ests.length >= 12 && runs.size >= 3 ? 'medium' : 'low'
   const notes = ['Udara panas & lembap menaikkan HR di pace yang sama, sehingga angka ini cenderung lebih rendah dari sebenarnya.']
-  if (maxHr.source !== 'manual') notes.push(maxHr.source === 'estimated' ? 'HR maks masih perkiraan dari HR lari biasa — isi HR maks yang diketahui agar lebih tepat.' : 'HR maks memakai nilai tertinggi yang tercatat — isi HR maks yang diketahui agar lebih tepat.')
+  if (maxHr.source !== 'manual') notes.push(maxHr.source === 'age' ? 'HR maks masih perkiraan dari umur — isi HR maks yang diketahui agar lebih tepat.' : maxHr.source === 'estimated' ? 'HR maks masih perkiraan dari HR lari biasa — isi HR maks yang diketahui agar lebih tepat.' : 'HR maks memakai nilai tertinggi yang tercatat — isi HR maks yang diketahui agar lebih tepat.')
   return { value, range: [r1(q(0.25)), r1(q(0.75))], confidence, splits: ests.length, runs: runs.size, missing: null, notes }
 }
 
@@ -540,7 +544,7 @@ export function resolveZones(
   asOf: string,
   checkins: readonly Pick<Checkin, 'date' | 'rhr'>[] = [],
 ) {
-  const maxApp = estimateMaxHr(activities, asOf)
+  const maxApp = estimateMaxHr(activities, asOf, s.ageMax)
   const maxHr = effectiveMaxHr(s, activities, asOf, maxApp)
   // 11M: HR istirahat isian, atau median RHR check-in pagi
   const restApp = estimateRestHr(checkins, asOf)

@@ -18,6 +18,7 @@ const FIELDS: { k: keyof PhysioForm; label: string; unit: string; hint: string; 
 interface AppVals {
   /** angka analisa app, dipakai bila isian dikosongkan */
   maxApp?: number | null
+  maxFromAge?: boolean
   restApp?: number | null
   zonesAuto?: readonly number[] | null
 }
@@ -32,7 +33,7 @@ export function PhysioSheet({ open, onClose, settings, runs, ...app }: { open: b
 
 const ZK = ['z2', 'z3', 'z4', 'z5'] as const
 
-function PhysioFormView({ settings, runs, onDone, maxApp = null, restApp = null, zonesAuto = null }: { settings: PhysioSettings; runs: readonly Run[]; onDone: () => void } & AppVals) {
+function PhysioFormView({ settings, runs, onDone, maxApp = null, maxFromAge = false, restApp = null, zonesAuto = null }: { settings: PhysioSettings; runs: readonly Run[]; onDone: () => void } & AppVals) {
   const [f, setF] = useState<PhysioForm>(() => toPhysioForm(settings))
   const [from, setFrom] = useState(settings.lthrFrom)
   const [errors, setErrors] = useState<Partial<Record<keyof PhysioForm, string>>>({})
@@ -95,7 +96,7 @@ function PhysioFormView({ settings, runs, onDone, maxApp = null, restApp = null,
           {(k === 'maxHr' || k === 'restHr') && (
             <p className="mt-0.5 text-[11px] text-ink-3" data-physio-app-hint={k}>
               {(k === 'maxHr' ? maxApp : restApp) !== null
-                ? `Kosongkan → pakai analisa app: ${k === 'maxHr' ? maxApp : restApp} bpm${k === 'maxHr' ? ' (dari rekaman lari)' : ' (median RHR check-in)'}.`
+                ? `Kosongkan → pakai analisa app: ${k === 'maxHr' ? maxApp : restApp} bpm${k === 'maxHr' ? (maxFromAge ? ' (perkiraan dari umur)' : ' (dari rekaman lari)') : ' (median RHR check-in)'}.`
                 : k === 'maxHr'
                   ? 'Kosongkan → app memakai HR tertinggi yang tercatat saat lari.'
                   : 'Kosongkan → app memakai median RHR pagi dari check-in harian (belum ada).'}

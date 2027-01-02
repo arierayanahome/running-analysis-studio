@@ -1,3 +1,4 @@
+import { readPhysio } from '../physio/readPhysio'
 import { CalendarCheck, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useToday } from '../../lib/today'
 import { ZONE_COLORS } from '../physio/zoneColors'
@@ -7,10 +8,10 @@ import { Card } from '../../components/ui/Card'
 import { listCheckins } from '../../modules/checkin'
 import { buildWeekly, lastWeekOf, type WeeklyReport } from '../../modules/insights'
 import { getActivePlan } from '../../modules/plan'
-import { EMPTY_PHYSIO, PHYSIO_KEY, weekMix, zoneContext, type IntensityMix, type PhysioSettings } from '../../modules/physio'
+import { EMPTY_PHYSIO, weekMix, zoneContext, type IntensityMix } from '../../modules/physio'
 import { computeLoads, rpeByDate, weekLoad, type WeekLoad } from '../../modules/load'
 import { listShoes } from '../../modules/shoes'
-import { getDb, getSetting, useLiveQuery } from '../../modules/storage'
+import { getDb, useLiveQuery } from '../../modules/storage'
 import { runTypes } from './runTypes'
 import { listStrength } from '../../modules/strength'
 import { addDays as shift, weekdayOf } from '../../lib/dates'
@@ -34,7 +35,7 @@ export async function loadWeeklyInput(today: string) {
     listStrength(db),
     listCheckins(db),
     listShoes(db),
-    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
+    readPhysio(db),
     db.performanceJournal.toArray(),
   ])
   const { types } = runTypes(activities, streams, active, Date.now())

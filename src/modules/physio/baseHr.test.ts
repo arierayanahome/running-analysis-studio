@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { checkManualZones, effectiveRestHr, estimateMaxHr, estimateRestHr, hrReserve } from './baseHr'
+import { checkManualZones, effectiveRestHr, ageMaxHr, estimateMaxHr, estimateRestHr, hrReserve } from './baseHr'
 import { EMPTY_PHYSIO, resolveZones, toPhysioForm, validatePhysioForm } from './physio'
+import { observedMaxHr } from '../insights/predict'
 import type { Activity } from '../storage/types'
 
 const T = '2026-12-20'
@@ -11,7 +12,7 @@ describe('11M HR maks dari riwayat lari', () => {
     const r = estimateMaxHr([run('a', '2026-12-01', 181), run('b', '2026-12-05', 183), run('c', '2026-12-10', 199), run('d', '2026-11-20', 180)], T)!
     expect(r.value).toBe(183)
     expect(r.skipped).toEqual({ hr: 199, date: '2026-12-10' })
-    expect(r.basis.activityId).toBe('b')
+    expect(r.basis?.activityId).toBe('b')
     expect(r.confidence).toBe('medium')
   })
   it('lari keras yang memang tinggi (rata-rata ≥ 80% puncak) bukan lonjakan', () => {
@@ -81,5 +82,34 @@ describe('0.11.47 HR maks belum pernah tercatat', () => {
     expect(estimateMaxHr(easy, T)).toMatchObject({ value: 188, recorded: 156, estimated: true, confidence: 'low' })
     expect(estimateMaxHr([...easy, run('d', '2026-12-09', 184, 172)], T)).toMatchObject({ value: 184, recorded: 184, estimated: false })
     expect(estimateMaxHr(easy.slice(0, 2), T)).toMatchObject({ value: 156, estimated: false })
+  })
+})
+
+describe('0.11.49 HR maks dari umur', () => {
+  const many = (n: number, max: number, avg: number) => Array.from({ length: n }, (_, i) => run(`m${i}`, `2026-11-${String(i + 1).padStart(2, '0')}`, max, avg))
+  it('rumus Tanaka', () => expect([ageMaxHr(25), ageMaxHr(35), ageMaxHr(50)]).toEqual([191, 184, 173]))
+  it('belum ada lari ber-HR → umur; tanpa umur tetap null', () => {
+    expect(estimateMaxHr([], T, 184)).toMatchObject({ value: 184, recorded: null, fromAge: true, basis: null })
+    expect(estimateMaxHr([], T)).toBeNull()
+  })
+  it('baru 1–2 lari: 156 bukan HR maks; yang tercatat lebih tinggi dari umur tetap dipakai', () => {
+    expect(estimateMaxHr([run('a', '2026-12-01', 156, 140)], T, 184)).toMatchObject({ value: 184, recorded: 156, fromAge: true })
+    expect(estimateMaxHr([run('a', '2026-12-01', 190, 160)], T, 184)).toMatchObject({ value: 190, estimated: false, fromAge: false })
+  })
+  it('semua lari santai: perkiraan lari biasa dibatasi rentang umur s.d. +10', () => {
+    expect(estimateMaxHr(many(12, 156, 150), T, 184)).toMatchObject({ value: 188, estimated: true, fromAge: false })
+    expect(estimateMaxHr(many(12, 156, 150), T, 169)).toMatchObject({ value: 179, fromAge: true })
+    expect(estimateMaxHr(many(12, 145, 140), T, 191)).toMatchObject({ value: 191, fromAge: true })
+  })
+  it('≥ 10 lari & pernah keras: angka tercatat tidak bergeser', () => {
+    const acts = [...many(12, 160, 140), run('k', '2026-12-10', 175, 160)]
+    expect(estimateMaxHr(acts, T, 190)).toEqual(estimateMaxHr(acts, T))
+    expect(estimateMaxHr(acts, T, 190)!.value).toBe(175)
+  })
+  it('isian manual menang; zona & prediksi memakai angka yang sama', () => {
+    const acts = [{ id: 'a', date: '2026-12-10', maxHr: 156, avgHr: 140 } as Activity]
+    expect(resolveZones({ ...EMPTY_PHYSIO, ageMax: 184 }, acts, [], T).maxHr).toEqual({ value: 184, source: 'age' })
+    expect(resolveZones({ ...EMPTY_PHYSIO, maxHr: 178, ageMax: 184 }, acts, [], T).maxHr).toEqual({ value: 178, source: 'manual' })
+    expect(observedMaxHr(acts, T, 184)).toBe(184)
   })
 })

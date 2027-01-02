@@ -1,10 +1,11 @@
 /** 15P tahap 2: konteks penilaian mingguan — dimuat hanya bila minggu ini belum dinilai (sekali per minggu). */
+import { readPhysio } from '../physio/readPhysio'
 import { listCheckins, rhrCheckins } from '../../modules/checkin'
 import { computeLoads, rpeByDate } from '../../modules/load'
-import { EMPTY_PHYSIO, PHYSIO_KEY, zoneContext, type PhysioSettings } from '../../modules/physio'
+import { EMPTY_PHYSIO, zoneContext } from '../../modules/physio'
 import type { PlanWorkout, StrengthSession, TrainingPlan } from '../../modules/storage/types'
 import { evaluateWeek, type HoldResult } from '../../modules/plan'
-import { getDb, getSetting } from '../../modules/storage'
+import { getDb } from '../../modules/storage'
 import { addDays } from '../../lib/dates'
 import { runTypes } from '../home/runTypes'
 import { allStreams } from '../../modules/streams/repo'
@@ -15,7 +16,7 @@ export async function loadWeekVerdict(plan: TrainingPlan, workouts: readonly Pla
     listCheckins(db, addDays(today, -90)),
     db.activities.toArray(),
     allStreams(db),
-    getSetting<PhysioSettings>(db, PHYSIO_KEY, EMPTY_PHYSIO),
+    readPhysio(db),
     db.performanceJournal.toArray(),
   ])
   const activities = all.filter((a) => a.date <= today)
