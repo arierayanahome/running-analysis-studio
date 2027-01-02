@@ -4,7 +4,7 @@
  * tidak ada skor dan tidak ada rekomendasi.
  */
 import type { Activity, PlanWorkout, RunType } from '../storage/types'
-import { effectiveAll } from '../plan/effective'
+import { effectiveAll, isRestLike } from '../plan/effective'
 import { matchWorkouts } from '../plan/track'
 import { comparePlan, type PlanVerdict } from './classify'
 
@@ -136,15 +136,20 @@ export function buildRecap(input: {
   const byDate = new Map<string, RecapRun[]>()
   for (const r of runs) if (!movedRuns.has(r.activityId)) byDate.set(r.date, [...(byDate.get(r.date) ?? []), r])
 
+  // 0.11.53: jarak asli untuk penjumlahan; `RecapRun.km` sudah dibulatkan, hanya untuk ditampilkan per lari
+  const rawKm = (r: RecapRun) => byId.get(r.activityId)?.distanceKm ?? 0
+
   const ws = (input.workouts ?? []).filter((w) => w.kind !== 'strength' && w.date >= from && w.date < to).sort((a, b) => a.date.localeCompare(b.date))
   const usedDates = new Set<string>()
   const sessions: RecapSession[] = ws.map((w) => {
+    // 0.11.53: sesi yang dilewati / dijadikan istirahat tidak jadi "dijalani" karena ada lari di hari itu (sama dengan
+    // effectiveStatus di Ringkas & Jadwal); larinya = lari tambahan
+    if (w.status === 'skipped' || isRestLike(w)) return { workout: w, status: w.status === 'skipped' ? 'skipped' : 'adjusted', runs: [], actual: null, actualSource: null }
     const other = moved.get(w.id)
     const rs = other ? [other] : usedDates.has(w.date) ? [] : (byDate.get(w.date) ?? [])
     if (rs.length && !other) usedDates.add(w.date)
     if (!rs.length) {
-      const rest = (w.adjustment?.decision === 'applied' && w.adjustment.to === 'rest') || !!w.edit?.rest
-      const status: SessionStatus = w.status === 'skipped' ? 'skipped' : rest && w.status !== 'done' ? 'adjusted' : w.date < today ? (w.status === 'done' ? 'done-unknown' : 'missed') : w.status === 'done' ? 'done-unknown' : 'upcoming'
+      const status: SessionStatus = w.date < today ? (w.status === 'done' ? 'done-unknown' : 'missed') : w.status === 'done' ? 'done-unknown' : 'upcoming'
       return { workout: w, status, runs: [], actual: null, actualSource: null }
     }
     const typed = rs.filter((r) => r.type !== null)
@@ -157,7 +162,7 @@ export function buildRecap(input: {
   })
   const extras = input.workouts ? runs.filter((r) => !movedRuns.has(r.activityId) && !usedDates.has(r.date)) : []
 
-  const c = { planned: sessions.length, done: 0, match: 0, harder: 0, easier: 0, different: 0, unknown: 0, missed: 0, skipped: 0, adjusted: 0, upcoming: 0 }
+  const c = { planned: sessions.filter((s) => !isRestLike(s.workout)).length, done: 0, match: 0, harder: 0, easier: 0, different: 0, unknown: 0, missed: 0, skipped: 0, adjusted: 0, upcoming: 0 }
   for (const s of sessions) {
     if (s.status === 'match' || s.status === 'harder' || s.status === 'easier' || s.status === 'different') {
       c.done++
@@ -168,24 +173,24 @@ export function buildRecap(input: {
     } else c[s.status]++
   }
 
-  const actualKm = r1(runs.reduce((t, r) => t + r.km, 0))
+  const actualKm = r1(runs.reduce((t, r) => t + rawKm(r), 0))
   // 0.11.37: rencana setelah "Pakai saran", sama dengan Jadwal
   const eff = effectiveAll(ws)
   const pk = eff.reduce((t, w) => t + (w.distanceKm ?? 0), 0)
   const plannedKm = input.workouts ? r1(pk) : null
   const pEasy = eff.filter((w) => plannedIntensity(w) === 'easy').reduce((t, w) => t + (w.distanceKm ?? 0), 0)
-  const mix = mixOf(runs)
+  const mix = mixOf(runs.map((r) => ({ km: rawKm(r), type: r.type })))
 
   const parts: string[] = []
-  if (sessions.length) {
-    const due = c.planned - c.upcoming - c.adjusted
+  if (c.planned) {
+    const due = c.planned - c.upcoming
     parts.push(`${c.done} dari ${due} sesi terencana dijalani`)
     if (c.harder) parts.push(`${c.harder} lebih berat`)
     if (c.easier) parts.push(`${c.easier} lebih ringan`)
     if (c.different) parts.push(`${c.different} beda jenis`)
     if (c.missed) parts.push(`${c.missed} terlewat`)
-    if (c.adjusted) parts.push(`${c.adjusted} diistirahatkan (kondisi badan)`)
   } else parts.push(`${runs.filter((r) => r.km > 0).length} lari`)
+  if (c.adjusted) parts.push(`${c.adjusted} diistirahatkan (kondisi badan)`)
   if (extras.length) parts.push(`${extras.length} lari tambahan`)
   if (mix.easyPct !== null) parts.push(`porsi santai ${mix.easyPct}%${pk > 0 ? ` (rencana ${Math.round((pEasy / pk) * 100)}%)` : ''}`)
 

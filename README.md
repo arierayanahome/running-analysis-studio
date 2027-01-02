@@ -192,6 +192,7 @@ Android PWA, offline-first, tanpa server, tanpa akun. Semua data tersimpan di pe
 | Tanya AI per lari | Tombol Tanya AI di detail lari (split & waktu per zona lari itu ikut dikirim, juga lari lama), contoh pertanyaan mengikuti kondisi, dan AI mengenali pengguna hanya dari datanya. Versi 0.11.50 | ✅ Selesai |
 | Usulan jadwal dari Tanya AI | AI bisa mengusulkan ubah jenis/jarak, pindah hari, atau istirahat (minggu ini & minggu depan) lewat kartu Terapkan/Batal; jadwal tidak berubah tanpa ketukan, dan bisa diurungkan. Versi 0.11.51 | ✅ Selesai |
 | Pengingat kalender & sesi baru dari AI | Jadwal berubah setelah dikirim → pengingat kirim ulang di atas Jadwal (semua minggu) dan di kartu usulan; AI bisa mengusulkan sesi baru di hari kosong. Versi 0.11.52 | ✅ Selesai |
+| Angka minggu ini sama di semua tampilan | Km minggu ini & jumlah sesi sama di Beranda Ringkas, Beranda Lengkap, Rekap, dan Peta latihan: jarak asli dijumlah dulu baru dibulatkan; sesi yang dijadikan istirahat tidak ikut dihitung. Versi 0.11.53 | ✅ Selesai |
 | 6 — Optimization & QA | Log diagnostik lokal + "Salin laporan diagnostik", opsi Paksa CPU, QA otomatis (memori, video berat, pembatalan, offline, bundle) — docs/QA.md. **Belum diuji di Android nyata** | 🧪 Menunggu uji perangkat |
 
 Fitur yang belum dibangun ditandai jelas di aplikasi ("Belum tersedia — Phase N").

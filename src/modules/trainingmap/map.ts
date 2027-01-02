@@ -197,7 +197,8 @@ export function buildTrainingMap({ activities, today, end, weeks = MAP_WEEKS, ra
       const planKm = p !== undefined ? round1(p) : null
       if (km !== null) {
         runDays++
-        done += km
+        // 0.11.53: jumlahkan jarak asli, baru dibulatkan — sama dengan Beranda & Jadwal
+        done += raw!
         longest = Math.max(longest ?? 0, km)
         maxKm = Math.max(maxKm, km)
       }
@@ -234,7 +235,7 @@ export function buildTrainingMap({ activities, today, end, weeks = MAP_WEEKS, ra
   // minggu terberat tidak menghitung lomba itu sendiri (biar jelas porsi latihannya)
   let heaviest: TrainingMap['heaviest'] = null
   out.forEach((w, index) => {
-    const km = round1(w.days.reduce((s, x) => s + (x.km !== null && !x.race ? x.km : 0), 0))
+    const km = round1(w.days.reduce((s, x) => s + (x.km !== null && !x.race ? byDay.get(x.date)! : 0), 0))
     if (km > 0 && (!heaviest || km > heaviest.km)) heaviest = { index, km }
   })
   return { weeks: out, from: firstMon, to, runDays, plannedDays, totalKm: round1(total), longestKm: longest, heaviest, maxKm, race }

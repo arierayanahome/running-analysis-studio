@@ -1908,3 +1908,9 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 
 - `calendarPending` membandingkan semua minggu yang pernah dikirim dengan jadwal. `CalendarNotice` tampil di atas Jadwal dan di `ProposalCard` setelah Terapkan (`ids` = sesi kartu itu); keduanya membuka `SendForm` yang sama. Tombol per minggu di bawah daftar hari (0.11.41) tetap.
 - `usulkan_jadwal` menerima `tambah` (tanggal, jenis, km). Hanya di `emptyDays` (tanpa sesi apa pun, hari ini s.d. akhir minggu depan, minggu berprogram). Sesinya `blankSession` + `buildEdit`, sama dengan "Tambah sesi" manual (`added`), dan `ProposalRow.add` membuat Urungkan menghapusnya. Data AI mendapat `hari_kosong`.
+
+### Angka minggu ini sama di semua tampilan (0.11.53)
+
+- `buildRecap` (Beranda Lengkap, Rekap, rangkuman mingguan) dan `buildTrainingMap` menjumlah `distanceKm` asli lalu membulatkan sekali, sama dengan `ringkasWeek` & `weekSummaries`. `RecapRun.km` / `MapDay.km` tetap dibulatkan untuk tampilan per lari/hari.
+- Sesi `isRestLike` tidak masuk `counts.planned` / `done` (tetap tampil di daftar sesi sebagai "Disesuaikan", dihitung di `counts.adjusted`). Sesi yang dilewati tetap `skipped` walau ada lari di hari itu (aturan `effectiveStatus`). Lari di hari istirahat/dilewati = `extras`. Jumlah sesi kunci rangkuman mingguan juga tanpa sesi istirahat.
+- `src/modules/audit/sync.test.ts` membandingkan angka antar tampilan pada minggu acak (benih tetap).
