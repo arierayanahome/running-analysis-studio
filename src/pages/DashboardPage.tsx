@@ -4,7 +4,7 @@ import { hrefFor, navigate, useRoute } from '../app/router'
 import { HomeInlineEditor } from '../features/home/HomeInlineEditor'
 import { HomeLayoutEditor } from '../features/home/HomeLayoutEditor'
 import type { HomeCardAvailability, HomeCardId } from '../modules/layout'
-import { BadmintonSheet, DaySheet } from '../features/home/DaySheet'
+import { DaySheet } from '../features/home/DaySheet'
 import { InjuryChip, MonthCard, StartCard, VolumeCard } from '../features/home/HomeCards'
 import { RaceStatusCard } from '../features/home/RaceStatusCard'
 import { DotCalendarCard, RaceTilesCard } from '../features/home/HomeTop'
@@ -26,14 +26,11 @@ import { getDb, setSetting } from '../modules/storage'
 export default function DashboardPage() {
   const { q, today } = useHomeData()
   const d = q.status === 'ready' ? q.data : null
-  // #dashboard/badminton membuka sheet "Catat badminton" (aksi cepat ＋, 10I); #dashboard/checkin ditangani header global
+  // #dashboard/checkin ditangani header global
   const { params } = useRoute()
   const [day, setDay] = useState<string | null>(null)
   const view = useHomeView()
   const closeDay = useCallback(() => setDay(null), [])
-  const closeBadminton = useCallback(() => {
-    if (window.location.hash.startsWith('#dashboard/badminton')) navigate('dashboard')
-  }, [])
   const checkin = () => navigate('dashboard', 'checkin')
 
   // Kartu mana yang punya isi sekarang (10H) — dipakai Beranda & kedua mode atur, supaya nomor di daftar = posisi di Beranda
@@ -142,7 +139,6 @@ export default function DashboardPage() {
       )}
 
       {d && <DaySheet date={day} data={d.calendar} today={today} onClose={closeDay} onNavigate={setDay} />}
-      <BadmintonSheet open={params[0] === 'badminton'} today={today} onClose={closeBadminton} />
     </div>
   )
 }

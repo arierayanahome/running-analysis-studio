@@ -15,7 +15,7 @@ import { appTime } from '../../lib/tz'
 import { effectiveStatus, matchWorkouts } from '../../modules/plan/track'
 import type { TypeSource } from '../../modules/streams'
 import { DOT_COLOR, MARK_LABEL } from './HomeTop'
-import { SessionLogForm, SessionLogSheet, type LogTarget } from './SessionLog'
+import { SessionLogSheet, type LogTarget } from './SessionLog'
 import { monthCalendar, type DayIntensity, type IntensityReason } from '../../modules/calendar'
 import { templateById } from '../../modules/strength'
 import { RUN_TYPE_LABEL, RUN_TYPES } from '../../modules/streams/classify'
@@ -63,7 +63,7 @@ const WEEKDAY = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 const SWIPE_MIN = 60
 
 /**
- * Detail satu hari di kalender titik (10I: statistik lari + split per km; catat badminton lewat ＋ › Catat badminton).
+ * Detail satu hari di kalender titik (10I: statistik lari + split per km; catat & rencanakan di bagian bawah).
  * 10M: geser kiri = hari berikutnya, geser kanan = hari sebelumnya (juga tombol ‹ ›).
  */
 export function DaySheet({ date, data, today, onClose, onNavigate }: { date: string | null; data: DayData; today: string; onClose: () => void; onNavigate?: (date: string) => void }) {
@@ -575,14 +575,5 @@ function RunTypeRow({ a, data }: { a: Activity; data: DayData }) {
         </div>
       )}
     </div>
-  )
-}
-
-/** Sheet "Catat badminton" dari kalender Beranda (10I) — tanggal bisa diganti. */
-export function BadmintonSheet({ open, today, onClose }: { open: boolean; today: string; onClose: () => void }) {
-  return (
-    <BottomSheet open={open} title="Catat badminton" onClose={onClose}>
-      {open && <SessionLogForm key={today} t={{ kind: 'badminton', date: today, prev: null }} maxDate={today} />}
-    </BottomSheet>
   )
 }

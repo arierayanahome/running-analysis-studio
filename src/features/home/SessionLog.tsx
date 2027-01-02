@@ -36,29 +36,22 @@ export type LogTarget =
   | { kind: 'strength'; date: string; prev: StrengthSession | null; plan: { templateId: string | null; name: string } }
 
 /** Popup isian hasil sesi strength / badminton: semua kolom opsional. */
-export function SessionLogForm({ t, maxDate, onDone }: { t: LogTarget; /** terisi = tanggal bisa diganti, paling akhir tanggal ini */ maxDate?: string; onDone?: () => void }) {
+function SessionLogForm({ t, onDone }: { t: LogTarget; onDone: () => void }) {
   const [f, setForm] = useState<LogForm>(() => (t.prev ? (t.kind === 'badminton' ? crossForm(t.prev) : strengthForm(t.prev)) : EMPTY_LOG))
-  const [date, setDate] = useState(t.date)
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const set = (x: LogForm) => {
     setForm(x)
     setError(null)
-    setSaved(false)
   }
   const submit = async () => {
     const v = parseLog(f)
     if ('error' in v) return setError(v.error)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (maxDate && date > maxDate)) return setError('Tanggal tidak valid.')
     setBusy(true)
     try {
-      if (t.kind === 'badminton') await saveCrossLog(getDb(), date, v.value, t.prev)
-      else await saveStrengthLog(getDb(), date, v.value, t.prev, t.plan)
-      if (!t.prev) setForm(EMPTY_LOG)
-      setError(null)
-      setSaved(true)
-      onDone?.()
+      if (t.kind === 'badminton') await saveCrossLog(getDb(), t.date, v.value, t.prev)
+      else await saveStrengthLog(getDb(), t.date, v.value, t.prev, t.plan)
+      onDone()
     } catch {
       setError('Gagal menyimpan. Coba lagi.')
     } finally {
@@ -74,22 +67,6 @@ export function SessionLogForm({ t, maxDate, onDone }: { t: LogTarget; /** teris
         void submit()
       }}
     >
-      {maxDate && (
-        <label className="block text-xs text-ink-2">
-          Tanggal
-          <input
-            type="date"
-            value={date}
-            max={maxDate}
-            onChange={(e) => {
-              setDate(e.target.value)
-              setSaved(false)
-            }}
-            className="mt-1 block h-11 w-full min-w-0 rounded-lg border border-line bg-surface-2 px-3 text-base text-ink"
-            {...{ [`data-${t.kind}-date`]: '' }}
-          />
-        </label>
-      )}
       <LogFields f={f} set={set} prefix={t.kind} />
       <fieldset>
         <legend className="text-xs text-ink-2">
@@ -117,11 +94,6 @@ export function SessionLogForm({ t, maxDate, onDone }: { t: LogTarget; /** teris
       {error && (
         <p role="alert" className="text-xs text-bad" data-log-error>
           {error}
-        </p>
-      )}
-      {saved && (
-        <p role="status" className="text-xs text-ok" {...{ [`data-${t.kind}-saved`]: '' }}>
-          Tersimpan — muncul di kalender.
         </p>
       )}
       <button type="submit" disabled={busy} className="h-11 w-full rounded-xl bg-volt text-sm font-semibold text-volt-ink disabled:opacity-60" {...{ [`data-${t.kind}-save`]: '' }}>
