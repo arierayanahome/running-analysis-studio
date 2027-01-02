@@ -16,7 +16,7 @@ import {
   mixByWeek,
   explainVo2,
   vdotSeries,
-  ZONE_LABEL,
+  ZONE_LABEL, ZONE_PERIOD_DAYS,
   ZONE_METHOD_LABEL,
   zoneMethodText,
   PHYSIO_KEY,
@@ -410,16 +410,16 @@ export function MixBar({ m }: { m: IntensityMix }) {
   )
 }
 
-/** Distribusi intensitas 4 minggu + 8 minggu terakhir (hanya lari ber-HR). */
+/** Distribusi intensitas 30 hari + 8 minggu terakhir (hanya lari ber-HR). */
 export function IntensityPanel() {
   const today = useToday()
   const q = useLiveQuery(() => loadPhysioBase(today), [today])
   const d = q.status === 'ready' ? q.data : null
   const view = useMemo(() => {
     if (!d?.zones) return null
-    const four = intensityMix(d.activities, d.streamById, d.zones, d.maxHr.value, shiftDay(today, -27), shiftDay(today, 1))
+    const month = intensityMix(d.activities, d.streamById, d.zones, d.maxHr.value, shiftDay(today, 1 - ZONE_PERIOD_DAYS.month), shiftDay(today, 1))
     const weeks = mixByWeek(d.activities, d.streamById, d.zones, d.maxHr.value, mondayOf(today), 8)
-    return { four, weeks }
+    return { month, weeks }
   }, [d, today])
   if (!d) return null
   return (
@@ -427,12 +427,12 @@ export function IntensityPanel() {
       <div className="space-y-3" data-intensity-panel>
         {!view ? (
           <p className="text-sm text-ink-2">Butuh HR maks untuk menghitung zona.</p>
-        ) : !view.four ? (
+        ) : !view.month ? (
           <p className="text-sm text-ink-2" data-intensity-empty>
-            Belum ada lari dengan rekaman HR (GPX) dalam 4 minggu terakhir.
+            Belum ada lari dengan rekaman HR (GPX) dalam 30 hari terakhir.
           </p>
         ) : (
-          <IntensitySummary m={view.four} />
+          <IntensitySummary m={view.month} />
         )}
         {view && (
           <ul className="space-y-1.5 text-xs" data-intensity-weeks>

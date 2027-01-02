@@ -1,11 +1,12 @@
 /** GpxPoint[] → ActivityStream (tanpa koordinat). */
 import type { ActivityStream } from '../storage/types'
 import { haversine, type GpxPoint } from './gpx'
+import { heldSpans, MAX_SPEED, MIN_MOVING_SPEED } from './held'
 
-/** > 8 m/dtk (±2:05/km) dianggap lompatan GPS, bukan lari. */
-export const MAX_SPEED = 8
+// > 8 m/dtk (±2:05/km) dianggap lompatan GPS, bukan lari
+export { MAX_SPEED, MIN_MOVING_SPEED }
+
 export const MAX_MOVING_GAP = 30
-export const MIN_MOVING_SPEED = 0.5
 
 const r1 = (v: number) => Math.round(v * 10) / 10
 const median = (xs: number[]) => {
@@ -25,17 +26,23 @@ export function buildStream(pts: readonly GpxPoint[], meta: { activityId: string
   let dist = 0
   let gaps = 0
   let jumps = 0
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1]!
-    const b = pts[i]!
-    const dt = (b.t - a.t) / 1000
+  const segs = pts.map((b, i) => {
+    const a = pts[i - 1]
+    if (!a) return 0
     // 10K: jarak dari perangkat (FIT/TCX) bila ada di kedua titik; selain itu dari posisi GPS; tanpa keduanya 0
-    const seg =
-      a.dist != null && b.dist != null
-        ? Math.max(0, b.dist - a.dist)
-        : a.lat !== null && a.lon !== null && b.lat !== null && b.lon !== null
-          ? haversine(a.lat, a.lon, b.lat, b.lon)
-          : 0
+    return a.dist != null && b.dist != null
+      ? Math.max(0, b.dist - a.dist)
+      : a.lat !== null && a.lon !== null && b.lat !== null && b.lon !== null
+        ? haversine(a.lat, a.lon, b.lat, b.lon)
+        : 0
+  })
+  const secs = pts.map((p) => (p.t - t0) / 1000)
+  // 0.11.58: posisi yang tertahan beberapa detik diratakan (lihat held.ts)
+  for (const { from, to, speed } of heldSpans(secs, segs)) for (let i = from; i <= to; i++) segs[i] = speed * (secs[i]! - secs[i - 1]!)
+  for (let i = 1; i < pts.length; i++) {
+    const b = pts[i]!
+    const dt = (b.t - pts[i - 1]!.t) / 1000
+    const seg = segs[i]!
     intervals.push(dt)
     if (dt > MAX_MOVING_GAP) gaps++
     const speed = dt > 0 ? seg / dt : Infinity

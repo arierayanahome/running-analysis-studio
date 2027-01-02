@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, ActivityStream } from '../storage/types'
 import type { StreamAnalysis } from '../streams/analyze'
-import { buildZones, compareLt, EMPTY_PHYSIO, resolveZones, validPhysio, zoneMethodText, lastFourWeeksMix, mixAdvice, mixByWeek, mixInsight, validatePhysioForm, zoneContext, estimateHrVo2, estimateLthr, estimateVdot, intensityMix, lthrFromTest, paceAt, timeInZones, timeAtVdot, vdotOf, zoneOf, zoneConfidence, zoneDelta, easyPrevPct, zoneDistribution, zoneRanges, zoneStats } from './physio'
+import { buildZones, compareLt, EMPTY_PHYSIO, resolveZones, validPhysio, zoneMethodText, lastMonthMix, mixAdvice, mixByWeek, mixInsight, validatePhysioForm, zoneContext, estimateHrVo2, estimateLthr, estimateVdot, intensityMix, lthrFromTest, paceAt, timeInZones, timeAtVdot, vdotOf, zoneOf, zoneConfidence, zoneDelta, easyPrevPct, zoneDistribution, zoneRanges, zoneStats } from './physio'
 
 let seq = 0
 const act = (date: string, km: number, sec: number, o: Partial<Activity> = {}): Activity => ({ id: `act-${String(++seq).padStart(4, '0')}`, source: 'gpx', dedupeKey: `k${seq}`, name: `Lari ${seq}`, sport: 'run', sportRaw: 'run', startTime: Date.parse(`${date}T06:00:00Z`), date, distanceKm: km, movingSec: sec, elapsedSec: sec, elevationGainM: 0, avgHr: null, maxHr: null, importedAt: 0, ...o })
@@ -145,13 +145,13 @@ describe('distribusi intensitas & insight', () => {
     expect(mixInsight({ ...m, runs: 4 }, true)!.advice).toMatch(/Z2/)
     expect(mixInsight({ ...m, runs: 4, lowPct: 85 }, true)).toBeNull()
   })
-  it('zoneContext: HR maks manual → zona andal; mix 4 minggu & per minggu', () => {
+  it('zoneContext: HR maks manual → zona andal; mix 30 hari & per minggu', () => {
     const runs = [...mk(3, 140, 10), ...mk(2, 155, 2)]
     const acts = runs.map((r) => r.a)
     const ctx = zoneContext({ ...EMPTY_PHYSIO, maxHr: 190, restHr: 50 }, acts, runs.map((r) => r.s), () => 'easy', T)
     expect(ctx.reliable).toBe(true)
     expect(ctx.zones?.method).toBe('hrr')
-    const m = lastFourWeeksMix(ctx, acts, T)!
+    const m = lastMonthMix(ctx, acts, T)!
     expect(m.runs).toBe(5)
     expect(m.lowPct).toBe(60)
     const weeks = mixByWeek(acts, ctx.streamMap, ctx.zones!, 190, '2026-12-14', 3)
@@ -159,7 +159,7 @@ describe('distribusi intensitas & insight', () => {
     expect(weeks.map((w) => w.mix?.lowPct ?? null)).toEqual([0, 100, null])
     const noMax = zoneContext(EMPTY_PHYSIO, acts, runs.map((r) => r.s), () => null, T)
     expect(noMax.zones).toBeNull()
-    expect(lastFourWeeksMix(noMax, acts, T)).toBeNull()
+    expect(lastMonthMix(noMax, acts, T)).toBeNull()
   })
 })
 

@@ -1,5 +1,6 @@
 export * from './gpx'
 export * from './build'
+export { unheldStream } from './held'
 export * from './analyze'
 export * from './trends'
 export * from './repo'
