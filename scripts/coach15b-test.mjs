@@ -98,6 +98,7 @@ await page.keyboard.press('Escape')
 await page.waitForTimeout(400)
 
 // 4) pertanyaan pertama berhasil → salin, biaya, contoh pertanyaan di atas kolom ketik
+const ditanya = (await page.locator('[data-coach-suggest]').first().innerText()).trim() // 0.11.50: contoh ikut kondisi, tidak lagi tetap
 await page.locator('[data-coach-suggest]').first().click()
 await page.locator('[data-coach-cost]').waitFor()
 const copy = page.locator('[data-coach-copy]').first()
@@ -105,7 +106,7 @@ await copy.click()
 await page.waitForTimeout(200)
 check('tombol Salin menyalin jawaban', (await copy.getAttribute('data-coach-copy')) === 'done' && /cukup aman/.test(await page.evaluate(() => navigator.clipboard.readText())))
 const chips = await page.locator('[data-coach-chip]').allInnerTexts()
-check('contoh pertanyaan tetap ada (tanpa yang sudah ditanya)', chips.length === 3 && !chips.includes('Minggu ini terlalu berat nggak?'), chips.join(' | '))
+check('contoh pertanyaan tetap ada (tanpa yang sudah ditanya)', chips.length === 3 && !chips.includes(ditanya), chips.join(' | '))
 await page.locator('[data-coach-input]').fill('Halo')
 check('contoh pertanyaan hilang saat mengetik', (await page.locator('[data-coach-chips]').count()) === 0)
 await page.locator('[data-coach-input]').fill('')

@@ -1,16 +1,17 @@
-import { Brain, Check, Copy, Eye, Loader2, MessageCircle, RotateCcw, Send, Settings, Square, Trash2, WifiOff } from 'lucide-react'
+import { Brain, Check, Copy, Eye, Loader2, MessageCircle, Footprints, RotateCcw, Send, Settings, Square, Trash2, WifiOff, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { hrefFor } from '../app/router'
+import { hrefFor, navigate, useRoute } from '../app/router'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader } from '../components/ui/PageHeader'
 import { cn } from '../lib/cn'
+import { useToday } from '../lib/today'
 import { CoachError, streamCoach } from '../features/coach/client'
 import { DataPreviewSheet } from '../features/coach/DataPreviewSheet'
-import { loadCoachContext, loadHistory } from '../features/coach/loadContext'
+import { loadAsk, loadCoachContext, loadHistory } from '../features/coach/loadContext'
 import { MemoryConsent } from '../features/coach/MemoryConsent'
 import { MemorySheet } from '../features/coach/MemorySheet'
 import { coachStore, useCoach } from '../features/coach/store'
-import { archiveChat, canUndo, formatUsd, KIND_LABEL, listMemories, loadMemoryBlock, modelInfo, runTool, SUGGESTIONS, toApiMessages, TOOL_LABEL, undoMemory, type ChatMsg, type MemoryOp } from '../modules/coach'
+import { archiveChat, canUndo, formatUsd, KIND_LABEL, listMemories, loadMemoryBlock, modelInfo, runTool, toApiMessages, TOOL_LABEL, undoMemory, type ChatMsg, type ChatRun, type MemoryOp } from '../modules/coach'
 import { getDb } from '../modules/storage'
 import type { AiMemory } from '../modules/storage/types'
 import { useLiveQuery } from '../modules/storage/useLiveQuery'
@@ -52,6 +53,12 @@ function Rich({ text }: { text: string }) {
 export default function CoachPage() {
   const { settings, ready, chat } = useCoach()
   const online = useOnlineStatus()
+  const today = useToday()
+  const { params } = useRoute()
+  const focusId = params[0] === 'run' ? (params[1] ?? null) : null
+  const ask = useLiveQuery(() => loadAsk(today, focusId), [today, focusId]).data
+  const focus = focusId ? (ask?.run ?? null) : null
+  const list = ask?.list ?? []
   const [input, setInput] = useState('')
   const [live, setLive] = useState<string | null>(null)
   const [preview, setPreview] = useState(false)
@@ -73,11 +80,11 @@ export default function CoachPage() {
     if (memoryOn) void archiveChat(getDb(), coachStore.get().chat).catch(() => {})
   }, [memoryOn])
 
-  const send = async (raw: string) => {
+  const send = async (raw: string, run: ChatRun | null = focus) => {
     const q = raw.trim()
     const key = coachStore.apiKey()
     if (!q || busy || !key || !online) return
-    const base: ChatMsg[] = [...coachStore.get().chat, { role: 'user', text: q.slice(0, 2000), at: nowMs() }]
+    const base: ChatMsg[] = [...coachStore.get().chat, { role: 'user', text: q.slice(0, 2000), at: nowMs(), ...(run ? { run } : {}) }]
     coachStore.setChat(base)
     setInput('')
     setLive('')
@@ -87,7 +94,7 @@ export default function CoachPage() {
     const mem: MemoryOp[] = []
     try {
       const db = getDb()
-      const [contextJson, block] = await Promise.all([loadCoachContext(nowMs(), memoryOn), memoryOn ? loadMemoryBlock(db) : null])
+      const [contextJson, block] = await Promise.all([loadCoachContext(nowMs(), memoryOn, run?.id ?? null), memoryOn ? loadMemoryBlock(db) : null])
       const memory =
         block === null
           ? null
@@ -121,7 +128,7 @@ export default function CoachPage() {
     const q = c.at(-2)
     if (busy || !last || last.role !== 'assistant' || !last.error || q?.role !== 'user') return
     coachStore.setChat(c.slice(0, -2))
-    void send(q.text)
+    void send(q.text, q.run ?? null)
   }
   const total = chat.reduce((s, m) => s + (m.costUsd ?? 0), 0)
   const lastIdx = chat.length - 1
@@ -192,9 +199,9 @@ export default function CoachPage() {
           <div className="rounded-2xl border border-line bg-surface p-3 text-sm text-ink-2">
             <p>Tanyakan apa saja tentang latihan Anda. AI membaca ringkasan angka dari aplikasi (lihat ikon mata), bukan video atau GPS.</p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" disabled={!online} onClick={() => void send(s)} className="rounded-full border border-line-strong px-2.5 py-1 text-xs text-ink disabled:opacity-40" data-coach-suggest>
-                  {s}
+              {list.map((s) => (
+                <button key={s.text} type="button" disabled={!online} onClick={() => void send(s.text, s.run ?? null)} className="rounded-full border border-line-strong px-2.5 py-1 text-xs text-ink disabled:opacity-40" data-coach-suggest>
+                  {s.text}
                 </button>
               ))}
             </div>
@@ -224,11 +231,22 @@ export default function CoachPage() {
         )}
         {chat.length > 0 && !busy && !input && online && (
           <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]" data-coach-chips>
-            {SUGGESTIONS.filter((s) => !chat.some((m) => m.role === 'user' && m.text === s)).map((s) => (
-              <button key={s} type="button" onClick={() => void send(s)} className="shrink-0 whitespace-nowrap rounded-full border border-line-strong px-2.5 py-1 text-xs text-ink" data-coach-chip>
-                {s}
+            {list.filter((s) => !chat.some((m) => m.role === 'user' && m.text === s.text && m.run?.id === s.run?.id)).map((s) => (
+              <button key={s.text} type="button" onClick={() => void send(s.text, s.run ?? null)} className="shrink-0 whitespace-nowrap rounded-full border border-line-strong px-2.5 py-1 text-xs text-ink" data-coach-chip>
+                {s.text}
               </button>
             ))}
+          </div>
+        )}
+        {focus && (
+          <div className="flex items-center gap-1.5 rounded-xl border border-volt/40 bg-volt/5 pl-2.5 text-xs text-ink-2" data-coach-focus={focus.id}>
+            <Footprints size={13} className="shrink-0 text-volt" aria-hidden />
+            <a href={hrefFor('runs', focus.id)} className="min-w-0 flex-1 truncate py-2">
+              Membahas <b className="font-medium text-ink">{focus.label}</b>
+            </a>
+            <button type="button" onClick={() => navigate('coach')} aria-label="Berhenti membahas lari ini" className="grid size-9 shrink-0 place-items-center text-ink-3" data-coach-focus-close>
+              <X size={14} aria-hidden />
+            </button>
           </div>
         )}
         <form
@@ -249,7 +267,7 @@ export default function CoachPage() {
             }}
             rows={1}
             maxLength={2000}
-            placeholder="Tulis pertanyaan…"
+            placeholder={focus ? 'Tanya soal lari ini…' : 'Tulis pertanyaan…'}
             aria-label="Pertanyaan"
             className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink"
             data-coach-input
@@ -267,7 +285,7 @@ export default function CoachPage() {
         <p className="text-center text-[10.5px] text-ink-3">Jawaban AI bisa keliru dan bukan diagnosis medis. Biaya ditagih ke kunci API Anda.</p>
       </div>
       <MemorySheet open={memOpen} onClose={() => setMemOpen(false)} />
-      <DataPreviewSheet open={preview} onClose={() => setPreview(false)} />
+      <DataPreviewSheet runId={focus?.id ?? null} open={preview} onClose={() => setPreview(false)} />
     </div>
   )
 }
@@ -321,6 +339,7 @@ function Bubble({ m, mems, onRetry }: { m: ChatMsg; mems: readonly AiMemory[] | 
   if (m.role === 'user')
     return (
       <div className="ml-8 whitespace-pre-wrap rounded-2xl rounded-br-md bg-volt/15 px-3 py-2 text-sm text-ink" data-coach-msg="user">
+        {m.run && <span className="block text-[11px] text-ink-3">Tentang {m.run.label}</span>}
         {m.text}
       </div>
     )

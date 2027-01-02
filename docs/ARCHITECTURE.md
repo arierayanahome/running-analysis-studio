@@ -1890,3 +1890,9 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Urutan: isian manual → HR tertinggi tercatat (≥ 10 lari ber-HR & pernah ada lari keras, atau sudah ≥ perkiraan umur) → umur, `ageMaxHr` = 208 − 0,7 × umur (Tanaka dkk. 2001, ±10 bpm). Bila semua lari santai, perkiraan 0.11.47 (HR lari biasa ÷ 0,8) dipakai selama di rentang umur s.d. +10.
 - `features/physio/readPhysio.ts` = satu pintu baca setelan fisiologis; menambah `ageMax` (dihitung, tidak disimpan). `resolveZones` dan `predict`/`estimateVdot` menerima `ageMax` yang sama, jadi zona & prediksi konsisten. Pemanggil baru harus lewat sini.
 - Umur tidak dikirim ke Tanya AI; angka HR maks & zona hasilnya ikut. Tes: `baseHr.test.ts`, `scripts/hrumur-test.mjs`.
+
+### Tanya AI per lari (0.11.50)
+
+- `#coach/run/<id>` = membahas satu lari: blok `lari_dibahas` (ringkasan, split, menit per zona, rencana hari itu) ikut di data, dan pertanyaan diberi awalan `[Tentang lari <tanggal> · <km>]` (`askText`) ke API & arsip. Nama aktivitas tidak dikirim. Membuka chat tidak mengirim apa pun.
+- `coach/suggest.ts`: 4 contoh pertanyaan dari lari terakhir, lomba, dan sesi besok.
+- `SYSTEM_PROMPT` tidak lagi memuat umur/tahun mulai/tujuan tetap; `pola_40_plus` menjadi `jeda_sesi_keras_lebih_panjang`. Tes: `suggest.test.ts`, `scripts/tanyalari-test.mjs`.

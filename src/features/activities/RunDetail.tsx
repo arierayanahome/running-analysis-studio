@@ -1,4 +1,4 @@
-import { ArrowLeft, Gauge, HeartPulse, ListOrdered, Mountain, Timer, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Gauge, HeartPulse, ListOrdered, Mountain, Sparkles, Timer, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { hrefFor } from '../../app/router'
@@ -13,6 +13,7 @@ import { DAY_LONG, dayOfWeek, effectiveAll, isRestLike, formatDuration, formatPa
 import { getDb, useLiveQuery } from '../../modules/storage'
 import type { RunType } from '../../modules/storage/types'
 import { analyzeStream, classifyRun, getStream, RUN_TYPE_LABEL, STEADY_TYPES, type StreamAnalysis } from '../../modules/streams'
+import { useCoach } from '../coach/store'
 import { ComparePicker } from './ComparePicker'
 import { DeleteRun } from './DeleteRun'
 import { backToHealth, FROM_HEALTH } from '../settings/healthReturn'
@@ -43,6 +44,7 @@ type Metric = 'pace' | 'hr' | 'ele'
 /** Detail satu lari: ringkasan, grafik, split per km, usaha terbaik, decoupling, kualitas data. */
 export default function RunDetail({ id, from }: { id: string; from?: string }) {
   const fromHealth = from === FROM_HEALTH
+  const aiReady = useCoach().ready
   const q = useLiveQuery(() => load(id), [id])
   const an = useMemo(() => (q.status === 'ready' && q.data.stream ? analyzeStream(q.data.stream) : null), [q])
   const back = (
@@ -77,11 +79,18 @@ export default function RunDetail({ id, from }: { id: string; from?: string }) {
   return (
     <div className="space-y-3" data-run-detail>
       {back}
-      <div>
-        <p className="text-xs text-ink-3">
-          {DAY_LONG[dayOfWeek(activity.date)]}, {formatDate(activity.date)}
-        </p>
-        <h2 className="text-lg font-semibold text-ink">{runDisplayName(activity)}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs text-ink-3">
+            {DAY_LONG[dayOfWeek(activity.date)]}, {formatDate(activity.date)}
+          </p>
+          <h2 className="text-lg font-semibold text-ink">{runDisplayName(activity)}</h2>
+        </div>
+        {aiReady && (
+          <a href={hrefFor('coach', 'run', activity.id)} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-volt/60 px-3 text-xs font-medium text-volt" data-run-ask>
+            <Sparkles size={14} aria-hidden /> Tanya AI
+          </a>
+        )}
       </div>
 
       <RunSummaryCard id={activity.id} />

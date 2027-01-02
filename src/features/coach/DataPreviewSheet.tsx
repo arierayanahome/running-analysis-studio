@@ -7,6 +7,7 @@ import { loadCoachContext } from './loadContext'
 import { useCoach } from './store'
 
 const ICON: Record<ContextRow['id'], ReactNode> = {
+  focus: <Footprints size={15} aria-hidden />,
   runs: <Footprints size={15} aria-hidden />,
   readiness: <HeartPulse size={15} aria-hidden />,
   load: <Gauge size={15} aria-hidden />,
@@ -18,7 +19,7 @@ const ICON: Record<ContextRow['id'], ReactNode> = {
 }
 
 /** Blok data yang dikirim ke AI. 15B: ringkasan bahasa biasa di atas; teks mentah (persis yang dikirim) di balik lipatan. */
-export function DataPreviewSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function DataPreviewSheet({ open, onClose, runId = null }: { open: boolean; onClose: () => void; runId?: string | null }) {
   const [text, setText] = useState<string | null>(null)
   const [memory, setMemory] = useState<string | null>(null)
   const memoryOn = useCoach().settings.memory === true
@@ -26,7 +27,7 @@ export function DataPreviewSheet({ open, onClose }: { open: boolean; onClose: ()
   useEffect(() => {
     if (!open) return
     let alive = true
-    void Promise.all([loadCoachContext(Date.now(), memoryOn), memoryOn ? loadMemoryBlock(getDb()) : null]).then(
+    void Promise.all([loadCoachContext(Date.now(), memoryOn, runId), memoryOn ? loadMemoryBlock(getDb()) : null]).then(
       ([t, m]) => {
         if (!alive) return
         setMemory(m)
@@ -37,7 +38,7 @@ export function DataPreviewSheet({ open, onClose }: { open: boolean; onClose: ()
     return () => {
       alive = false
     }
-  }, [open, memoryOn])
+  }, [open, memoryOn, runId])
   const rows = useMemo(() => {
     if (!text) return null
     try {

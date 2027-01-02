@@ -2,15 +2,15 @@
 import { readPhysio } from '../physio/readPhysio'
 import { localDate } from '../../modules/activities'
 import { listCheckins, rhrCheckins } from '../../modules/checkin'
-import { buildCoachContext, contextText, monthlyHistory, SPLIT_RUNS, type HistoryInput, type TypeSource } from '../../modules/coach'
+import { buildCoachContext, contextText, monthlyHistory, runRef, runSuggestions, SPLIT_RUNS, suggestions, type ChatRun, type HistoryInput, type Suggestion, type TypeSource } from '../../modules/coach'
 import { listCross } from '../../modules/cross'
 import { bestSegments, predict, raceTiles } from '../../modules/insights'
 import { acwr, computeLoads, rpeByDate } from '../../modules/load'
 import { streamCadence } from '../../modules/metronome'
-import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, zoneContext } from '../../modules/physio'
-import { getActivePlan } from '../../modules/plan'
+import { EMPTY_PHYSIO, estimateHrVo2, estimateVdot, timeInZones, zoneContext } from '../../modules/physio'
+import { effectiveAll, getActivePlan, isRestLike } from '../../modules/plan'
 import { readinessSummary } from '../../modules/readiness'
-import type { RunType } from '../../modules/storage/types'
+import type { PlanWorkout, RunType } from '../../modules/storage/types'
 import { getDb } from '../../modules/storage'
 import { analyzeStream, type Split } from '../../modules/streams'
 import { runTypes } from '../home/runTypes'
@@ -32,7 +32,23 @@ export async function loadHistory(now = Date.now()): Promise<HistoryInput> {
   return { today: localDate(now), activities, types, cadence, checkins, strength, cross }
 }
 
-export async function loadCoachContext(now = Date.now(), withHistory = false): Promise<string> {
+/** Sesi lari efektif di satu tanggal (sama dengan "Rencana hari itu" di detail lari). */
+const plannedOn = (ws: readonly PlanWorkout[], date: string) => effectiveAll(ws).filter((w) => w.date === date && w.kind !== 'strength' && !isRestLike(w))
+
+/** 0.11.50: lari yang dibahas (dari #coach/run/<id>) + contoh pertanyaan. Lari tidak ditemukan → contoh umum. */
+export async function loadAsk(today: string, runId: string | null): Promise<{ run: ChatRun | null; list: Suggestion[] }> {
+  const db = getDb()
+  const active = await getActivePlan(db)
+  const a = runId ? await db.activities.get(runId) : undefined
+  if (a) {
+    const stream = (await db.activityStreams.where('activityId').equals(a.id).count()) > 0
+    const run = runRef(a)
+    return { run, list: runSuggestions(run, { hr: a.avgHr !== null, stream, planned: plannedOn(active?.workouts ?? [], a.date).length > 0 }) }
+  }
+  return { run: null, list: suggestions({ today, activities: await db.activities.toArray(), workouts: effectiveAll(active?.workouts ?? []).filter((w) => !isRestLike(w)), races: active?.plan.races ?? [] }) }
+}
+
+export async function loadCoachContext(now = Date.now(), withHistory = false, focusId: string | null = null): Promise<string> {
   const db = getDb()
   const today = localDate(now)
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 20 * 86_400_000).toISOString().slice(0, 10)
@@ -93,7 +109,16 @@ export async function loadCoachContext(now = Date.now(), withHistory = false): P
   const hrVo2 = estimateHrVo2(hrRuns, zctx.maxHr, zctx.restHr.value, today)
   const program = await loadProgramStatus(today, true).catch(() => null)
   const history = withHistory ? monthlyHistory({ today, activities, types, cadence, checkins: await db.checkins.toArray(), strength, cross }) : null
+  const fa = focusId ? activities.find((a) => a.id === focusId) : undefined
+  const fs = fa && streamById.get(fa.id)
+  let fSplits: Split[] = []
+  try {
+    if (fs) fSplits = analyzeStream(fs).splits
+  } catch {
+    /* rekaman rusak: cukup ringkasan */
+  }
   const ctx = buildCoachContext({
+    focus: fa ? { activity: fa, splits: fSplits, zoneSec: fs?.hr && zctx.zones ? (timeInZones(fs, zctx.zones, zctx.maxHr.value)?.sec ?? null) : null, planned: plannedOn(active?.workouts ?? [], fa.date) } : null,
     history,
     today,
     activities,

@@ -82,9 +82,17 @@ export const maskKey = (key: string): string => (key.length > 12 ? `sk-ant-…${
 
 // ---------- riwayat chat ----------
 
+/** 0.11.50: lari yang dibahas dalam satu pertanyaan */
+export interface ChatRun {
+  id: string
+  /** tanggal & jarak, tanpa nama aktivitas */
+  label: string
+}
+
 export interface ChatMsg {
   role: 'user' | 'assistant'
   text: string
+  run?: ChatRun
   at: number
   /** perkiraan biaya balasan (USD), hanya assistant */
   costUsd?: number | null
@@ -109,6 +117,9 @@ export function parseChat(raw: string | null): ChatMsg[] {
   }
 }
 
+/** Teks pertanyaan seperti yang dibaca AI & disimpan di arsip: penanda lari ikut supaya tetap jelas di obrolan berikutnya. */
+export const askText = (m: Pick<ChatMsg, 'text' | 'run'>): string => (m.run ? `[Tentang ${m.run.label}] ${m.text}` : m.text)
+
 /**
  * Pesan yang dikirim ke API: hanya pasangan yang berhasil, bergantian user/assistant, diakhiri user.
  * Balasan gagal beserta pertanyaannya tidak dikirim ulang.
@@ -120,9 +131,9 @@ export function toApiMessages(chat: readonly ChatMsg[], maxTurns = 10): { role: 
     if (m.role === 'user') {
       const next = chat[i + 1]
       if (next?.role === 'assistant') {
-        if (!next.error && next.text.trim()) out.push({ role: 'user', content: m.text }, { role: 'assistant', content: next.text })
+        if (!next.error && next.text.trim()) out.push({ role: 'user', content: askText(m) }, { role: 'assistant', content: next.text })
         i++
-      } else if (i === chat.length - 1) out.push({ role: 'user', content: m.text })
+      } else if (i === chat.length - 1) out.push({ role: 'user', content: askText(m) })
     }
   }
   // batasi riwayat (pasangan terakhir) agar biaya tetap kecil; harus mulai dari user
