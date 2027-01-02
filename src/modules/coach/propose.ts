@@ -5,10 +5,10 @@
  */
 import { addDays, mondayOf } from '../../lib/dates'
 import { DAY_SHORT, formatPaceRange } from '../plan/defaults'
-import { buildEdit, EDIT_KINDS, editContext, editKindOf, isRest, moveDays, moveSession, swapPartner, weekWarnings, type EditKind } from '../plan/edit'
+import { blankSession, buildEdit, EDIT_KINDS, editContext, editKindOf, isRest, moveDays, moveSession, swapPartner, weekWarnings, type EditKind } from '../plan/edit'
 import { effectiveWorkout, isRestLike } from '../plan/effective'
 import { dayOfWeek } from '../plan/generate'
-import type { StudioDB } from '../storage/db'
+import { newId, type StudioDB } from '../storage/db'
 import type { PlanWorkout, TrainingPlan } from '../storage/types'
 
 export interface ScheduleState {
@@ -26,6 +26,8 @@ export interface ProposalRow {
   to: string
   /** pace/HR sesi baru; null bila hanya pindah hari atau istirahat */
   sub: string | null
+  /** 0.11.52: sesi baru di hari kosong; `before` belum ada di database, jadi Urungkan = hapus */
+  add?: true
 }
 export interface Proposal {
   planId: string
@@ -47,16 +49,25 @@ const KM_MAX = 50
 export const proposalEnd = (today: string): string => addDays(mondayOf(today), 13)
 export const canPropose = (w: PlanWorkout, s: Pick<ScheduleState, 'today' | 'doneIds'>): boolean => w.kind !== 'race' && w.status === 'planned' && !s.doneIds.has(w.id) && w.date >= s.today && w.date <= proposalEnd(s.today)
 
+/** Hari tanpa sesi apa pun yang boleh diisi: mulai hari ini s.d. akhir minggu depan, hanya di minggu yang ada programnya. */
+export function emptyDays(workouts: readonly PlanWorkout[], today: string, start: string): string[] {
+  const weeks = new Set(workouts.map((w) => w.week))
+  const busy = new Set(workouts.map((w) => w.date))
+  const out: string[] = []
+  for (let d = today < start ? start : today; d <= proposalEnd(today); d = addDays(d, 1)) if (!busy.has(d) && weeks.has(mondayOf(d))) out.push(d)
+  return out
+}
+
 export const SCHEDULE_TOOL = {
   name: 'usulkan_jadwal',
   description:
-    'Tampilkan kartu usulan perubahan jadwal dengan tombol Terapkan dan Batal. Alat ini TIDAK mengubah jadwal; pengguna yang memutuskan. Pakai saat pengguna minta mengubah jadwal, atau minta saran untuk sesi tertentu yang memang sebaiknya diubah. Satu panggilan berisi semua perubahan; panggilan berikutnya menggantikan usulan sebelumnya. Pace, total km, dan peringatan dihitung aplikasi.',
+    'Tampilkan kartu usulan perubahan jadwal dengan tombol Terapkan dan Batal. Alat ini TIDAK mengubah jadwal; pengguna yang memutuskan. Pakai saat pengguna minta mengubah jadwal, atau minta saran untuk sesi tertentu yang memang sebaiknya diubah. Satu panggilan berisi semua perubahan dan sesi baru (total maks. 7); panggilan berikutnya menggantikan usulan sebelumnya. Pace, total km, dan peringatan dihitung aplikasi.',
   input_schema: {
     type: 'object' as const,
     properties: {
       perubahan: {
         type: 'array',
-        description: `1–${PROPOSAL_MAX} perubahan, satu per sesi`,
+        description: 'perubahan pada sesi yang sudah ada, satu per sesi',
         items: {
           type: 'object',
           properties: {
@@ -69,8 +80,21 @@ export const SCHEDULE_TOOL = {
           additionalProperties: false,
         },
       },
+      tambah: {
+        type: 'array',
+        description: 'sesi baru, hanya di tanggal dari "hari_kosong" (atau hari yang jadi kosong karena pindah_ke di panggilan ini)',
+        items: {
+          type: 'object',
+          properties: {
+            tanggal: { type: 'string', description: 'yyyy-mm-dd' },
+            jenis: { type: 'string', enum: EDIT_KINDS.filter((k) => k !== 'rest') },
+            km: { type: 'number', description: 'wajib untuk sesi lari; kosongkan untuk strength' },
+          },
+          required: ['tanggal', 'jenis'],
+          additionalProperties: false,
+        },
+      },
     },
-    required: ['perubahan'],
     additionalProperties: false,
   },
 }
@@ -116,9 +140,33 @@ interface Change {
   km?: number
   pindah_ke?: string
 }
-function parse(raw: unknown): Change[] {
-  const list = raw && typeof raw === 'object' ? (raw as { perubahan?: unknown }).perubahan : null
-  if (!Array.isArray(list) || !list.length || list.length > PROPOSAL_MAX) throw new ProposalError(`perubahan harus berisi 1–${PROPOSAL_MAX} sesi.`)
+interface Addition {
+  tanggal: string
+  jenis: EditKind
+  km: number | null
+}
+const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+const isKm = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= KM_MAX
+
+function parse(raw: unknown): { changes: Change[]; adds: Addition[] } {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { perubahan?: unknown; tambah?: unknown }
+  const list: unknown = o.perubahan ?? []
+  const more: unknown = o.tambah ?? []
+  if (!Array.isArray(list) || !Array.isArray(more) || !(list.length + more.length) || list.length + more.length > PROPOSAL_MAX) throw new ProposalError(`perubahan dan tambah harus berisi total 1–${PROPOSAL_MAX} sesi.`)
+  return { changes: parseChanges(list), adds: more.map(parseAdd) }
+}
+function parseAdd(x: unknown): Addition {
+  const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+  if (!isDate(o.tanggal)) throw new ProposalError('tanggal harus yyyy-mm-dd.')
+  if (o.jenis === 'rest' || !(EDIT_KINDS as readonly unknown[]).includes(o.jenis)) throw new ProposalError(`jenis sesi baru harus salah satu dari: ${EDIT_KINDS.filter((k) => k !== 'rest').join(', ')}.`)
+  const jenis = o.jenis as EditKind
+  const km = o.km ?? null
+  if (!RUN_KINDS.includes(jenis)) {
+    if (km !== null) throw new ProposalError('km hanya untuk sesi lari.')
+  } else if (!isKm(km)) throw new ProposalError(`km wajib untuk sesi lari baru, angka 1–${KM_MAX}.`)
+  return { tanggal: o.tanggal, jenis, km: km as number | null }
+}
+function parseChanges(list: readonly unknown[]): Change[] {
   const seen = new Set<string>()
   return list.map((x: unknown) => {
     const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
@@ -131,11 +179,11 @@ function parse(raw: unknown): Change[] {
       c.jenis = o.jenis as EditKind
     }
     if (o.km !== undefined && o.km !== null) {
-      if (typeof o.km !== 'number' || !Number.isFinite(o.km) || o.km < 1 || o.km > KM_MAX) throw new ProposalError(`km harus angka 1–${KM_MAX}.`)
+      if (!isKm(o.km)) throw new ProposalError(`km harus angka 1–${KM_MAX}.`)
       c.km = o.km
     }
     if (o.pindah_ke !== undefined && o.pindah_ke !== null) {
-      if (typeof o.pindah_ke !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(o.pindah_ke)) throw new ProposalError('pindah_ke harus yyyy-mm-dd.')
+      if (!isDate(o.pindah_ke)) throw new ProposalError('pindah_ke harus yyyy-mm-dd.')
       c.pindah_ke = o.pindah_ke
     }
     return c
@@ -143,8 +191,8 @@ function parse(raw: unknown): Change[] {
 }
 
 /** Ubah input AI menjadi usulan yang sudah diperiksa. Salah → ProposalError (pesannya dikirim balik ke AI). */
-export function buildProposal(raw: unknown, s: ScheduleState): Proposal {
-  const changes = parse(raw)
+export function buildProposal(raw: unknown, s: ScheduleState, makeId: () => string = newId): Proposal {
+  const { changes, adds } = parse(raw)
   const ctx = editContext(s.plan, s.today)
   const orig = new Map(s.workouts.map((w) => [w.id, w]))
   const cur = new Map(orig)
@@ -181,7 +229,19 @@ export function buildProposal(raw: unknown, s: ScheduleState): Proposal {
     for (const x of moveSession(w, c.pindah_ke, week, 0)) cur.set(x.id, x)
   }
 
+  // terakhir: sesi baru, supaya hari yang baru saja kosong karena pindah bisa diisi
+  const blanks = new Map<string, PlanWorkout>()
+  for (const a of adds) {
+    if (!emptyDays([...cur.values()], s.today, s.plan.startDate).includes(a.tanggal)) throw new ProposalError(`${a.tanggal} bukan hari kosong yang bisa diisi (hari_kosong: ${emptyDays(s.workouts, s.today, s.plan.startDate).join(', ') || 'tidak ada'}). Untuk sesi yang sudah ada, pakai perubahan.`)
+    const blank = blankSession(makeId(), a.tanggal, weekOf(mondayOf(a.tanggal)))
+    blanks.set(blank.id, blank)
+    cur.set(blank.id, buildEdit(blank, a.jenis, a.km, null, ctx, 0))
+  }
+
+  const subOf = (w: PlanWorkout) => (isRestLike(w) || w.kind === 'strength' ? null : w.hrBpm ? `HR ${w.hrBpm[0]}–${w.hrBpm[1]} bpm` : w.paceSec ? `Pace ${formatPaceRange(w.paceSec)}` : null)
   const rows = [...cur.values()].flatMap((after): ProposalRow[] => {
+    const blank = blanks.get(after.id)
+    if (blank) return [{ before: blank, after, from: 'Kosong', to: describe(after, weekOf(after.week)), sub: subOf(after), add: true }]
     const before = orig.get(after.id)!
     if (after === before) return []
     const moved = after.date !== before.date
@@ -195,7 +255,7 @@ export function buildProposal(raw: unknown, s: ScheduleState): Proposal {
         after,
         from: describe(before, s.workouts.filter((w) => w.week === before.week)),
         to: !moved ? label : changed ? `${label}, pindah ke ${where}` : `Pindah ke ${where}`,
-        sub: !changed || isRestLike(after) || after.kind === 'strength' ? null : after.hrBpm ? `HR ${after.hrBpm[0]}–${after.hrBpm[1]} bpm` : after.paceSec ? `Pace ${formatPaceRange(after.paceSec)}` : null,
+        sub: changed ? subOf(after) : null,
       },
     ]
   })
@@ -206,7 +266,7 @@ export function buildProposal(raw: unknown, s: ScheduleState): Proposal {
     planId: s.plan.id,
     rows,
     weeks: mondays.map((monday) => ({ monday, fromKm: weekKm(s.workouts.filter((w) => w.week === monday)), toKm: weekKm(weekOf(monday)) })),
-    warnings: mondays.flatMap((m) => weekWarnings(asRun(weekOf(m))).map((x) => x.text)),
+    warnings: mondays.flatMap((m) => weekWarnings(asRun(weekOf(m))).map((x) => x.text.replace('Volume minggu ini', 'Volume jadi'))),
     sig: weeksSig(s.workouts, s.plan.id, mondays),
     status: 'open',
   }
@@ -222,11 +282,12 @@ const SAFE = (p: Proposal, s: ScheduleState | null): boolean =>
 /** Masih bisa diterapkan (open) atau diurungkan (applied)? Jadwal berubah, hari lewat, atau sesi selesai → tidak. */
 export const proposalLive = (p: Proposal, s: ScheduleState | null): boolean => p.status !== 'cancelled' && SAFE(p, s)
 
-async function swapRows(db: StudioDB, p: Proposal, rows: PlanWorkout[]): Promise<string> {
+async function swapRows(db: StudioDB, p: Proposal, rows: PlanWorkout[], drop: string[] = []): Promise<string> {
   return db.transaction('rw', db.planWorkouts, async () => {
     const read = () => db.planWorkouts.where('planId').equals(p.planId).toArray()
     if (weeksSig(await read(), p.planId, mondaysOf(p)) !== p.sig) throw new ProposalError('Jadwal sudah berubah sejak diusulkan.')
     await db.planWorkouts.bulkPut(rows)
+    await db.planWorkouts.bulkDelete(drop)
     return weeksSig(await read(), p.planId, mondaysOf(p))
   })
 }
@@ -239,7 +300,7 @@ export async function applyProposal(db: StudioDB, p: Proposal, now: number): Pro
 
 /** Kembalikan persis seperti sebelum diterapkan. Usulannya terbuka lagi. */
 export async function undoProposal(db: StudioDB, p: Proposal): Promise<Proposal> {
-  return { ...p, sig: await swapRows(db, p, p.rows.map((r) => r.before)), status: 'open' }
+  return { ...p, sig: await swapRows(db, p, p.rows.filter((r) => !r.add).map((r) => r.before), p.rows.filter((r) => r.add).map((r) => r.after.id)), status: 'open' }
 }
 
 export const proposalLine = (r: ProposalRow): string => `${shortDay(r.before.date)} ${shortDate(r.before.date)}: ${r.from} → ${r.to}`

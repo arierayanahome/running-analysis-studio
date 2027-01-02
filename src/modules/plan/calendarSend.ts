@@ -122,6 +122,26 @@ export function calendarChanges(weekId: string, week: readonly PlanWorkout[], ev
   return out.sort((a, b) => a.old.date.localeCompare(b.old.date))
 }
 
+export interface CalendarPending {
+  week: string
+  /** sesi yang sudah terkirim tetapi sekarang berbeda */
+  changes: CalendarChange[]
+  /** sesi tambahan pelari yang belum terkirim, di minggu yang sudah pernah dikirim */
+  added: CalendarEvent[]
+}
+
+/** 0.11.52: semua minggu (mulai minggu ini) yang kalendernya tidak sama lagi dengan jadwal. */
+export function calendarPending(workouts: readonly PlanWorkout[], done: ReadonlySet<string>, state: CalendarState, today: string, now: number): CalendarPending[] {
+  const weeks = [...new Set(Object.values(state.sent).filter((s) => s.date >= today).map((s) => s.week))].sort()
+  return weeks
+    .map((week) => {
+      const ws = workouts.filter((w) => w.week === week)
+      const events = calendarEvents(ws, done, state.prefs, now)
+      return { week, changes: calendarChanges(week, ws, events, state.sent, today), added: events.filter((e) => !state.sent[e.id] && ws.some((w) => w.id === e.id && w.added)) }
+    })
+    .filter((x) => x.changes.length || x.added.length)
+}
+
 /** Catatan setelah mengirim: yang dikirim diperbarui, yang hilang dari jadwal dibuang, yang lewat > 14 hari dirapikan. */
 export function afterSend(state: CalendarState, prefs: CalendarPrefs, events: readonly CalendarEvent[], gone: readonly string[], today: string): CalendarState {
   const min = Date.parse(`${today}T00:00:00Z`) - 14 * 86_400_000

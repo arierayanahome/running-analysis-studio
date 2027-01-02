@@ -1903,3 +1903,14 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 - Batas: bukan lomba, belum selesai/dilewati, mulai hari ini s.d. akhir minggu depan, pindah hanya di minggu yang sama, maks 7 sesi. AI tidak bisa menambah sesi di hari kosong.
 - `sig` = sidik jari isi minggu terkait, diperiksa saat tampil dan sekali lagi di dalam transaksi: jadwal yang sudah berubah tidak bisa ditimpa usulan lama.
 - Alat ikut bila ada program aktif, walau Memori AI mati. Data `rencana` (dulu `rencana_7_hari`) sampai akhir minggu depan, dengan `id` & `bisa_diubah`. Keputusan pengguna dikirim sebagai catatan `[Usulan jadwal: …]` di obrolan berikutnya. Tes: `propose.test.ts`, `scripts/usulan-test.mjs`.
+
+### Pengingat kalender & usulan hari kosong (0.11.52)
+
+- `calendarPending` membandingkan semua minggu yang pernah dikirim dengan jadwal. `CalendarNotice` tampil di atas Jadwal dan di `ProposalCard` setelah Terapkan (`ids` = sesi kartu itu); keduanya membuka `SendForm` yang sama. Tombol per minggu di bawah daftar hari (0.11.41) tetap.
+- `usulkan_jadwal` menerima `tambah` (tanggal, jenis, km). Hanya di `emptyDays` (tanpa sesi apa pun, hari ini s.d. akhir minggu depan, minggu berprogram). Sesinya `blankSession` + `buildEdit`, sama dengan "Tambah sesi" manual (`added`), dan `ProposalRow.add` membuat Urungkan menghapusnya. Data AI mendapat `hari_kosong`.
+
+### Angka minggu ini sama di semua tampilan (0.11.53)
+
+- `buildRecap` (Beranda Lengkap, Rekap, rangkuman mingguan) dan `buildTrainingMap` menjumlah `distanceKm` asli lalu membulatkan sekali, sama dengan `ringkasWeek` & `weekSummaries`. `RecapRun.km` / `MapDay.km` tetap dibulatkan untuk tampilan per lari/hari.
+- Sesi `isRestLike` tidak masuk `counts.planned` / `done` (tetap tampil di daftar sesi sebagai "Disesuaikan", dihitung di `counts.adjusted`). Sesi yang dilewati tetap `skipped` walau ada lari di hari itu (aturan `effectiveStatus`). Lari di hari istirahat/dilewati = `extras`. Jumlah sesi kunci rangkuman mingguan juga tanpa sesi istirahat.
+- `src/modules/audit/sync.test.ts` membandingkan angka antar tampilan pada minggu acak (benih tetap).

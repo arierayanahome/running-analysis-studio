@@ -5,7 +5,7 @@ import { BottomSheet } from '../../components/ui/BottomSheet'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
 import { dayOfWeek } from '../../modules/plan'
-import { afterSend, buildIcs, CALENDAR_SEND_KEY, calendarChanges, calendarEvents, readCalendarState, type CalendarChange, type CalendarEvent, type CalendarPrefs, type CalendarState, type Reminder } from '../../modules/plan/calendarSend'
+import { afterSend, buildIcs, CALENDAR_SEND_KEY, calendarChanges, calendarEvents, calendarPending, readCalendarState, type CalendarChange, type CalendarEvent, type CalendarPrefs, type CalendarState, type Reminder } from '../../modules/plan/calendarSend'
 import { getDb, getSetting, setSetting, useLiveQuery } from '../../modules/storage'
 import type { PlanWorkout } from '../../modules/storage/types'
 
@@ -63,6 +63,42 @@ export function CalendarSend({ weekId, week, done, today, current }: { weekId: s
       </button>
       <BottomSheet open={open} title={`Kirim ${name} ke kalender`} onClose={close}>
         {open && <SendForm state={state} weekId={weekId} week={week} done={done} today={today} onClose={close} />}
+      </BottomSheet>
+    </>
+  )
+}
+
+/**
+ * 0.11.52: pengingat bahwa kalender HP masih memuat sesi lama. Muncul di atas Jadwal (semua minggu) dan di kartu usulan
+ * Tanya AI setelah Terapkan (`ids` = hanya sesi di kartu itu). Ketuk → lembar kirim untuk minggu itu.
+ */
+export function CalendarNotice({ workouts, done, today, ids }: { workouts: readonly PlanWorkout[]; done: ReadonlySet<string>; today: string; ids?: readonly string[] }) {
+  const q = useLiveQuery(async () => readCalendarState(await getSetting<unknown>(getDb(), CALENDAR_SEND_KEY, null)), [])
+  const [open, setOpen] = useState<string | null>(null)
+  const close = useCallback(() => setOpen(null), [])
+  if (q.status !== 'ready') return null
+  const mine = (id: string) => !ids || ids.includes(id)
+  // sesi tambahan yang belum terkirim hanya disebut di kartu usulan; di Jadwal sudah ada "belum dikirim" per minggu
+  const rows = calendarPending(workouts, done, q.data, today, nowMs())
+    .map((x) => ({ week: x.week, text: [...x.changes.filter((c) => mine(c.id)).map(describe), ...(ids ? x.added.filter((e) => mine(e.id)).map((e) => `${e.label} (${DOW[dayOfWeek(e.date)]}) belum ada di kalender`) : [])] }))
+    .filter((x) => x.text.length)
+  return (
+    <>
+      {rows.map((x) => (
+        <button key={x.week} type="button" onClick={() => setOpen(x.week)} className="mt-2.5 flex w-full items-center gap-2.5 rounded-2xl border border-warn/60 bg-warn/10 px-3 py-2.5 text-left first:mt-0" data-calendar-notice={x.week}>
+          <CalendarPlus size={17} className="shrink-0 text-warn" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-ink">Kalender HP belum ikut berubah</span>
+            <span className="block text-xs text-ink-2">
+              {x.text[0]}
+              {x.text.length > 1 ? `, +${x.text.length - 1} lagi` : ''}. Ketuk untuk kirim ulang.
+            </span>
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-ink-3" aria-hidden />
+        </button>
+      ))}
+      <BottomSheet open={open !== null} title="Perbarui kalender" onClose={close}>
+        {open !== null && <SendForm state={q.data} weekId={open} week={workouts.filter((w) => w.week === open)} done={done} today={today} onClose={close} />}
       </BottomSheet>
     </>
   )

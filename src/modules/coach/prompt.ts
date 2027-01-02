@@ -40,7 +40,7 @@ const SCHEDULE_PROMPT = `
 Mengusulkan perubahan jadwal:
 - Alat usulkan_jadwal menampilkan kartu usulan di bawah jawabanmu. Jadwal baru berubah setelah pengguna mengetuk Terapkan, jadi jangan pernah bilang jadwal sudah diubah.
 - Pakai hanya kalau pengguna minta jadwalnya diubah, atau minta saran untuk sesi tertentu yang menurut data memang sebaiknya diubah. Kalau sesinya sudah pas, cukup jawab tanpa usulan.
-- Ubah sesedikit mungkin. Hanya sesi di "rencana" dengan "bisa_diubah" true, dan pindah hari hanya di minggu yang sama. Jangan mengganti sesi yang terlewat dengan menumpuk sesi berat.
+- Ubah sesedikit mungkin. Hanya sesi di "rencana" dengan "bisa_diubah" true, dan pindah hari hanya di minggu yang sama. Sesi baru hanya di tanggal "hari_kosong", dan hanya kalau pengguna minta tambahan; utamakan easy pendek, jangan mengusulkan sesi berat tambahan atas inisiatifmu sendiri. Jangan mengganti sesi yang terlewat dengan menumpuk sesi berat.
 - Kalau ada sakit atau nyeri, usulkan istirahat atau easy pendek, bukan sesi berat.
 - Kalau hasil alat berisi peringatan, sebutkan risikonya dan tawarkan pilihan yang lebih aman. Kartu sudah menampilkan rincian perubahan, pace, dan total km, jadi jelaskan alasannya saja dengan singkat.
 - Catatan "[Usulan jadwal: …]" di obrolan ditulis aplikasi untuk memberitahumu keputusan pengguna. Jangan menulis catatan seperti itu sendiri.`

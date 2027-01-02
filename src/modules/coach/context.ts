@@ -39,6 +39,8 @@ export interface CoachContextInput {
   workouts: readonly PlanWorkout[]
   /** 0.11.51: sesi yang sudah selesai (termasuk yang cocok otomatis dengan lari) */
   doneIds?: ReadonlySet<string>
+  /** 0.11.52: hari tanpa sesi yang boleh diisi usulan AI */
+  emptyDays?: readonly string[]
   strength: readonly StrengthSession[]
   cross: readonly CrossSession[]
   /** split per km dari rekaman GPX/FIT/TCX (analyzeStream), per aktivitas */
@@ -260,6 +262,7 @@ export function buildCoachContext(i: CoachContextInput) {
         diubah: w.edit ? (w.edit.rest ? `${w.edit.reason}:istirahat` : w.edit.reason) : null,
         dilewati: w.status === 'skipped' ? (w.skip ? SKIP_LABEL[w.skip.reason] : 'tanpa alasan') : null,
       })),
+    hari_kosong: i.emptyDays ?? [],
     program: i.program ? programOut(i.program) : null,
     fisiologi: i.physio ? physioOut(i.physio) : null,
     ...(i.history ? { riwayat_bulanan: i.history } : {}),

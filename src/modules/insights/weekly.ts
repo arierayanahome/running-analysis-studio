@@ -7,7 +7,7 @@
 import { painFlags, painLabel } from '../checkin/checkin'
 import { shoeTotals } from '../shoes/shoes'
 import { holdInEffect } from '../plan/verdict'
-import { effectiveAll } from '../plan/effective'
+import { effectiveAll, isRestLike } from '../plan/effective'
 import type { Activity, Checkin, PlanHold, PlanSettings, PlanWorkout, RunType, Shoe, StrengthSession } from '../storage/types'
 import { buildRecap, type TypeSource } from '../streams/recap'
 import type { Insight } from './home'
@@ -90,7 +90,7 @@ export function buildWeekly(input: WeeklyInput): WeeklyReport {
   // ---- lari
   const recap = buildRecap({ from: week, to: end, today: input.today, activities: input.activities.filter((a) => a.date <= input.today), types: input.types, workouts: plan?.workouts ?? null })
   const c = recap.counts
-  const keySessions = recap.sessions.filter((s) => s.workout.key && s.workout.kind !== 'race')
+  const keySessions = recap.sessions.filter((s) => s.workout.key && s.workout.kind !== 'race' && !isRestLike(s.workout))
   const weekKm = (from: string) => r1(runs.filter((a) => a.date >= from && a.date < shift(from, 7)).reduce((s, a) => s + (a.distanceKm ?? 0), 0))
   const prev = [1, 2, 3].map((i) => weekKm(shift(week, -7 * i)))
   const firstRun = runs.reduce<string | null>((m, a) => (m === null || a.date < m ? a.date : m), null)
@@ -102,7 +102,7 @@ export function buildWeekly(input: WeeklyInput): WeeklyReport {
     count: recap.runs.filter((r) => r.km > 0).length,
     plannedKm: recap.sessions.length ? recap.plannedKm : null,
     sessionsDone: c.done,
-    sessionsDue: c.planned - c.upcoming - c.adjusted,
+    sessionsDue: c.planned - c.upcoming,
     keyPlanned: keySessions.length,
     keyDone: keySessions.filter((s) => DONE.has(s.status)).length,
     adjusted: c.adjusted,

@@ -6,6 +6,7 @@ import { mondayOf } from '../../lib/dates'
 import { useToday } from '../../lib/today'
 import { applyProposal, proposalLive, ProposalError, shortDate, shortDay, undoProposal, type Proposal } from '../../modules/coach'
 import { getDb, useLiveQuery } from '../../modules/storage'
+import { CalendarNotice } from '../plan/CalendarSend'
 import { loadSchedule } from './schedule'
 
 const km = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
@@ -32,7 +33,7 @@ export function ProposalCard({ p, onChange }: { p: Proposal; onChange?: (p: Prop
     }
     setBusy(false)
   }
-  const title = p.status === 'cancelled' ? 'Usulan dibatalkan' : stale ? 'Usulan sudah tidak berlaku' : done ? 'Diterapkan ke jadwal' : p.rows.length > 1 ? `Usulan ubah ${p.rows.length} sesi` : 'Usulan ubah jadwal'
+  const title = p.status === 'cancelled' ? 'Usulan dibatalkan' : stale ? 'Usulan sudah tidak berlaku' : done ? 'Diterapkan ke jadwal' : p.rows.every((r) => r.add) ? `Usulan tambah ${p.rows.length > 1 ? `${p.rows.length} ` : ''}sesi` : p.rows.length > 1 ? `Usulan ubah ${p.rows.length} sesi` : 'Usulan ubah jadwal'
   const thisWeek = mondayOf(today)
   const weekName = (m: string) => (m === thisWeek ? 'minggu ini' : m > thisWeek ? 'minggu depan' : `minggu ${shortDate(m)}`)
   return (
@@ -48,7 +49,7 @@ export function ProposalCard({ p, onChange }: { p: Proposal; onChange?: (p: Prop
               <b className="block whitespace-nowrap font-semibold text-ink">{shortDate(r.before.date)}</b>
             </span>
             <span className="min-w-0 flex-1">
-              <s className="block text-xs text-ink-3">{r.from}</s>
+              {r.add ? <span className="block text-xs text-ink-3">{r.from}</span> : <s className="block text-xs text-ink-3">{r.from}</s>}
               <span className="flex items-start gap-1.5 font-semibold text-ink">
                 <ArrowRight size={13} className="mt-1 shrink-0 text-volt" aria-label="menjadi" /> {r.to}
               </span>
@@ -91,6 +92,7 @@ export function ProposalCard({ p, onChange }: { p: Proposal; onChange?: (p: Prop
           )}
         </div>
       )}
+      {done && q.status === 'ready' && q.data && <CalendarNotice workouts={q.data.workouts} done={q.data.doneIds} today={today} ids={p.rows.map((r) => r.after.id)} />}
       {off && <p className="border-t border-line pt-2 text-xs text-ink-3">{stale ? 'Jadwal atau sesinya sudah berubah sejak diusulkan. Tanya lagi untuk usulan baru.' : 'Jadwal tidak berubah.'}</p>}
       {err && (
         <p role="alert" className="mt-2 text-xs text-bad">
