@@ -1939,3 +1939,7 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 
 - `streams/held.ts`: posisi yang sama ≤ 10 detik lalu melompat dengan kecepatan wajar (0,5–8 m/dtk) diratakan. `buildStream` memakainya saat import; rekaman yang sudah tersimpan diratakan saat dibaca (`unheldStream`) di `timeInZones`, `windowStats`, `movingSecOf` tanpa mengubah datanya. Berhenti > 10 detik tetap berhenti.
 - `lastMonthMix` (dulu `lastFourWeeksMix`) dan `IntensityPanel` memakai `ZONE_PERIOD_DAYS.month`, sama dengan kartu Zona HR.
+
+### Zona HR dibuka di Bulanan (0.11.59)
+
+- `ZonesCard` selalu mulai dari `month`; `localStorage` `rt40-zones-view` tidak dibaca/ditulis lagi.

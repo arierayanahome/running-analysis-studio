@@ -106,7 +106,6 @@ check('tantangan: angka progres faktual (x/100)', /\/100/.test(await ch.locator(
 await page.screenshot({ path: `${outDir}/1-ringkas.png`, fullPage: true })
 
 // zona HR mini = kartu Zona HR Lengkap (Bulanan)
-await page.evaluate(() => localStorage.setItem('rt40-zones-view', 'month'))
 await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('running-analysis-studio'); r.onsuccess = () => { const tx = r.result.transaction('settings', 'readwrite'); sessionStorage.setItem('rt40-home-view', 'full'); tx.objectStore('settings').put({ id: 'homeLayout', key: 'homeLayout', value: { order: ['zones'], hidden: [] } }); tx.oncomplete = () => { r.result.close(); res() } } }))
 await page.reload()
 await page.locator('[data-home-zones="month"]').waitFor()

@@ -5,18 +5,12 @@ import { Card } from '../../components/ui/Card'
 import { easyPrevPct, MIX_LOW_TARGET, ZONE_LABEL, zoneMethodText, type ZonePeriod, type ZoneStats } from '../../modules/physio'
 import { ConfPill } from '../physio/PhysioPanel'
 
-const VIEW_KEY = 'rt40-zones-view'
 const LABEL: Record<ZonePeriod, string> = { week: 'Mingguan', month: 'Bulanan', year: 'Tahunan' }
 /** label periode sebelumnya untuk perbandingan porsi Mudah */
 const PREV: Record<ZonePeriod, string> = { week: 'minggu lalu', month: '30 hari sebelumnya', year: 'tahun sebelumnya' }
 const SPAN: Record<ZonePeriod, string> = { week: '7 hari terakhir', month: '30 hari terakhir', year: '365 hari terakhir' }
 /** Warna Z1..Z5: dingin → panas. */
 const ZONE_BAR = ['bg-sky', 'bg-ok', 'bg-warn', 'bg-low', 'bg-bad'] as const
-
-const readView = (): ZonePeriod => {
-  const v = typeof localStorage !== 'undefined' ? localStorage.getItem(VIEW_KEY) : null
-  return v === 'month' || v === 'year' ? v : 'week'
-}
 
 /** "4 j 12 m" / "38 m" */
 function fmtDur(sec: number): string {
@@ -29,15 +23,8 @@ function fmtDur(sec: number): string {
  * Tidak ada angka tanpa rekaman: bila belum ada lari ber-HR → "—". Keyakinan rendah bila zona masih perkiraan.
  */
 export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
-  const [view, setView] = useState<ZonePeriod>(readView)
-  const pick = (v: ZonePeriod) => {
-    setView(v)
-    try {
-      localStorage.setItem(VIEW_KEY, v)
-    } catch {
-      /* hanya berlaku sesi ini */
-    }
-  }
+  // 0.11.59: selalu dibuka di Bulanan (sama dengan Ringkas); pilihan tab tidak lagi diingat
+  const [view, setView] = useState<ZonePeriod>('month')
   const p = stats?.periods[view] ?? null
   const d = p?.cur ?? null
   const easyPrev = p ? easyPrevPct(p) : null
@@ -74,7 +61,7 @@ export function ZonesCard({ stats }: { stats: ZoneStats | null }) {
     >
       <div role="tablist" aria-label="Periode zona HR" className="mb-3 flex rounded-xl bg-surface-2 p-0.5" data-zones-tabs>
         {(['week', 'month', 'year'] as ZonePeriod[]).map((v) => (
-          <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => pick(v)} className={`h-9 flex-1 rounded-lg text-xs font-medium ${view === v ? 'bg-volt text-volt-ink' : 'text-ink-2'}`} data-zones-tab={v}>
+          <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`h-9 flex-1 rounded-lg text-xs font-medium ${view === v ? 'bg-volt text-volt-ink' : 'text-ink-2'}`} data-zones-tab={v}>
             {LABEL[v]}
           </button>
         ))}
