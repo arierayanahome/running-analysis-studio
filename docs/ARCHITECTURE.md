@@ -1930,3 +1930,7 @@ Aturan: angka yang sama dihitung dari sumber yang sama di semua halaman.
 ### Menu Beranda selalu membuka Ringkas (0.11.56)
 
 - `openHomeTab` (`home/homeView.ts`) dipanggil `BottomNav` dan `useSwipeNavigation` saat tujuannya Beranda: pilihan sesi kembali ke Ringkas. Jalur lain (tombol kembali, `navigate('dashboard')` setelah mengatur/check-in, tautan Keluarga) tidak memanggilnya, jadi Lengkap bertahan. Uji: `scripts/menuberanda-test.mjs`.
+
+### Kembali ke kartu terakhir di Beranda (0.11.57)
+
+- `home/homeScroll.ts`: saat Beranda Lengkap digulir, kartu acuan + jaraknya dari atas layar dicatat di memori per entri riwayat (`history.state.rt40HomePos`). `App` memanggil `restoreHomeScroll` saat rute jadi `dashboard`; posisi dijaga 700 ms selagi kartu dimuat dan berhenti begitu pengguna menyentuh layar. Entri baru (menu, tautan) dan muat ulang tetap dari atas. Uji: `scripts/menuberanda-test.mjs`.

@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ComponentType, type LazyExoticComponent } from 'react'
 import { UpdatePrompt } from '../modules/pwa/UpdatePrompt'
 import { BottomNav } from './BottomNav'
 import { useRoute, type RouteName } from './router'
+import { restoreHomeScroll, trackHomeScroll } from '../features/home/homeScroll'
 import { useSwipeNavigation } from './useSwipeNavigation'
 import { useCardSnap } from './useCardSnap'
 import DashboardPage from '../pages/DashboardPage'
@@ -54,9 +55,11 @@ export function App() {
     document.title = `${TITLES[route.name]} · Run Studio`
   }, [route.name])
 
-  useEffect(() => {
-    window.scrollTo(0, 0)
+  // 0.11.57: kembali ke Beranda Lengkap → posisi kartu terakhir; selain itu dari atas. Layout effect: tanpa kedip
+  useLayoutEffect(() => {
+    if (routeKey !== 'dashboard' || !restoreHomeScroll()) window.scrollTo(0, 0)
   }, [routeKey])
+  useEffect(() => trackHomeScroll(), [])
 
   // 14Z: asal Kesehatan hanya berlaku selama berada di Setelan/Kesehatan; rute lain → kembali ke bawaan (Latihan)
   useEffect(() => {
