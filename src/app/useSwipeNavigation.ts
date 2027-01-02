@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { navigate, type RouteName } from './router'
+import { openHomeTab } from '../features/home/homeView'
 import { neighborRoute, swipeDirection, type SwipeSample } from './swipe'
 
 /** Pasang deteksi geser horizontal pada elemen (listener pasif: tidak menghambat scroll). */
@@ -29,6 +30,7 @@ export function useSwipeNavigation<T extends HTMLElement>(current: RouteName, on
       const target = neighborRoute(state.current.current, dir)
       if (!target) return
       state.current.onNavigate?.(dir)
+      if (target === 'dashboard') openHomeTab(false)
       navigate(target)
     }
     const onCancel = () => {
