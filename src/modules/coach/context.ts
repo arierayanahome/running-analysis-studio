@@ -17,6 +17,7 @@ import { SKIP_LABEL } from '../plan/skip'
 import type { Split } from '../streams/analyze'
 import type { FitnessSummary } from '../training'
 import type { monthlyHistory } from './history'
+import { runLabel } from './suggest'
 import { physioOut, type PhysioFacts } from './physio'
 import { DAY_MS as DAY, addDays as shift, dayMs as ms } from '../../lib/dates'
 
@@ -47,6 +48,8 @@ export interface CoachContextInput {
   physio?: PhysioFacts | null
   /** 0.11.34: ringkasan seluruh riwayat per bulan; hanya saat Memori AI menyala */
   history?: ReturnType<typeof monthlyHistory> | null
+  /** 0.11.50: satu lari yang sedang dibahas, lengkap dengan split & waktu per zona (lari lama pun bisa) */
+  focus?: { activity: Activity; splits: readonly Split[]; zoneSec: readonly number[] | null; planned: readonly PlanWorkout[] } | null
 }
 
 const GOAL_ID: Record<PlanGoal['kind'], string> = { race: 'lomba', pace: 'target pace', hr: 'aerobik (HR)', base: 'konsisten & volume', vo2: 'VO2max' }
@@ -61,7 +64,7 @@ function programOut(p: NonNullable<CoachContextInput['program']>) {
           jarak_uji_km: g.kind === 'pace' ? g.distanceKm : g.kind === 'vo2' ? 5 : null,
           target_hr_santai: g.kind === 'hr' ? g.targetHr : null,
           tanggal_akhir: g.endDate,
-          pola_40_plus: g.masters,
+          jeda_sesi_keras_lebih_panjang: g.masters,
           mode_hati_hati: g.conservative,
         }
       : null,
@@ -119,6 +122,25 @@ const predOut = (p: Prediction | null) =>
     ? { waktu: clock(p.timeSec), rentang: p.range ? [clock(p.range[0]), clock(p.range[1])] : null, confidence: CONF[p.confidence], dasar_usaha: p.considered, catatan: p.notes }
     : null
 
+function runRow(a: Activity, i: CoachContextInput) {
+  const t = i.types.get(a.id)
+  return {
+    tanggal: a.date,
+    jenis: t?.type ?? null,
+    jenis_sumber: t ? (t.source === 'confirmed' ? 'dikonfirmasi' : 'saran') : null,
+    medan: a.sport === 'trail-run' ? 'trail' : a.sport === 'virtual-run' ? 'treadmill/virtual' : 'jalan',
+    km: r1(a.distanceKm),
+    waktu_bergerak: clock(a.movingSec),
+    pace: pace(a.movingSec, a.distanceKm),
+    hr_rata: a.avgHr,
+    hr_maks: a.maxHr,
+    naik_m: a.elevationGainM === null ? null : Math.round(a.elevationGainM),
+    cadence_spm: i.cadence.has(a.id) ? Math.round(i.cadence.get(a.id)!) : null,
+  }
+}
+
+const paceRange = (p: PlanWorkout['paceSec']) => (p ? `${clock(Math.min(...p))}–${clock(Math.max(...p))}/km` : null)
+
 export function buildCoachContext(i: CoachContextInput) {
   const { today, fitness: f } = i
   const runs = i.activities.filter((a) => a.date <= today).sort((a, b) => b.startTime - a.startTime)
@@ -153,23 +175,17 @@ export function buildCoachContext(i: CoachContextInput) {
       kecukupan_data: f.level === 'ok' ? 'cukup' : f.level === 'limited' ? 'terbatas' : 'tidak ada',
     },
     km_per_minggu_12: f.weeks.map((w) => ({ senin: w.start, km: w.km, lari: w.runs, terpanjang_km: w.longestKm })),
-    lari_terakhir: runs.slice(0, RECENT_RUNS).map((a) => {
-      const t = i.types.get(a.id)
-      return {
-        tanggal: a.date,
-        jenis: t?.type ?? null,
-        jenis_sumber: t ? (t.source === 'confirmed' ? 'dikonfirmasi' : 'saran') : null,
-        medan: a.sport === 'trail-run' ? 'trail' : a.sport === 'virtual-run' ? 'treadmill/virtual' : 'jalan',
-        km: r1(a.distanceKm),
-        waktu_bergerak: clock(a.movingSec),
-        pace: pace(a.movingSec, a.distanceKm),
-        hr_rata: a.avgHr,
-        hr_maks: a.maxHr,
-        naik_m: a.elevationGainM === null ? null : Math.round(a.elevationGainM),
-        cadence_spm: i.cadence.has(a.id) ? Math.round(i.cadence.get(a.id)!) : null,
-        ...(withSplits.has(a.id) ? { split_per_km: splitRows(i.splits!.get(a.id)!) } : {}),
-      }
-    }),
+    lari_terakhir: runs.slice(0, RECENT_RUNS).map((a) => ({ ...runRow(a, i), ...(withSplits.has(a.id) ? { split_per_km: splitRows(i.splits!.get(a.id)!) } : {}) })),
+    ...(i.focus
+      ? {
+          lari_dibahas: {
+            ...runRow(i.focus.activity, i),
+            split_per_km: splitRows(i.focus.splits),
+            menit_per_zona_hr: i.focus.zoneSec ? i.focus.zoneSec.map((s, k) => ({ zona: k + 1, menit: r1(s / 60) })) : null,
+            rencana_hari_itu: i.focus.planned.map((w) => ({ jenis: w.kind, judul: w.title, km: w.distanceKm, menit: w.durationMin, pace: paceRange(w.paceSec) })),
+          },
+        }
+      : {}),
     beban_latihan: i.load
       ? {
           akut_7_hari: Math.round(i.load.acute),
@@ -232,7 +248,7 @@ export function buildCoachContext(i: CoachContextInput) {
         judul: w.title,
         km: w.distanceKm,
         menit: w.durationMin,
-        pace: w.paceSec ? `${clock(Math.min(...w.paceSec))}–${clock(Math.max(...w.paceSec))}/km` : null,
+        pace: paceRange(w.paceSec),
         effort: w.effort || null,
         status: w.status,
         penyesuaian: w.adjustment ? `${w.adjustment.decision}:${w.adjustment.to}` : null,
@@ -254,7 +270,7 @@ export const contextText = (c: CoachContext): string => JSON.stringify(c, null, 
 
 /** 15B: ringkasan bahasa biasa dari blok data yang PERSIS sama dengan yang dikirim (bagian kosong dilewati). */
 export interface ContextRow {
-  id: 'runs' | 'readiness' | 'load' | 'races' | 'program' | 'physio' | 'other' | 'history'
+  id: 'focus' | 'runs' | 'readiness' | 'load' | 'races' | 'program' | 'physio' | 'other' | 'history'
   label: string
   detail: string
 }
@@ -268,6 +284,8 @@ export function contextSummary(c: CoachContext): ContextRow[] {
     const splits = c.lari_terakhir.filter((a) => 'split_per_km' in a).length
     rows.push({ id: 'runs', label: 'Lari', detail: `${r.total_lari} lari · minggu ini ${fmtKm(r.minggu_ini.km)} km · ${c.lari_terakhir.length} lari terakhir${splits ? ' + split per km' : ''}` })
   }
+  const fo = 'lari_dibahas' in c ? c.lari_dibahas : null
+  if (fo) rows.unshift({ id: 'focus', label: 'Lari yang dibahas', detail: `${runLabel({ date: fo.tanggal, distanceKm: fo.km })} · ${fo.split_per_km.length ? 'split per km' : 'ringkasan'}${fo.menit_per_zona_hr ? ' + waktu per zona HR' : ''}` })
   const ci = c.checkin_14_hari.length
   if (ci > 0 || c.kesiapan_hari_ini.metrik.some((m) => m.nilai !== null)) rows.push({ id: 'readiness', label: 'Kesiapan', detail: ci ? `check-in ${ci} hari (tidur, HRV, RHR, rasa lelah)` : 'angka pagi hari ini' })
   if (c.beban_latihan) rows.push({ id: 'load', label: 'Beban latihan', detail: '7 hari terakhir vs rata-rata 28 hari' })

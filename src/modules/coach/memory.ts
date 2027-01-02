@@ -5,7 +5,7 @@
 import { appDate } from '../../lib/tz'
 import type { StudioDB } from '../storage/db'
 import type { AiChatPair, AiMemory, AiMemoryKind } from '../storage/types'
-import type { ChatMsg } from './settings'
+import { askText, type ChatMsg } from './settings'
 
 export const MEMORY_KINDS: readonly AiMemoryKind[] = ['kondisi', 'jadwal', 'preferensi', 'tujuan', 'kesimpulan', 'lainnya']
 export const KIND_LABEL: Record<AiMemoryKind, string> = { kondisi: 'Kondisi badan', jadwal: 'Jadwal', preferensi: 'Preferensi', tujuan: 'Tujuan', kesimpulan: 'Kesimpulan', lainnya: 'Lainnya' }
@@ -98,7 +98,7 @@ export async function undoMemory(db: StudioDB, op: MemoryOp): Promise<boolean> {
 export function pairsOf(chat: readonly ChatMsg[]): AiChatPair[] {
   return chat.flatMap((q, i) => {
     const a = chat[i + 1]
-    return q.role === 'user' && q.text.trim() && a?.role === 'assistant' && !a.error && a.text.trim() ? [{ id: `chat-${q.at}`, at: q.at, question: q.text, answer: a.text }] : []
+    return q.role === 'user' && q.text.trim() && a?.role === 'assistant' && !a.error && a.text.trim() ? [{ id: `chat-${q.at}`, at: q.at, question: askText(q), answer: a.text }] : []
   }).filter(validChatRow)
 }
 

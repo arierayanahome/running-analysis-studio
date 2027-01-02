@@ -12,7 +12,7 @@ import { MEMORY_COST, MEMORY_SENT, MemoryConsent } from './MemoryConsent'
 import { MemorySheet } from './MemorySheet'
 import { coachStore, useCoach } from './store'
 
-const SENT = ['Ringkasan km mingguan & 20 lari terakhir (jarak, waktu, pace, HR, cadence, jenis lari)', 'Split per km (pace, HR, cadence, naik) dari 5 rekaman lari terbaru — tanpa rute GPS', 'Beban latihan, check-in 14 hari (tidur, RHR, HRV, lelah, skor nyeri)', 'Rencana 7 hari ke depan, jadwal lomba, target & prediksi waktu (per lomba dan 5K/10K/21K/42K)', 'Jumlah sesi strength & badminton 28 hari', 'Angka fisiologis: VDOT & pace latihan, VO2max (dari HR & dari jam), HR maks & istirahat, LTHR, zona HR']
+const SENT = ['Ringkasan km mingguan & 20 lari terakhir (jarak, waktu, pace, HR, cadence, jenis lari)', 'Split per km (pace, HR, cadence, naik) dari 5 rekaman lari terbaru, serta split & waktu per zona HR dari lari yang sedang Anda bahas — tanpa rute GPS', 'Beban latihan, check-in 14 hari (tidur, RHR, HRV, lelah, skor nyeri)', 'Rencana 7 hari ke depan, jadwal lomba, target & prediksi waktu (per lomba dan 5K/10K/21K/42K)', 'Jumlah sesi strength & badminton 28 hari', 'Angka fisiologis: VDOT & pace latihan, VO2max (dari HR & dari jam), HR maks & istirahat, LTHR, zona HR']
 const NOT_SENT = ['Video & hasil analisa video', 'Rute/koordinat GPS', 'Nama Anda & nama aktivitas', 'Umur, tanggal lahir & jenis kelamin', 'Catatan bebas check-in & jurnal', 'Data Battle (milik orang lain)', 'Data medis']
 
 /** Setelan › Tanya AI (9G): opsional, mati secara bawaan, kunci API milik sendiri hanya di HP ini. */
